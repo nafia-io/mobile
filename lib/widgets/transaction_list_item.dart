@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../config/theme.dart';
+import '../models/transaction.dart';
+
+class TransactionListItem extends StatelessWidget {
+  final Transaction transaction;
+
+  const TransactionListItem({super.key, required this.transaction});
+
+  // Deterministic color from category string
+  static Color _categoryColor(String category) {
+    const palette = [
+      Color(0xFF4F46E5),
+      Color(0xFF059669),
+      Color(0xFF3B82F6),
+      Color(0xFFF59E0B),
+      Color(0xFF7C3AED),
+      Color(0xFFEC4899),
+      Color(0xFF0891B2),
+      Color(0xFF65A30D),
+    ];
+    return palette[category.hashCode.abs() % palette.length];
+  }
+
+  static IconData _categoryIcon(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('food') ||
+        lower.contains('grocer') ||
+        lower.contains('restaurant')) {
+      return Icons.restaurant_outlined;
+    } else if (lower.contains('transport') ||
+        lower.contains('uber') ||
+        lower.contains('lyft')) {
+      return Icons.directions_car_outlined;
+    } else if (lower.contains('entertain') ||
+        lower.contains('netflix') ||
+        lower.contains('spotify')) {
+      return Icons.play_circle_outline_rounded;
+    } else if (lower.contains('shop') || lower.contains('amazon')) {
+      return Icons.shopping_bag_outlined;
+    } else if (lower.contains('health') || lower.contains('medical')) {
+      return Icons.favorite_border_rounded;
+    } else if (lower.contains('travel') || lower.contains('hotel')) {
+      return Icons.flight_outlined;
+    } else if (lower.contains('income') ||
+        lower.contains('salary') ||
+        lower.contains('deposit')) {
+      return Icons.account_balance_outlined;
+    }
+    return Icons.receipt_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isIncome = transaction.type == TransactionType.income;
+    final color = isIncome
+        ? NafiaColors.positive
+        : _categoryColor(transaction.category);
+    final icon = isIncome
+        ? Icons.account_balance_outlined
+        : _categoryIcon(transaction.category);
+    final displayCategory = transaction.categoryName ?? transaction.category;
+    final iconUrl = transaction.categoryIconUrl;
+
+    final currencyFormat = NumberFormat.currency(
+      symbol: '\$',
+      decimalDigits: 2,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          // Icon
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: iconUrl != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      iconUrl,
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          Icon(icon, color: color, size: 19),
+                    ),
+                  )
+                : Icon(icon, color: color, size: 19),
+          ),
+          const SizedBox(width: 12),
+
+          // Title + meta
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  transaction.title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: NafiaColors.textPrimary,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  displayCategory,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: NafiaColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Amount
+          Text(
+            '${isIncome ? '+' : '−'}${currencyFormat.format(transaction.amount)}',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: isIncome ? NafiaColors.positive : NafiaColors.textPrimary,
+              letterSpacing: -0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

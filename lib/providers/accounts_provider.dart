@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/account.dart';
+import '../services/api_service.dart';
+
+class AccountsState {
+  final List<Account> accounts;
+  final Set<String> syncingItemIds;
+  final bool isLoading;
+  final String? error;
+
+  const AccountsState({
+    required this.accounts,
+    required this.syncingItemIds,
+    this.isLoading = false,
+    this.error,
+  });
+
+  AccountsState copyWith({
+    List<Account>? accounts,
+    Set<String>? syncingItemIds,
+    bool? isLoading,
+    String? error,
+  }) => AccountsState(
+    accounts: accounts ?? this.accounts,
+    syncingItemIds: syncingItemIds ?? this.syncingItemIds,
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+  );
+
+  static AccountsState initial() =>
+      const AccountsState(accounts: [], syncingItemIds: {});
+}
+
+class AccountsNotifier extends Notifier<AccountsState> {
+  static const _colors = [
+    Colors.green,
+    Colors.blue,
+    Colors.purple,
+    Colors.orange,
+    Colors.teal,
+    Colors.pink,
+  ];
+
+  @override
+  AccountsState build() => AccountsState.initial();
+
+  Future<void> fetch() async {
+    state = state.copyWith(isLoading: true);
+    try {
+      final items = await ApiService.fetchLinkedItems();
+      final accounts = <Account>[];
+      final syncingIds = <String>{};
+      var colorIdx = 0;
+
+      for (final item in items) {
+        if (item.syncing) syncingIds.add(item.itemId);
+        for (final acc in item.accounts) {
+          accounts.add(
+            Account(
+              id: acc['accountId'] as String? ?? '',
+              itemId: item.itemId,
+              institution:
+                  acc['officialName'] as String? ??
+                  acc['name'] as String? ??
+                  'Bank',
+              name: acc['name'] as String? ?? 'Account',
+              mask: acc['mask'] as String? ?? '????',
+              balance:
+                  ((acc['availableBalance'] ?? acc['currentBalance'] ?? 0.0)
+                          as num)
+                      .toDouble(),
+              currency: acc['currencyCode'] as String? ?? 'USD',
+              type: acc['type'] as String? ?? 'depository',
+              color: _colors[colorIdx % _colors.length].shade700,
+            ),
+          );
+          colorIdx++;
+        }
+      }
+
+      state = AccountsState(
+        accounts: accounts,
+        syncingItemIds: syncingIds,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+}
+
+final accountsProvider = NotifierProvider<AccountsNotifier, AccountsState>(
+  () => AccountsNotifier(),
+);

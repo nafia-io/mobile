@@ -1,0 +1,388 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../config/app_config.dart';
+import '../models/budget.dart';
+import '../models/donation.dart';
+import '../models/transaction.dart';
+
+/// Temporary fake user id until JWT + real registration is implemented.
+const kFakeUserId = 'user-001';
+
+/// DTO mirroring backend `LinkedItemAccountsResponse`.
+class LinkedItemDto {
+  final String itemId;
+  final bool syncing;
+  final List<Map<String, dynamic>> accounts;
+
+  const LinkedItemDto({
+    required this.itemId,
+    required this.syncing,
+    required this.accounts,
+  });
+
+  factory LinkedItemDto.fromJson(Map<String, dynamic> json) => LinkedItemDto(
+    itemId: json['itemId'] as String,
+    syncing: json['syncing'] as bool,
+    accounts: (json['accounts'] as List<dynamic>)
+        .map((e) => e as Map<String, dynamic>)
+        .toList(),
+  );
+}
+
+/// DTO mirroring backend `TransactionsResponse`.
+class TransactionsDto {
+  final List<Map<String, dynamic>> transactions;
+  final Set<String> syncingItemIds;
+
+  const TransactionsDto({
+    required this.transactions,
+    required this.syncingItemIds,
+  });
+
+  factory TransactionsDto.fromJson(Map<String, dynamic> json) {
+    final statuses = (json['itemSyncStatuses'] as List<dynamic>?) ?? [];
+    final syncingIds = statuses
+        .where((s) => (s as Map<String, dynamic>)['syncing'] == true)
+        .map((s) => (s as Map<String, dynamic>)['itemId'] as String)
+        .toSet();
+    return TransactionsDto(
+      transactions: (json['transactions'] as List<dynamic>)
+          .map((e) => e as Map<String, dynamic>)
+          .toList(),
+      syncingItemIds: syncingIds,
+    );
+  }
+}
+
+/// DTO for the Stripe setup session returned by POST /api/donations/setup.
+class StripeSetupSession {
+  final String setupIntentClientSecret;
+  final String setupIntentId;
+
+  const StripeSetupSession({
+    required this.setupIntentClientSecret,
+    required this.setupIntentId,
+  });
+
+  factory StripeSetupSession.fromJson(Map<String, dynamic> json) =>
+      StripeSetupSession(
+        setupIntentClientSecret: json['setupIntentClientSecret'] as String,
+        setupIntentId: json['setupIntentId'] as String,
+      );
+}
+
+class ApiService {
+  static Future<String> createLinkToken() async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/create-link-token'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'userId': kFakeUserId, 'clientName': 'Nafia App'}),
+    );
+    if (res.statusCode != 200) throw Exception('createLinkToken: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
+        as String;
+  }
+
+  /// Returns the itemId assigned by the backend. The access token is kept
+  /// server-side and never returned to the client.
+  static Future<String> exchangePublicToken(String publicToken) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/exchange-public-token'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'userId': kFakeUserId, 'publicToken': publicToken}),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('exchangePublicToken: ${res.body}');
+    }
+    return (jsonDecode(res.body) as Map<String, dynamic>)['itemId'] as String;
+  }
+
+  /// Returns all linked items (each with accounts + sync status).
+  /// Returns an empty list when no accounts are linked yet.
+  static Future<List<LinkedItemDto>> fetchLinkedItems() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/finances/accounts?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode == 404) return [];
+    if (res.statusCode != 200) throw Exception('fetchLinkedItems: ${res.body}');
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => LinkedItemDto.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Returns null when no accounts have been linked yet (backend returns 404).
+  static Future<TransactionsDto?> fetchTransactions() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/finances/transactions?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) {
+      throw Exception('fetchTransactions: ${res.body}');
+    }
+    return TransactionsDto.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  // ── Spending ────────────────────────────────────────────────────────────────
+
+  /// Returns spending aggregated by category for the current user.
+  static Future<List<SpendingCategory>> fetchSpending() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/spending?userId=$kFakeUserId'),
+    );
+    if (res.statusCode != 200) throw Exception('fetchSpending: ${res.body}');
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => SpendingCategory.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  // ── Budgets ─────────────────────────────────────────────────────────────────
+
+  static Future<List<Budget>> fetchBudgets() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/budgets?userId=$kFakeUserId'),
+    );
+    if (res.statusCode != 200) throw Exception('fetchBudgets: ${res.body}');
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.map((e) => Budget.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  static Future<Budget> createBudget(
+    String categoryId,
+    String categoryName,
+    double monthlyLimit,
+  ) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/budgets'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': kFakeUserId,
+        'categoryId': categoryId,
+        'categoryName': categoryName,
+        'monthlyLimit': monthlyLimit,
+      }),
+    );
+    if (res.statusCode != 201) throw Exception('createBudget: ${res.body}');
+    return Budget.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<Budget> updateBudget(String id, double monthlyLimit) async {
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'monthlyLimit': monthlyLimit}),
+    );
+    if (res.statusCode != 200) throw Exception('updateBudget: ${res.body}');
+    return Budget.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteBudget(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
+    );
+    if (res.statusCode != 204) throw Exception('deleteBudget: ${res.body}');
+  }
+
+  /// Returns the individual transactions that make up a category's total,
+  /// sorted newest-first.
+  static Future<List<Transaction>> fetchCategoryTransactions(
+    String categoryId,
+  ) async {
+    final encoded = Uri.encodeComponent(categoryId);
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/spending/$encoded/transactions?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchCategoryTransactions: ${res.body}');
+    }
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  // ── Donations ──────────────────────────────────────────────────────────────
+
+  /// Creates a Stripe Customer + EphemeralKey + SetupIntent for the payment sheet.
+  static Future<StripeSetupSession> setupStripePayment() async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/setup'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'userId': kFakeUserId}),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('setupStripePayment: ${res.body}');
+    }
+    return StripeSetupSession.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// Called after the Stripe payment sheet succeeds. Saves the payment method server-side.
+  static Future<void> confirmStripeSetup(String setupIntentId) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/confirm-setup'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'userId': kFakeUserId, 'setupIntentId': setupIntentId}),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('confirmStripeSetup: ${res.body}');
+    }
+  }
+
+  /// Charges the user's stored payment method. [amount] is in cents.
+  static Future<DonationResponse> createDonation({
+    required int amount,
+    String currency = 'usd',
+    String? paymentMethodId,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/donate'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': kFakeUserId,
+        'amount': amount,
+        'currency': currency,
+        if (paymentMethodId != null) 'paymentMethodId': paymentMethodId,
+      }),
+    );
+    if (res.statusCode != 201) {
+      throw Exception('createDonation: ${res.body}');
+    }
+    return DonationResponse.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// Returns all saved payment methods for the user.
+  static Future<List<SavedPaymentMethod>> fetchPaymentMethods() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/donations/payment-methods?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchPaymentMethods: ${res.body}');
+    }
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => SavedPaymentMethod.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Returns whether the user has a saved payment method on file.
+  static Future<bool> getPaymentStatus() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/donations/payment-status?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('getPaymentStatus: ${res.body}');
+    }
+    return (jsonDecode(res.body) as Map<String, dynamic>)['hasPaymentMethod']
+        as bool;
+  }
+
+  static Future<List<DonationResponse>> fetchDonations() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/donations?userId=$kFakeUserId'),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchDonations: ${res.body}');
+    }
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => DonationResponse.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  // ── Recurring Donations ────────────────────────────────────────────────────
+
+  static Future<List<RecurringDonation>> fetchRecurringDonations() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/donations/recurring?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchRecurringDonations: ${res.body}');
+    }
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map((e) => RecurringDonation.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<RecurringDonation> createRecurringDonation({
+    required int amount,
+    required String interval,
+    int? weeklyDay,
+    String? monthlyTiming,
+    required String masjidName,
+    required String fundName,
+    required String paymentMethodId,
+    String currency = 'usd',
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': kFakeUserId,
+        'amount': amount,
+        'currency': currency,
+        'interval': interval,
+        if (weeklyDay != null) 'weeklyDay': weeklyDay,
+        if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
+        'masjidName': masjidName,
+        'fundName': fundName,
+        'paymentMethodId': paymentMethodId,
+      }),
+    );
+    if (res.statusCode != 201) {
+      throw Exception('createRecurringDonation: ${res.body}');
+    }
+    return RecurringDonation.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<RecurringDonation> updateRecurringDonation(
+    String id, {
+    int? amount,
+    String? paymentMethodId,
+  }) async {
+    final body = <String, dynamic>{};
+    if (amount != null) body['amount'] = amount;
+    if (paymentMethodId != null) body['paymentMethodId'] = paymentMethodId;
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('updateRecurringDonation: ${res.body}');
+    }
+    return RecurringDonation.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<void> cancelRecurringDonation(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring/$id'),
+    );
+    if (res.statusCode != 204) {
+      throw Exception('cancelRecurringDonation: ${res.body}');
+    }
+  }
+}
