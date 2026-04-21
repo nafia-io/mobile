@@ -9,6 +9,7 @@ class DonationState {
   final String? selectedPaymentMethodId;
   final String? error;
   final DonationResponse? lastDonation;
+  final List<DonationResponse> recentDonations;
   final List<RecurringDonation> recurringDonations;
 
   const DonationState({
@@ -18,6 +19,7 @@ class DonationState {
     this.selectedPaymentMethodId,
     this.error,
     this.lastDonation,
+    this.recentDonations = const [],
     this.recurringDonations = const [],
   });
 
@@ -33,6 +35,7 @@ class DonationState {
     String? clearSelectedPaymentMethodId, // pass anything to nullify
     String? error,
     DonationResponse? lastDonation,
+    List<DonationResponse>? recentDonations,
     List<RecurringDonation>? recurringDonations,
   }) => DonationState(
     isLoading: isLoading ?? this.isLoading,
@@ -43,6 +46,7 @@ class DonationState {
         : (selectedPaymentMethodId ?? this.selectedPaymentMethodId),
     error: error,
     lastDonation: lastDonation ?? this.lastDonation,
+    recentDonations: recentDonations ?? this.recentDonations,
     recurringDonations: recurringDonations ?? this.recurringDonations,
   );
 }
@@ -125,6 +129,13 @@ class DonationNotifier extends Notifier<DonationState> {
     try {
       final list = await ApiService.fetchRecurringDonations();
       state = state.copyWith(recurringDonations: list);
+    } catch (_) {}
+  }
+
+  Future<void> fetchRecentDonations() async {
+    try {
+      final donations = await ApiService.fetchDonations();
+      state = state.copyWith(recentDonations: donations);
     } catch (_) {}
   }
 

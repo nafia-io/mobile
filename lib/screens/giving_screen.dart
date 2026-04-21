@@ -1,38 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
-import '../models/donation.dart';
-import '../providers/donation_provider.dart';
 
-class GivingScreen extends ConsumerStatefulWidget {
+class GivingScreen extends StatelessWidget {
   const GivingScreen({super.key});
 
   @override
-  ConsumerState<GivingScreen> createState() => _GivingScreenState();
-}
-
-class _GivingScreenState extends ConsumerState<GivingScreen> {
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(
-      () => ref.read(donationProvider.notifier).fetchRecurring(),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final recurring = ref.watch(donationProvider).recurringDonations;
-    final paymentMethods = ref.watch(donationProvider).paymentMethods;
-
     return Scaffold(
       backgroundColor: NafiaColors.scaffold,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            // ── Header ──────────────────────────────────────────────────
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
@@ -48,18 +28,25 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
               ),
             ),
 
-            // ── Zakat hero ───────────────────────────────────────────────
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
-              sliver: SliverToBoxAdapter(child: _ZakatHeroCard()),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: Text(
+                  'Choose a feature to continue',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: NafiaColors.textMuted,
+                  ),
+                ),
+              ),
             ),
 
-            // ── Ways to give label ───────────────────────────────────────
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Text(
-                  'Ways to Give',
+                  'Giving Features',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -70,75 +57,52 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
               ),
             ),
 
-            // ── Sadaqah card ─────────────────────────────────────────────
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               sliver: SliverToBoxAdapter(
-                child: _SadaqahCard(onTap: () => context.push('/donate')),
-              ),
-            ),
-
-            // ── Recurring donations section ──────────────────────────────
-            if (recurring.isNotEmpty) ...[
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Recurring Sadaqah',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: NafiaColors.textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      SizedBox(width: 7),
-                      Text(
-                        'صدقة',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: NafiaColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _RecurringDonationCard(
-                        donation: recurring[i],
-                        paymentMethods: paymentMethods,
-                        onEdit: (id, amount, pmId) => ref
-                            .read(donationProvider.notifier)
-                            .updateRecurring(
-                              id,
-                              amount: amount,
-                              paymentMethodId: pmId,
-                            ),
-                        onCancel: (id) => ref
-                            .read(donationProvider.notifier)
-                            .cancelRecurring(id),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _GivingOptionCard(
+                        title: 'Zakat',
+                        subtitle: 'Calculate & give',
+                        icon: Icons.auto_graph_rounded,
+                        gradient: NafiaGradients.brandSoft,
+                        onTap: () => context.push('/giving/zakat'),
                       ),
                     ),
-                    childCount: recurring.length,
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _GivingOptionCard(
+                        title: 'Sadaqah',
+                        subtitle: 'New or manage',
+                        icon: Icons.favorite_rounded,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE879F9), Color(0xFFDB2777)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        onTap: () => context.push('/giving/sadaqah'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _GivingOptionCard(
+                        title: 'Round Ups',
+                        subtitle: 'Track & settle',
+                        icon: Icons.currency_exchange_rounded,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF059669), Color(0xFF0D9488)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        onTap: () => context.push('/giving/round-ups'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-
-            // ── Round Up card ────────────────────────────────────────────
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
-              sliver: SliverToBoxAdapter(child: _RoundUpCard()),
             ),
-
             const SliverToBoxAdapter(child: SizedBox(height: 120)),
           ],
         ),
@@ -147,512 +111,67 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
   }
 }
 
-// ── Recurring donation card ───────────────────────────────────────────────────
-class _RecurringDonationCard extends StatelessWidget {
-  final RecurringDonation donation;
-  final List<SavedPaymentMethod> paymentMethods;
-  final Future<bool> Function(String id, int? amount, String? pmId) onEdit;
-  final Future<bool> Function(String id) onCancel;
+class _GivingOptionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Gradient gradient;
+  final VoidCallback? onTap;
 
-  const _RecurringDonationCard({
-    required this.donation,
-    required this.paymentMethods,
-    required this.onEdit,
-    required this.onCancel,
+  const _GivingOptionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.gradient,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => _showManageSheet(context),
+      onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        height: 112,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: NafiaShadows.card,
-          border: Border.all(color: NafiaColors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: NafiaGradients.brandSoft,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: const Icon(
-                Icons.autorenew_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    donation.masjidName,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: NafiaColors.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    donation.fundName,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: NafiaColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  donation.formattedAmount,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: NafiaColors.brandLight,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    donation.intervalLabel,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: NafiaColors.brand,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 10),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: NafiaColors.textMuted,
-              size: 18,
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showManageSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ManageRecurringSheet(
-        donation: donation,
-        paymentMethods: paymentMethods,
-        onSave: onEdit,
-        onCancel: onCancel,
-      ),
-    );
-  }
-}
-
-// ── Manage recurring sheet ────────────────────────────────────────────────────
-class _ManageRecurringSheet extends StatefulWidget {
-  final RecurringDonation donation;
-  final List<SavedPaymentMethod> paymentMethods;
-  final Future<bool> Function(String id, int? amount, String? pmId) onSave;
-  final Future<bool> Function(String id) onCancel;
-
-  const _ManageRecurringSheet({
-    required this.donation,
-    required this.paymentMethods,
-    required this.onSave,
-    required this.onCancel,
-  });
-
-  @override
-  State<_ManageRecurringSheet> createState() => _ManageRecurringSheetState();
-}
-
-class _ManageRecurringSheetState extends State<_ManageRecurringSheet> {
-  late final TextEditingController _amountCtrl;
-  late String _selectedPmId;
-  bool _saving = false;
-  bool _cancelling = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final dollars = widget.donation.amount / 100.0;
-    _amountCtrl = TextEditingController(
-      text: dollars == dollars.truncateToDouble()
-          ? dollars.toInt().toString()
-          : dollars.toStringAsFixed(2),
-    );
-    _selectedPmId = widget.donation.paymentMethodId;
-  }
-
-  @override
-  void dispose() {
-    _amountCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final text = _amountCtrl.text.replaceAll(RegExp(r'[^0-9.]'), '');
-    final dollars = double.tryParse(text);
-    if (dollars == null || dollars <= 0) return;
-    final newCents = (dollars * 100).round();
-
-    setState(() => _saving = true);
-    final amountChanged = newCents != widget.donation.amount;
-    final pmChanged = _selectedPmId != widget.donation.paymentMethodId;
-
-    final ok = await widget.onSave(
-      widget.donation.id,
-      amountChanged ? newCents : null,
-      pmChanged ? _selectedPmId : null,
-    );
-    if (mounted) {
-      setState(() => _saving = false);
-      if (ok) Navigator.of(context).pop();
-    }
-  }
-
-  Future<void> _cancelDonation() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Cancel Recurring Donation?'),
-        content: Text(
-          'Your ${widget.donation.formattedAmount} ${widget.donation.intervalLabel.toLowerCase()} '
-          'donation to ${widget.donation.masjidName} will be stopped.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: NafiaColors.negative),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel Donation'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _cancelling = true);
-    final ok = await widget.onCancel(widget.donation.id);
-    if (mounted) {
-      setState(() => _cancelling = false);
-      if (ok) Navigator.of(context).pop();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // pm is looked up inline per list item below — no separate variable needed
-
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: NafiaColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          24,
-          12,
-          24,
-          MediaQuery.of(context).padding.bottom + 16,
-        ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: NafiaColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Context header
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: NafiaGradients.brandSoft,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.autorenew_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.donation.masjidName,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: NafiaColors.textPrimary,
-                        ),
-                      ),
-                      Text(
-                        '${widget.donation.fundName} · ${widget.donation.intervalLabel}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: NafiaColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Amount field
-            const Text(
-              'Amount',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: NafiaColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
-                color: NafiaColors.scaffold,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: NafiaColors.border),
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Row(
-                children: [
-                  const Text(
-                    '\$',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: NafiaColors.textMuted,
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: NafiaColors.textPrimary,
-                      ),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.fromLTRB(8, 12, 0, 12),
-                      ),
-                    ),
-                  ),
-                ],
+              child: Icon(icon, color: Colors.white, size: 16),
+            ),
+            const Spacer(),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
               ),
             ),
-
-            // Payment method row
-            if (widget.paymentMethods.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              const Text(
-                'Payment Method',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: NafiaColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: NafiaColors.scaffold,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: NafiaColors.border),
-                ),
-                clipBehavior: Clip.hardEdge,
-                child: Column(
-                  children: widget.paymentMethods.map((m) {
-                    final sel = m.paymentMethodId == _selectedPmId;
-                    return GestureDetector(
-                      onTap: () =>
-                          setState(() => _selectedPmId = m.paymentMethodId),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        color: sel
-                            ? NafiaColors.brandLight
-                            : NafiaColors.scaffold,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: sel
-                                    ? NafiaColors.brand
-                                    : NafiaColors.surfaceElevated,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '💳',
-                                  style: TextStyle(fontSize: sel ? 12 : 11),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                '${m.brandLabel}  ••••  ${m.last4}',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: sel
-                                      ? NafiaColors.brand
-                                      : NafiaColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            if (sel)
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                color: NafiaColors.brand,
-                                size: 16,
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 28),
-
-            // Save button
-            SizedBox(
-              height: 52,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: NafiaGradients.brand,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: NafiaShadows.brandGlow(),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
-                    onTap: (_saving || _cancelling) ? null : _save,
-                    child: Center(
-                      child: _saving
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'Save Changes',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Stop recurring donation — prominent outlined danger button
-            SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: NafiaColors.negative,
-                  side: const BorderSide(
-                    color: NafiaColors.negative,
-                    width: 1.5,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                onPressed: (_saving || _cancelling) ? null : _cancelDonation,
-                icon: _cancelling
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          color: NafiaColors.negative,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(Icons.stop_circle_outlined, size: 20),
-                label: _cancelling
-                    ? const Text('Stopping...')
-                    : const Text(
-                        'Stop This Donation',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
               ),
             ),
           ],

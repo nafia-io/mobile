@@ -4,12 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
 import '../screens/donations_screen.dart';
-import '../screens/giving_screen.dart';
+import '../screens/roundups_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/net_worth_screen.dart';
+import '../screens/sadaqah_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/transactions_screen.dart';
+import '../screens/zakat_screen.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_branch_container.dart';
 
@@ -76,15 +78,53 @@ final goRouter = GoRouter(
             GoRoute(
               path: '/budget',
               builder: (context, state) => const BudgetScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'givingNav'),
-          routes: [
-            GoRoute(
-              path: '/giving',
-              builder: (context, state) => const GivingScreen(),
+              routes: [
+                GoRoute(
+                  path: 'sadaqah',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => CustomTransitionPage(
+                    key: state.pageKey,
+                    child: const SadaqahScreen(),
+                    transitionsBuilder:
+                        (context, animation, secondaryAnimation, child) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        },
+                  ),
+                ),
+                GoRoute(
+                  path: 'zakat',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => CustomTransitionPage(
+                    key: state.pageKey,
+                    child: const ZakatScreen(),
+                    transitionsBuilder:
+                        (context, animation, secondaryAnimation, child) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        },
+                  ),
+                ),
+                GoRoute(
+                  path: 'round-ups',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => CustomTransitionPage(
+                    key: state.pageKey,
+                    child: const RoundUpsScreen(),
+                    transitionsBuilder:
+                        (context, animation, secondaryAnimation, child) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        },
+                  ),
+                ),
+              ],
             ),
           ],
         ),

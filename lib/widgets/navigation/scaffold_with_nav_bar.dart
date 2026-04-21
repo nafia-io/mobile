@@ -61,10 +61,6 @@ class _NafiaNavBar extends StatelessWidget {
       icon: Icons.pie_chart_outline_rounded,
       activeIcon: Icons.pie_chart_rounded,
     ),
-    _NavItem(
-      icon: Icons.volunteer_activism_outlined,
-      activeIcon: Icons.volunteer_activism_rounded,
-    ),
   ];
 
   @override

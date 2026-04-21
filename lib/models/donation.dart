@@ -121,24 +121,31 @@ class DonationResponse {
   final int amount; // cents
   final String currency;
   final String status;
+  final int? createdAt; // epoch millis
 
   const DonationResponse({
     required this.id,
     required this.amount,
     required this.currency,
     required this.status,
+    this.createdAt,
   });
 
   factory DonationResponse.fromJson(Map<String, dynamic> json) =>
       DonationResponse(
         id: json['id'] as String,
-        amount: json['amount'] as int,
+        amount: (json['amount'] as num).toInt(),
         currency: json['currency'] as String,
         status: json['status'] as String,
+        createdAt: (json['createdAt'] as num?)?.toInt(),
       );
 
   String get formattedAmount {
     final dollars = amount / 100.0;
     return '\$${dollars.toStringAsFixed(2)}';
   }
+
+  DateTime? get createdAtDate => createdAt != null
+      ? DateTime.fromMillisecondsSinceEpoch(createdAt!)
+      : null;
 }
