@@ -82,47 +82,17 @@ final goRouter = GoRouter(
                 GoRoute(
                   path: 'sadaqah',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => CustomTransitionPage(
-                    key: state.pageKey,
-                    child: const SadaqahScreen(),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                          return FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          );
-                        },
-                  ),
+                  builder: (context, state) => const SadaqahScreen(),
                 ),
                 GoRoute(
                   path: 'zakat',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => CustomTransitionPage(
-                    key: state.pageKey,
-                    child: const ZakatScreen(),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                          return FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          );
-                        },
-                  ),
+                  builder: (context, state) => const ZakatScreen(),
                 ),
                 GoRoute(
                   path: 'round-ups',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => CustomTransitionPage(
-                    key: state.pageKey,
-                    child: const RoundUpsScreen(),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                          return FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          );
-                        },
-                  ),
+                  builder: (context, state) => const RoundUpsScreen(),
                 ),
               ],
             ),

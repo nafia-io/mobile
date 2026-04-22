@@ -60,7 +60,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             title: 'Zakat',
                             subtitle: 'Calculate & give',
                             icon: Icons.auto_graph_rounded,
-                            gradient: NafiaGradients.brandSoft,
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFE8F5EA), Color(0xFFD6ECDD)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
                             onTap: () => context.push('/budget/zakat'),
                           ),
                         ),
@@ -71,7 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             subtitle: 'New or manage',
                             icon: Icons.favorite_rounded,
                             gradient: const LinearGradient(
-                              colors: [Color(0xFFE879F9), Color(0xFFDB2777)],
+                              colors: [Color(0xFFF7EEE4), Color(0xFFEDDCC7)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -85,7 +89,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             subtitle: 'Track & settle',
                             icon: Icons.currency_exchange_rounded,
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF059669), Color(0xFF0D9488)],
+                              colors: [Color(0xFFE7F1F8), Color(0xFFD4E5F2)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -103,58 +107,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
             sliver: SliverToBoxAdapter(
-              child: Column(
-                spacing: 8,
-                children: [
-                  _ActionCard(
+              child: _ActionGroup(
+                items: [
+                  _ActionGroupItem(
                     title: 'Transactions',
                     subtitle: 'Open activity',
                     icon: Icons.receipt_long_rounded,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFEAF2FF), Color(0xFFDDEBFF)],
-                    ),
-                    accent: const Color(0xFF1D4ED8),
                     onTap: () => context.go('/transactions'),
-                    fullWidth: true,
                   ),
-                  _ActionCard(
+                  _ActionGroupItem(
                     title: 'Accounts',
                     subtitle: 'Link or review banks',
                     icon: Icons.account_balance_rounded,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFF5E8), Color(0xFFFFEDD1)],
-                    ),
-                    accent: const Color(0xFFB45309),
                     onTap: () => context.push('/accounts'),
-                    fullWidth: true,
                   ),
-                  _ActionCard(
+                  _ActionGroupItem(
                     title: 'Budgets',
                     subtitle: 'Plan & track spending',
                     icon: Icons.pie_chart_rounded,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFEDE9FE), Color(0xFFDDD6FE)],
-                    ),
-                    accent: const Color(0xFF7C3AED),
                     onTap: () => context.go('/budget'),
-                    fullWidth: true,
                   ),
-                  _ActionCard(
+                  _ActionGroupItem(
                     title: 'Goals',
                     subtitle: 'Set your targets',
                     icon: Icons.flag_rounded,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFEEF2), Color(0xFFFFDCE6)],
-                    ),
-                    accent: const Color(0xFFBE185D),
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -162,7 +138,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       );
                     },
-                    fullWidth: true,
                   ),
                 ],
               ),
@@ -319,17 +294,17 @@ class _GivingOptionCard extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.22),
+                color: Colors.white.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: Colors.white, size: 16),
+              child: Icon(icon, color: NafiaColors.textSecondary, size: 16),
             ),
             const Spacer(),
             Text(
               title,
               style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+                color: NafiaColors.textPrimary,
+                fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
             ),
@@ -337,8 +312,8 @@ class _GivingOptionCard extends StatelessWidget {
             Text(
               subtitle,
               style: const TextStyle(
-                color: Colors.white70,
-                fontWeight: FontWeight.w600,
+                color: NafiaColors.textSecondary,
+                fontWeight: FontWeight.w500,
                 fontSize: 11,
               ),
             ),
@@ -349,146 +324,114 @@ class _GivingOptionCard extends StatelessWidget {
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Gradient gradient;
-  final Color accent;
-  final VoidCallback onTap;
-  final bool fullWidth;
+class _ActionGroup extends StatelessWidget {
+  final List<_ActionGroupItem> items;
 
-  const _ActionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.gradient,
-    required this.accent,
-    required this.onTap,
-    this.fullWidth = false,
-  });
+  const _ActionGroup({required this.items});
 
   @override
   Widget build(BuildContext context) {
-    final overlayColor = accent.withValues(alpha: 0.10);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: NafiaColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: NafiaColors.border),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            for (var index = 0; index < items.length; index++) ...[
+              if (index > 0)
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: NafiaColors.borderLight,
+                ),
+              _ActionGroupItemTile(item: items[index]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
+class _ActionGroupItem {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _ActionGroupItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+}
+
+class _ActionGroupItemTile extends StatelessWidget {
+  final _ActionGroupItem item;
+
+  const _ActionGroupItemTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(18),
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x100F172A),
-              blurRadius: 14,
-              offset: Offset(0, 4),
-            ),
-          ],
-          border: Border.all(color: accent.withValues(alpha: 0.15)),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return overlayColor;
-            }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.focused)) {
-              return overlayColor.withValues(alpha: 0.06);
-            }
-            return Colors.transparent;
-          }),
-          splashColor: overlayColor,
-          highlightColor: overlayColor,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: fullWidth
-                ? Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(icon, color: accent, size: 18),
+      child: InkWell(
+        onTap: item.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: NafiaColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  item.icon,
+                  color: NafiaColors.textSecondary,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: NafiaColors.textPrimary,
+                        letterSpacing: -0.2,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              title,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: accent,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: accent.withValues(alpha: 0.78),
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: NafiaColors.textSecondary,
                       ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: accent.withValues(alpha: 0.5),
-                        size: 18,
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(icon, color: accent, size: 18),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: accent,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: accent.withValues(alpha: 0.78),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: NafiaColors.textMuted,
+                size: 18,
+              ),
+            ],
           ),
         ),
       ),
