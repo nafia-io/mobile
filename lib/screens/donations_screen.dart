@@ -249,7 +249,7 @@ class _DonationsScreenState extends ConsumerState<DonationsScreen> {
             Icons.arrow_back_rounded,
             color: NafiaColors.textPrimary,
           ),
-          onPressed: () => context.pop(),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: const Text(
           'Sadaqah',
@@ -436,17 +436,16 @@ class _DonateViewState extends State<_DonateView> {
   ];
 
   static const _funds = [
-    _Fund(Icons.mosque_rounded, 'General Fund', 'Operations & maintenance'),
-    _Fund(Icons.people_rounded, 'Community Support', 'Helping those in need'),
+    _Fund(Icons.volunteer_activism_rounded, 'Zakat', 'Support eligible needs'),
     _Fund(
-      Icons.school_rounded,
-      'Youth & Education',
-      'Programs for the next generation',
+      Icons.people_rounded,
+      'Helping Community',
+      'Support families and local outreach',
     ),
     _Fund(
-      Icons.restaurant_rounded,
-      'Food Bank',
-      'Feeding families in our community',
+      Icons.mosque_rounded,
+      'Masjid Fund',
+      'Masjid operations and maintenance',
     ),
   ];
 
@@ -463,8 +462,7 @@ class _DonateViewState extends State<_DonateView> {
   }
 
   bool get _canProceed {
-    if (_step == 0) return _selectedMasjid >= 0;
-    if (_step == 1) return _selectedFund >= 0;
+    if (_step < 2) return true;
     final text = widget.amountController.text.replaceAll(
       RegExp(r'[^0-9.]'),
       '',
@@ -475,14 +473,19 @@ class _DonateViewState extends State<_DonateView> {
         widget.selectedPaymentMethodId != null;
   }
 
+  void _goToStep(int step) {
+    if (step < 0 || step > 2 || step == _step) return;
+    setState(() => _step = step);
+    _pageController.animateToPage(
+      _step,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   void _nextStep() {
     if (_step < 2) {
-      setState(() => _step++);
-      _pageController.animateToPage(
-        _step,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
+      _goToStep(_step + 1);
     } else {
       if (_isRecurring) {
         widget.onCreateRecurring(
@@ -500,13 +503,18 @@ class _DonateViewState extends State<_DonateView> {
 
   void _prevStep() {
     if (_step > 0) {
-      setState(() => _step--);
-      _pageController.animateToPage(
-        _step,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
+      _goToStep(_step - 1);
     }
+  }
+
+  void _selectMasjidAndContinue(int index) {
+    setState(() => _selectedMasjid = index);
+    _goToStep(1);
+  }
+
+  void _selectFundAndContinue(int index) {
+    setState(() => _selectedFund = index);
+    _goToStep(2);
   }
 
   @override
@@ -651,8 +659,7 @@ class _DonateViewState extends State<_DonateView> {
                       final originalIndex = _allMasjids.indexOf(masjids[i]);
                       final selected = _selectedMasjid == originalIndex;
                       return GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedMasjid = originalIndex),
+                        onTap: () => _selectMasjidAndContinue(originalIndex),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOutCubic,
@@ -775,7 +782,11 @@ class _DonateViewState extends State<_DonateView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (masjid != null)
-            _ContextPill(icon: Icons.mosque_rounded, label: masjid.name),
+            _ContextPill(
+              icon: Icons.mosque_rounded,
+              label: masjid.name,
+              onTap: () => _goToStep(0),
+            ),
           const SizedBox(height: 14),
           const Text(
             'Where should it go?',
@@ -798,7 +809,7 @@ class _DonateViewState extends State<_DonateView> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: GestureDetector(
-                onTap: () => setState(() => _selectedFund = i),
+                onTap: () => _selectFundAndContinue(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
@@ -908,9 +919,17 @@ class _DonateViewState extends State<_DonateView> {
               runSpacing: 6,
               children: [
                 if (masjid != null)
-                  _ContextPill(icon: Icons.mosque_rounded, label: masjid.name),
+                  _ContextPill(
+                    icon: Icons.mosque_rounded,
+                    label: masjid.name,
+                    onTap: () => _goToStep(0),
+                  ),
                 if (fund != null)
-                  _ContextPill(icon: fund.icon, label: fund.label),
+                  _ContextPill(
+                    icon: fund.icon,
+                    label: fund.label,
+                    onTap: () => _goToStep(1),
+                  ),
               ],
             ),
           const SizedBox(height: 14),
@@ -1471,77 +1490,78 @@ class _DonateViewState extends State<_DonateView> {
               }),
             ),
             const SizedBox(height: 12),
-            // Next / Donate button
-            AnimatedOpacity(
-              duration: const Duration(milliseconds: 200),
-              opacity: canProceed ? 1.0 : 0.45,
-              child: Container(
-                width: double.infinity,
-                height: 56,
-                decoration: BoxDecoration(
-                  gradient: canProceed ? NafiaGradients.brand : null,
-                  color: canProceed ? null : NafiaColors.border,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: canProceed
-                      ? [
-                          BoxShadow(
-                            color: NafiaColors.brand.withValues(alpha: 0.28),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: canProceed && !widget.isLoading ? _nextStep : null,
-                    child: Center(
-                      child: widget.isLoading && isLastStep
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isLastStep
-                                      ? (_isRecurring
-                                            ? 'Set Up Donation'
-                                            : 'Donate')
-                                      : 'Next',
-                                  style: TextStyle(
-                                    color: canProceed
-                                        ? Colors.white
-                                        : NafiaColors.textMuted,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
+            if (isLastStep)
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: canProceed ? 1.0 : 0.45,
+                      child: Container(
+                        height: 56,
+                        decoration: BoxDecoration(
+                          gradient: canProceed ? NafiaGradients.brand : null,
+                          color: canProceed ? null : NafiaColors.border,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: canProceed
+                              ? [
+                                  BoxShadow(
+                                    color: NafiaColors.brand.withValues(
+                                      alpha: 0.28,
+                                    ),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
                                   ),
-                                ),
-                                if (!isLastStep) ...[
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: canProceed
-                                        ? Colors.white
-                                        : NafiaColors.textMuted,
-                                    size: 18,
-                                  ),
-                                ],
-                              ],
+                                ]
+                              : null,
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: canProceed && !widget.isLoading
+                                ? _nextStep
+                                : null,
+                            child: Center(
+                              child: widget.isLoading
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
+                                  : Text(
+                                      _isRecurring
+                                          ? 'Set Up Donation'
+                                          : 'Donate',
+                                      style: TextStyle(
+                                        color: canProceed
+                                            ? Colors.white
+                                            : NafiaColors.textMuted,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
                             ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              )
+            else
+              const Text(
+                'Select an option to continue',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: NafiaColors.textMuted,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1689,17 +1709,14 @@ class _PillChip extends StatelessWidget {
 class _ContextPill extends StatelessWidget {
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
-  const _ContextPill({required this.icon, required this.label});
+  const _ContextPill({required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final child = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: NafiaColors.brandLight,
-        borderRadius: BorderRadius.circular(8),
-      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1716,8 +1733,29 @@ class _ContextPill extends StatelessWidget {
               ),
             ),
           ),
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.edit_rounded, size: 12, color: NafiaColors.brand),
+          ],
         ],
       ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: NafiaColors.brandLight,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: onTap == null
+          ? child
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onTap,
+                child: child,
+              ),
+            ),
     );
   }
 }

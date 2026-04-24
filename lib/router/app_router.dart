@@ -7,11 +7,11 @@ import '../screens/donations_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
-import '../screens/net_worth_screen.dart';
 import '../screens/sadaqah_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/transactions_screen.dart';
 import '../screens/zakat_screen.dart';
+import '../screens/income_expenses_detail_screen.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_branch_container.dart';
 
@@ -54,11 +54,11 @@ final goRouter = GoRouter(
               builder: (context, state) => const HomeScreen(),
               routes: [
                 GoRoute(
-                  path: '/net-worth',
+                  path: '/income-expenses',
                   parentNavigatorKey: _rootNavigatorKey,
                   pageBuilder: (context, state) => CustomTransitionPage(
                     key: state.pageKey,
-                    child: const NetWorthScreen(),
+                    child: const IncomeExpensesDetailScreen(),
                     transitionsBuilder:
                         (context, animation, secondaryAnimation, child) {
                           return FadeTransition(

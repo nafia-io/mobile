@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/budget.dart';
 import '../models/donation.dart';
+import '../models/roundups.dart';
 import '../models/transaction.dart';
 
 /// Temporary fake user id until JWT + real registration is implemented.
@@ -54,7 +55,7 @@ class TransactionsDto {
   }
 }
 
-/// DTO for the Stripe setup session returned by POST /api/donations/setup.
+/// DTO for the Stripe setup session returned by POST /api/sadaqah/setup.
 class StripeSetupSession {
   final String setupIntentClientSecret;
   final String setupIntentId;
@@ -210,12 +211,12 @@ class ApiService {
         .toList();
   }
 
-  // ── Donations ──────────────────────────────────────────────────────────────
+  // ── Sadaqah ────────────────────────────────────────────────────────────────
 
   /// Creates a Stripe Customer + EphemeralKey + SetupIntent for the payment sheet.
   static Future<StripeSetupSession> setupStripePayment() async {
     final res = await http.post(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/setup'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/setup'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'userId': kFakeUserId}),
     );
@@ -230,7 +231,7 @@ class ApiService {
   /// Called after the Stripe payment sheet succeeds. Saves the payment method server-side.
   static Future<void> confirmStripeSetup(String setupIntentId) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/confirm-setup'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-setup'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'userId': kFakeUserId, 'setupIntentId': setupIntentId}),
     );
@@ -246,7 +247,7 @@ class ApiService {
     String? paymentMethodId,
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/donate'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/donate'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'userId': kFakeUserId,
@@ -267,7 +268,7 @@ class ApiService {
   static Future<List<SavedPaymentMethod>> fetchPaymentMethods() async {
     final res = await http.get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/donations/payment-methods?userId=$kFakeUserId',
+        '${AppConfig.baseUrl}/api/sadaqah/payment-methods?userId=$kFakeUserId',
       ),
     );
     if (res.statusCode != 200) {
@@ -283,7 +284,7 @@ class ApiService {
   static Future<bool> getPaymentStatus() async {
     final res = await http.get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/donations/payment-status?userId=$kFakeUserId',
+        '${AppConfig.baseUrl}/api/sadaqah/payment-status?userId=$kFakeUserId',
       ),
     );
     if (res.statusCode != 200) {
@@ -295,7 +296,7 @@ class ApiService {
 
   static Future<List<DonationResponse>> fetchDonations() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/donations?userId=$kFakeUserId'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah?userId=$kFakeUserId'),
     );
     if (res.statusCode != 200) {
       throw Exception('fetchDonations: ${res.body}');
@@ -306,12 +307,12 @@ class ApiService {
         .toList();
   }
 
-  // ── Recurring Donations ────────────────────────────────────────────────────
+  // ── Recurring Sadaqah ─────────────────────────────────────────────────────
 
   static Future<List<RecurringDonation>> fetchRecurringDonations() async {
     final res = await http.get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/donations/recurring?userId=$kFakeUserId',
+        '${AppConfig.baseUrl}/api/sadaqah/recurring?userId=$kFakeUserId',
       ),
     );
     if (res.statusCode != 200) {
@@ -334,7 +335,7 @@ class ApiService {
     String currency = 'usd',
   }) async {
     final res = await http.post(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'userId': kFakeUserId,
@@ -365,7 +366,7 @@ class ApiService {
     if (amount != null) body['amount'] = amount;
     if (paymentMethodId != null) body['paymentMethodId'] = paymentMethodId;
     final res = await http.patch(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring/$id'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(body),
     );
@@ -379,10 +380,66 @@ class ApiService {
 
   static Future<void> cancelRecurringDonation(String id) async {
     final res = await http.delete(
-      Uri.parse('${AppConfig.baseUrl}/api/donations/recurring/$id'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
     );
     if (res.statusCode != 204) {
       throw Exception('cancelRecurringDonation: ${res.body}');
+    }
+  }
+
+  // ── Round Ups ──────────────────────────────────────────────────────────────
+
+  static Future<RoundUpsOverview> fetchRoundUpsOverview() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/roundups/overview?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchRoundUpsOverview: ${res.body}');
+    }
+    return RoundUpsOverview.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<List<RoundUpsConnectedAccount>>
+  fetchRoundUpsConnectedAccounts() async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/roundups/accounts?userId=$kFakeUserId',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchRoundUpsConnectedAccounts: ${res.body}');
+    }
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list
+        .map(
+          (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  static Future<void> configureRoundUps({
+    required List<String> accountIds,
+    required String interval,
+    int? weeklyDay,
+    String? monthlyTiming,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/setup'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': kFakeUserId,
+        'accountIds': accountIds,
+        'interval': interval,
+        if (weeklyDay != null) 'weeklyDay': weeklyDay,
+        if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
+      }),
+    );
+    if (res.statusCode != 204) {
+      throw Exception('configureRoundUps: ${res.body}');
     }
   }
 }

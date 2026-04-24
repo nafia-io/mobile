@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
-import '../widgets/net_worth_card.dart';
+import '../widgets/income_expenses_card.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -30,12 +30,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: _HomeHeader(onSettingsTap: () => context.go('/settings')),
+            child: _HomeHeader(onSettingsTap: () => context.push('/settings')),
           ),
 
           const SliverPadding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
-            sliver: SliverToBoxAdapter(child: NetWorthCard()),
+            sliver: SliverToBoxAdapter(child: IncomeExpensesCard()),
           ),
 
           if (!hasAccounts)
