@@ -14,8 +14,8 @@ class ScaffoldWithNavBar extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
@@ -41,8 +41,13 @@ class ScaffoldWithNavBar extends StatelessWidget {
 class _NavItem {
   final IconData icon;
   final IconData activeIcon;
+  final String label;
 
-  const _NavItem({required this.icon, required this.activeIcon});
+  const _NavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
 }
 
 class _NafiaNavBar extends StatelessWidget {
@@ -53,106 +58,96 @@ class _NafiaNavBar extends StatelessWidget {
 
   static const _items = [
     _NavItem(
-      icon: Icons.receipt_long_outlined,
-      activeIcon: Icons.receipt_long_rounded,
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: 'Home',
     ),
-    _NavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
     _NavItem(
-      icon: Icons.pie_chart_outline_rounded,
-      activeIcon: Icons.pie_chart_rounded,
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet_rounded,
+      label: 'Wallet',
+    ),
+    _NavItem(
+      icon: Icons.bar_chart_outlined,
+      activeIcon: Icons.bar_chart_rounded,
+      label: 'Insights',
+    ),
+    _NavItem(
+      icon: Icons.nights_stay_outlined,
+      activeIcon: Icons.nights_stay_rounded,
+      label: 'Deen',
+    ),
+    _NavItem(
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Profile',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 24, right: 24, bottom: 28),
-        child: Container(
-          height: 56,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = constraints.maxWidth / _items.length;
-              return Stack(
-                children: [
-                  // Animated sliding gradient pill
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: currentIndex.toDouble()),
-                    duration: const Duration(milliseconds: 320),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: List.generate(_items.length, (i) {
+              final isSelected = currentIndex == i;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => onTap(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    builder: (context, value, _) {
-                      return Positioned(
-                        left: value * itemWidth + 5,
-                        top: 5,
-                        width: itemWidth - 10,
-                        bottom: 5,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: NafiaGradients.brandSoft,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: NafiaColors.brand.withValues(
-                                  alpha: 0.35,
-                                ),
-                                blurRadius: 14,
-                                spreadRadius: -2,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          switchInCurve: Curves.easeOutCubic,
+                          child: Icon(
+                            isSelected
+                                ? _items[i].activeIcon
+                                : _items[i].icon,
+                            key: ValueKey(isSelected),
+                            color: isSelected
+                                ? NafiaColors.brand
+                                : NafiaColors.textMuted,
+                            size: 24,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                  // Nav item buttons
-                  Row(
-                    children: List.generate(_items.length, (i) {
-                      final isSelected = currentIndex == i;
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () => onTap(i),
-                          behavior: HitTestBehavior.opaque,
-                          child: Center(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              switchInCurve: Curves.easeOutCubic,
-                              child: Icon(
-                                isSelected
-                                    ? _items[i].activeIcon
-                                    : _items[i].icon,
-                                key: ValueKey(isSelected),
-                                color: isSelected
-                                    ? Colors.white
-                                    : NafiaColors.textMuted,
-                                size: 22,
-                              ),
-                            ),
+                        const SizedBox(height: 3),
+                        AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 180),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: isSelected
+                                ? NafiaColors.brand
+                                : NafiaColors.textMuted,
                           ),
+                          child: Text(_items[i].label),
                         ),
-                      );
-                    }),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               );
-            },
+            }),
           ),
         ),
       ),

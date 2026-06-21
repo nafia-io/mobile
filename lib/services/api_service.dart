@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/budget.dart';
+import '../models/goal.dart';
 import '../models/donation.dart';
 import '../models/roundups.dart';
 import '../models/transaction.dart';
+import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 
 /// Temporary fake user id until JWT + real registration is implemented.
 const kFakeUserId = 'user-001';
@@ -441,5 +443,91 @@ class ApiService {
     if (res.statusCode != 204) {
       throw Exception('configureRoundUps: ${res.body}');
     }
+  }
+
+  // ── Monthly Summary ────────────────────────────────────────────────────────
+
+  /// Returns the BE-aggregated monthly summary (income, expenses, net).
+  /// Always returns data (zeros if no transactions have synced yet).
+  static Future<MonthlySummary> fetchMonthlySummary(int year, int month) async {
+    final res = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/summary/monthly?userId=$kFakeUserId&year=$year&month=$month',
+      ),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchMonthlySummary: ${res.body}');
+    }
+    return MonthlySummary.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  // ── Goals ──────────────────────────────────────────────────────────────────
+
+  static Future<List<Goal>> fetchGoals() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals?userId=$kFakeUserId'),
+    );
+    if (res.statusCode != 200) throw Exception('fetchGoals: ${res.body}');
+    final list = jsonDecode(res.body) as List<dynamic>;
+    return list.map((e) => Goal.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  static Future<Goal> createGoal({
+    required String name,
+    required String emoji,
+    required double targetAmount,
+    required double allocationPercent,
+    required double initialAmount,
+    int? priority,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/goals'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': kFakeUserId,
+        'name': name,
+        'emoji': emoji,
+        'targetAmount': targetAmount,
+        'allocationPercent': allocationPercent,
+        'initialAmount': initialAmount,
+        'priority': priority,
+      }),
+    );
+    if (res.statusCode != 201) throw Exception('createGoal: ${res.body}');
+    return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<Goal> updateGoal(
+    String id, {
+    String? name,
+    String? emoji,
+    double? targetAmount,
+    double? allocationPercent,
+    double? initialAmount,
+    int? priority,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (emoji != null) body['emoji'] = emoji;
+    if (targetAmount != null) body['targetAmount'] = targetAmount;
+    if (allocationPercent != null) body['allocationPercent'] = allocationPercent;
+    if (initialAmount != null) body['initialAmount'] = initialAmount;
+    if (priority != null) body['priority'] = priority;
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    if (res.statusCode != 200) throw Exception('updateGoal: ${res.body}');
+    return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteGoal(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
+    );
+    if (res.statusCode != 204) throw Exception('deleteGoal: ${res.body}');
   }
 }

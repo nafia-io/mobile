@@ -17,7 +17,7 @@ class _IncomeExpensesCardState extends ConsumerState<IncomeExpensesCard> {
 
   @override
   Widget build(BuildContext context) {
-    final summary = ref.watch(currentMonthlySummaryProvider);
+    final summary = ref.watch(currentMonthlyApiSummaryProvider);
     final fmt = NumberFormat.simpleCurrency();
 
     return GestureDetector(

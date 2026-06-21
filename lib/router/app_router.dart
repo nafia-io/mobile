@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
+import '../screens/deen_screen.dart';
+import '../screens/insights_screen.dart';
 import '../screens/donations_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/home_screen.dart';
@@ -10,8 +12,10 @@ import '../screens/login_screen.dart';
 import '../screens/sadaqah_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/transactions_screen.dart';
+import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/income_expenses_detail_screen.dart';
+import '../screens/goals_screen.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_branch_container.dart';
 
@@ -35,17 +39,6 @@ final goRouter = GoRouter(
         );
       },
       branches: [
-        StatefulShellBranch(
-          navigatorKey: GlobalKey<NavigatorState>(
-            debugLabel: 'transactionsNav',
-          ),
-          routes: [
-            GoRoute(
-              path: '/transactions',
-              builder: (context, state) => const TransactionsScreen(),
-            ),
-          ],
-        ),
         StatefulShellBranch(
           navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'homeNav'),
           routes: [
@@ -73,11 +66,22 @@ final goRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'budgetNav'),
+          navigatorKey: GlobalKey<NavigatorState>(
+            debugLabel: 'walletNav',
+          ),
           routes: [
             GoRoute(
-              path: '/budget',
-              builder: (context, state) => const BudgetScreen(),
+              path: '/wallet',
+              builder: (context, state) => const WalletScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'insightsNav'),
+          routes: [
+            GoRoute(
+              path: '/insights',
+              builder: (context, state) => const InsightsScreen(),
               routes: [
                 GoRoute(
                   path: 'sadaqah',
@@ -98,6 +102,24 @@ final goRouter = GoRouter(
             ),
           ],
         ),
+        StatefulShellBranch(
+          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'deenNav'),
+          routes: [
+            GoRoute(
+              path: '/deen',
+              builder: (context, state) => const DeenScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'profileNav'),
+          routes: [
+            GoRoute(
+              path: '/profile',
+              builder: (context, state) => const SettingsScreen(),
+            ),
+          ],
+        ),
       ],
     ),
     GoRoute(
@@ -114,6 +136,11 @@ final goRouter = GoRouter(
       path: '/settings',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/goals',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const GoalsScreen(),
     ),
   ],
 );

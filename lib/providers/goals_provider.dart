@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/goal.dart';
+import '../services/api_service.dart';
+
+class GoalsState {
+  final List<Goal> goals;
+  final bool isLoading;
+  final String? error;
+
+  const GoalsState({required this.goals, required this.isLoading, this.error});
+
+  GoalsState copyWith({List<Goal>? goals, bool? isLoading, String? error}) =>
+      GoalsState(
+        goals: goals ?? this.goals,
+        isLoading: isLoading ?? this.isLoading,
+        error: error,
+      );
+
+  double get totalSaved => goals.fold(0.0, (sum, g) => sum + g.currentAmount);
+  double get totalTarget => goals.fold(0.0, (sum, g) => sum + g.targetAmount);
+  double get overallProgress =>
+      totalTarget > 0 ? (totalSaved / totalTarget).clamp(0.0, 1.0) : 0.0;
+}
+
+class GoalsNotifier extends Notifier<GoalsState> {
+  @override
+  GoalsState build() {
+    Future.microtask(fetch);
+    return const GoalsState(goals: [], isLoading: true);
+  }
+
+  Future<void> fetch() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final goals = await ApiService.fetchGoals();
+      state = state.copyWith(goals: goals, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+
+  Future<Goal?> create({
+    required String name,
+    required String emoji,
+    required double targetAmount,
+    required double allocationPercent,
+    required double initialAmount,
+    int? priority,
+  }) async {
+    try {
+      final goal = await ApiService.createGoal(
+        name: name,
+        emoji: emoji,
+        targetAmount: targetAmount,
+        allocationPercent: allocationPercent,
+        initialAmount: initialAmount,
+        priority: priority,
+      );
+      // Re-fetch so currentAmount reflects the recomputed allocations
+      await fetch();
+      return goal;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return null;
+    }
+  }
+
+  Future<void> update(
+    String id, {
+    String? name,
+    String? emoji,
+    double? targetAmount,
+    double? allocationPercent,
+    double? initialAmount,
+    int? priority,
+  }) async {
+    try {
+      await ApiService.updateGoal(
+        id,
+        name: name,
+        emoji: emoji,
+        targetAmount: targetAmount,
+        allocationPercent: allocationPercent,
+        initialAmount: initialAmount,
+        priority: priority,
+      );
+      await fetch();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> delete(String id) async {
+    // Optimistic remove
+    state = state.copyWith(
+      goals: state.goals.where((g) => g.id != id).toList(),
+    );
+    try {
+      await ApiService.deleteGoal(id);
+    } catch (e) {
+      await fetch();
+    }
+  }
+}
+
+final goalsProvider = NotifierProvider<GoalsNotifier, GoalsState>(
+  () => GoalsNotifier(),
+);

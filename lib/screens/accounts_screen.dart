@@ -4,6 +4,7 @@ import 'package:plaid_flutter/plaid_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
+import '../providers/sync_poller_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/account_card.dart';
 import '../widgets/empty_accounts.dart';
@@ -61,6 +62,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     try {
       await ApiService.exchangePublicToken(event.publicToken);
       await ref.read(accountsProvider.notifier).fetch();
+      // Start polling — fires every 4s, cascades a full refresh when sync completes
+      ref.read(syncPollerProvider.notifier).startPolling();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -133,7 +136,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
                 itemCount: accounts.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                separatorBuilder: (_, i) => const SizedBox(height: 14),
                 itemBuilder: (_, i) => AccountCard(
                   account: accounts[i],
                   isSyncing: syncingItemIds.contains(accounts[i].itemId),

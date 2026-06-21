@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Nafia Design System
 // Identity: Indigo-violet gradient, clean typography, premium finance
+// Font: Plus Jakarta Sans (Google Fonts)
 // ─────────────────────────────────────────────────────────────────────────────
 
 abstract final class NafiaColors {
@@ -78,7 +80,8 @@ abstract final class NafiaShadows {
 }
 
 abstract final class NafiaTheme {
-  static ThemeData get light => ThemeData(
+  static ThemeData get light {
+    final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: NafiaColors.scaffold,
@@ -285,5 +288,9 @@ abstract final class NafiaTheme {
         letterSpacing: -0.3,
       ),
     ),
-  );
+    );
+    return base.copyWith(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
+    );
+  }
 }

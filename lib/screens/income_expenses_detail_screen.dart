@@ -12,7 +12,7 @@ class IncomeExpensesDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(selectedMonthProvider);
-    final summary = ref.watch(currentMonthlySummaryProvider);
+    final summary = ref.watch(currentMonthlyApiSummaryProvider);
     final fmt = NumberFormat.simpleCurrency();
     final monthFormatter = DateFormat('MMMM yyyy');
 

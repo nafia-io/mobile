@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
+import '../services/api_service.dart';
 import 'transactions_provider.dart';
 
 class MonthlySummary {
@@ -29,6 +30,14 @@ class MonthlySummary {
     netFlow: netFlow ?? this.netFlow,
     month: month ?? this.month,
     transactionCount: transactionCount ?? this.transactionCount,
+  );
+
+  factory MonthlySummary.fromJson(Map<String, dynamic> json) => MonthlySummary(
+    totalIncome: (json['income'] as num).toDouble(),
+    totalExpenses: (json['expenses'] as num).toDouble(),
+    netFlow: (json['netFlow'] as num).toDouble(),
+    month: DateTime(json['year'] as int, json['month'] as int),
+    transactionCount: json['transactionCount'] as int,
   );
 }
 
@@ -179,4 +188,26 @@ final currentSpendingByCategoryProvider = Provider<List<CategorySpending>>((
 ) {
   final selectedMonth = ref.watch(selectedMonthProvider);
   return ref.watch(spendingByCategoryProvider(selectedMonth));
+});
+
+/// Backend-sourced monthly summary. Fetches the aggregated record from the API.
+/// Keyed by [DateTime] (year + month). Auto-invalidated by [SyncPollerNotifier]
+/// when a sync cycle completes so the home card stays fresh.
+final monthlySummaryApiProvider = FutureProvider.autoDispose
+    .family<MonthlySummary, DateTime>((ref, month) async {
+      return ApiService.fetchMonthlySummary(month.year, month.month);
+    });
+
+/// Convenience BE provider for the currently selected month.
+/// Falls back to the locally-computed value while the network request is in flight
+/// or if the request fails, so the UI never shows a blank state.
+final currentMonthlyApiSummaryProvider = Provider<MonthlySummary>((ref) {
+  final selectedMonth = ref.watch(selectedMonthProvider);
+  final asyncApi = ref.watch(monthlySummaryApiProvider(selectedMonth));
+  final local = ref.watch(currentMonthlySummaryProvider);
+  return asyncApi.when(
+    data: (v) => v,
+    loading: () => local,
+    error: (e, _) => local,
+  );
 });
