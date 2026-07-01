@@ -7,6 +7,7 @@ import '../config/theme.dart';
 import '../models/goal.dart';
 import '../models/monthly_snapshot.dart';
 import '../models/spending_breakdown.dart';
+import '../providers/auth_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/insights_provider.dart';
@@ -468,22 +469,23 @@ class _BreakdownError extends StatelessWidget {
   }
 }
 
-class _BreakdownContent extends StatefulWidget {
+class _BreakdownContent extends ConsumerStatefulWidget {
   final SpendingBreakdown breakdown;
   final String monthLabel;
 
   const _BreakdownContent({required this.breakdown, required this.monthLabel});
 
   @override
-  State<_BreakdownContent> createState() => _BreakdownContentState();
+  ConsumerState<_BreakdownContent> createState() => _BreakdownContentState();
 }
 
-class _BreakdownContentState extends State<_BreakdownContent> {
+class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
   int? _touchedIndex;
 
   @override
   Widget build(BuildContext context) {
     final cats = widget.breakdown.categories;
+    final categoryNames = ref.watch(categoryNamesProvider);
     final currencyFmt =
         NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
 
@@ -543,10 +545,8 @@ class _BreakdownContentState extends State<_BreakdownContent> {
                   return PieChartSectionData(
                     color: _categoryColor(cat.categoryId),
                     value: cat.totalSpent,
-                    title: isTouched
-                        ? currencyFmt.format(cat.totalSpent)
-                        : '',
-                    radius: isTouched ? 44 : 34,
+                    title: isTouched ? currencyFmt.format(cat.totalSpent) : '',
+                    radius: isTouched ? 46 : 34,
                     titleStyle: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -566,9 +566,19 @@ class _BreakdownContentState extends State<_BreakdownContent> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  Expanded(child: _LegendItem(cat: cats[l], highlighted: l == _touchedIndex)),
+                  Expanded(child: _LegendItem(
+                    cat: cats[l],
+                    displayName: categoryNames[cats[l].categoryName] ?? cats[l].categoryName,
+                    highlighted: l == _touchedIndex,
+                    currencyFmt: currencyFmt,
+                  )),
                   if (r < cats.length)
-                    Expanded(child: _LegendItem(cat: cats[r], highlighted: r == _touchedIndex))
+                    Expanded(child: _LegendItem(
+                      cat: cats[r],
+                      displayName: categoryNames[cats[r].categoryName] ?? cats[r].categoryName,
+                      highlighted: r == _touchedIndex,
+                      currencyFmt: currencyFmt,
+                    ))
                   else
                     const Expanded(child: SizedBox()),
                 ],
@@ -583,9 +593,16 @@ class _BreakdownContentState extends State<_BreakdownContent> {
 
 class _LegendItem extends StatelessWidget {
   final CategoryBreakdown cat;
+  final String displayName;
   final bool highlighted;
+  final NumberFormat currencyFmt;
 
-  const _LegendItem({required this.cat, required this.highlighted});
+  const _LegendItem({
+    required this.cat,
+    required this.displayName,
+    required this.highlighted,
+    required this.currencyFmt,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -605,17 +622,15 @@ class _LegendItem extends StatelessWidget {
             text: TextSpan(
               children: [
                 TextSpan(
-                  text: '${cat.categoryName} ',
+                  text: '$displayName ',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
-                    color: highlighted
-                        ? NafiaColors.textPrimary
-                        : NafiaColors.textSecondary,
+                    color: highlighted ? NafiaColors.textPrimary : NafiaColors.textSecondary,
                   ),
                 ),
                 TextSpan(
-                  text: '${cat.percentage.round()}%',
+                  text: '${currencyFmt.format(cat.totalSpent)} · ${cat.percentage.round()}%',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

@@ -777,7 +777,14 @@ class _TransactionsTabState extends ConsumerState<_TransactionsTab> {
           child: txState.isLoading && txState.transactions.isEmpty
               ? const _TransactionSkeletonList()
               : accounts.isEmpty
-                  ? const _NoAccountsPlaceholder()
+                  ? CustomScrollView(
+                      slivers: [
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: const _NoAccountsPlaceholder(),
+                        ),
+                      ],
+                    )
                   : RefreshIndicator(
                       color: NafiaColors.brand,
                       onRefresh: widget.onRefresh,

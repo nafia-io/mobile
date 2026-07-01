@@ -2,21 +2,23 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_sign_in/google_sign_in.dart';
 import '../config/app_config.dart';
 import '../config/theme.dart';
+import '../providers/auth_provider.dart';
 import '../services/auth_service.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
@@ -56,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
+        await ref.read(authProvider.notifier).onSessionRefresh();
         if (mounted) context.go('/home');
       } else {
         _showError('Invalid email or password');
@@ -93,6 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 201) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
+        await ref.read(authProvider.notifier).onSessionRefresh();
         if (mounted) context.go('/home');
       } else if (response.statusCode == 409) {
         _showError('An account with this email already exists');
@@ -130,6 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
+        await ref.read(authProvider.notifier).onSessionRefresh();
         if (mounted) context.go('/home');
       } else if (response.statusCode == 409) {
         _showError('This email is registered with a password. Please sign in with your password');

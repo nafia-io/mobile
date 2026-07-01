@@ -182,6 +182,14 @@ class ApiService {
     return (userId, cats, names);
   }
 
+  static Future<void> deleteAccount() async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/account'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deleteAccount: ${res.body}');
+  }
+
   // ── Finance ────────────────────────────────────────────────────────────────
 
   static Future<String> createLinkToken() async {

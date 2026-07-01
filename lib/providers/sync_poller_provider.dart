@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'accounts_provider.dart';
+import 'auth_provider.dart';
 import 'budgets_provider.dart';
 import 'goals_provider.dart';
 import 'monthly_summary_provider.dart';
@@ -49,6 +50,9 @@ class SyncPollerNotifier extends Notifier<bool> {
   }
 
   Future<void> _refreshAll() async {
+    // Re-run session check so categoryNames reflect any new transaction
+    // categories introduced by the just-completed Plaid sync.
+    await ref.read(authProvider.notifier).onSessionRefresh();
     // Fetch in parallel — all repositories on the BE are already up-to-date
     await Future.wait([
       ref.read(transactionsProvider.notifier).fetch(),

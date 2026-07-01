@@ -61,12 +61,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     return const AuthState(status: AuthStatus.unauthenticated);
   }
 
-  Future<void> onLoginSuccess(String token, String userId) async {
-    await AuthService.saveToken(token);
-    state = AsyncData(AuthState(
-      status: AuthStatus.authenticated,
-      userId: userId,
-    ));
+  /// Re-fetches session data (including categoryNames) without navigating away.
+  /// Call this after any auth event (login, register, Google, Plaid sync) to
+  /// ensure categoryNames is populated before the home screen renders.
+  Future<void> onSessionRefresh() async {
+    state = await AsyncValue.guard(() => _checkSession());
   }
 
   Future<void> logout() async {
