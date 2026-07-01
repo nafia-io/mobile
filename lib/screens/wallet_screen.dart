@@ -8,12 +8,13 @@ import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/islamic_header_background.dart';
 import '../models/account.dart';
+import '../models/budget.dart';
 import '../models/transaction.dart';
 import '../providers/accounts_provider.dart';
-import '../providers/auth_provider.dart';
 import '../providers/sync_poller_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/sliding_tab_bar.dart';
 import '../widgets/sync_banner.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -208,27 +209,10 @@ class _WalletHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              // Segmented control
-              Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    _SegmentTab(
-                      label: 'Transactions',
-                      selected: tabIndex == 0,
-                      onTap: () => onTabChanged(0),
-                    ),
-                    _SegmentTab(
-                      label: 'Accounts',
-                      selected: tabIndex == 1,
-                      onTap: () => onTabChanged(1),
-                    ),
-                  ],
-                ),
+              SlidingTabBar(
+                tabs: const ['Transactions', 'Accounts'],
+                selectedIndex: tabIndex,
+                onChanged: onTabChanged,
               ),
             ],
           ),
@@ -238,45 +222,6 @@ class _WalletHeader extends StatelessWidget {
   }
 }
 
-class _SegmentTab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _SegmentTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: selected
-                  ? NafiaColors.brand
-                  : Colors.white.withValues(alpha: 0.7),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Accounts Tab
@@ -1409,7 +1354,7 @@ String formatPrimaryCategory(String key) {
 
 class _FilterSheet extends StatefulWidget {
   final TransactionFilter initial;
-  final List<String> categories;
+  final List<CategoryInfo> categories;
 
   const _FilterSheet({required this.initial, required this.categories});
 
@@ -1642,10 +1587,10 @@ class _FilterSheetState extends State<_FilterSheet> {
                             () => setState(() => _category = null)),
                         for (final cat in widget.categories)
                           _pill(
-                            formatPrimaryCategory(cat),
-                            _category == cat,
+                            cat.name,
+                            _category == cat.id,
                             () => setState(() =>
-                                _category = (_category == cat) ? null : cat),
+                                _category = (_category == cat.id) ? null : cat.id),
                           ),
                       ],
                     ),

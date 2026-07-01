@@ -18,6 +18,15 @@ const kTransactionPageSize = 10;
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
+/// Extracts the `error` field from a backend JSON error body, falling back to [fallback].
+String _apiError(http.Response res, String fallback) {
+  try {
+    return (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String? ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 Future<Map<String, String>> _authHeaders({bool json = false}) async {
   final token = await AuthService.getToken();
   return {
@@ -168,7 +177,7 @@ class ApiService {
 
   /// Validates the stored token with the backend.
   /// Returns (userId, categories, categoryNames) on success, or null if expired/invalid.
-  static Future<(String userId, List<String> categories, Map<String, String> categoryNames)?> validateSession() async {
+  static Future<(String userId, List<CategoryInfo> categories, Map<String, String> categoryNames)?> validateSession() async {
     final res = await http.get(
       Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
       headers: await _authHeaders(),
@@ -176,7 +185,9 @@ class ApiService {
     if (res.statusCode != 200) return null;
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final userId = body['userId'] as String;
-    final cats = (body['categories'] as List?)?.cast<String>() ?? <String>[];
+    final cats = (body['categories'] as List? ?? [])
+        .map((e) => CategoryInfo.fromJson(e as Map<String, dynamic>))
+        .toList();
     final namesRaw = body['categoryNames'] as Map<String, dynamic>? ?? {};
     final names = namesRaw.map((k, v) => MapEntry(k, v as String));
     return (userId, cats, names);
@@ -286,43 +297,63 @@ class ApiService {
 
   // ── Budgets ────────────────────────────────────────────────────────────────
 
-  static Future<List<Budget>> fetchBudgets() async {
-    final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/budgets'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchBudgets: ${res.body}');
-    return (jsonDecode(res.body) as List<dynamic>)
-        .map((e) => Budget.fromJson(e as Map<String, dynamic>))
-        .toList();
+  static Future<BudgetOverview> fetchBudgets({int? year, int? month}) async {
+    final now = DateTime.now();
+    final params = {
+      'year': '${year ?? now.year}',
+      'month': '${month ?? now.month}',
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets')
+        .replace(queryParameters: params);
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch budgets'));
+    return BudgetOverview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<Budget> createBudget(String categoryId, String categoryName, double monthlyLimit) async {
+  static Future<BudgetWithSpending> createBudget(
+    String categoryId,
+    double monthlyLimit,
+    int year,
+    int month,
+  ) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/budgets'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'categoryId': categoryId, 'categoryName': categoryName, 'monthlyLimit': monthlyLimit}),
+      body: jsonEncode({
+        'categoryId': categoryId,
+        'monthlyLimit': monthlyLimit,
+        'year': year,
+        'month': month,
+      }),
     );
-    if (res.statusCode != 201) throw Exception('createBudget: ${res.body}');
-    return Budget.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'Failed to create budget'));
+    return BudgetWithSpending.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<Budget> updateBudget(String id, double monthlyLimit) async {
+  static Future<BudgetWithSpending> updateBudget(
+    String categoryId,
+    double monthlyLimit, {
+    required int year,
+    required int month,
+  }) async {
     final res = await http.patch(
-      Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
+      Uri.parse('${AppConfig.baseUrl}/api/budgets/$categoryId'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'monthlyLimit': monthlyLimit}),
+      body: jsonEncode({'monthlyLimit': monthlyLimit, 'year': year, 'month': month}),
     );
-    if (res.statusCode != 200) throw Exception('updateBudget: ${res.body}');
-    return Budget.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to update budget'));
+    return BudgetWithSpending.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<void> deleteBudget(String id) async {
-    final res = await http.delete(
-      Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 204) throw Exception('deleteBudget: ${res.body}');
+  static Future<void> deleteBudget(
+    String categoryId, {
+    required int year,
+    required int month,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets/$categoryId')
+        .replace(queryParameters: {'year': '$year', 'month': '$month'});
+    final res = await http.delete(uri, headers: await _authHeaders());
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'Failed to delete budget'));
   }
 
   // ── Sadaqah ────────────────────────────────────────────────────────────────

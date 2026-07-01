@@ -1,24 +1,33 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/budget.dart';
+import '../providers/monthly_summary_provider.dart';
 import '../services/api_service.dart';
 
+/// Selected month for the Budget tab — independent of the Snapshots tab month.
+final selectedBudgetMonthProvider = NotifierProvider<SelectedMonthNotifier, DateTime>(
+  SelectedMonthNotifier.new,
+);
+
 class BudgetsState {
-  final List<Budget> budgets;
+  final BudgetOverview overview;
   final bool isLoading;
   final String? error;
 
   const BudgetsState({
-    required this.budgets,
+    required this.overview,
     required this.isLoading,
     this.error,
   });
 
+  /// Backward-compat list of budgets derived from the overview.
+  List<Budget> get budgets => overview.budgets.map((b) => b.toBudget()).toList();
+
   BudgetsState copyWith({
-    List<Budget>? budgets,
+    BudgetOverview? overview,
     bool? isLoading,
     String? error,
   }) => BudgetsState(
-    budgets: budgets ?? this.budgets,
+    overview: overview ?? this.overview,
     isLoading: isLoading ?? this.isLoading,
     error: error,
   );
@@ -28,59 +37,106 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   @override
   BudgetsState build() {
     Future.microtask(fetch);
-    return const BudgetsState(budgets: [], isLoading: true);
+    return BudgetsState(overview: BudgetOverview.empty(), isLoading: true);
   }
 
-  Future<void> fetch() async {
+  Future<void> fetch({int? year, int? month}) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final budgets = await ApiService.fetchBudgets();
-      state = state.copyWith(budgets: budgets, isLoading: false);
+      final overview = await ApiService.fetchBudgets(year: year, month: month);
+      state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(isLoading: false, error: e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
-  Future<Budget?> create(
+  Future<void> create(
     String categoryId,
     String categoryName,
     double monthlyLimit,
   ) async {
-    try {
-      final budget = await ApiService.createBudget(
-        categoryId,
-        categoryName,
-        monthlyLimit,
-      );
-      state = state.copyWith(budgets: [...state.budgets, budget]);
-      return budget;
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-      return null;
-    }
-  }
+    final selected = ref.read(selectedBudgetMonthProvider);
+    final year = selected.year;
+    final month = selected.month;
 
-  Future<void> update(String id, double monthlyLimit) async {
-    try {
-      final updated = await ApiService.updateBudget(id, monthlyLimit);
-      state = state.copyWith(
-        budgets: state.budgets.map((b) => b.id == id ? updated : b).toList(),
-      );
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-    }
-  }
-
-  Future<void> delete(String id) async {
-    // Optimistic remove — if the request fails the user can retry
-    state = state.copyWith(
-      budgets: state.budgets.where((b) => b.id != id).toList(),
+    // Optimistic: add immediately with spent=0 so the UI updates before the
+    // API round-trip. A provisional ID lets us find and replace it after.
+    final provisionalId = 'provisional_${DateTime.now().millisecondsSinceEpoch}';
+    final provisional = BudgetWithSpending(
+      id: provisionalId,
+      categoryId: categoryId,
+      categoryName: categoryName,
+      monthlyLimit: monthlyLimit,
+      spent: 0.0,
     );
+    _setOverview([...state.overview.budgets, provisional]);
+
     try {
-      await ApiService.deleteBudget(id);
+      final confirmed = await ApiService.createBudget(categoryId, monthlyLimit, year, month);
+      final replaced = state.overview.budgets
+          .where((b) => b.id != provisionalId)
+          .toList()
+        ..add(confirmed);
+      _setOverview(replaced);
     } catch (e) {
-      // Reload to restore consistent state
-      await fetch();
+      // Roll back the optimistic entry on failure.
+      _setOverview(state.overview.budgets.where((b) => b.id != provisionalId).toList());
+      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  void _setOverview(List<BudgetWithSpending> budgets) {
+    state = state.copyWith(
+      overview: BudgetOverview(
+        totalBudgeted: budgets.fold(0.0, (s, b) => s + b.monthlyLimit),
+        totalSpent: budgets.fold(0.0, (s, b) => s + b.spent),
+        budgets: budgets,
+      ),
+    );
+  }
+
+  Future<void> update(String categoryId, double monthlyLimit) async {
+    final selected = ref.read(selectedBudgetMonthProvider);
+    // Optimistic: update the matching budget in-place.
+    _setOverview(state.overview.budgets.map((b) =>
+      b.categoryId == categoryId
+        ? BudgetWithSpending(
+            id: b.id,
+            categoryId: b.categoryId,
+            categoryName: b.categoryName,
+            monthlyLimit: monthlyLimit,
+            spent: b.spent,
+          )
+        : b,
+    ).toList());
+    try {
+      final confirmed = await ApiService.updateBudget(
+        categoryId,
+        monthlyLimit,
+        year: selected.year,
+        month: selected.month,
+      );
+      _setOverview(state.overview.budgets.map((b) =>
+        b.categoryId == categoryId ? confirmed : b,
+      ).toList());
+    } catch (e) {
+      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+      await fetch(year: selected.year, month: selected.month);
+    }
+  }
+
+  Future<void> delete(String categoryId) async {
+    final selected = ref.read(selectedBudgetMonthProvider);
+    _setOverview(state.overview.budgets.where((b) => b.categoryId != categoryId).toList());
+    try {
+      await ApiService.deleteBudget(
+        categoryId,
+        year: selected.year,
+        month: selected.month,
+      );
+    } catch (e) {
+      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+      await fetch(year: selected.year, month: selected.month);
     }
   }
 }

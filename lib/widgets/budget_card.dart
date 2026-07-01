@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 
@@ -65,7 +66,6 @@ class SpendingItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = budgetCategoryColor(item.categoryId);
-    final icon = budgetCategoryIcon(item.categoryId);
     final hasBudget = item.hasBudget;
     final budget = item.budget;
     final spent = item.totalSpent;
@@ -81,91 +81,58 @@ class SpendingItemCard extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  // Icon
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, color: color, size: 17),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Name + subtitle
+                  // Category name
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.categoryName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: NafiaColors.textPrimary,
-                            letterSpacing: -0.1,
-                          ),
+                    child: Text(
+                      item.categoryName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14,
+                        color: NafiaColors.textPrimary,
+                      ),
+                    ),
+                  ),
+
+                  // Amount: $spent / $budgeted  (or just spent if no budget)
+                  if (hasBudget)
+                    RichText(
+                      text: TextSpan(
+                        style: GoogleFonts.dmMono(
+                          fontSize: 12,
+                          color: NafiaColors.textSecondary,
                         ),
-                        if (hasBudget) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            overBudget
-                                ? 'Over by \$${(spent - total).toStringAsFixed(0)}'
-                                : '\$${(total - spent).toStringAsFixed(0)} remaining',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: overBudget
-                                  ? NafiaColors.negative
-                                  : NafiaColors.textMuted,
-                              fontWeight: FontWeight.w500,
+                        children: [
+                          TextSpan(
+                            text: '\$${spent.toStringAsFixed(0)}',
+                          ),
+                          TextSpan(
+                            text: ' / \$${total.toStringAsFixed(0)}',
+                            style: GoogleFonts.dmMono(
+                              fontSize: 12,
+                              color: NafiaColors.textMuted,
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  // Amount
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '\$${spent.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: overBudget
-                              ? NafiaColors.negative
-                              : hasBudget
-                              ? NafiaColors.textPrimary
-                              : NafiaColors.textSecondary,
-                          letterSpacing: -0.3,
-                        ),
                       ),
-                      if (hasBudget)
-                        Text(
-                          'of \$${total.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                            color: NafiaColors.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                    ],
-                  ),
+                    )
+                  else
+                    Text(
+                      '\$${spent.toStringAsFixed(0)}',
+                      style: GoogleFonts.dmMono(
+                        fontSize: 12,
+                        color: NafiaColors.textSecondary,
+                      ),
+                    ),
                 ],
               ),
 
-              // Thin progress bar (budgeted rows only)
+              // Progress bar (budgeted rows only)
               if (hasBudget) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
@@ -173,25 +140,15 @@ class SpendingItemCard extends StatelessWidget {
                   child: Stack(
                     children: [
                       Container(
-                        height: 3,
+                        height: 6,
                         width: double.infinity,
-                        color: NafiaColors.surfaceElevated,
+                        color: NafiaColors.muted,
                       ),
                       FractionallySizedBox(
                         widthFactor: progress,
                         child: Container(
-                          height: 3,
-                          decoration: BoxDecoration(
-                            gradient: overBudget
-                                ? NafiaGradients.negativeGrad
-                                : LinearGradient(
-                                    colors: [
-                                      color,
-                                      color.withValues(alpha: 0.6),
-                                    ],
-                                  ),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                          height: 6,
+                          color: overBudget ? NafiaColors.negative : color,
                         ),
                       ),
                     ],

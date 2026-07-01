@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
+import '../models/budget.dart';
 
 /// Persists the JWT token and category cache in the device's secure keychain.
 class AuthService {
   static const _tokenKey = 'jwt_token';
-  static const _categoriesKey = 'categories_v1';
-  static const _categoriesCachedAtKey = 'categories_cached_at_v1';
-  static const _categoryNamesKey = 'category_names_v1';
+  static const _categoriesKey = 'categories_v2';
+  static const _categoriesCachedAtKey = 'categories_cached_at_v2';
+  static const _categoryNamesKey = 'category_names_v2';
   static const _cacheTtl = Duration(days: 7);
   static const _storage = FlutterSecureStorage();
 
@@ -21,8 +22,11 @@ class AuthService {
 
   // ── Categories cache (1-week TTL) ──────────────────────────────────────────
 
-  static Future<void> saveCategories(List<String> categories) async {
-    await _storage.write(key: _categoriesKey, value: jsonEncode(categories));
+  static Future<void> saveCategories(List<CategoryInfo> categories) async {
+    await _storage.write(
+      key: _categoriesKey,
+      value: jsonEncode(categories.map((c) => {'id': c.id, 'name': c.name}).toList()),
+    );
     await _storage.write(
       key: _categoriesCachedAtKey,
       value: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -32,7 +36,7 @@ class AuthService {
   /// Returns cached categories if < 7 days old **and** the cache is not
   /// disabled via [AppConfig.disableCategoriesCache].
   /// Returns null if the cache is absent, expired, or disabled.
-  static Future<List<String>?> getCachedCategories() async {
+  static Future<List<CategoryInfo>?> getCachedCategories() async {
     if (AppConfig.disableCategoriesCache) return null;
     final raw = await _storage.read(key: _categoriesKey);
     final tsRaw = await _storage.read(key: _categoriesCachedAtKey);
@@ -40,7 +44,9 @@ class AuthService {
     final ts = int.tryParse(tsRaw) ?? 0;
     final age = DateTime.now().millisecondsSinceEpoch - ts;
     if (age > _cacheTtl.inMilliseconds) return null;
-    return (jsonDecode(raw) as List).cast<String>();
+    return (jsonDecode(raw) as List)
+        .map((e) => CategoryInfo.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   // ── Category names map cache (follows same TTL as categories) ──────────────
@@ -61,4 +67,8 @@ class AuthService {
     await _storage.delete(key: _categoriesCachedAtKey);
     await _storage.delete(key: _categoryNamesKey);
   }
+
+  /// Wipes every key from secure storage. Call on account deletion so no data
+  /// from the previous account survives for a subsequent user on the same device.
+  static Future<void> clearAll() => _storage.deleteAll();
 }

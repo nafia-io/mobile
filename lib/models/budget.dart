@@ -1,13 +1,25 @@
+class CategoryInfo {
+  final String id;
+  final String name;
+
+  const CategoryInfo({required this.id, required this.name});
+
+  factory CategoryInfo.fromJson(Map<String, dynamic> json) => CategoryInfo(
+    id: json['id'] as String,
+    name: json['name'] as String,
+  );
+}
+
 class Budget {
   final String id;
-  final String userId;
+  final String? userId;
   final String categoryId;
   final String categoryName;
   final double monthlyLimit;
 
   const Budget({
     required this.id,
-    required this.userId,
+    this.userId,
     required this.categoryId,
     required this.categoryName,
     required this.monthlyLimit,
@@ -27,21 +39,78 @@ class Budget {
     monthlyLimit: monthlyLimit ?? this.monthlyLimit,
   );
 
-  factory Budget.fromJson(Map<String, dynamic> json) => Budget(
+  factory Budget.fromJson(Map<String, dynamic> json, {String? knownCategoryName}) => Budget(
     id: json['id'] as String,
-    userId: json['userId'] as String,
+    userId: json['userId'] as String?,
     categoryId: json['categoryId'] as String,
-    categoryName: json['categoryName'] as String,
+    categoryName: (json['categoryName'] as String?)
+        ?? knownCategoryName
+        ?? (json['categoryId'] as String),
     monthlyLimit: (json['monthlyLimit'] as num).toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
     'id': id,
-    'userId': userId,
+    if (userId != null) 'userId': userId,
     'categoryId': categoryId,
     'categoryName': categoryName,
     'monthlyLimit': monthlyLimit,
   };
+}
+
+class BudgetWithSpending {
+  final String id;
+  final String categoryId;
+  final String categoryName;
+  final double monthlyLimit;
+  final double spent;
+
+  const BudgetWithSpending({
+    required this.id,
+    required this.categoryId,
+    required this.categoryName,
+    required this.monthlyLimit,
+    required this.spent,
+  });
+
+  factory BudgetWithSpending.fromJson(Map<String, dynamic> json) =>
+      BudgetWithSpending(
+        id: json['id'] as String,
+        categoryId: json['categoryId'] as String,
+        categoryName: json['categoryName'] as String,
+        monthlyLimit: (json['monthlyLimit'] as num).toDouble(),
+        spent: (json['spent'] as num).toDouble(),
+      );
+
+  Budget toBudget() => Budget(
+    id: id,
+    categoryId: categoryId,
+    categoryName: categoryName,
+    monthlyLimit: monthlyLimit,
+  );
+}
+
+class BudgetOverview {
+  final double totalBudgeted;
+  final double totalSpent;
+  final List<BudgetWithSpending> budgets;
+
+  const BudgetOverview({
+    required this.totalBudgeted,
+    required this.totalSpent,
+    required this.budgets,
+  });
+
+  factory BudgetOverview.fromJson(Map<String, dynamic> json) => BudgetOverview(
+    totalBudgeted: (json['totalBudgeted'] as num).toDouble(),
+    totalSpent: (json['totalSpent'] as num).toDouble(),
+    budgets: (json['budgets'] as List<dynamic>)
+        .map((e) => BudgetWithSpending.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
+  static BudgetOverview empty() =>
+      const BudgetOverview(totalBudgeted: 0, totalSpent: 0, budgets: []);
 }
 
 class SpendingCategory {

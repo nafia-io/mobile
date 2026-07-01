@@ -186,7 +186,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                         if (isEdit) {
                           ref
                               .read(budgetsProvider.notifier)
-                              .update(existing.id, amount);
+                              .update(existing.categoryId, amount);
                         } else {
                           ref
                               .read(budgetsProvider.notifier)
@@ -232,6 +232,16 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     final color = budgetCategoryColor(widget.item.categoryId);
     final icon = budgetCategoryIcon(widget.item.categoryId);
     final spent = widget.item.totalSpent;
+
+    ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
+      if (next.error != null && next.error != prev?.error) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(next.error!),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade700,
+        ));
+      }
+    });
 
     // Reactively track budget from provider so edits in this screen reflect live
     final currentBudget = ref
@@ -363,7 +373,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     if (currentBudget != null) {
                       ref
                           .read(budgetsProvider.notifier)
-                          .delete(currentBudget.id);
+                          .delete(currentBudget.categoryId);
                     }
                   },
                 ),

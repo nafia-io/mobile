@@ -78,6 +78,8 @@ The `categoriesProvider` and `categoryNamesProvider` are derived from `authProvi
 - Follow Material Design 3 conventions on Android; adapt spacing/typography for iOS feel
 - All interactive elements must meet 48×48 dp minimum touch target
 - Support both light status bar (current default) and edge-to-edge layout — don't hardcode insets; use `MediaQuery.paddingOf` or `SafeArea`
+- **Always pass `useRootNavigator: true` to `showModalBottomSheet`** in any screen nested inside `ScaffoldWithNavBar` (the shell Scaffold that owns the bottom nav bar). Without it, modal sheets are pushed onto the branch navigator's overlay and the custom nav bar renders on top of them, partially or fully covering the sheet.
+- **Never use a `FloatingActionButton` on the inner `InsightsScreen` Scaffold** (or any screen Scaffold nested inside `ScaffoldWithNavBar`). The outer shell's `extendBody: true` causes the FAB to render behind the nav bar or be clipped. Instead, embed interactive buttons directly in the widget tree (e.g. a `GestureDetector`-wrapped container, or an `IconButton` in a section header row).
 
 **Testing**
 - Widget tests for all custom widgets with non-trivial layout logic

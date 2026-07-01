@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../providers/budgets_provider.dart';
@@ -12,6 +13,13 @@ class BudgetScreen extends ConsumerWidget {
   const BudgetScreen({super.key});
 
   // ── Budget amount bottom sheet ────────────────────────────────────────────
+
+  static const _monthNote = TextStyle(
+    fontSize: 12,
+    color: NafiaColors.textMuted,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+  );
 
   void _showBudgetSheet(
     BuildContext context,
@@ -30,6 +38,7 @@ class BudgetScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: NafiaColors.surface,
       shape: const RoundedRectangleBorder(
@@ -89,11 +98,10 @@ class BudgetScreen extends ConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           categoryName,
-                          style: const TextStyle(
+                          style: GoogleFonts.fraunces(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: NafiaColors.textPrimary,
-                            letterSpacing: -0.5,
                           ),
                         ),
                       ],
@@ -164,7 +172,7 @@ class BudgetScreen extends ConsumerWidget {
                         if (isEdit) {
                           ref
                               .read(budgetsProvider.notifier)
-                              .update(existing.id, amount);
+                              .update(existing.categoryId, amount);
                         } else {
                           ref
                               .read(budgetsProvider.notifier)
@@ -191,6 +199,14 @@ class BudgetScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (isEdit) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Changes apply from this month onwards. Previous months are unaffected.',
+                    textAlign: TextAlign.center,
+                    style: _monthNote,
+                  ),
+                ],
               ],
             ),
           ),
@@ -217,6 +233,7 @@ class BudgetScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: NafiaColors.surface,
       shape: const RoundedRectangleBorder(
@@ -239,15 +256,15 @@ class BudgetScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Choose a category',
-                  style: TextStyle(
+                  style: GoogleFonts.fraunces(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: NafiaColors.textPrimary,
                     letterSpacing: -0.5,
                   ),
@@ -322,7 +339,7 @@ class BudgetScreen extends ConsumerWidget {
     );
   }
 
-  // ── Long-press action sheet for budgeted cards ──────────────────────────
+  // ── Tap/long-press action sheet for budgeted cards ───────────────────────
 
   void _showBudgetActions(
     BuildContext context,
@@ -335,6 +352,7 @@ class BudgetScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: NafiaColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -377,11 +395,10 @@ class BudgetScreen extends ConsumerWidget {
                     children: [
                       Text(
                         item.categoryName,
-                        style: const TextStyle(
+                        style: GoogleFonts.fraunces(
                           fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: NafiaColors.textPrimary,
-                          letterSpacing: -0.4,
                         ),
                       ),
                       Text(
@@ -403,7 +420,8 @@ class BudgetScreen extends ConsumerWidget {
               // Edit action
               _ActionTile(
                 icon: Icons.edit_outlined,
-                label: 'Edit Budget',
+                label: 'Adjust Budget',
+                subtitle: 'Changes apply from this month onwards',
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   _showBudgetSheet(
@@ -416,14 +434,29 @@ class BudgetScreen extends ConsumerWidget {
                 },
               ),
 
+              // View transactions
+              _ActionTile(
+                icon: Icons.receipt_long_outlined,
+                label: 'View Transactions',
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CategoryDetailScreen(item: item),
+                    ),
+                  );
+                },
+              ),
+
               // Delete action
               _ActionTile(
                 icon: Icons.delete_outline_rounded,
                 label: 'Remove Budget',
+                subtitle: 'Removes budget from this month onwards',
                 color: NafiaColors.negative,
                 onTap: () {
                   Navigator.pop(sheetCtx);
-                  ref.read(budgetsProvider.notifier).delete(budget.id);
+                  ref.read(budgetsProvider.notifier).delete(budget.categoryId);
                 },
               ),
               const SizedBox(height: 8),
@@ -441,6 +474,16 @@ class BudgetScreen extends ConsumerWidget {
     final spendingState = ref.watch(spendingProvider);
     final budgetsState = ref.watch(budgetsProvider);
     final overview = ref.watch(spendingOverviewProvider);
+
+    ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
+      if (next.error != null && next.error != prev?.error) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(next.error!),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade700,
+        ));
+      }
+    });
 
     final isLoading = spendingState.isLoading || budgetsState.isLoading;
 
@@ -473,13 +516,12 @@ class BudgetScreen extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
                   child: Row(
                     children: [
-                      const Text(
+                      Text(
                         'Budgets',
-                        style: TextStyle(
+                        style: GoogleFonts.fraunces(
                           fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: NafiaColors.textPrimary,
-                          letterSpacing: -1.0,
                         ),
                       ),
                       const Spacer(),
@@ -610,25 +652,25 @@ class BudgetScreen extends ConsumerWidget {
                               for (int i = 0; i < overview.length; i++) ...[
                                 SpendingItemCard(
                                   item: overview[i],
-                                  onTap: () {
-                                    Navigator.of(
-                                      context,
-                                      rootNavigator: true,
-                                    ).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => CategoryDetailScreen(
-                                          item: overview[i],
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  onLongPress: overview[i].hasBudget
+                                  onTap: overview[i].hasBudget
                                       ? () => _showBudgetActions(
                                           context,
                                           ref,
                                           overview[i],
                                         )
-                                      : null,
+                                      : () {
+                                          Navigator.of(
+                                            context,
+                                            rootNavigator: true,
+                                          ).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  CategoryDetailScreen(
+                                                item: overview[i],
+                                              ),
+                                            ),
+                                          );
+                                        },
                                 ),
                                 if (i < overview.length - 1)
                                   const Divider(
@@ -660,6 +702,7 @@ class BudgetScreen extends ConsumerWidget {
 class _ActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? subtitle;
   final Color color;
   final VoidCallback onTap;
 
@@ -667,6 +710,7 @@ class _ActionTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.subtitle,
     this.color = NafiaColors.textPrimary,
   });
 
@@ -692,6 +736,16 @@ class _ActionTile extends StatelessWidget {
           color: color,
         ),
       ),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle!,
+              style: const TextStyle(
+                fontSize: 12,
+                color: NafiaColors.textMuted,
+                fontWeight: FontWeight.w400,
+              ),
+            )
+          : null,
     );
   }
 }

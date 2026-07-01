@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/budget.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
@@ -7,7 +8,7 @@ enum AuthStatus { unknown, authenticated, unauthenticated }
 class AuthState {
   final AuthStatus status;
   final String? userId;
-  final List<String> categories;
+  final List<CategoryInfo> categories;
   final Map<String, String> categoryNames;
 
   const AuthState({
@@ -62,15 +63,12 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   /// Re-fetches session data (including categoryNames) without navigating away.
-  /// Call this after any auth event (login, register, Google, Plaid sync) to
-  /// ensure categoryNames is populated before the home screen renders.
   Future<void> onSessionRefresh() async {
     state = await AsyncValue.guard(() => _checkSession());
   }
 
   Future<void> logout() async {
-    await AuthService.clearToken();
-    await AuthService.clearCategories();
+    await AuthService.clearAll();
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));
   }
 }
@@ -79,8 +77,9 @@ final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(
   () => AuthNotifier(),
 );
 
-/// Derived provider — exposes cached categories list for filter sheets etc.
-final categoriesProvider = Provider<List<String>>((ref) {
+/// Derived provider — exposes the structured category list (id + name) for
+/// budget creation pickers and filter sheets.
+final categoriesProvider = Provider<List<CategoryInfo>>((ref) {
   return ref.watch(authProvider).when(
     data: (s) => s.categories,
     loading: () => const [],
