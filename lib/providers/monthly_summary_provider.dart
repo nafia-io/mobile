@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
+import 'auth_provider.dart';
 import 'transactions_provider.dart';
 
 class MonthlySummary {
@@ -134,6 +135,7 @@ final currentMonthlySummaryProvider = Provider<MonthlySummary>((ref) {
 final spendingByCategoryProvider =
     Provider.family<List<CategorySpending>, DateTime>((ref, month) {
       final allTransactions = ref.watch(transactionsProvider).transactions;
+      final names = ref.watch(categoryNamesProvider);
 
       // Filter transactions for the given month that are expenses
       final monthExpenses = allTransactions.where((tx) {
@@ -145,7 +147,7 @@ final spendingByCategoryProvider =
       // Group by category
       final categoryMap = <String, List<Transaction>>{};
       for (final tx in monthExpenses) {
-        final key = tx.category;
+        final key = tx.categoryName;
         categoryMap.putIfAbsent(key, () => []).add(tx);
       }
 
@@ -160,7 +162,7 @@ final spendingByCategoryProvider =
 
         return CategorySpending(
           category: entry.key,
-          categoryName: first.categoryName,
+          categoryName: names[first.categoryName] ?? first.categoryName,
           categoryIconUrl: first.categoryIconUrl,
           amount: totalAmount,
           transactionCount: txList.length,

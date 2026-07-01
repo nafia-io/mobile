@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:google_sign_in/google_sign_in.dart';
 import '../config/app_config.dart';
 import '../config/theme.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,15 +19,21 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isSignUp = false;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email']);
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email'],
+    serverClientId: Platform.isAndroid ? AppConfig.googleWebClientId : null,
+  );
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
@@ -46,12 +54,55 @@ class _LoginScreenState extends State<LoginScreen> {
         body: jsonEncode({'email': email, 'password': password}),
       );
       if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        await AuthService.saveToken(body['token'] as String);
         if (mounted) context.go('/home');
       } else {
         _showError('Invalid email or password');
       }
     } catch (e) {
       _showError('Login failed: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleRegister() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final name = _nameController.text.trim();
+    if (email.isEmpty || password.isEmpty) {
+      _showError('Please enter your email and password');
+      return;
+    }
+    if (password.length < 8) {
+      _showError('Password must be at least 8 characters');
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final response = await http.post(
+        Uri.parse('$_authBaseUrl/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'password': password,
+          if (name.isNotEmpty) 'displayName': name,
+        }),
+      );
+      if (response.statusCode == 201) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        await AuthService.saveToken(body['token'] as String);
+        if (mounted) context.go('/home');
+      } else if (response.statusCode == 409) {
+        _showError('An account with this email already exists');
+      } else if (response.statusCode == 400) {
+        _showError('Password must be at least 8 characters');
+      } else {
+        _showError('Registration failed. Please try again');
+      }
+    } catch (e) {
+      _showError('Registration failed: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -66,16 +117,24 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       final authentication = await account.authentication;
-      final idToken = authentication.idToken ?? '';
+      final idToken = authentication.idToken;
+      if (idToken == null) {
+        _showError('Google sign in failed: could not retrieve ID token');
+        return;
+      }
       final response = await http.post(
         Uri.parse('$_authBaseUrl/google'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'idToken': idToken}),
       );
       if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        await AuthService.saveToken(body['token'] as String);
         if (mounted) context.go('/home');
+      } else if (response.statusCode == 409) {
+        _showError('This email is registered with a password. Please sign in with your password');
       } else {
-        _showError('Google sign in failed on server');
+        _showError('Google sign in failed. Please try again');
       }
     } catch (e) {
       _showError('Google login error: $e');
@@ -234,11 +293,22 @@ class _LoginScreenState extends State<LoginScreen> {
               bottom: 0,
               child: SafeArea(
                 top: false,
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Name (sign-up only)
+                      if (_isSignUp) ...[
+                        _Field(
+                          controller: _nameController,
+                          hint: 'Full name (optional)',
+                          icon: Icons.person_outline_rounded,
+                          autocorrect: false,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
                       // Email
                       _Field(
                         controller: _emailController,
@@ -252,7 +322,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       // Password
                       _Field(
                         controller: _passwordController,
-                        hint: 'Password',
+                        hint: _isSignUp ? 'Password (min. 8 characters)' : 'Password',
                         icon: Icons.lock_outline_rounded,
                         obscureText: _obscurePassword,
                         suffixIcon: IconButton(
@@ -269,44 +339,45 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
 
-                      // Forgot password
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {},
-                          style: TextButton.styleFrom(
-                            foregroundColor: NafiaColors.brand,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 4,
+                      // Forgot password (sign-in only)
+                      if (!_isSignUp)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () {},
+                            style: TextButton.styleFrom(
+                              foregroundColor: NafiaColors.brand,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 4,
+                              ),
                             ),
-                          ),
-                          child: const Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                            child: const Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       const SizedBox(height: 6),
 
-                      // Sign In
+                      // Primary action button
                       _GradientButton(
-                        onPressed: _isLoading ? null : _handleLogin,
+                        onPressed: _isLoading
+                            ? null
+                            : (_isSignUp ? _handleRegister : _handleLogin),
                         isLoading: _isLoading,
-                        label: 'Sign In',
+                        label: _isSignUp ? 'Create Account' : 'Sign In',
                       ),
                       const SizedBox(height: 16),
 
                       // Divider
-                      Row(
+                      const Row(
                         children: [
-                          const Expanded(
-                            child: Divider(color: NafiaColors.border),
-                          ),
-                          const Padding(
+                          Expanded(child: Divider(color: NafiaColors.border)),
+                          Padding(
                             padding: EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
                               'or',
@@ -317,9 +388,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          const Expanded(
-                            child: Divider(color: NafiaColors.border),
-                          ),
+                          Expanded(child: Divider(color: NafiaColors.border)),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -364,28 +433,37 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Sign up
+                      // Toggle sign-in / sign-up
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
-                            "Don't have an account?",
-                            style: TextStyle(
+                          Text(
+                            _isSignUp
+                                ? 'Already have an account?'
+                                : "Don't have an account?",
+                            style: const TextStyle(
                               color: NafiaColors.textSecondary,
                               fontSize: 14,
                             ),
                           ),
                           TextButton(
-                            onPressed: () {},
+                            onPressed: _isLoading
+                                ? null
+                                : () => setState(() {
+                                      _isSignUp = !_isSignUp;
+                                      _nameController.clear();
+                                      _emailController.clear();
+                                      _passwordController.clear();
+                                    }),
                             style: TextButton.styleFrom(
                               foregroundColor: NafiaColors.brand,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                               ),
                             ),
-                            child: const Text(
-                              'Sign Up',
-                              style: TextStyle(
+                            child: Text(
+                              _isSignUp ? 'Sign In' : 'Sign Up',
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
                               ),

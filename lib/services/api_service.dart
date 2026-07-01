@@ -5,26 +5,42 @@ import '../models/budget.dart';
 import '../models/goal.dart';
 import '../models/donation.dart';
 import '../models/roundups.dart';
+import '../models/spending_breakdown.dart';
+import '../models/monthly_snapshot.dart';
 import '../models/transaction.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
+import 'auth_service.dart';
 
-/// Temporary fake user id until JWT + real registration is implemented.
-const kFakeUserId = 'user-001';
+// ── Config ────────────────────────────────────────────────────────────────────
 
-/// DTO mirroring backend `LinkedItemAccountsResponse`.
+/// Number of transactions to fetch per page. Change here to affect everything.
+const kTransactionPageSize = 10;
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+Future<Map<String, String>> _authHeaders({bool json = false}) async {
+  final token = await AuthService.getToken();
+  return {
+    if (json) 'Content-Type': 'application/json',
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
+}
+
+// ── DTOs ──────────────────────────────────────────────────────────────────────
+
 class LinkedItemDto {
-  final String itemId;
+  final String externalId;
   final bool syncing;
   final List<Map<String, dynamic>> accounts;
 
   const LinkedItemDto({
-    required this.itemId,
+    required this.externalId,
     required this.syncing,
     required this.accounts,
   });
 
   factory LinkedItemDto.fromJson(Map<String, dynamic> json) => LinkedItemDto(
-    itemId: json['itemId'] as String,
+    externalId: json['externalId'] as String,
     syncing: json['syncing'] as bool,
     accounts: (json['accounts'] as List<dynamic>)
         .map((e) => e as Map<String, dynamic>)
@@ -32,145 +48,252 @@ class LinkedItemDto {
   );
 }
 
-/// DTO mirroring backend `TransactionsResponse`.
 class TransactionsDto {
-  final List<Map<String, dynamic>> transactions;
-  final Set<String> syncingItemIds;
+  final List<Transaction> transactions;
+  final Set<String> syncingExternalIds;
 
-  const TransactionsDto({
-    required this.transactions,
-    required this.syncingItemIds,
-  });
+  const TransactionsDto({required this.transactions, required this.syncingExternalIds});
 
   factory TransactionsDto.fromJson(Map<String, dynamic> json) {
     final statuses = (json['itemSyncStatuses'] as List<dynamic>?) ?? [];
     final syncingIds = statuses
         .where((s) => (s as Map<String, dynamic>)['syncing'] == true)
-        .map((s) => (s as Map<String, dynamic>)['itemId'] as String)
+        .map((s) => (s as Map<String, dynamic>)['externalId'] as String)
         .toSet();
     return TransactionsDto(
       transactions: (json['transactions'] as List<dynamic>)
-          .map((e) => e as Map<String, dynamic>)
+          .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
           .toList(),
-      syncingItemIds: syncingIds,
+      syncingExternalIds: syncingIds,
     );
   }
 }
 
-/// DTO for the Stripe setup session returned by POST /api/sadaqah/setup.
 class StripeSetupSession {
   final String setupIntentClientSecret;
   final String setupIntentId;
 
-  const StripeSetupSession({
-    required this.setupIntentClientSecret,
-    required this.setupIntentId,
-  });
+  const StripeSetupSession({required this.setupIntentClientSecret, required this.setupIntentId});
 
-  factory StripeSetupSession.fromJson(Map<String, dynamic> json) =>
-      StripeSetupSession(
-        setupIntentClientSecret: json['setupIntentClientSecret'] as String,
-        setupIntentId: json['setupIntentId'] as String,
-      );
+  factory StripeSetupSession.fromJson(Map<String, dynamic> json) => StripeSetupSession(
+    setupIntentClientSecret: json['setupIntentClientSecret'] as String,
+    setupIntentId: json['setupIntentId'] as String,
+  );
 }
 
+// ── TransactionFilter ────────────────────────────────────────────────────────
+
+/// Mirrors the backend TransactionFilter. All fields optional (null = no filter).
+class TransactionFilter {
+  final String? search;
+  final String? category;
+  final String? type;    // 'income' | 'expense' | 'charity'
+  final String sortBy;  // 'newest' | 'oldest' | 'highest' | 'lowest'
+  final int? month;     // 1-12
+  final int? year;
+
+  const TransactionFilter({
+    this.search,
+    this.category,
+    this.type,
+    this.sortBy = 'newest',
+    this.month,
+    this.year,
+  });
+
+  int get activeCount => [
+        sortBy != 'newest',
+        month != null,
+        category != null,
+        type != null,
+      ].where((b) => b).length;
+
+  TransactionFilter copyWith({
+    String? search,
+    String? category,
+    String? type,
+    String? sortBy,
+    int? month,
+    int? year,
+    bool clearSearch = false,
+    bool clearCategory = false,
+    bool clearType = false,
+    bool clearMonth = false,
+  }) => TransactionFilter(
+    search: clearSearch ? null : (search ?? this.search),
+    category: clearCategory ? null : (category ?? this.category),
+    type: clearType ? null : (type ?? this.type),
+    sortBy: sortBy ?? this.sortBy,
+    month: clearMonth ? null : (month ?? this.month),
+    year: year ?? this.year,
+  );
+
+  static const empty = TransactionFilter();
+
+  /// Named constructor for use in const contexts.
+  const TransactionFilter.reset() : this();
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransactionFilter &&
+      search == other.search &&
+      category == other.category &&
+      type == other.type &&
+      sortBy == other.sortBy &&
+      month == other.month &&
+      year == other.year;
+
+  @override
+  int get hashCode =>
+      Object.hash(search, category, type, sortBy, month, year);
+}
+
+// ── ApiService ────────────────────────────────────────────────────────────────
+
 class ApiService {
+
+  // ── Auth ───────────────────────────────────────────────────────────────────
+
+  /// Logs in with any credentials → returns (token, userId).
+  static Future<(String token, String userId)> login(String email, String password) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'password': password}),
+    );
+    if (res.statusCode != 200) throw Exception('login: ${res.body}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['token'] as String, body['userId'] as String);
+  }
+
+  /// Validates the stored token with the backend.
+  /// Returns (userId, categories, categoryNames) on success, or null if expired/invalid.
+  static Future<(String userId, List<String> categories, Map<String, String> categoryNames)?> validateSession() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) return null;
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    final userId = body['userId'] as String;
+    final cats = (body['categories'] as List?)?.cast<String>() ?? <String>[];
+    final namesRaw = body['categoryNames'] as Map<String, dynamic>? ?? {};
+    final names = namesRaw.map((k, v) => MapEntry(k, v as String));
+    return (userId, cats, names);
+  }
+
+  // ── Finance ────────────────────────────────────────────────────────────────
+
   static Future<String> createLinkToken() async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/finances/create-link-token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'userId': kFakeUserId, 'clientName': 'Nafia App'}),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'clientName': 'Nafia App'}),
     );
     if (res.statusCode != 200) throw Exception('createLinkToken: ${res.body}');
-    return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
-        as String;
+    return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken'] as String;
   }
 
-  /// Returns the itemId assigned by the backend. The access token is kept
-  /// server-side and never returned to the client.
   static Future<String> exchangePublicToken(String publicToken) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/finances/exchange-public-token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'userId': kFakeUserId, 'publicToken': publicToken}),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'publicToken': publicToken}),
     );
-    if (res.statusCode != 200) {
-      throw Exception('exchangePublicToken: ${res.body}');
-    }
-    return (jsonDecode(res.body) as Map<String, dynamic>)['itemId'] as String;
+    if (res.statusCode != 200) throw Exception('exchangePublicToken: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['externalId'] as String;
   }
 
-  /// Returns all linked items (each with accounts + sync status).
-  /// Returns an empty list when no accounts are linked yet.
   static Future<List<LinkedItemDto>> fetchLinkedItems() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/finances/accounts?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/finances/accounts'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode == 404) return [];
     if (res.statusCode != 200) throw Exception('fetchLinkedItems: ${res.body}');
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
+    return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => LinkedItemDto.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
-  /// Returns null when no accounts have been linked yet (backend returns 404).
-  static Future<TransactionsDto?> fetchTransactions() async {
-    final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/finances/transactions?userId=$kFakeUserId',
-      ),
-    );
+  static Future<TransactionsDto?> fetchTransactions({
+    int page = 0,
+    int pageSize = kTransactionPageSize,
+    TransactionFilter? filter,
+  }) async {
+    final f = filter ?? const TransactionFilter();
+    final params = <String, String>{
+      'page': '$page',
+      'pageSize': '$pageSize',
+      if (f.search?.isNotEmpty == true) 'q': f.search!,
+      if (f.category != null) 'category': f.category!,
+      if (f.type != null) 'type': f.type!,
+      if (f.sortBy != 'newest') 'sortBy': f.sortBy,
+      if (f.month != null) 'month': '${f.month}',
+      if (f.year != null) 'year': '${f.year}',
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
+        .replace(queryParameters: params);
+    final res = await http.get(uri, headers: await _authHeaders());
     if (res.statusCode == 404) return null;
-    if (res.statusCode != 200) {
-      throw Exception('fetchTransactions: ${res.body}');
-    }
-    return TransactionsDto.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 200) throw Exception('fetchTransactions: ${res.body}');
+    return TransactionsDto.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  // ── Spending ────────────────────────────────────────────────────────────────
+  // ── Spending ───────────────────────────────────────────────────────────────
 
-  /// Returns spending aggregated by category for the current user.
   static Future<List<SpendingCategory>> fetchSpending() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/spending?userId=$kFakeUserId'),
+      Uri.parse('${AppConfig.baseUrl}/api/spending'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode != 200) throw Exception('fetchSpending: ${res.body}');
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
+    return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => SpendingCategory.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
-  // ── Budgets ─────────────────────────────────────────────────────────────────
+  static Future<SpendingBreakdown> fetchSpendingBreakdown({
+    required int year,
+    required int month,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/spending')
+        .replace(queryParameters: {'year': '$year', 'month': '$month'});
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchSpendingBreakdown: ${res.body}');
+    return SpendingBreakdown.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<List<Transaction>> fetchCategoryTransactions(String categoryId) async {
+    final encoded = Uri.encodeComponent(categoryId);
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/spending/$encoded/transactions'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchCategoryTransactions: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  // ── Budgets ────────────────────────────────────────────────────────────────
 
   static Future<List<Budget>> fetchBudgets() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/budgets?userId=$kFakeUserId'),
+      Uri.parse('${AppConfig.baseUrl}/api/budgets'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode != 200) throw Exception('fetchBudgets: ${res.body}');
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list.map((e) => Budget.fromJson(e as Map<String, dynamic>)).toList();
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => Budget.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
-  static Future<Budget> createBudget(
-    String categoryId,
-    String categoryName,
-    double monthlyLimit,
-  ) async {
+  static Future<Budget> createBudget(String categoryId, String categoryName, double monthlyLimit) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/budgets'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'userId': kFakeUserId,
-        'categoryId': categoryId,
-        'categoryName': categoryName,
-        'monthlyLimit': monthlyLimit,
-      }),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'categoryId': categoryId, 'categoryName': categoryName, 'monthlyLimit': monthlyLimit}),
     );
     if (res.statusCode != 201) throw Exception('createBudget: ${res.body}');
     return Budget.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -179,7 +302,7 @@ class ApiService {
   static Future<Budget> updateBudget(String id, double monthlyLimit) async {
     final res = await http.patch(
       Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode({'monthlyLimit': monthlyLimit}),
     );
     if (res.statusCode != 200) throw Exception('updateBudget: ${res.body}');
@@ -189,325 +312,230 @@ class ApiService {
   static Future<void> deleteBudget(String id) async {
     final res = await http.delete(
       Uri.parse('${AppConfig.baseUrl}/api/budgets/$id'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode != 204) throw Exception('deleteBudget: ${res.body}');
   }
 
-  /// Returns the individual transactions that make up a category's total,
-  /// sorted newest-first.
-  static Future<List<Transaction>> fetchCategoryTransactions(
-    String categoryId,
-  ) async {
-    final encoded = Uri.encodeComponent(categoryId);
-    final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/spending/$encoded/transactions?userId=$kFakeUserId',
-      ),
-    );
-    if (res.statusCode != 200) {
-      throw Exception('fetchCategoryTransactions: ${res.body}');
-    }
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
-        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
   // ── Sadaqah ────────────────────────────────────────────────────────────────
 
-  /// Creates a Stripe Customer + EphemeralKey + SetupIntent for the payment sheet.
   static Future<StripeSetupSession> setupStripePayment() async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/setup'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'userId': kFakeUserId}),
+      headers: await _authHeaders(json: true),
     );
-    if (res.statusCode != 200) {
-      throw Exception('setupStripePayment: ${res.body}');
-    }
-    return StripeSetupSession.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 200) throw Exception('setupStripePayment: ${res.body}');
+    return StripeSetupSession.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  /// Called after the Stripe payment sheet succeeds. Saves the payment method server-side.
   static Future<void> confirmStripeSetup(String setupIntentId) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-setup'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'userId': kFakeUserId, 'setupIntentId': setupIntentId}),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'setupIntentId': setupIntentId}),
     );
-    if (res.statusCode != 200) {
-      throw Exception('confirmStripeSetup: ${res.body}');
-    }
+    if (res.statusCode != 200) throw Exception('confirmStripeSetup: ${res.body}');
   }
 
-  /// Charges the user's stored payment method. [amount] is in cents.
-  static Future<DonationResponse> createDonation({
-    required int amount,
-    String currency = 'usd',
-    String? paymentMethodId,
-  }) async {
+  static Future<DonationResponse> createDonation({required int amount, String currency = 'usd', String? paymentMethodId}) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/donate'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'userId': kFakeUserId,
-        'amount': amount,
-        'currency': currency,
-        if (paymentMethodId != null) 'paymentMethodId': paymentMethodId,
-      }),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'amount': amount, 'currency': currency, if (paymentMethodId != null) 'paymentMethodId': paymentMethodId}),
     );
-    if (res.statusCode != 201) {
-      throw Exception('createDonation: ${res.body}');
-    }
-    return DonationResponse.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 201) throw Exception('createDonation: ${res.body}');
+    return DonationResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  /// Returns all saved payment methods for the user.
   static Future<List<SavedPaymentMethod>> fetchPaymentMethods() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/sadaqah/payment-methods?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-methods'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchPaymentMethods: ${res.body}');
-    }
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
+    if (res.statusCode != 200) throw Exception('fetchPaymentMethods: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => SavedPaymentMethod.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
-  /// Returns whether the user has a saved payment method on file.
   static Future<bool> getPaymentStatus() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/sadaqah/payment-status?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-status'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('getPaymentStatus: ${res.body}');
-    }
-    return (jsonDecode(res.body) as Map<String, dynamic>)['hasPaymentMethod']
-        as bool;
+    if (res.statusCode != 200) throw Exception('getPaymentStatus: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['hasPaymentMethod'] as bool;
   }
 
   static Future<List<DonationResponse>> fetchDonations() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/sadaqah?userId=$kFakeUserId'),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchDonations: ${res.body}');
-    }
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
+    if (res.statusCode != 200) throw Exception('fetchDonations: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => DonationResponse.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
-  // ── Recurring Sadaqah ─────────────────────────────────────────────────────
-
   static Future<List<RecurringDonation>> fetchRecurringDonations() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/sadaqah/recurring?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchRecurringDonations: ${res.body}');
-    }
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
+    if (res.statusCode != 200) throw Exception('fetchRecurringDonations: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => RecurringDonation.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
   static Future<RecurringDonation> createRecurringDonation({
-    required int amount,
-    required String interval,
-    int? weeklyDay,
-    String? monthlyTiming,
-    required String masjidName,
-    required String fundName,
-    required String paymentMethodId,
-    String currency = 'usd',
+    required int amount, required String interval, int? weeklyDay,
+    String? monthlyTiming, required String masjidName, required String fundName,
+    required String paymentMethodId, String currency = 'usd',
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode({
-        'userId': kFakeUserId,
-        'amount': amount,
-        'currency': currency,
-        'interval': interval,
+        'amount': amount, 'currency': currency, 'interval': interval,
         if (weeklyDay != null) 'weeklyDay': weeklyDay,
         if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
-        'masjidName': masjidName,
-        'fundName': fundName,
-        'paymentMethodId': paymentMethodId,
+        'masjidName': masjidName, 'fundName': fundName, 'paymentMethodId': paymentMethodId,
       }),
     );
-    if (res.statusCode != 201) {
-      throw Exception('createRecurringDonation: ${res.body}');
-    }
-    return RecurringDonation.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 201) throw Exception('createRecurringDonation: ${res.body}');
+    return RecurringDonation.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<RecurringDonation> updateRecurringDonation(
-    String id, {
-    int? amount,
-    String? paymentMethodId,
-  }) async {
+  static Future<RecurringDonation> updateRecurringDonation(String id, {int? amount, String? paymentMethodId}) async {
     final body = <String, dynamic>{};
     if (amount != null) body['amount'] = amount;
     if (paymentMethodId != null) body['paymentMethodId'] = paymentMethodId;
     final res = await http.patch(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode(body),
     );
-    if (res.statusCode != 200) {
-      throw Exception('updateRecurringDonation: ${res.body}');
-    }
-    return RecurringDonation.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 200) throw Exception('updateRecurringDonation: ${res.body}');
+    return RecurringDonation.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<void> cancelRecurringDonation(String id) async {
     final res = await http.delete(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) {
-      throw Exception('cancelRecurringDonation: ${res.body}');
-    }
+    if (res.statusCode != 204) throw Exception('cancelRecurringDonation: ${res.body}');
   }
 
   // ── Round Ups ──────────────────────────────────────────────────────────────
 
   static Future<RoundUpsOverview> fetchRoundUpsOverview() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/roundups/overview?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/overview'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchRoundUpsOverview: ${res.body}');
-    }
-    return RoundUpsOverview.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    if (res.statusCode != 200) throw Exception('fetchRoundUpsOverview: ${res.body}');
+    return RoundUpsOverview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<List<RoundUpsConnectedAccount>>
-  fetchRoundUpsConnectedAccounts() async {
+  static Future<List<RoundUpsConnectedAccount>> fetchRoundUpsConnectedAccounts() async {
     final res = await http.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/roundups/accounts?userId=$kFakeUserId',
-      ),
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/accounts'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchRoundUpsConnectedAccounts: ${res.body}');
-    }
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list
-        .map(
-          (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
-        )
+    if (res.statusCode != 200) throw Exception('fetchRoundUpsConnectedAccounts: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
   static Future<void> configureRoundUps({
-    required List<String> accountIds,
-    required String interval,
-    int? weeklyDay,
-    String? monthlyTiming,
+    required List<String> accountIds, required String interval,
+    int? weeklyDay, String? monthlyTiming,
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/setup'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode({
-        'userId': kFakeUserId,
-        'accountIds': accountIds,
-        'interval': interval,
+        'accountIds': accountIds, 'interval': interval,
         if (weeklyDay != null) 'weeklyDay': weeklyDay,
         if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
       }),
     );
-    if (res.statusCode != 204) {
-      throw Exception('configureRoundUps: ${res.body}');
-    }
+    if (res.statusCode != 204) throw Exception('configureRoundUps: ${res.body}');
   }
 
   // ── Monthly Summary ────────────────────────────────────────────────────────
 
-  /// Returns the BE-aggregated monthly summary (income, expenses, net).
-  /// Always returns data (zeros if no transactions have synced yet).
   static Future<MonthlySummary> fetchMonthlySummary(int year, int month) async {
     final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/summary/monthly?year=$year&month=$month'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchMonthlySummary: ${res.body}');
+    return MonthlySummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<MonthlySnapshot> fetchMonthlySnapshot(
+      {required int year, required int month}) async {
+    final res = await http.get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/summary/monthly?userId=$kFakeUserId&year=$year&month=$month',
-      ),
+          '${AppConfig.baseUrl}/api/insights/snapshot?year=$year&month=$month'),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) {
-      throw Exception('fetchMonthlySummary: ${res.body}');
-    }
-    return MonthlySummary.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
+    if (res.statusCode != 200)
+      throw Exception('fetchMonthlySnapshot: ${res.body}');
+    return MonthlySnapshot.fromJson(
+        jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<List<MonthlySummary>> fetchCashflowHistory() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/insights/cashflow'),
+      headers: await _authHeaders(),
     );
+    if (res.statusCode != 200)
+      throw Exception('fetchCashflowHistory: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => MonthlySummary.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────
 
   static Future<List<Goal>> fetchGoals() async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/goals?userId=$kFakeUserId'),
+      Uri.parse('${AppConfig.baseUrl}/api/goals'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode != 200) throw Exception('fetchGoals: ${res.body}');
-    final list = jsonDecode(res.body) as List<dynamic>;
-    return list.map((e) => Goal.fromJson(e as Map<String, dynamic>)).toList();
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => Goal.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   static Future<Goal> createGoal({
-    required String name,
-    required String emoji,
-    required double targetAmount,
-    required double allocationPercent,
-    required double initialAmount,
-    int? priority,
+    required String name, required String emoji,
+    required double targetAmount, required double allocationPercent,
+    required double initialAmount, int? priority,
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode({
-        'userId': kFakeUserId,
-        'name': name,
-        'emoji': emoji,
-        'targetAmount': targetAmount,
-        'allocationPercent': allocationPercent,
-        'initialAmount': initialAmount,
-        'priority': priority,
+        'name': name, 'emoji': emoji, 'targetAmount': targetAmount,
+        'allocationPercent': allocationPercent, 'initialAmount': initialAmount,
+        if (priority != null) 'priority': priority,
       }),
     );
     if (res.statusCode != 201) throw Exception('createGoal: ${res.body}');
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<Goal> updateGoal(
-    String id, {
-    String? name,
-    String? emoji,
-    double? targetAmount,
-    double? allocationPercent,
-    double? initialAmount,
-    int? priority,
-  }) async {
+  static Future<Goal> updateGoal(String id, {String? name, String? emoji,
+    double? targetAmount, double? allocationPercent, double? initialAmount, int? priority}) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (emoji != null) body['emoji'] = emoji;
@@ -517,7 +545,7 @@ class ApiService {
     if (priority != null) body['priority'] = priority;
     final res = await http.patch(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _authHeaders(json: true),
       body: jsonEncode(body),
     );
     if (res.statusCode != 200) throw Exception('updateGoal: ${res.body}');
@@ -527,6 +555,7 @@ class ApiService {
   static Future<void> deleteGoal(String id) async {
     final res = await http.delete(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
+      headers: await _authHeaders(),
     );
     if (res.statusCode != 204) throw Exception('deleteGoal: ${res.body}');
   }

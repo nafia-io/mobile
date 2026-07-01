@@ -16,6 +16,8 @@ import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/income_expenses_detail_screen.dart';
 import '../screens/goals_screen.dart';
+import '../screens/splash_screen.dart';
+import '../services/auth_service.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_branch_container.dart';
 
@@ -25,8 +27,17 @@ final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
 
 final goRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
-  initialLocation: '/login',
+  initialLocation: '/splash',
+  redirect: (context, state) async {
+    final loc = state.matchedLocation;
+    if (loc == '/splash') return null; // splash manages its own navigation
+    final hasToken = await AuthService.getToken() != null;
+    if (!hasToken && loc != '/login') return '/login';
+    if (hasToken && loc == '/login') return '/home';
+    return null;
+  },
   routes: [
+    GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     StatefulShellRoute(
       builder: (context, state, navigationShell) {

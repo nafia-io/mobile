@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
@@ -7,16 +8,22 @@ class TransactionsState {
   final List<Transaction> transactions;
   final Set<String> syncingItemIds;
   final bool isLoading;
-
-  /// True when the backend returned 404 (no linked accounts yet).
+  final bool isLoadingMore;
+  final bool hasMore;
   final bool noAccount;
   final String? error;
+  final TransactionFilter filter;
+  final int page;
 
   const TransactionsState({
     required this.transactions,
     required this.syncingItemIds,
     required this.isLoading,
+    required this.isLoadingMore,
+    required this.hasMore,
     required this.noAccount,
+    required this.filter,
+    required this.page,
     this.error,
   });
 
@@ -24,13 +31,21 @@ class TransactionsState {
     List<Transaction>? transactions,
     Set<String>? syncingItemIds,
     bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMore,
     bool? noAccount,
+    TransactionFilter? filter,
+    int? page,
     String? error,
   }) => TransactionsState(
     transactions: transactions ?? this.transactions,
     syncingItemIds: syncingItemIds ?? this.syncingItemIds,
     isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    hasMore: hasMore ?? this.hasMore,
     noAccount: noAccount ?? this.noAccount,
+    filter: filter ?? this.filter,
+    page: page ?? this.page,
     error: error,
   );
 
@@ -38,25 +53,82 @@ class TransactionsState {
     transactions: [],
     syncingItemIds: {},
     isLoading: false,
+    isLoadingMore: false,
+    hasMore: false,
     noAccount: false,
+    filter: TransactionFilter.empty,
+    page: 0,
   );
 }
 
 class TransactionsNotifier extends Notifier<TransactionsState> {
+  Timer? _debounce;
+
   @override
   TransactionsState build() => TransactionsState.initial();
 
+  /// Initial load or pull-to-refresh. Resets to page 0.
   Future<void> fetch() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, error: null, page: 0, transactions: []);
+    await _loadPage(0, state.filter, replace: true);
+  }
+
+  /// Load next page and append to current list.
+  Future<void> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
+    final nextPage = state.page + 1;
+    state = state.copyWith(isLoadingMore: true);
+    await _loadPage(nextPage, state.filter, replace: false);
+  }
+
+  /// Debounced search — updates filter.search, resets to page 0.
+  void onSearchChanged(String query) {
+    _debounce?.cancel();
+    final newFilter = query.isEmpty
+        ? state.filter.copyWith(clearSearch: true)
+        : state.filter.copyWith(search: query);
+    state = state.copyWith(
+      filter: newFilter,
+      page: 0,
+      transactions: [],
+      isLoading: true,
+      error: null,
+    );
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      _loadPage(0, newFilter, replace: true);
+    });
+  }
+
+  /// Apply a new filter (from the filter sheet). Resets to page 0.
+  Future<void> applyFilter(TransactionFilter filter) async {
+    // Preserve existing search query
+    final merged = filter.copyWith(search: state.filter.search);
+    if (merged == state.filter) return; // nothing changed, skip reload
+    state = state.copyWith(
+      filter: merged,
+      page: 0,
+      transactions: [],
+      isLoading: true,
+      error: null,
+    );
+    await _loadPage(0, merged, replace: true);
+  }
+
+  Future<void> _loadPage(int page, TransactionFilter filter, {required bool replace}) async {
     try {
-      final dto = await ApiService.fetchTransactions();
+      final dto = await ApiService.fetchTransactions(
+        page: page,
+        filter: filter,
+      );
+
       if (dto == null) {
-        // No linked accounts on backend
         state = state.copyWith(
           isLoading: false,
+          isLoadingMore: false,
           noAccount: true,
           transactions: [],
           syncingItemIds: {},
+          hasMore: false,
         );
         return;
       }
@@ -65,45 +137,38 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
         for (final a in ref.read(accountsProvider).accounts) a.id: a,
       };
 
-      final transactions = dto.transactions.map((tx) {
-        final accountId = tx['accountId'] as String? ?? '';
-        final account = accountById[accountId];
-        final isExpense = (tx['amount'] as num? ?? 0) > 0;
-        return Transaction(
-          id:
-              tx['transactionId'] as String? ??
-              DateTime.now().microsecondsSinceEpoch.toString(),
-          itemId: account?.itemId ?? '',
-          title: tx['name'] as String? ?? 'Unknown',
-          amount: ((tx['amount'] as num?) ?? 0).abs().toDouble(),
-          date:
-              DateTime.tryParse(
-                tx['datetime']?.toString() ?? tx['date']?.toString() ?? '',
-              ) ??
-              DateTime.now(),
-          category:
-              (tx['category'] as List?)?.firstOrNull?.toString() ??
-              'Uncategorized',
-          categoryName: tx['categoryName'] as String?,
-          categoryIconUrl: tx['categoryIconUrl'] as String?,
-          type: isExpense ? TransactionType.expense : TransactionType.income,
-          account: account?.name ?? accountId,
+      final newTxs = dto.transactions.map((tx) {
+        final acc = accountById[tx.accountExternalId];
+        return tx.withAccount(
+          account: acc?.name ?? tx.accountExternalId,
+          itemId: acc?.itemId ?? tx.accountExternalId,
         );
       }).toList();
 
-      state = TransactionsState(
-        transactions: transactions,
-        syncingItemIds: dto.syncingItemIds,
+      final combined = replace ? newTxs : [...state.transactions, ...newTxs];
+      final hasMore = dto.transactions.length >= kTransactionPageSize;
+
+      state = state.copyWith(
+        transactions: combined,
+        syncingItemIds: dto.syncingExternalIds,
         isLoading: false,
+        isLoadingMore: false,
         noAccount: false,
+        hasMore: hasMore,
+        page: page,
+        error: null,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        isLoadingMore: false,
+        error: e.toString(),
+      );
     }
   }
 }
 
 final transactionsProvider =
     NotifierProvider<TransactionsNotifier, TransactionsState>(
-      () => TransactionsNotifier(),
-    );
+  () => TransactionsNotifier(),
+);

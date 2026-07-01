@@ -25,8 +25,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
-      await ref.read(accountsProvider.notifier).fetch();
-      await ref.read(transactionsProvider.notifier).fetch();
+      final txState = ref.read(transactionsProvider);
+      if (txState.transactions.isEmpty && !txState.isLoading) {
+        await ref.read(accountsProvider.notifier).fetch();
+        await ref.read(transactionsProvider.notifier).fetch();
+      }
       _syncPollIfNeeded();
     });
   }

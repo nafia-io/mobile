@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/islamic_header_background.dart';
 import '../models/transaction.dart';
 import '../providers/accounts_provider.dart';
@@ -60,13 +62,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           SliverToBoxAdapter(
             child: Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFF4F5FA),
+                color: NafiaColors.scaffold,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+                  // ── Quick Actions ──────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _QuickActions(
@@ -75,7 +78,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onAccountsTap: () => context.push('/accounts'),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
+                  // ── Islamic Finance Tools ──────────────────────────────────
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
@@ -93,7 +97,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _IslamicToolsRow(),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
+                  // ── Upcoming Bills ─────────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Upcoming Bills',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: NafiaColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'View all',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: NafiaColors.brand,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: _UpcomingBills(),
+                  ),
+                  const SizedBox(height: 24),
+                  // ── Budget & Goals Snapshot ────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Budget & Goals',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: NafiaColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'See all',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: NafiaColors.brand,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: _BudgetGoalsSnapshot(),
+                  ),
+                  const SizedBox(height: 24),
+                  // ── Recent Transactions ────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
@@ -102,18 +169,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         const Text(
                           'Recent Transactions',
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                             color: NafiaColors.textPrimary,
                           ),
                         ),
                         GestureDetector(
                           onTap: () => context.go('/wallet'),
-                          child: const Text(
+                          child: Text(
                             'See all',
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
                               color: NafiaColors.brand,
                             ),
                           ),
@@ -191,62 +258,39 @@ class _HomeHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Assalamu Alaykum',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFFAEC6E8),
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Welcome Back',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const _NafiaLogo(),
+                  const Spacer(),
                   _HeaderIconButton(
                     icon: Icons.notifications_none_rounded,
                     onTap: onNotificationTap,
                   ),
                   const SizedBox(width: 10),
                   _HeaderIconButton(
-                    icon: Icons.settings_outlined,
+                    icon: Icons.tune_rounded,
                     onTap: onSettingsTap,
                   ),
                 ],
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               Center(
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'Total Net Worth',
                       style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFFAEC6E8),
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.6),
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       currencyFmt.format(netWorth),
-                      style: const TextStyle(
-                        fontSize: 38,
-                        fontWeight: FontWeight.w800,
+                      style: GoogleFonts.fraunces(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w300,
                         color: Colors.white,
-                        letterSpacing: -1.0,
+                        letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -254,9 +298,9 @@ class _HomeHeader extends StatelessWidget {
                       accountCount == 0
                           ? 'No accounts linked yet'
                           : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFFAEC6E8),
+                        color: Colors.white.withValues(alpha: 0.5),
                       ),
                     ),
                   ],
@@ -294,6 +338,52 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Nafia Logo (crescent + italic "nafia" in Fraunces)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _NafiaLogo extends StatelessWidget {
+  const _NafiaLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.20),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Center(
+            child: Text(
+              '☽',
+              style: GoogleFonts.fraunces(
+                fontSize: 14,
+                color: NafiaColors.gold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          'nafia',
+          style: GoogleFonts.fraunces(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            fontStyle: FontStyle.italic,
+            color: Colors.white,
+            letterSpacing: -0.3,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -344,9 +434,9 @@ class _StatChip extends StatelessWidget {
         children: [
           Text(
             value,
-            style: TextStyle(
+            style: GoogleFonts.dmMono(
               fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w500,
               color: valueColor,
             ),
             maxLines: 1,
@@ -355,9 +445,9 @@ class _StatChip extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: Color(0xFFAEC6E8),
+              color: Colors.white.withValues(alpha: 0.5),
             ),
           ),
         ],
@@ -394,28 +484,28 @@ class _QuickActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _QuickActionItem(
-            icon: Icons.north_east_rounded,
-            label: 'Send',
-            color: const Color(0xFF3B82F6),
+            icon: Icons.calculate_outlined,
+            label: 'Set Budget',
+            color: NafiaColors.brand,
             onTap: null,
           ),
           _QuickActionItem(
-            icon: Icons.south_west_rounded,
-            label: 'Request',
-            color: const Color(0xFF8B5CF6),
+            icon: Icons.receipt_long_outlined,
+            label: 'View Bills',
+            color: NafiaColors.gold,
             onTap: null,
           ),
           _QuickActionItem(
-            icon: Icons.credit_card_rounded,
-            label: 'Accounts',
-            color: const Color(0xFF06B6D4),
-            onTap: onAccountsTap,
-          ),
-          _QuickActionItem(
-            icon: Icons.flag_rounded,
+            icon: Icons.flag_outlined,
             label: 'Add Goal',
             color: const Color(0xFF7C3AED),
             onTap: onGoalsTap,
+          ),
+          _QuickActionItem(
+            icon: Icons.bar_chart_rounded,
+            label: 'Reports',
+            color: const Color(0xFF0D9488),
+            onTap: null,
           ),
         ],
       ),
@@ -462,6 +552,253 @@ class _QuickActionItem extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Upcoming Bills (placeholder data — Figma design)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _UpcomingBills extends StatelessWidget {
+  const _UpcomingBills();
+
+  static const _bills = [
+    _BillItem(initial: 'N', label: 'Netflix', date: 'Jun 28', amount: 15.99, color: Color(0xFFDC2626)),
+    _BillItem(initial: 'S', label: 'Spotify', date: 'Jul 1', amount: 9.99, color: Color(0xFF16A34A)),
+    _BillItem(initial: 'P', label: 'Planet Fitness', date: 'Jul 5', amount: 24.99, color: Color(0xFF7C3AED)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    return Container(
+      decoration: BoxDecoration(
+        color: NafiaColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        children: _bills.asMap().entries.map((e) {
+          final i = e.key;
+          final bill = e.value;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              border: i < _bills.length - 1
+                  ? const Border(
+                      bottom: BorderSide(color: NafiaColors.borderLight, width: 1),
+                    )
+                  : null,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: bill.color,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Center(
+                    child: Text(
+                      bill.initial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        bill.label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: NafiaColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        bill.date,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: NafiaColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  currFmt.format(bill.amount),
+                  style: GoogleFonts.dmMono(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: NafiaColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _BillItem {
+  final String initial;
+  final String label;
+  final String date;
+  final double amount;
+  final Color color;
+  const _BillItem({
+    required this.initial,
+    required this.label,
+    required this.date,
+    required this.amount,
+    required this.color,
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Budget & Goals Snapshot (placeholder data — Figma design)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _BudgetGoalsSnapshot extends StatelessWidget {
+  const _BudgetGoalsSnapshot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NafiaColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        children: [
+          // Budget bars
+          _BudgetBar(label: 'Groceries', spent: 387, budgeted: 500, color: NafiaColors.brand),
+          const SizedBox(height: 12),
+          _BudgetBar(label: 'Dining Out', spent: 156, budgeted: 200, color: NafiaColors.gold),
+          const SizedBox(height: 12),
+          _BudgetBar(label: 'Transportation', spent: 287, budgeted: 300, color: const Color(0xFF7C3AED)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(color: NafiaColors.borderLight, height: 1),
+          ),
+          // Goals
+          _GoalBar(emoji: '🛡️', label: 'Emergency Fund', current: 6800, target: 10000),
+          const SizedBox(height: 12),
+          _GoalBar(emoji: '🕌', label: 'Hajj Fund', current: 2400, target: 8000),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetBar extends StatelessWidget {
+  final String label;
+  final double spent;
+  final double budgeted;
+  final Color color;
+
+  const _BudgetBar({
+    required this.label,
+    required this.spent,
+    required this.budgeted,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (spent / budgeted).clamp(0.0, 1.0);
+    final over = spent > budgeted;
+    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: NafiaColors.textPrimary)),
+            Text('${currFmt.format(spent)} / ${currFmt.format(budgeted)}',
+                style: GoogleFonts.dmMono(fontSize: 11, color: NafiaColors.textMuted)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 6,
+            backgroundColor: NafiaColors.muted,
+            valueColor: AlwaysStoppedAnimation(over ? NafiaColors.negative : color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GoalBar extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final double current;
+  final double target;
+
+  const _GoalBar({
+    required this.emoji,
+    required this.label,
+    required this.current,
+    required this.target,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (current / target).clamp(0.0, 1.0);
+    final pctLabel = '${(pct * 100).round()}%';
+    return Column(
+      children: [
+        Row(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 16)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: NafiaColors.textPrimary)),
+            ),
+            Text(pctLabel,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: NafiaColors.brand)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 6,
+            backgroundColor: NafiaColors.muted,
+            valueColor: AlwaysStoppedAnimation(NafiaColors.brand),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -562,7 +899,7 @@ class _IslamicToolCard extends StatelessWidget {
 // Recent Transactions
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _RecentTransactionsList extends StatelessWidget {
+class _RecentTransactionsList extends ConsumerWidget {
   final List<Transaction> transactions;
 
   const _RecentTransactionsList({required this.transactions});
@@ -608,18 +945,19 @@ class _RecentTransactionsList extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(categoryNamesProvider);
     final dateFmt = DateFormat('MM-dd');
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
 
     return Column(
       children: transactions.map((tx) {
         final isIncome = tx.type == TransactionType.income;
+        final category = names[tx.categoryName] ?? tx.categoryName;
         final color = isIncome
             ? NafiaColors.positive
-            : _categoryColor(tx.category);
-        final icon = _categoryIcon(tx.category);
-        final category = tx.categoryName ?? tx.category;
+            : _categoryColor(category);
+        final icon = _categoryIcon(category);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -672,9 +1010,9 @@ class _RecentTransactionsList extends StatelessWidget {
                 children: [
                   Text(
                     '${isIncome ? '+' : '-'}${currFmt.format(tx.amount)}',
-                    style: TextStyle(
+                    style: GoogleFonts.dmMono(
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: isIncome
                           ? NafiaColors.positive
                           : NafiaColors.textPrimary,

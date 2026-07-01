@@ -9,21 +9,25 @@ import 'package:google_fonts/google_fonts.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 abstract final class NafiaColors {
-  // ── Brand ──────────────────────────────────────────────────────────────────
-  static const Color brand = Color(0xFF4F46E5); // Indigo-600
-  static const Color brandDeep = Color(0xFF3730A3); // Indigo-800
-  static const Color brandViolet = Color(0xFF7C3AED); // Violet-600
-  static const Color brandLight = Color(0xFFE0E7FF); // Indigo-100
+  // ── Brand (Figma: BLUE = #1D4ED8, BLUE_DARK = #1E3A8A) ───────────────────
+  static const Color brand = Color(0xFF1D4ED8); // blue-700
+  static const Color brandDeep = Color(0xFF1E3A8A); // blue-900
+  static const Color brandLight = Color(0xFFEFF6FF); // blue-50
 
-  // ── Scaffold / Surfaces ────────────────────────────────────────────────────
-  static const Color scaffold = Color(0xFFF4F5FA);
+  // ── Gold accent (Figma: GOLD = #C4962A) ────────────────────────────────────
+  static const Color gold = Color(0xFFC4962A);
+  static const Color goldLight = Color(0xFFFFFBEB);
+
+  // ── Scaffold / Surfaces (Figma: bg = #F7F3EC, card = #FFFFFF) ─────────────
+  static const Color scaffold = Color(0xFFF7F3EC); // warm cream
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceElevated = Color(0xFFEEEFF8);
+  static const Color surfaceAlt = Color(0xFFF7F3EC); // card alt
+  static const Color muted = Color(0xFFEDE8DF); // Figma MUTED
 
-  // ── Text ───────────────────────────────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF475569);
-  static const Color textMuted = Color(0xFF94A3B8);
+  // ── Text (Figma: FG = #1C1917, FG_MUTED = #78716C, FG_FAINT = #A8A29E) ───
+  static const Color textPrimary = Color(0xFF1C1917);
+  static const Color textSecondary = Color(0xFF78716C);
+  static const Color textMuted = Color(0xFFA8A29E);
 
   // ── Semantic ───────────────────────────────────────────────────────────────
   static const Color positive = Color(0xFF059669);
@@ -33,23 +37,24 @@ abstract final class NafiaColors {
   static const Color warning = Color(0xFFD97706);
   static const Color warningSurface = Color(0xFFFEF3C7);
 
-  // ── Borders ────────────────────────────────────────────────────────────────
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color borderLight = Color(0xFFF1F5F9);
+  // ── Borders (Figma: border = #F0EBE3) ─────────────────────────────────────
+  static const Color border = Color(0xFFF0EBE3);
+  static const Color borderLight = Color(0xFFEDE8DF);
+
+  // ── Aliases for backward compatibility ─────────────────────────────────────
+  static const Color brandViolet = Color(0xFF7C3AED);
+  static const Color surfaceElevated = Color(0xFFEDE8DF); // = muted
 }
 
 abstract final class NafiaGradients {
   static const LinearGradient brand = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
   );
 
-  static const LinearGradient brandSoft = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-  );
+  // Alias used by existing screens (deen, giving)
+  static const LinearGradient brandSoft = brand;
 
   static const LinearGradient positiveGrad = LinearGradient(
     begin: Alignment.topLeft,
@@ -87,12 +92,12 @@ abstract final class NafiaTheme {
     scaffoldBackgroundColor: NafiaColors.scaffold,
     colorScheme: const ColorScheme.light(
       primary: NafiaColors.brand,
-      secondary: NafiaColors.brandViolet,
+      secondary: NafiaColors.gold,
       surface: NafiaColors.surface,
       onPrimary: Colors.white,
       onSecondary: Colors.white,
       onSurface: NafiaColors.textPrimary,
-      surfaceContainerHighest: NafiaColors.surfaceElevated,
+      surfaceContainerHighest: NafiaColors.muted,
       onSurfaceVariant: NafiaColors.textSecondary,
       outline: NafiaColors.border,
     ),

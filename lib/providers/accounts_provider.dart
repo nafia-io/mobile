@@ -54,12 +54,12 @@ class AccountsNotifier extends Notifier<AccountsState> {
       var colorIdx = 0;
 
       for (final item in items) {
-        if (item.syncing) syncingIds.add(item.itemId);
+        if (item.syncing) syncingIds.add(item.externalId);
         for (final acc in item.accounts) {
           accounts.add(
             Account(
               id: acc['accountId'] as String? ?? '',
-              itemId: item.itemId,
+              itemId: item.externalId,
               institution:
                   acc['officialName'] as String? ??
                   acc['name'] as String? ??

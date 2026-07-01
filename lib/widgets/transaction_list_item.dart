@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 
-class TransactionListItem extends StatelessWidget {
+class TransactionListItem extends ConsumerWidget {
   final Transaction transaction;
 
   const TransactionListItem({super.key, required this.transaction});
@@ -52,15 +54,16 @@ class TransactionListItem extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(categoryNamesProvider);
     final isIncome = transaction.type == TransactionType.income;
+    final displayCategory = names[transaction.categoryName] ?? transaction.categoryName;
     final color = isIncome
         ? NafiaColors.positive
-        : _categoryColor(transaction.category);
+        : _categoryColor(displayCategory);
     final icon = isIncome
         ? Icons.account_balance_outlined
-        : _categoryIcon(transaction.category);
-    final displayCategory = transaction.categoryName ?? transaction.category;
+        : _categoryIcon(displayCategory);
     final iconUrl = transaction.categoryIconUrl;
 
     final currencyFormat = NumberFormat.currency(

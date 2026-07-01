@@ -1,49 +1,86 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'transaction.g.dart';
+
 enum TransactionType { income, expense }
 
+@JsonSerializable(createToJson: false)
 class Transaction {
+  /// Plaid transaction ID.
+  @JsonKey(name: 'externalId')
   final String id;
-  final String itemId;
+
+  /// Plaid account ID — used to resolve account name + itemId after load.
+  final String accountExternalId;
+
+  @JsonKey(name: 'name')
   final String title;
+
   final double amount;
+
+  /// Date-only (no time). Use [datetime] when a precise timestamp is needed.
+  @JsonKey(fromJson: _localDateFromJson)
   final DateTime date;
-  final String category;
-  final String? categoryName;
+
+  /// Full timestamp from Plaid when available, null otherwise.
+  @JsonKey(fromJson: _instantFromJsonNullable)
+  final DateTime? datetime;
+
+  /// Raw Plaid category list, e.g. "Groceries", "Restaurants".
+  final String? category;
+
   final String? categoryIconUrl;
-  final TransactionType type;
+
+  // ── Enriched post-load (not in API response) ──────────────────────────────
+  @JsonKey(includeFromJson: false)
   final String account;
 
-  Transaction({
+  @JsonKey(includeFromJson: false)
+  final String itemId;
+
+  const Transaction({
     required this.id,
-    required this.itemId,
+    required this.accountExternalId,
     required this.title,
     required this.amount,
     required this.date,
-    required this.category,
-    this.categoryName,
+    this.datetime,
+    this.category,
     this.categoryIconUrl,
-    required this.type,
-    required this.account,
+    this.account = '',
+    this.itemId = '',
   });
 
-  factory Transaction.fromJson(Map<String, dynamic> json) {
-    final isExpense = ((json['amount'] as num?) ?? 0) > 0;
-    return Transaction(
-      id: json['transactionId'] as String? ?? '',
-      itemId: json['accountId'] as String? ?? '',
-      title: json['name'] as String? ?? 'Unknown',
-      amount: ((json['amount'] as num?) ?? 0).abs().toDouble(),
-      date:
-          DateTime.tryParse(
-            json['datetime']?.toString() ?? json['date']?.toString() ?? '',
-          ) ??
-          DateTime.now(),
-      category:
-          (json['category'] as List?)?.firstOrNull?.toString() ??
-          'Uncategorized',
-      categoryName: json['categoryName'] as String?,
-      categoryIconUrl: json['categoryIconUrl'] as String?,
-      type: isExpense ? TransactionType.expense : TransactionType.income,
-      account: json['accountId'] as String? ?? '',
-    );
-  }
+  TransactionType get type =>
+      amount > 0 ? TransactionType.expense : TransactionType.income;
+
+  /// Absolute value — always positive for display.
+  double get displayAmount => amount.abs();
+
+  /// Human-readable category name, e.g. "Groceries".
+  String get categoryName => category ?? '';
+
+  factory Transaction.fromJson(Map<String, dynamic> json) =>
+      _$TransactionFromJson(json);
+
+  /// Returns a copy with account metadata resolved from the accounts list.
+  Transaction withAccount({required String account, required String itemId}) =>
+      Transaction(
+        id: id,
+        accountExternalId: accountExternalId,
+        title: title,
+        amount: amount,
+        date: date,
+        datetime: datetime,
+        category: category,
+        categoryIconUrl: categoryIconUrl,
+        account: account,
+        itemId: itemId,
+      );
 }
+
+DateTime _localDateFromJson(String value) => DateTime.parse(value);
+
+DateTime? _instantFromJsonNullable(Object? value) =>
+    value == null ? null : DateTime.parse(value as String);
+
