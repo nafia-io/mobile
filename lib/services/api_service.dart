@@ -4,18 +4,17 @@ import '../config/app_config.dart';
 import '../models/budget.dart';
 import '../models/goal.dart';
 import '../models/donation.dart';
+import '../models/linked_item_dto.dart';
 import '../models/roundups.dart';
 import '../models/spending_breakdown.dart';
 import '../models/monthly_snapshot.dart';
 import '../models/recurring_stream.dart';
+import '../models/stripe_setup_session.dart';
 import '../models/transaction.dart';
+import '../models/transaction_filter.dart';
+import '../models/transactions_dto.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import 'auth_service.dart';
-
-// ── Config ────────────────────────────────────────────────────────────────────
-
-/// Number of transactions to fetch per page. Change here to affect everything.
-const kTransactionPageSize = 10;
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
@@ -34,128 +33,6 @@ Future<Map<String, String>> _authHeaders({bool json = false}) async {
     if (json) 'Content-Type': 'application/json',
     if (token != null) 'Authorization': 'Bearer $token',
   };
-}
-
-// ── DTOs ──────────────────────────────────────────────────────────────────────
-
-class LinkedItemDto {
-  final String externalId;
-  final bool syncing;
-  final List<Map<String, dynamic>> accounts;
-
-  const LinkedItemDto({
-    required this.externalId,
-    required this.syncing,
-    required this.accounts,
-  });
-
-  factory LinkedItemDto.fromJson(Map<String, dynamic> json) => LinkedItemDto(
-    externalId: json['externalId'] as String,
-    syncing: json['syncing'] as bool,
-    accounts: (json['accounts'] as List<dynamic>)
-        .map((e) => e as Map<String, dynamic>)
-        .toList(),
-  );
-}
-
-class TransactionsDto {
-  final List<Transaction> transactions;
-  final Set<String> syncingExternalIds;
-
-  const TransactionsDto({required this.transactions, required this.syncingExternalIds});
-
-  factory TransactionsDto.fromJson(Map<String, dynamic> json) {
-    final statuses = (json['itemSyncStatuses'] as List<dynamic>?) ?? [];
-    final syncingIds = statuses
-        .where((s) => (s as Map<String, dynamic>)['syncing'] == true)
-        .map((s) => (s as Map<String, dynamic>)['externalId'] as String)
-        .toSet();
-    return TransactionsDto(
-      transactions: (json['transactions'] as List<dynamic>)
-          .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      syncingExternalIds: syncingIds,
-    );
-  }
-}
-
-class StripeSetupSession {
-  final String setupIntentClientSecret;
-  final String setupIntentId;
-
-  const StripeSetupSession({required this.setupIntentClientSecret, required this.setupIntentId});
-
-  factory StripeSetupSession.fromJson(Map<String, dynamic> json) => StripeSetupSession(
-    setupIntentClientSecret: json['setupIntentClientSecret'] as String,
-    setupIntentId: json['setupIntentId'] as String,
-  );
-}
-
-// ── TransactionFilter ────────────────────────────────────────────────────────
-
-/// Mirrors the backend TransactionFilter. All fields optional (null = no filter).
-class TransactionFilter {
-  final String? search;
-  final String? category;
-  final String? type;    // 'income' | 'expense' | 'charity'
-  final String sortBy;  // 'newest' | 'oldest' | 'highest' | 'lowest'
-  final int? month;     // 1-12
-  final int? year;
-
-  const TransactionFilter({
-    this.search,
-    this.category,
-    this.type,
-    this.sortBy = 'newest',
-    this.month,
-    this.year,
-  });
-
-  int get activeCount => [
-        sortBy != 'newest',
-        month != null,
-        category != null,
-        type != null,
-      ].where((b) => b).length;
-
-  TransactionFilter copyWith({
-    String? search,
-    String? category,
-    String? type,
-    String? sortBy,
-    int? month,
-    int? year,
-    bool clearSearch = false,
-    bool clearCategory = false,
-    bool clearType = false,
-    bool clearMonth = false,
-  }) => TransactionFilter(
-    search: clearSearch ? null : (search ?? this.search),
-    category: clearCategory ? null : (category ?? this.category),
-    type: clearType ? null : (type ?? this.type),
-    sortBy: sortBy ?? this.sortBy,
-    month: clearMonth ? null : (month ?? this.month),
-    year: year ?? this.year,
-  );
-
-  static const empty = TransactionFilter();
-
-  /// Named constructor for use in const contexts.
-  const TransactionFilter.reset() : this();
-
-  @override
-  bool operator ==(Object other) =>
-      other is TransactionFilter &&
-      search == other.search &&
-      category == other.category &&
-      type == other.type &&
-      sortBy == other.sortBy &&
-      month == other.month &&
-      year == other.year;
-
-  @override
-  int get hashCode =>
-      Object.hash(search, category, type, sortBy, month, year);
 }
 
 // ── ApiService ────────────────────────────────────────────────────────────────

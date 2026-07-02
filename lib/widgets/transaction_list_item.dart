@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -86,12 +87,12 @@ class TransactionListItem extends ConsumerWidget {
             child: iconUrl != null
                 ? ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      iconUrl,
+                    child: CachedNetworkImage(
+                      imageUrl: iconUrl,
                       width: 42,
                       height: 42,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
+                      errorWidget: (_, __, ___) =>
                           Icon(icon, color: color, size: 19),
                     ),
                   )

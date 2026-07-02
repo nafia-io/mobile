@@ -8,24 +8,34 @@ class AccountsState {
   final Set<String> syncingItemIds;
   final bool isLoading;
   final String? error;
+  final DateTime? lastFetchedAt;
 
   const AccountsState({
     required this.accounts,
     required this.syncingItemIds,
     this.isLoading = false,
     this.error,
+    this.lastFetchedAt,
   });
+
+  bool get isStale {
+    if (lastFetchedAt == null) return true;
+    return DateTime.now().difference(lastFetchedAt!) >
+        const Duration(seconds: 60);
+  }
 
   AccountsState copyWith({
     List<Account>? accounts,
     Set<String>? syncingItemIds,
     bool? isLoading,
     String? error,
+    DateTime? lastFetchedAt,
   }) => AccountsState(
     accounts: accounts ?? this.accounts,
     syncingItemIds: syncingItemIds ?? this.syncingItemIds,
     isLoading: isLoading ?? this.isLoading,
     error: error,
+    lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
   );
 
   static AccountsState initial() =>
@@ -83,6 +93,7 @@ class AccountsNotifier extends Notifier<AccountsState> {
         accounts: accounts,
         syncingItemIds: syncingIds,
         isLoading: false,
+        lastFetchedAt: DateTime.now(),
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());

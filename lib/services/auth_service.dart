@@ -13,12 +13,28 @@ class AuthService {
   static const _storage = FlutterSecureStorage();
 
   // ── Token ──────────────────────────────────────────────────────────────────
-  static Future<void> saveToken(String token) =>
-      _storage.write(key: _tokenKey, value: token);
+  static String? _tokenCache;
+  static bool _tokenCacheLoaded = false;
 
-  static Future<String?> getToken() => _storage.read(key: _tokenKey);
+  static Future<void> saveToken(String token) async {
+    _tokenCache = token;
+    _tokenCacheLoaded = true;
+    await _storage.write(key: _tokenKey, value: token);
+  }
 
-  static Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  static Future<String?> getToken() async {
+    if (!_tokenCacheLoaded) {
+      _tokenCache = await _storage.read(key: _tokenKey);
+      _tokenCacheLoaded = true;
+    }
+    return _tokenCache;
+  }
+
+  static Future<void> clearToken() async {
+    _tokenCache = null;
+    _tokenCacheLoaded = true;
+    await _storage.delete(key: _tokenKey);
+  }
 
   // ── Categories cache (1-week TTL) ──────────────────────────────────────────
 
@@ -70,5 +86,9 @@ class AuthService {
 
   /// Wipes every key from secure storage. Call on account deletion so no data
   /// from the previous account survives for a subsequent user on the same device.
-  static Future<void> clearAll() => _storage.deleteAll();
+  static Future<void> clearAll() async {
+    _tokenCache = null;
+    _tokenCacheLoaded = true;
+    await _storage.deleteAll();
+  }
 }

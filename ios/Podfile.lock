@@ -45,6 +45,9 @@ PODS:
     - Flutter
     - Plaid (= 6.4.3)
   - PromisesObjC (2.4.0)
+  - sqflite_darwin (0.0.4):
+    - Flutter
+    - FlutterMacOS
   - Stripe (25.9.0):
     - StripeApplePay (= 25.9.0)
     - StripeCore (= 25.9.0)
@@ -111,6 +114,7 @@ DEPENDENCIES:
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
   - google_sign_in_ios (from `.symlinks/plugins/google_sign_in_ios/darwin`)
   - plaid_flutter (from `.symlinks/plugins/plaid_flutter/ios`)
+  - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
   - stripe_ios (from `.symlinks/plugins/stripe_ios/ios`)
 
 SPEC REPOS:
@@ -142,6 +146,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/google_sign_in_ios/darwin"
   plaid_flutter:
     :path: ".symlinks/plugins/plaid_flutter/ios"
+  sqflite_darwin:
+    :path: ".symlinks/plugins/sqflite_darwin/darwin"
   stripe_ios:
     :path: ".symlinks/plugins/stripe_ios/ios"
 
@@ -158,6 +164,7 @@ SPEC CHECKSUMS:
   Plaid: defe81f56261e503209b5d28ed538834fd377a3c
   plaid_flutter: cea936b4725682a1edb0234f599869528ab1623d
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
+  sqflite_darwin: 20b2a3a3b70e43edae938624ce550a3cbf66a3d0
   Stripe: 604acd978f3ec2921098f477ccaa229e12690373
   stripe_ios: 1f895b7e517569a02c732967c48042d941e7352e
   StripeApplePay: 9dabe2d3d897419a7a7663dc3338ff4bc51b9f54

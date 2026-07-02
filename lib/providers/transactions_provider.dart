@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/transaction.dart';
+import '../models/transaction_filter.dart';
 import '../services/api_service.dart';
 import 'accounts_provider.dart';
 
@@ -14,6 +15,7 @@ class TransactionsState {
   final String? error;
   final TransactionFilter filter;
   final int page;
+  final DateTime? lastFetchedAt;
 
   const TransactionsState({
     required this.transactions,
@@ -25,7 +27,14 @@ class TransactionsState {
     required this.filter,
     required this.page,
     this.error,
+    this.lastFetchedAt,
   });
+
+  bool get isStale {
+    if (lastFetchedAt == null) return true;
+    return DateTime.now().difference(lastFetchedAt!) >
+        const Duration(seconds: 60);
+  }
 
   TransactionsState copyWith({
     List<Transaction>? transactions,
@@ -37,6 +46,7 @@ class TransactionsState {
     TransactionFilter? filter,
     int? page,
     String? error,
+    DateTime? lastFetchedAt,
   }) => TransactionsState(
     transactions: transactions ?? this.transactions,
     syncingItemIds: syncingItemIds ?? this.syncingItemIds,
@@ -47,6 +57,7 @@ class TransactionsState {
     filter: filter ?? this.filter,
     page: page ?? this.page,
     error: error,
+    lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
   );
 
   static TransactionsState initial() => const TransactionsState(
@@ -157,6 +168,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
         hasMore: hasMore,
         page: page,
         error: null,
+        lastFetchedAt: replace ? DateTime.now() : state.lastFetchedAt,
       );
     } catch (e) {
       state = state.copyWith(

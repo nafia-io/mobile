@@ -15,8 +15,9 @@ flutter run -d <device-id>
 flutter build apk
 flutter build ios
 
-# Analyze (lint)
+# Analyze (lint) — use dart analyze if flutter analyze crashes
 flutter analyze
+dart analyze lib/
 
 # Run tests
 flutter test
@@ -36,13 +37,17 @@ flutter pub run build_runner build --delete-conflicting-outputs
 
 **API layer:** `lib/services/api_service.dart` — a single static class with all HTTP calls. All methods attach a `Bearer` JWT via `_authHeaders()`. Base URL switches between prod (`nafia.io/api`) and a dev ngrok tunnel based on `kReleaseMode` — see `lib/config/app_config.dart`. No Dio; uses the plain `http` package.
 
-**Auth:** JWT stored in the device keychain via `flutter_secure_storage`. `AuthService` handles token + category cache persistence. `AuthNotifier` (Riverpod) validates the token on startup and exposes `categories`/`categoryNames` used app-wide for transaction filtering.
+DTOs and domain types defined **inside** `api_service.dart` (not in `models/`): `LinkedItemDto`, `TransactionsDto`, `StripeSetupSession`, `TransactionFilter`, `kTransactionPageSize`. Do not move or duplicate these without updating all import sites.
 
-**Plaid integration:** Bank accounts are linked via Plaid Flutter SDK. After a successful link, `SyncPollerNotifier` polls `accountsProvider` every 4 seconds until `syncingItemIds` empties, then cascades a full refresh of all derived providers (transactions, spending, budgets, goals, monthly summary).
+**Auth:** JWT stored in the device keychain via `flutter_secure_storage`. `AuthService` uses a two-level lookup: static `_tokenCache`/`_tokenCacheLoaded` fields serve an in-memory cache; first access reads from secure storage and populates it; `clearToken()`/`clearAll()` nils both. This avoids keychain latency on every GoRouter redirect. `AuthNotifier` (`AsyncNotifier`) validates the token on startup and exposes `categories`/`categoryNames` used app-wide for transaction filtering.
+
+**Plaid integration:** Bank accounts are linked via Plaid Flutter SDK. After a successful link, `SyncPollerNotifier` polls `accountsProvider` every 4 seconds until `syncingItemIds` empties. On completion it calls `authProvider.onSessionRefresh()`, then runs `Future.wait([transactions, spending, budgets, goals])` in parallel, then invalidates `monthlySummaryApiProvider` and `recurringStreamsProvider`.
 
 **Payments:** Stripe Flutter SDK for sadaqah (charitable giving) payments. Stripe publishable key lives in `AppConfig.stripePublishableKey`. The setup flow creates a SetupIntent on the backend then confirms it client-side via `Stripe.instance`.
 
-**JSON models:** `lib/models/transaction.dart` uses `json_serializable` with a `.g.dart` generated file. Other models implement `fromJson`/`toJson` manually.
+**JSON models:** `lib/models/transaction.dart` uses `json_serializable` with a `.g.dart` generated file. `account` and `itemId` fields are enriched post-load via `Transaction.withAccount()` and are not from the API (`@JsonKey(includeFromJson: false)`). Other models implement `fromJson`/`toJson` manually. `MonthlySummary` and `CategorySpending` live in `lib/providers/monthly_summary_provider.dart`, not in `models/`.
+
+**Islamic finance features:** The Deen tab (`deen_screen.dart`) contains giving (`giving_screen.dart`, Stripe sadaqah) and zakat calculation (`zakat_screen.dart`). These are self-contained and do not interact with Plaid data.
 
 **Theme:** `lib/config/theme.dart` — design system with `NafiaColors`, `NafiaGradients`, and `NafiaTheme.light`. Brand palette: blue-700 (#1D4ED8), gold (#C4962A), warm cream scaffold (#F7F3EC). Font: Plus Jakarta Sans via `google_fonts`.
 
@@ -53,26 +58,33 @@ Providers follow a consistent shape:
 - `*Notifier extends Notifier<*State>` with a `fetch()` method for initial load
 - Provider declared at file bottom as `NotifierProvider<..., ...>`
 
-The `categoriesProvider` and `categoryNamesProvider` are derived from `authProvider` and used across filter sheets to avoid redundant API calls.
+**Demand-driven fetches:** `accountsProvider` and `transactionsProvider` do **not** auto-fetch in `build()` — screens call `.fetch()` from `initState`. Both state classes carry `lastFetchedAt: DateTime?` and expose `isStale` (true if null or >60 s old). Always check `isStale` before calling `fetch()` in `initState` to avoid redundant calls on tab re-entry.
+
+**Auto-fetching providers:** `spendingProvider`, `budgetsProvider`, `goalsProvider`, and `recurringStreamsProvider` fetch on first watch and are invalidated/refetched by `SyncPollerNotifier` on sync completion. `insights_provider.dart` uses `FutureProvider.family<T, DateTime>` for month-keyed data (`spendingBreakdownProvider`, `monthlySnapshotProvider`, `cashflowHistoryProvider`).
+
+**Derived providers:** `spendingOverviewProvider` merges spending categories with budgets into sorted `SpendingBudgetItem` objects. `categoriesProvider` and `categoryNamesProvider` are derived from `authProvider`. `currentMonthlyApiSummaryProvider` returns the API value and falls back to the locally-computed `currentMonthlySummaryProvider` while loading/erroring.
 
 ## Flutter development standards
 
 **Architecture & code quality**
 - Enforce strict null safety; no `!` force-unwraps without a proven non-null guarantee
 - Use `const` constructors everywhere possible to minimize widget rebuilds
-- Wrap expensive subtrees in `RepaintBoundary` when they repaint independently
+- Wrap expensive subtrees in `RepaintBoundary` when they repaint independently (especially `AnimatedBuilder`/`AnimatedScale` wrappers for skeletons and press animations)
 - Prefer widget composition over inheritance; extract reusable widgets early
+- `insights_screen.dart` (~2200 lines) and `wallet_screen.dart` (~1700 lines) contain many private widget classes defined inline. When adding substantial new UI to these files, extract to `lib/widgets/` or a feature subfolder instead.
 
 **State management (Riverpod)**
 - Keep `Notifier` classes thin — business logic in `ApiService`, not providers
 - Never call `ref.read` inside `build`; use `ref.watch` for reactive state
 - Use `AsyncNotifier` for providers with async initialization (see `AuthNotifier`)
 - Invalidate providers instead of duplicating state (e.g., `ref.invalidate(monthlySummaryApiProvider)`)
+- Use `ValueNotifier` + `ValueListenableBuilder` to scope fine-grained local state (touch index, text cursor visibility) without rebuilding parent widgets
 
 **Performance**
 - Target 60 FPS; avoid `setState` on large widget trees — scope rebuilds to leaf nodes
 - Use `ListView.builder` (never `ListView` with children) for any list that could grow
-- Cache network images; avoid rebuilding image-heavy widgets on parent state changes
+- Use `CachedNetworkImage` (`cached_network_image` package) for all network images — already applied to transaction/category icons; use it for any new `Image.network` call
+- Check `isStale` before fetching in `initState` to skip redundant API calls on tab re-entry
 
 **Platform & UI**
 - Follow Material Design 3 conventions on Android; adapt spacing/typography for iOS feel
@@ -88,4 +100,6 @@ The `categoriesProvider` and `categoryNamesProvider` are derived from `authProvi
 
 ## Dev environment note
 
-`AppConfig._devUrl` points to an ngrok tunnel URL that changes. Update `lib/config/app_config.dart` when the tunnel URL changes. `AppConfig.disableCategoriesCache = true` during active development to avoid stale category data.
+`AppConfig._devUrl` points to an ngrok tunnel URL that changes. Update `lib/config/app_config.dart` when the tunnel URL changes.
+
+`AppConfig.disableCategoriesCache` must be `false` in production. It is set to `true` during active development to force fresh category fetches; leaving it `true` in a release build causes 2 extra API calls on every session start.
