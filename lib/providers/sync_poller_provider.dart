@@ -5,6 +5,7 @@ import 'auth_provider.dart';
 import 'budgets_provider.dart';
 import 'goals_provider.dart';
 import 'monthly_summary_provider.dart';
+import 'recurring_provider.dart';
 import 'spending_provider.dart';
 import 'transactions_provider.dart';
 
@@ -63,6 +64,8 @@ class SyncPollerNotifier extends Notifier<bool> {
     // Invalidate the BE monthly summary cache for all months so the home card
     // and detail screen pull fresh aggregated values
     ref.invalidate(monthlySummaryApiProvider);
+    // Invalidate recurring streams so fresh data is fetched after sync
+    ref.invalidate(recurringStreamsProvider);
   }
 }
 

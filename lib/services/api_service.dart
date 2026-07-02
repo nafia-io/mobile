@@ -7,6 +7,7 @@ import '../models/donation.dart';
 import '../models/roundups.dart';
 import '../models/spending_breakdown.dart';
 import '../models/monthly_snapshot.dart';
+import '../models/recurring_stream.dart';
 import '../models/transaction.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import 'auth_service.dart';
@@ -540,6 +541,17 @@ class ApiService {
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => MonthlySummary.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  static Future<RecurringStreamsDto> fetchRecurringStreams() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/insights/recurring'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200)
+      throw Exception('fetchRecurringStreams: ${res.body}');
+    return RecurringStreamsDto.fromJson(
+        jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────
