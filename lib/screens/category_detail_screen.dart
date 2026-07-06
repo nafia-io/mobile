@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../models/transaction.dart';
 import '../providers/budgets_provider.dart';
-import '../services/api_service.dart';
+import '../providers/category_transactions_provider.dart';
 import '../widgets/budget_card.dart';
-import '../widgets/category_detail/category_detail_widgets.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/transaction_skeletons.dart';
+import '../widgets/wallet_transaction_card.dart';
+import '../widgets/category_detail/category_detail_widgets.dart';
 
 class CategoryDetailScreen extends ConsumerStatefulWidget {
   final SpendingBudgetItem item;
@@ -21,37 +24,6 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
-  List<Transaction>? _transactions;
-  bool _loadingTxs = true;
-  String? _txError;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTransactions();
-  }
-
-  Future<void> _loadTransactions() async {
-    try {
-      final txs = await ApiService.fetchCategoryTransactions(
-        widget.item.categoryId,
-      );
-      if (mounted) {
-        setState(() {
-          _transactions = txs;
-          _loadingTxs = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _txError = e.toString();
-          _loadingTxs = false;
-        });
-      }
-    }
-  }
-
   void _showBudgetSheet(BuildContext context, {Budget? existing}) {
     final color = budgetCategoryColor(widget.item.categoryId);
     final icon = budgetCategoryIcon(widget.item.categoryId);
@@ -225,11 +197,42 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     );
   }
 
+  static String _dateLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(d).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    if (date.year == now.year) return DateFormat('EEEE, MMMM d').format(date);
+    return DateFormat('EEEE, MMMM d, yyyy').format(date);
+  }
+
+  /// Builds the flat list of items (date-header strings + transactions) for the sliver.
+  List<Object> _buildItems(List<Transaction> transactions, bool isLoadingMore) {
+    final items = <Object>[];
+    String? lastLabel;
+    for (final tx in transactions) {
+      final label = _dateLabel(tx.date);
+      if (label != lastLabel) {
+        items.add(label);
+        lastLabel = label;
+      }
+      items.add(tx);
+    }
+    if (isLoadingMore) {
+      for (var i = 0; i < 3; i++) items.add(_SkeletonSentinel(i));
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = budgetCategoryColor(widget.item.categoryId);
     final icon = budgetCategoryIcon(widget.item.categoryId);
     final spent = widget.item.totalSpent;
+    final txState =
+        ref.watch(categoryTransactionsProvider(widget.item.categoryId));
 
     ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
@@ -260,226 +263,287 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
         )
         .toColor();
 
+    final items = txState.isLoading
+        ? <Object>[]
+        : _buildItems(txState.transactions, txState.isLoadingMore);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: NafiaColors.scaffold,
-        body: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              expandedHeight: 220,
-              pinned: true,
-              stretch: true,
-              backgroundColor: color,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              leading: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-              title: Text(
-                widget.item.categoryName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              flexibleSpace: FlexibleSpaceBar(
-                background: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [lightColor, color],
+        body: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n is ScrollEndNotification &&
+                n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+              ref
+                  .read(categoryTransactionsProvider(widget.item.categoryId)
+                      .notifier)
+                  .loadMore();
+            }
+            return false;
+          },
+          child: CustomScrollView(
+            slivers: [
+              // ── Collapsible header ──────────────────────────────────────
+              SliverAppBar(
+                expandedHeight: 220,
+                pinned: true,
+                stretch: true,
+                backgroundColor: color,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                leading: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                      color: Colors.white,
                     ),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                  child: SafeArea(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: 32),
-                        Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              width: 1.5,
+                ),
+                title: Text(
+                  widget.item.categoryName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [lightColor, color],
+                      ),
+                    ),
+                    child: SafeArea(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(height: 32),
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.25),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Icon(icon, color: Colors.white, size: 32),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '\$${spent.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.0,
                             ),
                           ),
-                          child: Icon(icon, color: Colors.white, size: 32),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '\$${spent.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1.0,
+                          const SizedBox(height: 2),
+                          Text(
+                            'spent this month',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.72),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'spent this month',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.72),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: BudgetCard(
-                  hasBudget: hasBudget,
-                  budget: currentBudget,
-                  spent: spent,
-                  total: total,
-                  progress: progress,
-                  overBudget: overBudget,
-                  color: color,
-                  onSetBudget: () => _showBudgetSheet(context),
-                  onEditBudget: () =>
-                      _showBudgetSheet(context, existing: currentBudget),
-                  onRemoveBudget: () {
-                    showConfirmationSheet(
-                      context,
-                      title: 'Remove Budget',
-                      body:
-                          'This will remove the budget from this month onwards.',
-                      confirmLabel: 'Remove',
-                      destructive: true,
-                    ).then((confirmed) {
-                      if (confirmed == true && currentBudget != null) {
-                        ref
-                            .read(budgetsProvider.notifier)
-                            .delete(currentBudget.categoryId);
-                      }
-                    });
-                  },
-                ),
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
-                child: Row(
-                  children: [
-                    const Text(
-                      'TRANSACTIONS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: NafiaColors.textMuted,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    if (_transactions != null && _transactions!.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: NafiaColors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${_transactions!.length}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: NafiaColors.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            if (_loadingTxs)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              )
-            else if (_txError != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                  child: CategoryEmptyBox(
-                    icon: Icons.wifi_off_rounded,
-                    message: 'Could not load transactions',
-                  ),
-                ),
-              )
-            else if (_transactions!.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                  child: CategoryEmptyBox(
-                    icon: Icons.receipt_long_outlined,
-                    message: 'No transactions yet',
-                  ),
-                ),
-              )
-            else
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: NafiaColors.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: NafiaShadows.card,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Column(
-                        children: [
-                          for (int i = 0; i < _transactions!.length; i++) ...[
-                            CategoryTransactionRow(tx: _transactions![i]),
-                            if (i < _transactions!.length - 1)
-                              const Divider(
-                                height: 1,
-                                thickness: 1,
-                                indent: 64,
-                                color: NafiaColors.borderLight,
-                              ),
-                          ],
                         ],
                       ),
                     ),
                   ),
                 ),
               ),
-          ],
+
+              // ── Budget card ─────────────────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: BudgetCard(
+                    hasBudget: hasBudget,
+                    budget: currentBudget,
+                    spent: spent,
+                    total: total,
+                    progress: progress,
+                    overBudget: overBudget,
+                    color: color,
+                    onSetBudget: () => _showBudgetSheet(context),
+                    onEditBudget: () =>
+                        _showBudgetSheet(context, existing: currentBudget),
+                    onRemoveBudget: () {
+                      showConfirmationSheet(
+                        context,
+                        title: 'Remove Budget',
+                        body:
+                            'This will remove the budget from this month onwards.',
+                        confirmLabel: 'Remove',
+                        destructive: true,
+                      ).then((confirmed) {
+                        if (confirmed == true && currentBudget != null) {
+                          ref
+                              .read(budgetsProvider.notifier)
+                              .delete(currentBudget.categoryId);
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+
+              // ── Transactions section header ──────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'TRANSACTIONS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: NafiaColors.textMuted,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      if (!txState.isLoading &&
+                          txState.transactions.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: NafiaColors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${txState.transactions.length}${txState.hasMore ? '+' : ''}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: NafiaColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              // ── Initial skeleton ────────────────────────────────────────
+              if (txState.isLoading)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: i % 4 == 0
+                            ? SkeletonDateHeader(wide: i == 0)
+                            : const TransactionSkeleton(),
+                      ),
+                      childCount: 8,
+                    ),
+                  ),
+                )
+
+              // ── Error ────────────────────────────────────────────────────
+              else if (txState.error != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                    child: CategoryEmptyBox(
+                      icon: Icons.wifi_off_rounded,
+                      message: 'Could not load transactions',
+                    ),
+                  ),
+                )
+
+              // ── Empty ────────────────────────────────────────────────────
+              else if (txState.transactions.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                    child: CategoryEmptyBox(
+                      icon: Icons.receipt_long_outlined,
+                      message: 'No transactions yet',
+                    ),
+                  ),
+                )
+
+              // ── Transaction list ─────────────────────────────────────────
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    0,
+                    20,
+                    MediaQuery.of(context).padding.bottom + 120,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) {
+                        final item = items[i];
+
+                        if (item is String) {
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 4 : 20,
+                              bottom: 10,
+                            ),
+                            child: Text(
+                              item,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: NafiaColors.textSecondary,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          );
+                        }
+
+                        if (item is _SkeletonSentinel) {
+                          return const Padding(
+                            padding: EdgeInsets.only(bottom: 10),
+                            child: TransactionSkeleton(),
+                          );
+                        }
+
+                        final tx = item as Transaction;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: WalletTransactionCard(
+                            tx: tx,
+                            showCategory: false,
+                          ),
+                        );
+                      },
+                      childCount: items.length,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _SkeletonSentinel {
+  final int index;
+  const _SkeletonSentinel(this.index);
 }

@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,6 +9,8 @@ import '../../models/transaction_filter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../wallet_transaction_card.dart';
+import '../transaction_skeletons.dart';
 
 class TransactionsTab extends ConsumerStatefulWidget {
   final AccountsState accountsState;
@@ -189,7 +190,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
           ),
         Expanded(
           child: txState.isLoading && txState.transactions.isEmpty
-              ? const _TransactionSkeletonList()
+              ? const TransactionSkeletonList()
               : accounts.isEmpty
                   ? CustomScrollView(
                       slivers: const [
@@ -291,9 +292,14 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
   }
 }
 
+class _SkeletonSentinel {
+  final int index;
+  const _SkeletonSentinel(this.index);
+}
+
 // ── Grouped transaction list ──────────────────────────────────────────────────
 
-class _GroupedTransactionList extends ConsumerWidget {
+class _GroupedTransactionList extends StatelessWidget {
   final List<Transaction> transactions;
   final Future<void> Function() onRefresh;
   final bool isLoadingMore;
@@ -303,35 +309,6 @@ class _GroupedTransactionList extends ConsumerWidget {
     required this.onRefresh,
     required this.isLoadingMore,
   });
-
-  static Color _categoryColor(String category) {
-    const palette = [
-      Color(0xFF4F46E5), Color(0xFF059669), Color(0xFF3B82F6),
-      Color(0xFFF59E0B), Color(0xFF7C3AED), Color(0xFFEC4899),
-      Color(0xFF0891B2), Color(0xFF65A30D),
-    ];
-    return palette[category.hashCode.abs() % palette.length];
-  }
-
-  static IconData _categoryIcon(String category) {
-    final l = category.toLowerCase();
-    if (l.contains('food') || l.contains('grocer') || l.contains('restaurant')) {
-      return Icons.shopping_cart_outlined;
-    }
-    if (l.contains('transport') || l.contains('uber') || l.contains('lyft')) {
-      return Icons.directions_car_outlined;
-    }
-    if (l.contains('entertain') || l.contains('netflix') || l.contains('spotify')) {
-      return Icons.play_circle_outline_rounded;
-    }
-    if (l.contains('shop') || l.contains('amazon')) return Icons.shopping_bag_outlined;
-    if (l.contains('health') || l.contains('medical')) return Icons.fitness_center_rounded;
-    if (l.contains('charit') || l.contains('donat')) return Icons.volunteer_activism_outlined;
-    if (l.contains('income') || l.contains('salary') || l.contains('deposit')) {
-      return Icons.credit_card_outlined;
-    }
-    return Icons.receipt_outlined;
-  }
 
   static String _dateLabel(DateTime date) {
     final now = DateTime.now();
@@ -345,8 +322,7 @@ class _GroupedTransactionList extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final names = ref.watch(categoryNamesProvider);
+  Widget build(BuildContext context) {
     final items = <Object>[];
     String? lastLabel;
     for (final tx in transactions) {
@@ -388,103 +364,18 @@ class _GroupedTransactionList extends ConsumerWidget {
         if (item is _SkeletonSentinel) {
           return const Padding(
             padding: EdgeInsets.only(bottom: 10),
-            child: _TransactionSkeleton(),
+            child: TransactionSkeleton(),
           );
         }
 
         final tx = item as Transaction;
-        final isIncome = tx.type == TransactionType.income;
-        final category = names[tx.categoryName] ?? tx.categoryName;
-        final color = isIncome ? NafiaColors.brand : _categoryColor(category);
-        final icon =
-            isIncome ? Icons.credit_card_outlined : _categoryIcon(category);
-        final iconUrl = tx.categoryIconUrl;
-        final hasTime = tx.datetime != null;
-        final timeStr = hasTime ? DateFormat.jm().format(tx.datetime!) : null;
-        final subtitle = timeStr != null ? '$category · $timeStr' : category;
-        final amountDisplay =
-            '${isIncome ? '+' : '-'}${NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(tx.amount)}';
-
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: NafiaColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: NafiaShadows.card,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: iconUrl != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: CachedNetworkImage(
-                            imageUrl: iconUrl,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                Icon(icon, color: color, size: 18),
-                          ),
-                        )
-                      : Icon(icon, color: color, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tx.title,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: NafiaColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: NafiaColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  amountDisplay,
-                  style: GoogleFonts.dmMono(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        isIncome ? NafiaColors.brand : NafiaColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: WalletTransactionCard(tx: tx),
         );
       },
     );
   }
-}
-
-class _SkeletonSentinel {
-  final int index;
-  const _SkeletonSentinel(this.index);
 }
 
 // ── No accounts placeholder ───────────────────────────────────────────────────
@@ -531,193 +422,6 @@ class _NoAccountsPlaceholder extends StatelessWidget {
   }
 }
 
-// ── Skeleton list ─────────────────────────────────────────────────────────────
-
-class _TransactionSkeletonList extends StatelessWidget {
-  const _TransactionSkeletonList();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      itemCount: 8,
-      itemBuilder: (context, i) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: i % 4 == 0
-              ? _SkeletonDateHeader(wide: i == 0)
-              : const _TransactionSkeleton(),
-        );
-      },
-    );
-  }
-}
-
-class _SkeletonDateHeader extends StatefulWidget {
-  final bool wide;
-  const _SkeletonDateHeader({required this.wide});
-
-  @override
-  State<_SkeletonDateHeader> createState() => _SkeletonDateHeaderState();
-}
-
-class _SkeletonDateHeaderState extends State<_SkeletonDateHeader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900))
-      ..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.25, end: 0.6).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _opacity,
-        builder: (_, __) => Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 10),
-          child: Opacity(
-            opacity: _opacity.value,
-            child: Container(
-              height: 12,
-              width: widget.wide ? 56 : 88,
-              decoration: BoxDecoration(
-                color: NafiaColors.borderLight,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TransactionSkeleton extends StatefulWidget {
-  const _TransactionSkeleton();
-
-  @override
-  State<_TransactionSkeleton> createState() => _TransactionSkeletonState();
-}
-
-class _TransactionSkeletonState extends State<_TransactionSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _opacity,
-        builder: (context, _) => Opacity(
-          opacity: _opacity.value,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: NafiaColors.surface,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: NafiaShadows.card,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: NafiaColors.borderLight,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 13,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: NafiaColors.borderLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 11,
-                        width: 100,
-                        decoration: BoxDecoration(
-                          color: NafiaColors.borderLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      height: 13,
-                      width: 60,
-                      decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 11,
-                      width: 40,
-                      decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 // ── Filter sheet ──────────────────────────────────────────────────────────────
 

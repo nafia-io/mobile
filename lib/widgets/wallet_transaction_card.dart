@@ -1,0 +1,151 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import '../config/theme.dart';
+import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
+
+/// Transaction card displayed in the wallet-style: each transaction is an
+/// individual floating card with icon, title, subtitle, and amount.
+///
+/// [showCategory] controls whether the category name appears in the subtitle.
+/// Set to false on the budget detail screen where the category is already the context.
+class WalletTransactionCard extends ConsumerWidget {
+  final Transaction tx;
+  final bool showCategory;
+
+  const WalletTransactionCard({
+    super.key,
+    required this.tx,
+    this.showCategory = true,
+  });
+
+  static Color categoryColor(String category) {
+    const palette = [
+      Color(0xFF4F46E5),
+      Color(0xFF059669),
+      Color(0xFF3B82F6),
+      Color(0xFFF59E0B),
+      Color(0xFF7C3AED),
+      Color(0xFFEC4899),
+      Color(0xFF0891B2),
+      Color(0xFF65A30D),
+    ];
+    return palette[category.hashCode.abs() % palette.length];
+  }
+
+  static IconData categoryIcon(String category) {
+    final l = category.toLowerCase();
+    if (l.contains('food') || l.contains('grocer') || l.contains('restaurant')) {
+      return Icons.shopping_cart_outlined;
+    }
+    if (l.contains('transport') || l.contains('uber') || l.contains('lyft')) {
+      return Icons.directions_car_outlined;
+    }
+    if (l.contains('entertain') || l.contains('netflix') || l.contains('spotify')) {
+      return Icons.play_circle_outline_rounded;
+    }
+    if (l.contains('shop') || l.contains('amazon')) return Icons.shopping_bag_outlined;
+    if (l.contains('health') || l.contains('medical')) return Icons.fitness_center_rounded;
+    if (l.contains('charit') || l.contains('donat')) return Icons.volunteer_activism_outlined;
+    if (l.contains('income') || l.contains('salary') || l.contains('deposit')) {
+      return Icons.credit_card_outlined;
+    }
+    return Icons.receipt_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(categoryNamesProvider);
+    final isIncome = tx.type == TransactionType.income;
+    final category = names[tx.categoryName] ?? tx.categoryName;
+    final color = isIncome ? NafiaColors.brand : categoryColor(category);
+    final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
+    final iconUrl = tx.categoryIconUrl;
+    final hasTime = tx.datetime != null;
+    final timeStr = hasTime ? DateFormat.jm().format(tx.datetime!) : null;
+
+    final String? subtitle;
+    if (showCategory) {
+      subtitle = timeStr != null ? '$category · $timeStr' : category;
+    } else {
+      subtitle = timeStr;
+    }
+
+    final amountDisplay =
+        '${isIncome ? '+' : '-'}${NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(tx.amount)}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: NafiaColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: iconUrl != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: CachedNetworkImage(
+                      imageUrl: iconUrl,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) =>
+                          Icon(icon, color: color, size: 18),
+                    ),
+                  )
+                : Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx.title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: NafiaColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: NafiaColors.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            amountDisplay,
+            style: GoogleFonts.dmMono(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isIncome ? NafiaColors.brand : NafiaColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
