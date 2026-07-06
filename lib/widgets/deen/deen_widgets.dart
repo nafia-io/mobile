@@ -1,180 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
+import '../../models/amanah.dart';
+import '../../providers/amanah_provider.dart';
+import '../confirmation_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Fake data models (private to this file)
+// Sub-tab enum (still public for deen_screen.dart)
 // ─────────────────────────────────────────────────────────────────────────────
 
 enum AmanaSubTab { debtsOwed, loansGiven, pledges }
 
-class _DebtEntry {
-  final String title;
-  final String counterparty;
-  final double amount;
-  final String? dueDate;
-  final String? notes;
-
-  const _DebtEntry({
-    required this.title,
-    required this.counterparty,
-    required this.amount,
-    this.dueDate,
-    this.notes,
-  });
-}
-
-class _LoanEntry {
-  final String title;
-  final String counterparty;
-  final double amount;
-  final String? dueDate;
-  final String? notes;
-
-  const _LoanEntry({
-    required this.title,
-    required this.counterparty,
-    required this.amount,
-    this.dueDate,
-    this.notes,
-  });
-}
-
-class _PledgeEntry {
-  final String title;
-  final String cause;
-  final double amount;
-  final String? dueDate;
-  final bool fulfilled;
-
-  const _PledgeEntry({
-    required this.title,
-    required this.cause,
-    required this.amount,
-    this.dueDate,
-    this.fulfilled = false,
-  });
-}
-
-const _fakeDebts = [
-  _DebtEntry(
-    title: 'Personal loan',
-    counterparty: 'Uncle Ahmad',
-    amount: 2500.00,
-    dueDate: 'Jun 2024',
-    notes: 'Monthly installments',
-  ),
-  _DebtEntry(
-    title: 'Car repair help',
-    counterparty: 'Bilal Hassan',
-    amount: 300.00,
-    dueDate: 'Apr 2024',
-  ),
-];
-
-const _fakeLoans = [
-  _LoanEntry(
-    title: 'Emergency loan',
-    counterparty: 'Omar Khalid',
-    amount: 500.00,
-    dueDate: 'Aug 2024',
-    notes: 'For medical expenses',
-  ),
-  _LoanEntry(
-    title: 'Business support',
-    counterparty: 'Sara Mahmoud',
-    amount: 1200.00,
-    dueDate: 'Dec 2024',
-  ),
-];
-
-const _fakePledges = [
-  _PledgeEntry(
-    title: 'Masjid renovation',
-    cause: 'Al-Noor Mosque',
-    amount: 200.00,
-    dueDate: 'Ramadan 2024',
-    fulfilled: false,
-  ),
-  _PledgeEntry(
-    title: 'Orphan sponsorship',
-    cause: 'Islamic Relief',
-    amount: 150.00,
-    dueDate: 'Monthly',
-    fulfilled: true,
-  ),
-];
-
 // ─────────────────────────────────────────────────────────────────────────────
-// Tab pills widget
+// Amana Tab (wired to real Riverpod state)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class TabPills extends StatelessWidget {
-  final List<String> tabs;
-  final int selectedIndex;
-  final ValueChanged<int> onTap;
-
-  const TabPills({
-    super.key,
-    required this.tabs,
-    required this.selectedIndex,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Row(
-        children: List.generate(tabs.length, (i) {
-          final selected = i == selectedIndex;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onTap(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeInOut,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: selected ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  tabs[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? NafiaColors.brand : const Color(0xFFAEC6E8),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Amana Tab
-// ─────────────────────────────────────────────────────────────────────────────
-
-class AmanaTab extends StatelessWidget {
+class AmanaTab extends ConsumerWidget {
   final AmanaSubTab subTab;
   final ValueChanged<AmanaSubTab> onSubTabChanged;
 
   const AmanaTab({super.key, required this.subTab, required this.onSubTabChanged});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(amanahProvider);
+    final type = _tabToType(subTab);
+    final records = state.byType(type);
+
     return CustomScrollView(
       slivers: [
-        // About card
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -185,7 +40,6 @@ class AmanaTab extends StatelessWidget {
             ),
           ),
         ),
-        // Sub-tab bar
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -196,151 +50,187 @@ class AmanaTab extends StatelessWidget {
             ),
           ),
         ),
-        // Section header
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             child: _SectionHeader(subTab: subTab),
           ),
         ),
-        // List
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          sliver: _buildList(subTab),
-        ),
-        // Total row
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: _TotalRow(subTab: subTab),
+        if (state.isLoading)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (_, __) => const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: _AmanahCardSkeleton(),
+                ),
+                childCount: 3,
+              ),
+            ),
+          )
+        else if (records.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+              child: Center(child: _EmptyState(subTab: subTab)),
+            ),
+          )
+        else ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (_, i) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _AmanahCard(record: records[i]),
+                ),
+                childCount: records.length,
+              ),
+            ),
           ),
-        ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: _TotalRow(subTab: subTab, records: records),
+            ),
+          ),
+        ],
         const SliverToBoxAdapter(child: SizedBox(height: 110)),
       ],
     );
   }
 
-  Widget _buildList(AmanaSubTab tab) {
+  AmanahType _tabToType(AmanaSubTab tab) {
     switch (tab) {
-      case AmanaSubTab.debtsOwed:
-        return SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _DebtCard(debt: _fakeDebts[i]),
-            ),
-            childCount: _fakeDebts.length,
-          ),
-        );
-      case AmanaSubTab.loansGiven:
-        return SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _LoanCard(loan: _fakeLoans[i]),
-            ),
-            childCount: _fakeLoans.length,
-          ),
-        );
-      case AmanaSubTab.pledges:
-        return SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _PledgeCard(pledge: _fakePledges[i]),
-            ),
-            childCount: _fakePledges.length,
-          ),
-        );
+      case AmanaSubTab.debtsOwed:   return AmanahType.DEBT_OWED;
+      case AmanaSubTab.loansGiven:  return AmanahType.LOAN_GIVEN;
+      case AmanaSubTab.pledges:     return AmanahType.PLEDGE;
     }
   }
+
 }
+
+void showAmanahRecordSheet(
+  BuildContext context, {
+  AmanahRecord? record,
+  required AmanahType type,
+}) {
+  showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => Consumer(
+      builder: (_, ref, __) => _RecordSheet(
+        type: type,
+        existing: record,
+        onSave: (desc, amount, counterparty, dueDate, notes) async {
+          if (record != null) {
+            await ref.read(amanahProvider.notifier).update(
+              record.id,
+              description: desc,
+              amount: amount,
+              counterparty: counterparty,
+              dueDate: dueDate,
+              notes: notes,
+            );
+          } else {
+            await ref.read(amanahProvider.notifier).create(
+              type: type.name,
+              description: desc,
+              amount: amount,
+              counterparty: counterparty,
+              dueDate: dueDate,
+              notes: notes,
+            );
+          }
+        },
+      ),
+    ),
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Section header with Record button
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   final AmanaSubTab subTab;
+
   const _SectionHeader({required this.subTab});
 
   @override
   Widget build(BuildContext context) {
     final labels = {
-      AmanaSubTab.debtsOwed: ('Debts Owed', 'Money / items you owe to others'),
+      AmanaSubTab.debtsOwed:  ('Debts Owed', 'Money / items you owe to others'),
       AmanaSubTab.loansGiven: ('Loans Given', 'Money / items others owe you'),
-      AmanaSubTab.pledges: ('Pledges', 'Charitable commitments you\'ve made'),
+      AmanaSubTab.pledges:    ('Pledges', "Charitable commitments you've made"),
     };
     final (title, subtitle) = labels[subTab]!;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: NafiaColors.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: NafiaColors.textSecondary,
-                ),
-              ),
-            ],
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: NafiaColors.textPrimary,
+            letterSpacing: -0.3,
           ),
         ),
-        _RecordButton(onTap: () {}),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+        ),
       ],
     );
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Total row
+// ─────────────────────────────────────────────────────────────────────────────
+
 class _TotalRow extends StatelessWidget {
   final AmanaSubTab subTab;
-  const _TotalRow({required this.subTab});
+  final List<AmanahRecord> records;
+
+  const _TotalRow({required this.subTab, required this.records});
 
   @override
   Widget build(BuildContext context) {
-    double total;
+    final total = records.fold<double>(0, (s, r) => s + (r.amount - r.paidAmount).clamp(0.0, double.maxFinite));
     String label;
     switch (subTab) {
-      case AmanaSubTab.debtsOwed:
-        total = _fakeDebts.fold(0, (s, d) => s + d.amount);
-        label = 'Total owed';
-      case AmanaSubTab.loansGiven:
-        total = _fakeLoans.fold(0, (s, l) => s + l.amount);
-        label = 'Total loaned out';
-      case AmanaSubTab.pledges:
-        total = _fakePledges.fold(0, (s, p) => s + p.amount);
-        label = 'Total pledged';
+      case AmanaSubTab.debtsOwed:   label = 'Total owed';
+      case AmanaSubTab.loansGiven:  label = 'Total loaned out';
+      case AmanaSubTab.pledges:     label = 'Total pledged';
     }
 
     final fmt = '\$${total.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+    final color = switch (subTab) {
+      AmanaSubTab.debtsOwed  => NafiaColors.negative,
+      AmanaSubTab.loansGiven => NafiaColors.brand,
+      AmanaSubTab.pledges    => NafiaColors.gold,
+    };
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 15,
-              color: NafiaColors.textSecondary,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 15, color: NafiaColors.textSecondary)),
           Text(
             fmt,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.negative,
+              color: color,
               letterSpacing: -0.3,
             ),
           ),
@@ -348,6 +238,980 @@ class _TotalRow extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Empty state
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _EmptyState extends StatelessWidget {
+  final AmanaSubTab subTab;
+  const _EmptyState({required this.subTab});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = switch (subTab) {
+      AmanaSubTab.debtsOwed  => 'No debts recorded yet',
+      AmanaSubTab.loansGiven => 'No loans recorded yet',
+      AmanaSubTab.pledges    => 'No pledges recorded yet',
+    };
+    return Text(
+      label,
+      style: const TextStyle(fontSize: 15, color: NafiaColors.textMuted),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Amanah Card (unified for debt/loan/pledge)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AmanahCard extends StatelessWidget {
+  final AmanahRecord record;
+
+  const _AmanahCard({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor = _accentColor();
+    final fmt = '\$${record.amount.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+
+    return GestureDetector(
+      onTap: () => _showActions(context),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                decoration: BoxDecoration(
+                  color: record.isPaid ? NafiaColors.positive : accentColor,
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        record.description,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: record.isPaid
+                                              ? NafiaColors.textMuted
+                                              : NafiaColors.textPrimary,
+                                          decoration: record.isPaid
+                                              ? TextDecoration.lineThrough
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
+                                    if (record.isPaid) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: NafiaColors.positiveSurface,
+                                          borderRadius: BorderRadius.circular(50),
+                                        ),
+                                        child: const Text(
+                                          'Paid',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: NafiaColors.positive,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                RichText(
+                                  text: TextSpan(
+                                    text: _counterpartyLabel(),
+                                    style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+                                    children: [
+                                      TextSpan(
+                                        text: record.counterparty,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: NafiaColors.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (record.dueDate != null || record.notes != null) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      if (record.dueDate != null)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.access_time_rounded, size: 13, color: NafiaColors.textMuted),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Due: ${record.dueDate}',
+                                              style: const TextStyle(fontSize: 12, color: NafiaColors.textMuted),
+                                            ),
+                                          ],
+                                        ),
+                                      if (record.notes != null)
+                                        Text(
+                                          '"${record.notes}"',
+                                          style: const TextStyle(fontSize: 12, color: NafiaColors.textMuted),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // Amount: "remaining / total" when contributions exist, else just total
+                          if (record.paidAmount > 0)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  _fmtAmount(record.amount - record.paidAmount),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: record.isPaid ? NafiaColors.positive : accentColor,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                Text(
+                                  '/ $fmt',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: NafiaColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            Text(
+                              fmt,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: record.isPaid ? NafiaColors.positive : accentColor,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _ProgressBar(
+                        progress: record.progress,
+                        color: record.isPaid ? NafiaColors.positive : accentColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showActions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (modalCtx) => Consumer(
+        builder: (_, ref, __) {
+          return Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.fromLTRB(0, 0, 0, MediaQuery.viewPaddingOf(context).bottom + 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined, color: NafiaColors.textPrimary),
+                  title: const Text('Edit'),
+                  onTap: () {
+                    Navigator.of(modalCtx).pop();
+                    showAmanahRecordSheet(context, record: record, type: record.type);
+                  },
+                ),
+                if (!record.isPaid) ...[
+                  ListTile(
+                    leading: const Icon(Icons.payments_outlined, color: NafiaColors.brand),
+                    title: const Text('Add Contribution'),
+                    onTap: () {
+                      final notifier = ref.read(amanahProvider.notifier);
+                      Navigator.of(modalCtx).pop();
+                      _showContributionSheet(context, record, notifier);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.check_circle_outline_rounded, color: NafiaColors.positive),
+                    title: const Text('Mark as Complete'),
+                    onTap: () {
+                      final notifier = ref.read(amanahProvider.notifier);
+                      Navigator.of(modalCtx).pop();
+                      notifier.markPaid(record.id);
+                    },
+                  ),
+                ],
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
+                  title: const Text('Delete', style: TextStyle(color: NafiaColors.negative)),
+                  onTap: () async {
+                    final notifier = ref.read(amanahProvider.notifier);
+                    Navigator.of(modalCtx).pop();
+                    final confirmed = await showConfirmationSheet(
+                      context,
+                      title: 'Delete Record',
+                      body: 'Are you sure you want to delete "${record.description}"?',
+                      confirmLabel: 'Delete',
+                      destructive: true,
+                    );
+                    if (confirmed == true) notifier.delete(record.id);
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Color _accentColor() {
+    switch (record.type) {
+      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+      case AmanahType.LOAN_GIVEN:  return NafiaColors.positive;
+      case AmanahType.PLEDGE:      return NafiaColors.warning;
+    }
+  }
+
+  String _counterpartyLabel() {
+    switch (record.type) {
+      case AmanahType.DEBT_OWED:   return 'Owed to: ';
+      case AmanahType.LOAN_GIVEN:  return 'Owed by: ';
+      case AmanahType.PLEDGE:      return 'For: ';
+    }
+  }
+
+  String _fmtAmount(double v) =>
+      '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+
+  void _showContributionSheet(BuildContext context, AmanahRecord record, AmanahNotifier notifier) {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ContributionSheet(record: record, onSave: (amount) => notifier.contribute(record.id, amount)),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Progress bar
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ProgressBar extends StatelessWidget {
+  final double progress; // 0.0 – 1.0
+  final Color color;
+
+  const _ProgressBar({required this.progress, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (progress * 100).round();
+    return Row(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 5,
+              child: LinearProgressIndicator(
+                value: progress,
+                backgroundColor: NafiaColors.borderLight,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$pct%',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Contribution Sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ContributionSheet extends StatefulWidget {
+  final AmanahRecord record;
+  final Future<void> Function(double amount) onSave;
+
+  const _ContributionSheet({required this.record, required this.onSave});
+
+  @override
+  State<_ContributionSheet> createState() => _ContributionSheetState();
+}
+
+class _ContributionSheetState extends State<_ContributionSheet> {
+  final _amountCtrl = TextEditingController();
+  bool _saving = false;
+  bool _isValid = false;
+
+  double get _remaining => widget.record.amount - widget.record.paidAmount;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl.addListener(_checkValidity);
+  }
+
+  void _checkValidity() {
+    final val = double.tryParse(_amountCtrl.text) ?? 0;
+    final valid = val > 0 && val <= _remaining;
+    if (valid != _isValid) setState(() => _isValid = valid);
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final accentColor = _accentColorFor(widget.record.type);
+    final fmt = _fmtAmount(widget.record.amount);
+    final paidFmt = _fmtAmount(widget.record.paidAmount);
+    final remainFmt = _fmtAmount(_remaining);
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5E7EB),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              widget.record.description,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
+                  color: NafiaColors.textPrimary, letterSpacing: -0.3),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$paidFmt paid of $fmt',
+              style: const TextStyle(fontSize: 14, color: NafiaColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            _ProgressBar(progress: widget.record.progress, color: accentColor),
+            const SizedBox(height: 24),
+            _fieldLabel('CONTRIBUTION AMOUNT (\$)'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+              autofocus: true,
+              style: const TextStyle(fontSize: 15, color: NafiaColors.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'Max $remainFmt remaining',
+                hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
+                filled: true,
+                fillColor: const Color(0xFFF4F5FA),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: (_saving || !_isValid) ? null : _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: accentColor.withValues(alpha: 0.35),
+                  disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 0,
+                ),
+                child: _saving
+                    ? const SizedBox(width: 20, height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('Save Contribution',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(double.parse(_amountCtrl.text));
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Color _accentColorFor(AmanahType type) {
+    switch (type) {
+      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+      case AmanahType.LOAN_GIVEN:  return NafiaColors.brand;
+      case AmanahType.PLEDGE:      return NafiaColors.gold;
+    }
+  }
+
+  String _fmtAmount(double v) =>
+      '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Record Sheet (create / edit)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _RecordSheet extends StatefulWidget {
+  final AmanahType type;
+  final AmanahRecord? existing;
+  final Future<void> Function(
+    String description,
+    double amount,
+    String counterparty,
+    String? dueDate,
+    String? notes,
+  ) onSave;
+
+  const _RecordSheet({required this.type, this.existing, required this.onSave});
+
+  @override
+  State<_RecordSheet> createState() => _RecordSheetState();
+}
+
+class _RecordSheetState extends State<_RecordSheet> {
+  final _descCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  final _counterpartyCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  DateTime? _dueDate;
+  bool _saving = false;
+  bool _isValid = false;
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.existing;
+    if (r != null) {
+      _descCtrl.text = r.description;
+      _amountCtrl.text = r.amount.toStringAsFixed(2);
+      _counterpartyCtrl.text = r.counterparty;
+      _notesCtrl.text = r.notes ?? '';
+      if (r.dueDate != null) {
+        _dueDate = DateTime.tryParse(r.dueDate!);
+      }
+    }
+    _descCtrl.addListener(_checkValidity);
+    _amountCtrl.addListener(_checkValidity);
+    _counterpartyCtrl.addListener(_checkValidity);
+    _checkValidity();
+  }
+
+  void _checkValidity() {
+    final valid = _descCtrl.text.trim().isNotEmpty &&
+        (double.tryParse(_amountCtrl.text) ?? 0) > 0 &&
+        _counterpartyCtrl.text.trim().isNotEmpty;
+    if (valid != _isValid) setState(() => _isValid = valid);
+  }
+
+  @override
+  void dispose() {
+    _descCtrl.dispose();
+    _amountCtrl.dispose();
+    _counterpartyCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.existing != null;
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    final (title, subtitle, counterpartyLabel, descHint) = switch (widget.type) {
+      AmanahType.DEBT_OWED  => ('Record a Debt Owed',  'Something you owe to someone',        'OWED TO (PERSON)',  'e.g. Borrowed for car repair'),
+      AmanahType.LOAN_GIVEN => ('Record a Loan Given', 'Money you lent to someone',            'OWED BY (PERSON)',  'e.g. Lent for rent payment'),
+      AmanahType.PLEDGE     => ('Record a Pledge',     'A charitable commitment you made',     'PLEDGED TO (CAUSE)', 'e.g. Donation to masjid renovation'),
+    };
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  _typeIcon(widget.type),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isEdit ? 'Edit Record' : title,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: NafiaColors.textPrimary,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F4F6),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close_rounded, size: 18, color: NafiaColors.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('ITEM / DESCRIPTION'),
+              const SizedBox(height: 6),
+              _buildTextField(
+                controller: _descCtrl,
+                hint: descHint,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('AMOUNT (\$)'),
+              const SizedBox(height: 6),
+              _buildTextField(
+                controller: _amountCtrl,
+                hint: '0.00',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+                validator: (v) {
+                  final d = double.tryParse(v ?? '');
+                  if (d == null || d <= 0) return 'Enter a valid amount > 0';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel(counterpartyLabel),
+              const SizedBox(height: 6),
+              _buildTextField(
+                controller: _counterpartyCtrl,
+                hint: 'Name of the person',
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('AGREED PAYBACK DATE'),
+              const SizedBox(height: 6),
+              _DatePickerField(
+                date: _dueDate,
+                onChanged: (d) => setState(() => _dueDate = d),
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('NOTES (OPTIONAL)'),
+              const SizedBox(height: 6),
+              _buildTextField(
+                controller: _notesCtrl,
+                hint: 'Any additional details',
+                maxLines: 2,
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: (_saving || !_isValid) ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _typeColor(widget.type),
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: _typeColor(widget.type).withValues(alpha: 0.35),
+                    disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : Text(
+                          isEdit ? 'Save Changes' : 'Save Record',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final dueDateStr = _dueDate != null
+        ? '${_dueDate!.year.toString().padLeft(4, '0')}-'
+            '${_dueDate!.month.toString().padLeft(2, '0')}-'
+            '${_dueDate!.day.toString().padLeft(2, '0')}'
+        : null;
+    try {
+      await widget.onSave(
+        _descCtrl.text.trim(),
+        double.parse(_amountCtrl.text),
+        _counterpartyCtrl.text.trim(),
+        dueDateStr,
+        _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
+    int maxLines = 1,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      validator: validator,
+      maxLines: maxLines,
+      style: const TextStyle(fontSize: 15, color: NafiaColors.textPrimary),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
+        filled: true,
+        fillColor: const Color(0xFFF4F5FA),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.negative, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.negative, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _typeIcon(AmanahType type) {
+    final (emoji, bg) = switch (type) {
+      AmanahType.DEBT_OWED  => ('📥', const Color(0xFFFEE2E2)),
+      AmanahType.LOAN_GIVEN => ('📤', const Color(0xFFDCFCE7)),
+      AmanahType.PLEDGE     => ('🤲', const Color(0xFFFEF3C7)),
+    };
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+      child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+    );
+  }
+
+  Color _typeColor(AmanahType type) {
+    switch (type) {
+      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+      case AmanahType.LOAN_GIVEN:  return NafiaColors.brand;
+      case AmanahType.PLEDGE:      return NafiaColors.gold;
+    }
+  }
+}
+
+Widget _fieldLabel(String label) => Text(
+  label,
+  style: const TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    color: NafiaColors.textMuted,
+    letterSpacing: 0.8,
+  ),
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Date picker field
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DatePickerField extends StatelessWidget {
+  final DateTime? date;
+  final ValueChanged<DateTime?> onChanged;
+
+  const _DatePickerField({required this.date, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = date != null
+        ? '${date!.year.toString().padLeft(4, '0')}-'
+            '${date!.month.toString().padLeft(2, '0')}-'
+            '${date!.day.toString().padLeft(2, '0')}'
+        : null;
+
+    return GestureDetector(
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: date ?? DateTime.now(),
+          firstDate: DateTime(2000),
+          lastDate: DateTime(2100),
+        );
+        if (picked != null) onChanged(picked);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F5FA),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label ?? 'yyyy-mm-dd',
+                style: TextStyle(
+                  fontSize: 15,
+                  color: label != null ? NafiaColors.textPrimary : NafiaColors.textMuted,
+                ),
+              ),
+            ),
+            if (date != null)
+              GestureDetector(
+                onTap: () => onChanged(null),
+                child: const Icon(Icons.close_rounded, size: 16, color: NafiaColors.textMuted),
+              )
+            else
+              const Icon(Icons.calendar_month_outlined, size: 16, color: NafiaColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Amanah card skeleton
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AmanahCardSkeleton extends StatefulWidget {
+  const _AmanahCardSkeleton();
+
+  @override
+  State<_AmanahCardSkeleton> createState() => _AmanahCardSkeletonState();
+}
+
+class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, __) => Opacity(
+          opacity: _opacity.value,
+          child: Container(
+            decoration: BoxDecoration(
+              color: NafiaColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: NafiaShadows.card,
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: NafiaColors.borderLight,
+                      borderRadius: const BorderRadius.horizontal(
+                          left: Radius.circular(14)),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _bar(height: 14, width: double.infinity),
+                                const SizedBox(height: 8),
+                                _bar(height: 11, width: 120),
+                                const SizedBox(height: 8),
+                                _bar(height: 10, width: 80),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _bar(height: 14, width: 60),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar({required double height, required double width}) => Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: NafiaColors.borderLight,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -359,58 +1223,67 @@ class _SubTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onTap;
 
-  const _SubTabBar({
-    required this.tabs,
-    required this.selectedIndex,
-    required this.onTap,
-  });
+  const _SubTabBar({required this.tabs, required this.selectedIndex, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      height: 40,
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EAF2),
+        color: NafiaColors.borderLight,
         borderRadius: BorderRadius.circular(50),
       ),
-      child: Row(
-        children: List.generate(tabs.length, (i) {
-          final selected = i == selectedIndex;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onTap(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeInOut,
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: selected ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(50),
-                  boxShadow: selected
-                      ? [
-                          const BoxShadow(
-                            color: Color(0x14000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  tabs[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: selected
-                        ? NafiaColors.textPrimary
-                        : NafiaColors.textMuted,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final pillWidth = (constraints.maxWidth - 8) / tabs.length;
+          final pillLeft = 4.0 + selectedIndex * pillWidth;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: pillLeft,
+                top: 4,
+                width: pillWidth,
+                height: 32,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.all(Radius.circular(50)),
+                    boxShadow: [
+                      BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2)),
+                    ],
                   ),
                 ),
               ),
-            ),
+              Row(
+                children: List.generate(tabs.length, (i) {
+                  final isActive = selectedIndex == i;
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => onTap(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: SizedBox(
+                        height: 40,
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 200),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: isActive ? NafiaColors.textPrimary : NafiaColors.textMuted,
+                            ),
+                            child: Text(tabs[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
           );
-        }),
+        },
       ),
     );
   }
@@ -432,7 +1305,7 @@ class _AboutCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFDE68A), width: 1),
+        border: Border.all(color: const Color(0xFFFDE68A)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,417 +1343,6 @@ class _AboutCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Record button
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RecordButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _RecordButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: NafiaColors.negative,
-          borderRadius: BorderRadius.circular(50),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, color: Colors.white, size: 18),
-            SizedBox(width: 4),
-            Text(
-              'Record',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Debt Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DebtCard extends StatelessWidget {
-  final _DebtEntry debt;
-  const _DebtCard({required this.debt});
-
-  @override
-  Widget build(BuildContext context) {
-    final fmt = '\$${debt.amount.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: NafiaShadows.card,
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            // Red left accent
-            Container(
-              width: 4,
-              decoration: const BoxDecoration(
-                color: NafiaColors.negative,
-                borderRadius: BorderRadius.horizontal(left: Radius.circular(14)),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            debt.title,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: NafiaColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          RichText(
-                            text: TextSpan(
-                              text: 'Owed to: ',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: NafiaColors.textSecondary,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: debt.counterparty,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: NafiaColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (debt.dueDate != null || debt.notes != null) ...[
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                if (debt.dueDate != null) ...[
-                                  const Icon(
-                                    Icons.access_time_rounded,
-                                    size: 13,
-                                    color: NafiaColors.textMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Due: ${debt.dueDate}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: NafiaColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                                if (debt.notes != null) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '"${debt.notes}"',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: NafiaColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      fmt,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: NafiaColors.negative,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Loan Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _LoanCard extends StatelessWidget {
-  final _LoanEntry loan;
-  const _LoanCard({required this.loan});
-
-  @override
-  Widget build(BuildContext context) {
-    final fmt = '\$${loan.amount.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: NafiaShadows.card,
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            Container(
-              width: 4,
-              decoration: const BoxDecoration(
-                color: NafiaColors.positive,
-                borderRadius: BorderRadius.horizontal(left: Radius.circular(14)),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            loan.title,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: NafiaColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          RichText(
-                            text: TextSpan(
-                              text: 'Owed by: ',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: NafiaColors.textSecondary,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: loan.counterparty,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: NafiaColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (loan.dueDate != null || loan.notes != null) ...[
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                if (loan.dueDate != null) ...[
-                                  const Icon(
-                                    Icons.access_time_rounded,
-                                    size: 13,
-                                    color: NafiaColors.textMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Due: ${loan.dueDate}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: NafiaColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                                if (loan.notes != null) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '"${loan.notes}"',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: NafiaColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      fmt,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: NafiaColors.positive,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Pledge Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PledgeCard extends StatelessWidget {
-  final _PledgeEntry pledge;
-  const _PledgeCard({required this.pledge});
-
-  @override
-  Widget build(BuildContext context) {
-    final fmt = '\$${pledge.amount.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
-    final accentColor = pledge.fulfilled ? NafiaColors.positive : NafiaColors.warning;
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: NafiaShadows.card,
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  pledge.title,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: NafiaColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: pledge.fulfilled
-                                      ? NafiaColors.positiveSurface
-                                      : NafiaColors.warningSurface,
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: Text(
-                                  pledge.fulfilled ? 'Fulfilled' : 'Pending',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: accentColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          RichText(
-                            text: TextSpan(
-                              text: 'For: ',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: NafiaColors.textSecondary,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: pledge.cause,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: NafiaColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (pledge.dueDate != null) ...[
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.access_time_rounded,
-                                  size: 13,
-                                  color: NafiaColors.textMuted,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  pledge.dueDate!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: NafiaColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      fmt,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: accentColor,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Sadaqah tab content (redirect)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -909,11 +1371,7 @@ class SadaqahTabContent extends StatelessWidget {
             const SizedBox(height: 20),
             const Text(
               'Sadaqah',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: NafiaColors.textPrimary),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -932,11 +1390,7 @@ class SadaqahTabContent extends StatelessWidget {
                 ),
                 child: const Text(
                   'Open Sadaqah',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
                 ),
               ),
             ),
@@ -975,11 +1429,7 @@ class ZakatTabContent extends StatelessWidget {
             const SizedBox(height: 20),
             const Text(
               'Zakat',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: NafiaColors.textPrimary),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -998,11 +1448,7 @@ class ZakatTabContent extends StatelessWidget {
                 ),
                 child: const Text(
                   'Open Zakat',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
                 ),
               ),
             ),

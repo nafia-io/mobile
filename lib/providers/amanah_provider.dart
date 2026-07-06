@@ -1,0 +1,165 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/amanah.dart';
+import '../services/api_service.dart';
+
+class AmanahState {
+  final List<AmanahRecord> records;
+  final bool isLoading;
+  final String? error;
+
+  const AmanahState({required this.records, required this.isLoading, this.error});
+
+  AmanahState copyWith({List<AmanahRecord>? records, bool? isLoading, String? error}) =>
+      AmanahState(
+        records: records ?? this.records,
+        isLoading: isLoading ?? this.isLoading,
+        error: error,
+      );
+
+  List<AmanahRecord> byType(AmanahType type) {
+    final filtered = records.where((r) => r.type == type).toList();
+    filtered.sort((a, b) {
+      if (a.isPaid != b.isPaid) return a.isPaid ? 1 : -1;
+      return _compareByDueDate(a, b);
+    });
+    return filtered;
+  }
+}
+
+class AmanahNotifier extends Notifier<AmanahState> {
+  @override
+  AmanahState build() {
+    Future.microtask(fetch);
+    return const AmanahState(records: [], isLoading: true);
+  }
+
+  Future<void> fetch() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final records = await ApiService.fetchAmanah();
+      state = state.copyWith(records: records, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+
+  Future<AmanahRecord?> create({
+    required String type,
+    required String description,
+    required double amount,
+    required String counterparty,
+    String? dueDate,
+    String? notes,
+  }) async {
+    try {
+      final record = await ApiService.createAmanah(
+        type: type,
+        description: description,
+        amount: amount,
+        counterparty: counterparty,
+        dueDate: dueDate,
+        notes: notes,
+      );
+      state = state.copyWith(
+        records: _sortedInsert(state.records, record),
+      );
+      return record;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return null;
+    }
+  }
+
+  Future<bool> update(
+    String id, {
+    required String description,
+    required double amount,
+    required String counterparty,
+    String? dueDate,
+    String? notes,
+  }) async {
+    try {
+      final updated = await ApiService.updateAmanah(
+        id,
+        description: description,
+        amount: amount,
+        counterparty: counterparty,
+        dueDate: dueDate,
+        notes: notes,
+      );
+      state = state.copyWith(
+        records: _sortedReplace(state.records, updated),
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
+  Future<void> markPaid(String id) async {
+    state = state.copyWith(
+      records: state.records
+          .map((r) => r.id == id ? r.copyWith(isPaid: true) : r)
+          .toList(),
+    );
+    try {
+      await ApiService.markAmanahPaid(id);
+    } catch (e) {
+      await fetch();
+    }
+  }
+
+  Future<void> contribute(String id, double amount) async {
+    // Optimistic update: increment paidAmount locally
+    state = state.copyWith(
+      records: state.records.map((r) {
+        if (r.id != id) return r;
+        final newPaid = (r.paidAmount + amount).clamp(0.0, r.amount);
+        return r.copyWith(paidAmount: newPaid, isPaid: newPaid >= r.amount);
+      }).toList(),
+    );
+    try {
+      final updated = await ApiService.contributeAmanah(id, amount);
+      state = state.copyWith(
+        records: _sortedReplace(state.records, updated),
+      );
+    } catch (e) {
+      await fetch();
+    }
+  }
+
+  Future<void> delete(String id) async {
+    state = state.copyWith(
+      records: state.records.where((r) => r.id != id).toList(),
+    );
+    try {
+      await ApiService.deleteAmanah(id);
+    } catch (e) {
+      await fetch();
+    }
+  }
+}
+
+List<AmanahRecord> _sortedInsert(List<AmanahRecord> list, AmanahRecord record) {
+  final result = [...list, record];
+  result.sort(_compareByDueDate);
+  return result;
+}
+
+List<AmanahRecord> _sortedReplace(List<AmanahRecord> list, AmanahRecord updated) {
+  final result = list.map((r) => r.id == updated.id ? updated : r).toList();
+  result.sort(_compareByDueDate);
+  return result;
+}
+
+int _compareByDueDate(AmanahRecord a, AmanahRecord b) {
+  if (a.dueDate == null && b.dueDate == null) return 0;
+  if (a.dueDate == null) return 1;
+  if (b.dueDate == null) return -1;
+  return a.dueDate!.compareTo(b.dueDate!);
+}
+
+final amanahProvider = NotifierProvider<AmanahNotifier, AmanahState>(
+  () => AmanahNotifier(),
+);

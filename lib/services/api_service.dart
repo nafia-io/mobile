@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
+import '../models/amanah.dart';
 import '../models/budget.dart';
 import '../models/goal.dart';
 import '../models/donation.dart';
@@ -486,5 +487,91 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204) throw Exception('deleteGoal: ${res.body}');
+  }
+
+  // ── Amanah ─────────────────────────────────────────────────────────────────
+
+  static Future<List<AmanahRecord>> fetchAmanah() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchAmanah: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => AmanahRecord.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<AmanahRecord> createAmanah({
+    required String type,
+    required String description,
+    required double amount,
+    required String counterparty,
+    String? dueDate,
+    String? notes,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'type': type,
+        'description': description,
+        'amount': amount,
+        'counterparty': counterparty,
+        if (dueDate != null) 'dueDate': dueDate,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      }),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createAmanah failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<AmanahRecord> updateAmanah(
+    String id, {
+    required String description,
+    required double amount,
+    required String counterparty,
+    String? dueDate,
+    String? notes,
+  }) async {
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$id'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'description': description,
+        'amount': amount,
+        'counterparty': counterparty,
+        'dueDate': dueDate,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'updateAmanah failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> markAmanahPaid(String id) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/mark-paid'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'markAmanahPaid failed'));
+  }
+
+  static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/contribute'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'amount': amount}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'contributeAmanah failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteAmanah(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$id'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteAmanah failed'));
   }
 }
