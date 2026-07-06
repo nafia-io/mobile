@@ -15,7 +15,6 @@ class BudgetCard extends StatelessWidget {
   final Color color;
   final VoidCallback onSetBudget;
   final VoidCallback onEditBudget;
-  final VoidCallback onRemoveBudget;
 
   const BudgetCard({
     super.key,
@@ -28,7 +27,6 @@ class BudgetCard extends StatelessWidget {
     required this.color,
     required this.onSetBudget,
     required this.onEditBudget,
-    required this.onRemoveBudget,
   });
 
   @override
@@ -188,6 +186,19 @@ class BudgetCard extends StatelessWidget {
                         letterSpacing: -0.3,
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: onEditBudget,
+                      behavior: HitTestBehavior.opaque,
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.edit_rounded,
+                          size: 15,
+                          color: NafiaColors.textMuted,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -263,39 +274,6 @@ class BudgetCard extends StatelessWidget {
             ),
           ),
 
-          // Action row
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: NafiaColors.borderLight,
-          ),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _CardAction(
-                    icon: Icons.edit_outlined,
-                    label: 'Edit Budget',
-                    color: NafiaColors.brand,
-                    onTap: onEditBudget,
-                  ),
-                ),
-                const VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: NafiaColors.borderLight,
-                ),
-                Expanded(
-                  child: _CardAction(
-                    icon: Icons.delete_outline_rounded,
-                    label: 'Remove',
-                    color: NafiaColors.negative,
-                    onTap: onRemoveBudget,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -345,50 +323,6 @@ class _StatChip extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Card action button ────────────────────────────────────────────────────────
-
-class _CardAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _CardAction({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: color, size: 16),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

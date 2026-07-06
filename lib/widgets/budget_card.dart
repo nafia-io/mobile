@@ -55,12 +55,16 @@ class SpendingItemCard extends StatelessWidget {
   final SpendingBudgetItem item;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final VoidCallback? onEdit;
+  final VoidCallback? onAddBudget;
 
   const SpendingItemCard({
     super.key,
     required this.item,
     required this.onTap,
     this.onLongPress,
+    this.onEdit,
+    this.onAddBudget,
   });
 
   @override
@@ -100,7 +104,7 @@ class SpendingItemCard extends StatelessWidget {
                   ),
 
                   // Amount: $spent / $budgeted  (or just spent if no budget)
-                  if (hasBudget)
+                  if (hasBudget) ...[
                     RichText(
                       text: TextSpan(
                         style: GoogleFonts.dmMono(
@@ -120,8 +124,23 @@ class SpendingItemCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                    )
-                  else
+                    ),
+                    if (onEdit != null) ...[
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: onEdit,
+                        behavior: HitTestBehavior.opaque,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.edit_rounded,
+                            size: 13,
+                            color: NafiaColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ] else ...[
                     Text(
                       '\$${spent.toStringAsFixed(0)}',
                       style: GoogleFonts.dmMono(
@@ -129,6 +148,22 @@ class SpendingItemCard extends StatelessWidget {
                         color: NafiaColors.textSecondary,
                       ),
                     ),
+                    if (onAddBudget != null) ...[
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: onAddBudget,
+                        behavior: HitTestBehavior.opaque,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 15,
+                            color: NafiaColors.brand,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
 

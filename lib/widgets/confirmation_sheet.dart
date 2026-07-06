@@ -84,6 +84,8 @@ Future<bool?> showConfirmationSheet(
             TextButton(
               onPressed: () => Navigator.pop(sheetCtx, false),
               style: TextButton.styleFrom(
+                backgroundColor: NafiaColors.surfaceElevated,
+                foregroundColor: NafiaColors.textSecondary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

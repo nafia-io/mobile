@@ -303,6 +303,35 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
+                actions: [
+                  if (hasBudget)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          showConfirmationSheet(
+                            context,
+                            title: 'Remove Budget',
+                            body:
+                                'This will remove the budget from this month onwards.',
+                            confirmLabel: 'Remove',
+                            destructive: true,
+                          ).then((confirmed) {
+                            if (confirmed == true) {
+                              ref
+                                  .read(budgetsProvider.notifier)
+                                  .delete(currentBudget.categoryId);
+                            }
+                          });
+                        },
+                      ),
+                    ),
+                ],
                 title: Text(
                   widget.item.categoryName,
                   style: const TextStyle(
@@ -380,22 +409,6 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     onSetBudget: () => _showBudgetSheet(context),
                     onEditBudget: () =>
                         _showBudgetSheet(context, existing: currentBudget),
-                    onRemoveBudget: () {
-                      showConfirmationSheet(
-                        context,
-                        title: 'Remove Budget',
-                        body:
-                            'This will remove the budget from this month onwards.',
-                        confirmLabel: 'Remove',
-                        destructive: true,
-                      ).then((confirmed) {
-                        if (confirmed == true && currentBudget != null) {
-                          ref
-                              .read(budgetsProvider.notifier)
-                              .delete(currentBudget.categoryId);
-                        }
-                      });
-                    },
                   ),
                 ),
               ),
