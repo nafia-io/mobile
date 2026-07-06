@@ -68,7 +68,7 @@
 	</array>
         <!-- Google Sign-In Configuration -->
         <key>GIDClientID</key>
-        <string>822483337701-hob70ao5aof5s53n2qfkcdpp6oj8tdvo.apps.googleusercontent.com</string>
+        <string>1061980804792-avq3g3d75i8chi25nteiqe27aa49jpj4.apps.googleusercontent.com</string>
         <key>CFBundleURLTypes</key>
         <array>
                 <dict>
@@ -76,7 +76,7 @@
                         <string>Editor</string>
                         <key>CFBundleURLSchemes</key>
                         <array>
-                                <string>com.googleusercontent.apps.822483337701-hob70ao5aof5s53n2qfkcdpp6oj8tdvo</string>
+                                <string>com.googleusercontent.apps.1061980804792-avq3g3d75i8chi25nteiqe27aa49jpj4</string>
                         </array>
                 </dict>
                 <dict>

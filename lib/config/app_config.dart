@@ -37,5 +37,5 @@ abstract final class AppConfig {
   /// Found at: https://console.cloud.google.com → APIs & Services → Credentials
   /// Use the client ID of type "Web application".
   static const String googleWebClientId =
-      '822483337701-gqpg2bfh4g8v2rv00gd0id5a8f27prmq.apps.googleusercontent.com';
+      '1061980804792-9lfiivvf2fv9fp8u283c20u1o8rpct1e.apps.googleusercontent.com';
 }
