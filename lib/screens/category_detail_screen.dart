@@ -8,6 +8,7 @@ import '../providers/budgets_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/category_detail/category_detail_widgets.dart';
+import '../widgets/confirmation_sheet.dart';
 
 class CategoryDetailScreen extends ConsumerStatefulWidget {
   final SpendingBudgetItem item;
@@ -360,11 +361,20 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                   onEditBudget: () =>
                       _showBudgetSheet(context, existing: currentBudget),
                   onRemoveBudget: () {
-                    if (currentBudget != null) {
-                      ref
-                          .read(budgetsProvider.notifier)
-                          .delete(currentBudget.categoryId);
-                    }
+                    showConfirmationSheet(
+                      context,
+                      title: 'Remove Budget',
+                      body:
+                          'This will remove the budget from this month onwards.',
+                      confirmLabel: 'Remove',
+                      destructive: true,
+                    ).then((confirmed) {
+                      if (confirmed == true && currentBudget != null) {
+                        ref
+                            .read(budgetsProvider.notifier)
+                            .delete(currentBudget.categoryId);
+                      }
+                    });
                   },
                 ),
               ),
