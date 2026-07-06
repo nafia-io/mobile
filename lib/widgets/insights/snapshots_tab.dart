@@ -569,7 +569,31 @@ class _CashflowCard extends ConsumerWidget {
           ),
         ),
       ),
-      error: (_, __) => const SizedBox.shrink(),
+      error: (_, __) => _buildCard(
+        child: const SizedBox(
+          height: 120,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.bar_chart_rounded,
+                  size: 36,
+                  color: NafiaColors.textMuted,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Cashflow · Last 7 months',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: NafiaColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       data: (summaries) {
         final sorted = [...summaries]
           ..sort((a, b) => a.month.compareTo(b.month));
@@ -577,12 +601,38 @@ class _CashflowCard extends ConsumerWidget {
             ? sorted.sublist(sorted.length - 7)
             : sorted;
 
-        if (last7.isEmpty) return const SizedBox.shrink();
+        if (last7.isEmpty) {
+          return _buildCard(
+            child: const SizedBox(
+              height: 120,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.bar_chart_rounded,
+                      size: 36,
+                      color: NafiaColors.textMuted,
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'No cashflow data yet',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: NafiaColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
         final maxY = last7
             .expand((s) => [s.totalIncome, s.totalExpenses])
             .fold(0.0, (m, v) => v > m ? v : m);
-        final topY = (maxY * 1.25).ceilToDouble();
+        final topY = maxY > 0 ? (maxY * 1.25).ceilToDouble() : 1000.0;
         final interval = _niceInterval(topY);
 
         final groups = last7.asMap().entries.map((e) {
