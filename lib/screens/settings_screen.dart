@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/theme_provider.dart';
 import '../services/api_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -21,6 +22,8 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
+          _AppearanceSection(),
+          const SizedBox(height: 20),
           _SettingsSection(
             title: 'Banking',
             items: [
@@ -142,6 +145,119 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Appearance section (theme selector)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AppearanceSection extends ConsumerWidget {
+  const _AppearanceSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentMode = ref.watch(themeProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10, left: 4),
+          child: Text(
+            'APPEARANCE',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textMuted,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: context.nc.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: NafiaShadows.card,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.brightness_6_outlined, color: NafiaColors.brand, size: 22),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Theme',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Choose your preferred appearance',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _ThemeChips(currentMode: currentMode),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeChips extends ConsumerWidget {
+  final ThemeMode currentMode;
+
+  const _ThemeChips({required this.currentMode});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: ThemeMode.values.map((mode) {
+        final isSelected = currentMode == mode;
+        final label = switch (mode) {
+          ThemeMode.system => 'Auto',
+          ThemeMode.light => 'Light',
+          ThemeMode.dark => 'Dark',
+        };
+        return Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: GestureDetector(
+            onTap: () => ref.read(themeProvider.notifier).setTheme(mode),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isSelected ? NafiaColors.brand : context.nc.muted,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? Colors.white : context.nc.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 }
