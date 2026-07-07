@@ -448,9 +448,9 @@ class _AmanahCard extends StatelessWidget {
       builder: (modalCtx) => Consumer(
         builder: (_, ref, __) {
           return Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            decoration: BoxDecoration(
+              color: modalCtx.nc.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: EdgeInsets.fromLTRB(0, 0, 0, MediaQuery.viewPaddingOf(context).bottom + 8),
             child: Column(
@@ -462,7 +462,7 @@ class _AmanahCard extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
+                      color: modalCtx.nc.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -641,9 +641,9 @@ class _ContributionSheetState extends State<_ContributionSheet> {
     final remainFmt = _fmtAmount(_remaining);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
       child: SingleChildScrollView(
@@ -656,7 +656,7 @@ class _ContributionSheetState extends State<_ContributionSheet> {
               child: Container(
                 width: 40, height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: context.nc.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -687,7 +687,7 @@ class _ContributionSheetState extends State<_ContributionSheet> {
                 hintText: 'Max $remainFmt remaining',
                 hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
                 filled: true,
-                fillColor: const Color(0xFFF4F5FA),
+                fillColor: context.nc.muted,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -822,9 +822,9 @@ class _RecordSheetState extends State<_RecordSheet> {
     };
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
       child: Form(
@@ -840,7 +840,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE5E7EB),
+                    color: context.nc.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -876,7 +876,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
+                        color: context.nc.muted,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
@@ -1003,7 +1003,7 @@ class _RecordSheetState extends State<_RecordSheet> {
         hintText: hint,
         hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
         filled: true,
-        fillColor: const Color(0xFFF4F5FA),
+        fillColor: context.nc.muted,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -1085,7 +1085,7 @@ class _DatePickerField extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF4F5FA),
+          color: context.nc.muted,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
@@ -1301,12 +1301,17 @@ class _AboutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
+        color: context.nc.warningSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFFC4962A).withValues(alpha: 0.35)
+              : const Color(0xFFFDE68A),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
