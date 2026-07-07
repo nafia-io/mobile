@@ -47,7 +47,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final recentTxs = transactionsState.transactions.take(3).toList();
 
     return Scaffold(
-      backgroundColor: kIslamicHeaderScaffoldBg,
+      backgroundColor: context.nc.headerScaffoldBg,
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(

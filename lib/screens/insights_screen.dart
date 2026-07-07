@@ -25,7 +25,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kIslamicHeaderScaffoldBg,
+      backgroundColor: context.nc.headerScaffoldBg,
       body: Column(
         children: [
           _InsightsHeader(

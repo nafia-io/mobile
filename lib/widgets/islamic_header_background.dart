@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
+import '../config/theme.dart';
 
 /// Nafia home header — blue (#1D4ED8) with 5 concentric white rings.
-/// Matches the Figma design exactly: solid blue-to-deep-blue gradient,
-/// 5 rings centred in the header at 5% white opacity.
-
-/// Scaffold background colour matches the header top so there's no gap.
-const kIslamicHeaderScaffoldBg = Color(0xFF1D4ED8);
+/// In dark mode switches to the navy gradient (#0F1A33 → #0A1128).
 
 /// Alias kept for backwards compatibility with existing screens.
 typedef IslamicHeaderBackground = NafiaHeaderBackground;
@@ -20,21 +17,13 @@ class NafiaHeaderBackground extends StatelessWidget {
     this.borderRadius,
   });
 
-  // Figma: hdr = #1D4ED8, dhdr = #1E3A8A
-  static const _gradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      Color(0xFF1D4ED8), // blue-700
-      Color(0xFF1E3A8A), // blue-900
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gradient = isDark ? NafiaGradients.brandDark : NafiaGradients.brand;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: _gradient,
+        gradient: gradient,
         borderRadius: borderRadius,
       ),
       child: CustomPaint(

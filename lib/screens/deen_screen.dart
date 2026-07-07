@@ -77,7 +77,7 @@ class _DeenScreenState extends State<DeenScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kIslamicHeaderScaffoldBg,
+      backgroundColor: context.nc.headerScaffoldBg,
       body: Stack(
         children: [
           Column(

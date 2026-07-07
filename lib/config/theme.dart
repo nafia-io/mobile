@@ -53,6 +53,13 @@ abstract final class NafiaGradients {
     colors: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
   );
 
+  // Dark-mode variant of the header gradient (Figma: hdr=#0F1A33, dhdr=#0A1128)
+  static const LinearGradient brandDark = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF0F1A33), Color(0xFF0A1128)],
+  );
+
   // Alias used by existing screens (deen, giving)
   static const LinearGradient brandSoft = brand;
 
@@ -300,21 +307,22 @@ abstract final class NafiaTheme {
     );
   }
 
+  // Dark palette sourced from Figma Make (DskZL9X87jMYG5Wzx0DsoE) getC() helper
   static ThemeData get dark {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: NafiaThemeExt.dark.scaffold,
+      scaffoldBackgroundColor: const Color(0xFF0C1223),
       colorScheme: ColorScheme.dark(
         primary: NafiaColors.brand,
         secondary: NafiaColors.gold,
-        surface: NafiaThemeExt.dark.surface,
+        surface: const Color(0xFF162033),
         onPrimary: Colors.white,
         onSecondary: Colors.white,
-        onSurface: NafiaThemeExt.dark.textPrimary,
-        surfaceContainerHighest: NafiaThemeExt.dark.muted,
-        onSurfaceVariant: NafiaThemeExt.dark.textSecondary,
-        outline: NafiaThemeExt.dark.border,
+        onSurface: const Color(0xFFE2E8F0),
+        surfaceContainerHighest: const Color(0xFF1A2640),
+        onSurfaceVariant: const Color(0xFF94A3B8),
+        outline: const Color(0xFF1E3A5F),
       ),
       textTheme: TextTheme(
         displayLarge: TextStyle(
@@ -416,9 +424,9 @@ abstract final class NafiaTheme {
           systemNavigationBarColor: Colors.transparent,
           systemNavigationBarIconBrightness: Brightness.light,
         ),
-        iconTheme: IconThemeData(color: Color(0xFFF2EDE8)),
+        iconTheme: IconThemeData(color: Color(0xFFE2E8F0)),
         titleTextStyle: TextStyle(
-          color: Color(0xFFF2EDE8),
+          color: Color(0xFFE2E8F0),
           fontSize: 17,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
@@ -492,8 +500,8 @@ abstract final class NafiaTheme {
         margin: EdgeInsets.zero,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: NafiaThemeExt.dark.textPrimary,
-        contentTextStyle: const TextStyle(color: Colors.black),
+        backgroundColor: NafiaThemeExt.dark.surface,
+        contentTextStyle: TextStyle(color: NafiaThemeExt.dark.textPrimary),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
@@ -537,6 +545,8 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     required this.positiveSurface,
     required this.negativeSurface,
     required this.warningSurface,
+    required this.navBg,
+    required this.headerScaffoldBg,
   });
 
   final Color scaffold;
@@ -553,6 +563,10 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
   final Color positiveSurface;
   final Color negativeSurface;
   final Color warningSurface;
+  // Nav bar background (distinct from surface in dark mode)
+  final Color navBg;
+  // Scaffold bg behind the Islamic header (brand blue in light, dark navy in dark)
+  final Color headerScaffoldBg;
 
   // Alias kept for backward compat — same as muted
   Color get surfaceElevated => muted;
@@ -572,23 +586,28 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     positiveSurface: Color(0xFFD1FAE5),
     negativeSurface: Color(0xFFFEE2E2),
     warningSurface: Color(0xFFFEF3C7),
+    navBg: Color(0xFFFFFFFF),
+    headerScaffoldBg: Color(0xFF1D4ED8),
   );
 
+  // Dark palette from Figma Make (DskZL9X87jMYG5Wzx0DsoE) — cool dark navy
   static const NafiaThemeExt dark = NafiaThemeExt(
-    scaffold: Color(0xFF0F0D0A),
-    surface: Color(0xFF1C1916),
-    surfaceAlt: Color(0xFF1C1916),
-    muted: Color(0xFF2A2520),
-    textPrimary: Color(0xFFF2EDE8),
-    textSecondary: Color(0xFFA8A29E),
-    textMuted: Color(0xFF78716C),
-    border: Color(0xFF2A2520),
-    borderLight: Color(0xFF231F1C),
-    brandLight: Color(0xFF1A2E52),
-    goldLight: Color(0xFF28230F),
-    positiveSurface: Color(0xFF0A2519),
-    negativeSurface: Color(0xFF2B1010),
-    warningSurface: Color(0xFF2A1E08),
+    scaffold: Color(0xFF0C1223),
+    surface: Color(0xFF162033),
+    surfaceAlt: Color(0xFF1A2640),
+    muted: Color(0xFF1A2640),
+    textPrimary: Color(0xFFE2E8F0),
+    textSecondary: Color(0xFF94A3B8),
+    textMuted: Color(0xFF475569),
+    border: Color(0xFF1E3A5F),
+    borderLight: Color(0xFF162033),
+    brandLight: Color(0xFF0F1A33),
+    goldLight: Color(0xFF1C1608),
+    positiveSurface: Color(0xFF0A2018),
+    negativeSurface: Color(0xFF250B0B),
+    warningSurface: Color(0xFF211A08),
+    navBg: Color(0xFF0F1A33),
+    headerScaffoldBg: Color(0xFF0F1A33),
   );
 
   @override
@@ -607,6 +626,8 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     Color? positiveSurface,
     Color? negativeSurface,
     Color? warningSurface,
+    Color? navBg,
+    Color? headerScaffoldBg,
   }) => NafiaThemeExt(
     scaffold: scaffold ?? this.scaffold,
     surface: surface ?? this.surface,
@@ -622,6 +643,8 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     positiveSurface: positiveSurface ?? this.positiveSurface,
     negativeSurface: negativeSurface ?? this.negativeSurface,
     warningSurface: warningSurface ?? this.warningSurface,
+    navBg: navBg ?? this.navBg,
+    headerScaffoldBg: headerScaffoldBg ?? this.headerScaffoldBg,
   );
 
   @override
@@ -642,6 +665,8 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
       positiveSurface: Color.lerp(positiveSurface, other.positiveSurface, t)!,
       negativeSurface: Color.lerp(negativeSurface, other.negativeSurface, t)!,
       warningSurface: Color.lerp(warningSurface, other.warningSurface, t)!,
+      navBg: Color.lerp(navBg, other.navBg, t)!,
+      headerScaffoldBg: Color.lerp(headerScaffoldBg, other.headerScaffoldBg, t)!,
     );
   }
 }
