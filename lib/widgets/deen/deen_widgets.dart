@@ -280,7 +280,7 @@ class _AmanahCard extends StatelessWidget {
       onTap: () => _showActions(context),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(14),
           boxShadow: NafiaShadows.card,
         ),
@@ -1230,7 +1230,7 @@ class _SubTabBar extends StatelessWidget {
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: context.nc.borderLight,
+        color: context.nc.muted,
         borderRadius: BorderRadius.circular(50),
       ),
       child: LayoutBuilder(
@@ -1271,7 +1271,8 @@ class _SubTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isActive ? context.nc.textPrimary : context.nc.textMuted,
+                              // Pill is always white so active text must always be dark
+                              color: isActive ? NafiaColors.textPrimary : context.nc.textSecondary,
                             ),
                             child: Text(tabs[i]),
                           ),
