@@ -675,7 +675,7 @@ class _ContributionSheetState extends State<_ContributionSheet> {
             const SizedBox(height: 12),
             _ProgressBar(progress: widget.record.progress, color: accentColor),
             const SizedBox(height: 24),
-            _fieldLabel('CONTRIBUTION AMOUNT (\$)'),
+            _fieldLabel(context, 'CONTRIBUTION AMOUNT (\$)'),
             const SizedBox(height: 6),
             TextFormField(
               controller: _amountCtrl,
@@ -885,7 +885,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 ],
               ),
               const SizedBox(height: 24),
-              _fieldLabel('ITEM / DESCRIPTION'),
+              _fieldLabel(context, 'ITEM / DESCRIPTION'),
               const SizedBox(height: 6),
               _buildTextField(
                 controller: _descCtrl,
@@ -893,7 +893,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 16),
-              _fieldLabel('AMOUNT (\$)'),
+              _fieldLabel(context, 'AMOUNT (\$)'),
               const SizedBox(height: 6),
               _buildTextField(
                 controller: _amountCtrl,
@@ -907,7 +907,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 },
               ),
               const SizedBox(height: 16),
-              _fieldLabel(counterpartyLabel),
+              _fieldLabel(context, counterpartyLabel),
               const SizedBox(height: 6),
               _buildTextField(
                 controller: _counterpartyCtrl,
@@ -915,14 +915,14 @@ class _RecordSheetState extends State<_RecordSheet> {
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 16),
-              _fieldLabel('AGREED PAYBACK DATE'),
+              _fieldLabel(context, 'AGREED PAYBACK DATE'),
               const SizedBox(height: 6),
               _DatePickerField(
                 date: _dueDate,
                 onChanged: (d) => setState(() => _dueDate = d),
               ),
               const SizedBox(height: 16),
-              _fieldLabel('NOTES (OPTIONAL)'),
+              _fieldLabel(context, 'NOTES (OPTIONAL)'),
               const SizedBox(height: 6),
               _buildTextField(
                 controller: _notesCtrl,
@@ -1044,7 +1044,7 @@ class _RecordSheetState extends State<_RecordSheet> {
   }
 }
 
-Widget _fieldLabel(String label) => Text(
+Widget _fieldLabel(BuildContext context, String label) => Text(
   label,
   style: TextStyle(
     fontSize: 11,

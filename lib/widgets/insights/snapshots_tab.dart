@@ -558,7 +558,7 @@ class _CashflowCard extends ConsumerWidget {
     final cashflowAsync = ref.watch(cashflowHistoryProvider);
 
     return cashflowAsync.when(
-      loading: () => _buildCard(
+      loading: () => _buildCard(context,
         child: const SizedBox(
           height: 220,
           child: Center(
@@ -569,7 +569,7 @@ class _CashflowCard extends ConsumerWidget {
           ),
         ),
       ),
-      error: (_, __) => _buildCard(
+      error: (_, __) => _buildCard(context,
         child: SizedBox(
           height: 120,
           child: Center(
@@ -602,7 +602,7 @@ class _CashflowCard extends ConsumerWidget {
             : sorted;
 
         if (last7.isEmpty) {
-          return _buildCard(
+          return _buildCard(context,
             child: SizedBox(
               height: 120,
               child: Center(
@@ -662,7 +662,7 @@ class _CashflowCard extends ConsumerWidget {
           );
         }).toList();
 
-        return _buildCard(
+        return _buildCard(context,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -788,7 +788,7 @@ class _CashflowCard extends ConsumerWidget {
     );
   }
 
-  static Widget _buildCard({required Widget child}) {
+  static Widget _buildCard(BuildContext context, {required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(

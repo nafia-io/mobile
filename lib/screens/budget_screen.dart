@@ -14,7 +14,7 @@ class BudgetScreen extends ConsumerWidget {
 
   // ── Budget amount bottom sheet ────────────────────────────────────────────
 
-  static const _monthNote = TextStyle(
+  static TextStyle _monthNote(BuildContext context) => TextStyle(
     fontSize: 12,
     color: context.nc.textMuted,
     fontWeight: FontWeight.w500,
@@ -201,10 +201,10 @@ class BudgetScreen extends ConsumerWidget {
                 ),
                 if (isEdit) ...[
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Changes apply from this month onwards. Previous months are unaffected.',
                     textAlign: TextAlign.center,
-                    style: _monthNote,
+                    style: _monthNote(context),
                   ),
                 ],
               ],
