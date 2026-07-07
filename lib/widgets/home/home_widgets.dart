@@ -7,6 +7,7 @@ import '../../config/theme.dart';
 import '../../models/transaction.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/islamic_header_background.dart';
+import '../../widgets/transaction_detail_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Header
@@ -748,7 +749,9 @@ class RecentTransactionsList extends ConsumerWidget {
             : _categoryColor(category);
         final icon = _categoryIcon(category);
 
-        return Container(
+        return GestureDetector(
+          onTap: () => showTransactionDetail(context, tx),
+          child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
@@ -798,7 +801,7 @@ class RecentTransactionsList extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${isIncome ? '+' : '-'}${currFmt.format(tx.amount)}',
+                    '${isIncome ? '+' : '-'}${currFmt.format(tx.displayAmount)}',
                     style: GoogleFonts.dmMono(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -818,6 +821,7 @@ class RecentTransactionsList extends ConsumerWidget {
                 ],
               ),
             ],
+          ),
           ),
         );
       }).toList(),

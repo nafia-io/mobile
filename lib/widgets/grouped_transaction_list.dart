@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
+import 'transaction_detail_sheet.dart';
 import 'transaction_list_item.dart';
 
 class GroupedTransactionList extends StatelessWidget {
@@ -75,26 +76,29 @@ class GroupedTransactionList extends StatelessWidget {
         final isFirst = prevItem is DateTime;
         final isLast = nextItem == null || nextItem is DateTime;
 
-        return Container(
-          decoration: BoxDecoration(
-            color: context.nc.surface,
-            borderRadius: BorderRadius.vertical(
-              top: isFirst ? const Radius.circular(16) : Radius.zero,
-              bottom: isLast ? const Radius.circular(16) : Radius.zero,
+        return GestureDetector(
+          onTap: () => showTransactionDetail(context, tx),
+          child: Container(
+            decoration: BoxDecoration(
+              color: context.nc.surface,
+              borderRadius: BorderRadius.vertical(
+                top: isFirst ? const Radius.circular(16) : Radius.zero,
+                bottom: isLast ? const Radius.circular(16) : Radius.zero,
+              ),
+              boxShadow: isFirst ? NafiaShadows.card : null,
             ),
-            boxShadow: isFirst ? NafiaShadows.card : null,
-          ),
-          child: Column(
-            children: [
-              TransactionListItem(transaction: tx),
-              if (!isLast)
-                Divider(
-                  height: 1,
-                  indent: 70,
-                  endIndent: 0,
-                  color: context.nc.borderLight,
-                ),
-            ],
+            child: Column(
+              children: [
+                TransactionListItem(transaction: tx),
+                if (!isLast)
+                  Divider(
+                    height: 1,
+                    indent: 70,
+                    endIndent: 0,
+                    color: context.nc.borderLight,
+                  ),
+              ],
+            ),
           ),
         );
       },

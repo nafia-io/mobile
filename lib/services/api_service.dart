@@ -138,6 +138,19 @@ class ApiService {
     return TransactionsDto.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  static Future<Transaction> fetchTransaction(String externalId) async {
+    final encoded = Uri.encodeComponent(externalId);
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode == 404) throw Exception('Transaction not found');
+    if (res.statusCode != 200) throw Exception('fetchTransaction: ${res.body}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    final accountName = body['accountName'] as String? ?? '';
+    return Transaction.fromJson(body).withAccount(account: accountName, itemId: '');
+  }
+
   // ── Spending ───────────────────────────────────────────────────────────────
 
   static Future<List<SpendingCategory>> fetchSpending() async {

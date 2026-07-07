@@ -9,6 +9,7 @@ import '../providers/budgets_provider.dart';
 import '../providers/category_transactions_provider.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 import '../widgets/wallet_transaction_card.dart';
 import '../widgets/category_detail/category_detail_widgets.dart';
@@ -541,6 +542,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                           child: WalletTransactionCard(
                             tx: tx,
                             showCategory: false,
+                            onTap: () => showTransactionDetail(context, tx),
                           ),
                         );
                       },

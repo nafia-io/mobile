@@ -31,6 +31,11 @@ class Transaction {
 
   final String? categoryIconUrl;
 
+  final bool pending;
+
+  /// ISO 4217 currency code from Plaid (e.g. "CAD", "EUR"). Null means USD.
+  final String? isoCurrencyCode;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -47,6 +52,8 @@ class Transaction {
     this.datetime,
     this.category,
     this.categoryIconUrl,
+    this.pending = false,
+    this.isoCurrencyCode,
     this.account = '',
     this.itemId = '',
   });
@@ -74,6 +81,8 @@ class Transaction {
         datetime: datetime,
         category: category,
         categoryIconUrl: categoryIconUrl,
+        pending: pending,
+        isoCurrencyCode: isoCurrencyCode,
         account: account,
         itemId: itemId,
       );

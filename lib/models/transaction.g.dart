@@ -15,4 +15,6 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   datetime: _instantFromJsonNullable(json['datetime']),
   category: json['category'] as String?,
   categoryIconUrl: json['categoryIconUrl'] as String?,
+  pending: json['pending'] as bool? ?? false,
+  isoCurrencyCode: json['isoCurrencyCode'] as String?,
 );

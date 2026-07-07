@@ -11,6 +11,9 @@ class TransactionListItem extends ConsumerWidget {
 
   const TransactionListItem({super.key, required this.transaction});
 
+  static Color categoryColor(String category) => _categoryColor(category);
+  static IconData categoryIcon(String category) => _categoryIcon(category);
+
   // Deterministic color from category string
   static Color _categoryColor(String category) {
     const palette = [
@@ -130,7 +133,7 @@ class TransactionListItem extends ConsumerWidget {
 
           // Amount
           Text(
-            '${isIncome ? '+' : '−'}${currencyFormat.format(transaction.amount)}',
+            '${isIncome ? '+' : '−'}${currencyFormat.format(transaction.displayAmount)}',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

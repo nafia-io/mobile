@@ -15,11 +15,13 @@ import '../providers/auth_provider.dart';
 class WalletTransactionCard extends ConsumerWidget {
   final Transaction tx;
   final bool showCategory;
+  final VoidCallback? onTap;
 
   const WalletTransactionCard({
     super.key,
     required this.tx,
     this.showCategory = true,
+    this.onTap,
   });
 
   static Color categoryColor(String category) {
@@ -75,9 +77,11 @@ class WalletTransactionCard extends ConsumerWidget {
     }
 
     final amountDisplay =
-        '${isIncome ? '+' : '-'}${NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(tx.amount)}';
+        '${isIncome ? '+' : '-'}${NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(tx.displayAmount)}';
 
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: context.nc.surface,
@@ -145,6 +149,7 @@ class WalletTransactionCard extends ConsumerWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

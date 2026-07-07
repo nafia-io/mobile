@@ -9,6 +9,7 @@ import '../../models/transaction_filter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../transaction_detail_sheet.dart';
 import '../wallet_transaction_card.dart';
 import '../transaction_skeletons.dart';
 
@@ -371,7 +372,10 @@ class _GroupedTransactionList extends StatelessWidget {
         final tx = item as Transaction;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: WalletTransactionCard(tx: tx),
+          child: WalletTransactionCard(
+            tx: tx,
+            onTap: () => showTransactionDetail(context, tx),
+          ),
         );
       },
     );
