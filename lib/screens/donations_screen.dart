@@ -238,21 +238,21 @@ class _DonationsScreenState extends ConsumerState<DonationsScreen> {
     final state = ref.watch(donationProvider);
 
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
           ),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: const Text(
+        title: Text(
           'Sadaqah',
           style: TextStyle(
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,

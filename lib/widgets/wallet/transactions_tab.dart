@@ -72,16 +72,16 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                     height: 44,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: NafiaColors.surface,
+                      color: context.nc.surface,
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: NafiaShadows.card,
                     ),
                     child: Row(
                       children: [
                         const SizedBox(width: 12),
-                        const Icon(
+                        Icon(
                           Icons.search_rounded,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -91,15 +91,15 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                             onChanged: (v) => ref
                                 .read(transactionsProvider.notifier)
                                 .onSearchChanged(v),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
-                              color: NafiaColors.textPrimary,
+                              color: context.nc.textPrimary,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               hintText: 'Search transactions...',
                               hintStyle: TextStyle(
                                 fontSize: 14,
-                                color: NafiaColors.textMuted,
+                                color: context.nc.textMuted,
                               ),
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
@@ -119,13 +119,13 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                         .read(transactionsProvider.notifier)
                                         .onSearchChanged('');
                                   },
-                                  child: const Padding(
+                                  child: Padding(
                                     padding:
                                         EdgeInsets.symmetric(horizontal: 10),
                                     child: Icon(
                                       Icons.close_rounded,
                                       size: 16,
-                                      color: NafiaColors.textMuted,
+                                      color: context.nc.textMuted,
                                     ),
                                   ),
                                 )
@@ -147,7 +147,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                         decoration: BoxDecoration(
                           color: activeCount > 0
                               ? NafiaColors.brand
-                              : NafiaColors.surface,
+                              : context.nc.surface,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: NafiaShadows.card,
                         ),
@@ -155,7 +155,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                           Icons.tune_rounded,
                           color: activeCount > 0
                               ? Colors.white
-                              : NafiaColors.textSecondary,
+                              : context.nc.textSecondary,
                           size: 20,
                         ),
                       ),
@@ -233,14 +233,14 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                               Container(
                                                 width: 64,
                                                 height: 64,
-                                                decoration: const BoxDecoration(
-                                                  color: NafiaColors.muted,
+                                                decoration: BoxDecoration(
+                                                  color: context.nc.muted,
                                                   shape: BoxShape.circle,
                                                 ),
-                                                child: const Icon(
+                                                child: Icon(
                                                   Icons.receipt_long_outlined,
                                                   size: 28,
-                                                  color: NafiaColors.textMuted,
+                                                  color: context.nc.textMuted,
                                                 ),
                                               ),
                                               const SizedBox(height: 16),
@@ -249,7 +249,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w600,
-                                                  color: NafiaColors.textPrimary,
+                                                  color: context.nc.textPrimary,
                                                 ),
                                               ),
                                               const SizedBox(height: 6),
@@ -258,7 +258,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                                 textAlign: TextAlign.center,
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 13,
-                                                  color: NafiaColors.textMuted,
+                                                  color: context.nc.textMuted,
                                                   height: 1.5,
                                                 ),
                                               ),
@@ -351,10 +351,10 @@ class _GroupedTransactionList extends StatelessWidget {
             padding: EdgeInsets.only(top: i == 0 ? 4 : 20, bottom: 10),
             child: Text(
               item,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textSecondary,
+                color: context.nc.textSecondary,
                 letterSpacing: 0.2,
               ),
             ),
@@ -393,28 +393,28 @@ class _NoAccountsPlaceholder extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: NafiaColors.surfaceElevated,
+              color: context.nc.muted,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.account_balance_outlined,
               size: 32,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'No accounts connected',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Link a bank account to see your transactions',
-            style: TextStyle(fontSize: 14, color: NafiaColors.textMuted),
+            style: TextStyle(fontSize: 14, color: context.nc.textMuted),
           ),
         ],
       ),
@@ -465,10 +465,10 @@ class _FilterSheetState extends State<_FilterSheet> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: NafiaColors.textSecondary,
+            color: context.nc.textSecondary,
             letterSpacing: 0.4,
           ),
         ),
@@ -481,7 +481,7 @@ class _FilterSheetState extends State<_FilterSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: active ? NafiaColors.brand : NafiaColors.muted,
+          color: active ? NafiaColors.brand : context.nc.muted,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
@@ -490,7 +490,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: active ? Colors.white : NafiaColors.textMuted,
+            color: active ? Colors.white : context.nc.textMuted,
           ),
         ),
       ),
@@ -504,7 +504,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         margin: const EdgeInsets.only(right: 8, bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? NafiaColors.brand : NafiaColors.muted,
+          color: active ? NafiaColors.brand : context.nc.muted,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -512,7 +512,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: active ? Colors.white : NafiaColors.textMuted,
+            color: active ? Colors.white : context.nc.textMuted,
           ),
         ),
       ),
@@ -526,8 +526,8 @@ class _FilterSheetState extends State<_FilterSheet> {
 
     return Container(
       constraints: BoxConstraints(maxHeight: screenHeight * 0.70),
-      decoration: const BoxDecoration(
-        color: NafiaColors.surface,
+      decoration: BoxDecoration(
+        color: context.nc.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -539,7 +539,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: NafiaColors.muted,
+                color: context.nc.muted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -553,12 +553,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                 style: GoogleFonts.fraunces(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                 ),
               ),
             ),
           ),
-          const Divider(height: 1, color: NafiaColors.border),
+          Divider(height: 1, color: context.nc.border),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -617,7 +617,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                               decoration: BoxDecoration(
                                 color: active
                                     ? NafiaColors.brand
-                                    : NafiaColors.muted,
+                                    : context.nc.muted,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -628,7 +628,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                                   fontWeight: FontWeight.w600,
                                   color: active
                                       ? Colors.white
-                                      : NafiaColors.textMuted,
+                                      : context.nc.textMuted,
                                 ),
                               ),
                             ),
@@ -659,7 +659,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
             ),
           ),
-          const Divider(height: 1, color: NafiaColors.border),
+          Divider(height: 1, color: context.nc.border),
           Padding(
             padding:
                 EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomPadding),
@@ -673,16 +673,16 @@ class _FilterSheetState extends State<_FilterSheet> {
                       height: 48,
                       decoration: BoxDecoration(
                         border: Border.all(
-                            color: NafiaColors.border, width: 1.5),
+                            color: context.nc.border, width: 1.5),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,
-                      child: const Text(
+                      child: Text(
                         'Reset',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: NafiaColors.textSecondary,
+                          color: context.nc.textSecondary,
                         ),
                       ),
                     ),

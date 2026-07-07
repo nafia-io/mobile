@@ -36,7 +36,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -57,7 +57,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: NafiaColors.border,
+                      color: context.nc.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -80,20 +80,20 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                       children: [
                         Text(
                           isEdit ? 'EDIT BUDGET' : 'SET BUDGET',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                             letterSpacing: 0.8,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           widget.item.categoryName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -102,12 +102,12 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: 28),
-                const Text(
+                Text(
                   'Monthly limit',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -117,10 +117,10 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                   decoration: InputDecoration(
@@ -129,10 +129,10 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     prefixStyle: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                     filled: true,
-                    fillColor: NafiaColors.surfaceElevated,
+                    fillColor: context.nc.muted,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -270,7 +270,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: NafiaColors.scaffold,
+        backgroundColor: context.nc.scaffold,
         body: NotificationListener<ScrollNotification>(
           onNotification: (n) {
             if (n is ScrollEndNotification &&
@@ -419,12 +419,12 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
                   child: Row(
                     children: [
-                      const Text(
+                      Text(
                         'TRANSACTIONS',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           letterSpacing: 1.1,
                         ),
                       ),
@@ -437,15 +437,15 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: NafiaColors.surfaceElevated,
+                            color: context.nc.muted,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             '${txState.transactions.length}${txState.hasMore ? '+' : ''}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: NafiaColors.textMuted,
+                              color: context.nc.textMuted,
                             ),
                           ),
                         ),
@@ -518,10 +518,10 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                             ),
                             child: Text(
                               item,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: NafiaColors.textSecondary,
+                                color: context.nc.textSecondary,
                                 letterSpacing: 0.2,
                               ),
                             ),

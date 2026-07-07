@@ -93,19 +93,19 @@ class RoundUpsLoadedView extends StatelessWidget {
             value: selectedCount == 1
                 ? '1 linked account'
                 : '$selectedCount linked accounts',
-            trailing: const Icon(
+            trailing: Icon(
               Icons.chevron_right_rounded,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
             ),
           ),
         ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'History',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
           ),
         ),
         const SizedBox(height: 10),
@@ -130,18 +130,18 @@ class _MetricCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -151,10 +151,10 @@ class _MetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -179,9 +179,9 @@ class RoundUpsEmptyState extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
       child: Column(
         children: [
@@ -199,21 +199,21 @@ class RoundUpsEmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Set up Round Ups',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.4,
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Select the accounts you want to track and choose when your accumulated round ups should be charged.',
             style: TextStyle(
               fontSize: 14,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
               height: 1.4,
             ),
             textAlign: TextAlign.center,
@@ -259,13 +259,13 @@ class _RoundUpsEmptyHistory extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
-      child: const Text(
+      child: Text(
         'Once tracked purchases appear, round-up history will show here.',
-        style: TextStyle(color: NafiaColors.textMuted),
+        style: TextStyle(color: context.nc.textMuted),
       ),
     );
   }
@@ -310,10 +310,10 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
             padding: const EdgeInsets.only(top: 12, bottom: 8),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
               ),
             ),
           );
@@ -327,7 +327,7 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: NafiaColors.surface,
+            color: context.nc.surface,
             borderRadius: BorderRadius.vertical(
               top: isFirst ? const Radius.circular(16) : Radius.zero,
               bottom: isLast ? const Radius.circular(16) : Radius.zero,
@@ -338,10 +338,10 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
             children: [
               _RoundUpHistoryTile(entry: entry),
               if (!isLast)
-                const Divider(
+                Divider(
                   height: 1,
                   indent: 68,
-                  color: NafiaColors.borderLight,
+                  color: context.nc.borderLight,
                 ),
             ],
           ),
@@ -382,10 +382,10 @@ class _RoundUpHistoryTile extends StatelessWidget {
               children: [
                 Text(
                   entry.merchant,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -393,9 +393,9 @@ class _RoundUpHistoryTile extends StatelessWidget {
                   children: [
                     Text(
                       '${entry.spentLabel} purchase',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -405,15 +405,15 @@ class _RoundUpHistoryTile extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: NafiaColors.surfaceElevated,
+                        color: context.nc.muted,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         entry.accountName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                         ),
                       ),
                     ),
@@ -482,35 +482,35 @@ class _RoundUpsSetupSheetState extends State<RoundUpsSetupSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Center(
+          Center(
             child: SizedBox(
               width: 36,
-              child: Divider(thickness: 4, color: NafiaColors.border),
+              child: Divider(thickness: 4, color: context.nc.border),
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Round Ups setup',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Choose accounts and charge schedule.',
-            style: TextStyle(color: NafiaColors.textMuted),
+            style: TextStyle(color: context.nc.textMuted),
           ),
           const SizedBox(height: 16),
           const Text('Accounts', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           if (!hasAccounts)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 16),
               child: Text(
                 'No connected accounts yet. Link a bank account first.',
-                style: TextStyle(color: NafiaColors.textMuted),
+                style: TextStyle(color: context.nc.textMuted),
               ),
             )
           else

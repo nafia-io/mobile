@@ -94,9 +94,9 @@ class DonationHistoryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
       child: Row(
         children: [
@@ -104,7 +104,7 @@ class DonationHistoryCard extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: NafiaColors.brandLight,
+              color: context.nc.brandLight,
               borderRadius: BorderRadius.circular(11),
             ),
             child: const Icon(
@@ -118,20 +118,20 @@ class DonationHistoryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Sadaqah Donation',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   dateLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                 ),
               ],
@@ -139,10 +139,10 @@ class DonationHistoryCard extends StatelessWidget {
           ),
           Text(
             donation.formattedAmount,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
         ],
@@ -175,9 +175,9 @@ class RecurringDonationCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: NafiaColors.border),
+          border: Border.all(color: context.nc.border),
           boxShadow: NafiaShadows.card,
         ),
         child: Row(
@@ -202,18 +202,18 @@ class RecurringDonationCard extends StatelessWidget {
                 children: [
                   Text(
                     donation.masjidName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: NafiaColors.textPrimary,
+                      color: context.nc.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     donation.fundName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                   ),
                 ],
@@ -222,10 +222,10 @@ class RecurringDonationCard extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               donation.formattedAmount,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
           ],
@@ -267,25 +267,25 @@ class SadaqahEmptyCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 11, color: NafiaColors.textMuted),
+            style: TextStyle(fontSize: 11, color: context.nc.textMuted),
           ),
         ],
       ),
@@ -361,8 +361,8 @@ class _ManageRecurringSheetState extends State<_ManageRecurringSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: NafiaColors.surface,
+        decoration: BoxDecoration(
+          color: context.nc.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: EdgeInsets.fromLTRB(
@@ -380,7 +380,7 @@ class _ManageRecurringSheetState extends State<_ManageRecurringSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: NafiaColors.border,
+                  color: context.nc.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -388,10 +388,10 @@ class _ManageRecurringSheetState extends State<_ManageRecurringSheet> {
             const SizedBox(height: 20),
             Text(
               widget.donation.masjidName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
             const SizedBox(height: 18),

@@ -16,7 +16,7 @@ void showMonthPicker(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    backgroundColor: NafiaColors.surface,
+    backgroundColor: context.nc.surface,
     builder: (ctx) => _MonthPickerSheet(
       selected: selected,
       onSelected: (month) {
@@ -65,7 +65,7 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: NafiaColors.borderLight,
+                color: context.nc.borderLight,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -76,15 +76,15 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.chevron_left_rounded),
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   onPressed: () => setState(() => _year--),
                 ),
                 Text(
                   '$_year',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -92,8 +92,8 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.chevron_right_rounded),
                   color: _year < now.year
-                      ? NafiaColors.textPrimary
-                      : NafiaColors.textMuted,
+                      ? context.nc.textPrimary
+                      : context.nc.textMuted,
                   onPressed:
                       _year < now.year ? () => setState(() => _year++) : null,
                 ),
@@ -124,12 +124,12 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? NafiaColors.brand
-                          : NafiaColors.scaffold,
+                          : context.nc.scaffold,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
                             ? NafiaColors.brand
-                            : NafiaColors.borderLight,
+                            : context.nc.borderLight,
                       ),
                     ),
                     alignment: Alignment.center,
@@ -142,8 +142,8 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                         color: isSelected
                             ? Colors.white
                             : isFuture
-                                ? NafiaColors.textMuted
-                                : NafiaColors.textPrimary,
+                                ? context.nc.textMuted
+                                : context.nc.textPrimary,
                       ),
                     ),
                   ),

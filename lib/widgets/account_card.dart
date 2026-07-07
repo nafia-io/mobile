@@ -20,7 +20,7 @@ class AccountCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
@@ -52,19 +52,19 @@ class AccountCard extends StatelessWidget {
                   children: [
                     Text(
                       account.institution,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                         letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${account.name} ••••${account.mask}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ],
@@ -108,7 +108,7 @@ class AccountCard extends StatelessWidget {
           const SizedBox(height: 18),
 
           // ── Balance ────────────────────────────────────────────────────
-          Container(height: 1, color: NafiaColors.borderLight),
+          Container(height: 1, color: context.nc.borderLight),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -119,19 +119,19 @@ class AccountCard extends StatelessWidget {
                 children: [
                   Text(
                     isCredit ? 'Current Balance' : 'Available Balance',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     currencyFormat.format(account.balance.abs()),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 26,
-                      color: NafiaColors.textPrimary,
+                      color: context.nc.textPrimary,
                       letterSpacing: -1.0,
                     ),
                   ),
@@ -144,8 +144,8 @@ class AccountCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isCredit
-                      ? NafiaColors.negativeSurface
-                      : NafiaColors.positiveSurface,
+                      ? context.nc.negativeSurface
+                      : context.nc.positiveSurface,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

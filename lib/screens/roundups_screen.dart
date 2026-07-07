@@ -27,7 +27,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -70,19 +70,19 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
     final overview = state.overview;
 
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          color: NafiaColors.textPrimary,
+          color: context.nc.textPrimary,
           onPressed: () => context.pop(),
         ),
-        title: const Text(
+        title: Text(
           'Round Ups',
           style: TextStyle(
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
           ),

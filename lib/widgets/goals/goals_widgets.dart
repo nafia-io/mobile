@@ -425,10 +425,10 @@ class GoalCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 goal.name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: NafiaColors.textPrimary,
+                                  color: context.nc.textPrimary,
                                   letterSpacing: -0.2,
                                 ),
                                 maxLines: 1,
@@ -442,7 +442,7 @@ class GoalCard extends StatelessWidget {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: NafiaColors.positiveSurface,
+                                  color: context.nc.positiveSurface,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Text(
@@ -461,9 +461,9 @@ class GoalCard extends StatelessWidget {
                           goal.allocationPercent > 0
                               ? '${goal.allocationPercent.toStringAsFixed(0)}% of monthly savings'
                               : 'Auto from monthly savings',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -481,15 +481,15 @@ class GoalCard extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           color: isCompleted
                               ? NafiaColors.positive
-                              : NafiaColors.textPrimary,
+                              : context.nc.textPrimary,
                           letterSpacing: -0.3,
                         ),
                       ),
                       Text(
                         'of ${fmt.format(goal.targetAmount)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -537,9 +537,9 @@ class GoalCard extends StatelessWidget {
                   if (!isCompleted)
                     Text(
                       '${fmt.format(goal.remaining)} to go',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -644,9 +644,9 @@ class _BreakdownPill extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           '$label · $value',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: NafiaColors.textMuted,
+            color: context.nc.textMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -673,7 +673,7 @@ class EmptyGoals extends StatelessWidget {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: NafiaColors.brandLight,
+              color: context.nc.brandLight,
               borderRadius: BorderRadius.circular(24),
             ),
             child: const Center(
@@ -681,22 +681,22 @@ class EmptyGoals extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'No goals yet',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Create a goal and your monthly\nnet savings will flow toward it automatically.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: NafiaColors.textSecondary,
+              color: context.nc.textSecondary,
               height: 1.5,
             ),
           ),
@@ -815,7 +815,7 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: NafiaColors.border,
+                    color: context.nc.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -831,7 +831,7 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                       width: 52,
                       height: 52,
                       decoration: BoxDecoration(
-                        color: NafiaColors.brandLight,
+                        color: context.nc.brandLight,
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: Center(
@@ -848,20 +848,20 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                     children: [
                       Text(
                         _isEdit ? 'Edit Goal' : 'New Goal',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           letterSpacing: 0.8,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Virtual savings target',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
-                          color: NafiaColors.textPrimary,
+                          color: context.nc.textPrimary,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -872,28 +872,28 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               const SizedBox(height: 22),
 
               // Name
-              const Text(
+              Text(
                 'Goal name',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: 'e.g. Emergency Fund',
-                  hintStyle: const TextStyle(color: NafiaColors.textMuted),
+                  hintStyle: TextStyle(color: context.nc.textMuted),
                   filled: true,
-                  fillColor: NafiaColors.surfaceElevated,
+                  fillColor: context.nc.muted,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -914,12 +914,12 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               const SizedBox(height: 16),
 
               // Target amount
-              const Text(
+              Text(
                 'Target amount',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -928,22 +928,22 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.3,
                 ),
                 decoration: InputDecoration(
                   hintText: '0',
                   prefixText: '\$ ',
-                  prefixStyle: const TextStyle(
+                  prefixStyle: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                   filled: true,
-                  fillColor: NafiaColors.surfaceElevated,
+                  fillColor: context.nc.muted,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -964,12 +964,12 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               const SizedBox(height: 16),
 
               // I already have (optional)
-              const Text(
+              Text(
                 'I already have (optional)',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -978,27 +978,27 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.3,
                 ),
                 decoration: InputDecoration(
                   hintText: '0',
                   prefixText: '\$ ',
-                  prefixStyle: const TextStyle(
+                  prefixStyle: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                   helperText: 'Existing savings already put toward this goal',
-                  helperStyle: const TextStyle(
+                  helperStyle: TextStyle(
                     fontSize: 11,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                   filled: true,
-                  fillColor: NafiaColors.surfaceElevated,
+                  fillColor: context.nc.muted,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -1022,12 +1022,12 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Monthly savings allocation',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: NafiaColors.textSecondary,
+                      color: context.nc.textSecondary,
                     ),
                   ),
                   Text(
@@ -1046,7 +1046,7 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   activeTrackColor: NafiaColors.brand,
-                  inactiveTrackColor: NafiaColors.brandLight,
+                  inactiveTrackColor: context.nc.brandLight,
                   thumbColor: NafiaColors.brand,
                   overlayColor: NafiaColors.brand.withValues(alpha: 0.12),
                   trackHeight: 4,
@@ -1067,18 +1067,18 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Auto',
                       style: TextStyle(
                         fontSize: 11,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
-                    const Text(
+                    Text(
                       '100%',
                       style: TextStyle(
                         fontSize: 11,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ],
@@ -1131,7 +1131,7 @@ class GoalFormSheetState extends State<GoalFormSheet> {
   void _pickEmoji() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1141,12 +1141,12 @@ class GoalFormSheetState extends State<GoalFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Pick an icon',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
             const SizedBox(height: 16),
@@ -1165,8 +1165,8 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                     height: 52,
                     decoration: BoxDecoration(
                       color: selected
-                          ? NafiaColors.brandLight
-                          : NafiaColors.surfaceElevated,
+                          ? context.nc.brandLight
+                          : context.nc.muted,
                       borderRadius: BorderRadius.circular(14),
                       border: selected
                           ? Border.all(color: NafiaColors.brand, width: 2)

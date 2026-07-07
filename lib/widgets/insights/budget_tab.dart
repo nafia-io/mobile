@@ -85,7 +85,7 @@ class BudgetTab extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(
-                  color: NafiaColors.surface,
+                  color: context.nc.surface,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: NafiaShadows.card,
                 ),
@@ -94,16 +94,16 @@ class BudgetTab extends ConsumerWidget {
                   children: [
                     Text(
                       monthLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                         letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 20, color: NafiaColors.textSecondary),
+                    Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 20, color: context.nc.textSecondary),
                   ],
                 ),
               ),
@@ -116,7 +116,7 @@ class BudgetTab extends ConsumerWidget {
                 child: _SummaryTile(
                   label: 'Budgeted',
                   value: '\$${totalBudgeted.toStringAsFixed(2)}',
-                  valueColor: NafiaColors.textPrimary,
+                  valueColor: context.nc.textPrimary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -135,12 +135,12 @@ class BudgetTab extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text(
+              Text(
                 'Budget Categories',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -162,7 +162,7 @@ class BudgetTab extends ConsumerWidget {
           if (budgetedItems.isNotEmpty)
             Container(
               decoration: BoxDecoration(
-                color: NafiaColors.surface,
+                color: context.nc.surface,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: NafiaShadows.card,
               ),
@@ -180,11 +180,11 @@ class BudgetTab extends ConsumerWidget {
                       ),
                     ),
                     if (i < budgetedItems.length - 1)
-                      const Divider(
+                      Divider(
                         height: 1,
                         indent: 64,
                         endIndent: 16,
-                        color: NafiaColors.borderLight,
+                        color: context.nc.borderLight,
                       ),
                   ],
                 ],
@@ -196,7 +196,7 @@ class BudgetTab extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: NafiaColors.surface,
+                  color: context.nc.surface,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: NafiaShadows.card,
                 ),
@@ -216,21 +216,21 @@ class BudgetTab extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Add your first budget',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Tap here to create a budget\nand start tracking your spending.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                         height: 1.5,
                       ),
                     ),
@@ -265,7 +265,7 @@ void _showBudgetSheet(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    backgroundColor: NafiaColors.surface,
+    backgroundColor: context.nc.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -285,7 +285,7 @@ void _showBudgetSheet(
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: NafiaColors.border,
+                    color: context.nc.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -308,20 +308,20 @@ void _showBudgetSheet(
                     children: [
                       Text(
                         isEdit ? 'Edit Budget' : 'Set Budget',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           letterSpacing: 0.8,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         categoryName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: NafiaColors.textPrimary,
+                          color: context.nc.textPrimary,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -330,12 +330,12 @@ void _showBudgetSheet(
                 ],
               ),
               const SizedBox(height: 28),
-              const Text(
+              Text(
                 'Monthly limit',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -344,22 +344,22 @@ void _showBudgetSheet(
                 autofocus: true,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.3,
                 ),
                 decoration: InputDecoration(
                   hintText: '0',
                   prefixText: '\$ ',
-                  prefixStyle: const TextStyle(
+                  prefixStyle: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                   filled: true,
-                  fillColor: NafiaColors.surfaceElevated,
+                  fillColor: context.nc.muted,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -442,7 +442,7 @@ void _showCategoryPicker(BuildContext context, WidgetRef ref) {
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    backgroundColor: NafiaColors.surface,
+    backgroundColor: context.nc.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -458,12 +458,12 @@ void _showCategoryPicker(BuildContext context, WidgetRef ref) {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: NafiaColors.border,
+              color: context.nc.border,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(height: 20),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 24),
             child: Align(
               alignment: Alignment.centerLeft,
@@ -472,7 +472,7 @@ void _showCategoryPicker(BuildContext context, WidgetRef ref) {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -505,10 +505,10 @@ void _showCategoryPicker(BuildContext context, WidgetRef ref) {
                   ),
                   title: Text(
                     cat.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: NafiaColors.textPrimary,
+                      color: context.nc.textPrimary,
                     ),
                   ),
                   shape: RoundedRectangleBorder(
@@ -541,7 +541,7 @@ class _SummaryTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: NafiaShadows.card,
       ),
@@ -550,10 +550,10 @@ class _SummaryTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
             ),
           ),
           const SizedBox(height: 6),

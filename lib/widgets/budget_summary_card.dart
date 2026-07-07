@@ -56,7 +56,7 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: NafiaShadows.card,
       ),
@@ -65,9 +65,9 @@ class _SummaryCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: NafiaColors.textSecondary,
+              color: context.nc.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),

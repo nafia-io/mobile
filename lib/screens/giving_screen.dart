@@ -8,12 +8,12 @@ class GivingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
                 child: Text(
@@ -21,14 +21,14 @@ class GivingScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -1.0,
                   ),
                 ),
               ),
             ),
 
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
                 child: Text(
@@ -36,13 +36,13 @@ class GivingScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                 ),
               ),
             ),
 
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Text(
@@ -50,7 +50,7 @@ class GivingScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.5,
                   ),
                 ),

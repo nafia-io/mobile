@@ -263,7 +263,7 @@ class QuickActions extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
@@ -331,9 +331,9 @@ class _QuickActionItem extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: NafiaColors.textSecondary,
+              color: context.nc.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -361,7 +361,7 @@ class UpcomingBills extends StatelessWidget {
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
     return Container(
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: NafiaShadows.card,
       ),
@@ -373,8 +373,8 @@ class UpcomingBills extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
               border: i < _bills.length - 1
-                  ? const Border(
-                      bottom: BorderSide(color: NafiaColors.borderLight, width: 1),
+                  ? Border(
+                      bottom: BorderSide(color: context.nc.borderLight, width: 1),
                     )
                   : null,
             ),
@@ -405,17 +405,17 @@ class UpcomingBills extends StatelessWidget {
                     children: [
                       Text(
                         bill.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: NafiaColors.textPrimary,
+                          color: context.nc.textPrimary,
                         ),
                       ),
                       Text(
                         bill.date,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                         ),
                       ),
                     ],
@@ -426,7 +426,7 @@ class UpcomingBills extends StatelessWidget {
                   style: GoogleFonts.dmMono(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                 ),
               ],
@@ -465,7 +465,7 @@ class BudgetGoalsSnapshot extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: NafiaShadows.card,
       ),
@@ -477,9 +477,9 @@ class BudgetGoalsSnapshot extends StatelessWidget {
           _BudgetBar(label: 'Dining Out', spent: 156, budgeted: 200, color: NafiaColors.gold),
           const SizedBox(height: 12),
           _BudgetBar(label: 'Transportation', spent: 287, budgeted: 300, color: const Color(0xFF7C3AED)),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(color: NafiaColors.borderLight, height: 1),
+            child: Divider(color: context.nc.borderLight, height: 1),
           ),
           // Goals
           _GoalBar(emoji: '🛡️', label: 'Emergency Fund', current: 6800, target: 10000),
@@ -515,12 +515,12 @@ class _BudgetBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: NafiaColors.textPrimary)),
+                    color: context.nc.textPrimary)),
             Text('${currFmt.format(spent)} / ${currFmt.format(budgeted)}',
-                style: GoogleFonts.dmMono(fontSize: 11, color: NafiaColors.textMuted)),
+                style: GoogleFonts.dmMono(fontSize: 11, color: context.nc.textMuted)),
           ],
         ),
         const SizedBox(height: 6),
@@ -529,7 +529,7 @@ class _BudgetBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: pct,
             minHeight: 6,
-            backgroundColor: NafiaColors.muted,
+            backgroundColor: context.nc.muted,
             valueColor: AlwaysStoppedAnimation(over ? NafiaColors.negative : color),
           ),
         ),
@@ -563,10 +563,10 @@ class _GoalBar extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: NafiaColors.textPrimary)),
+                      color: context.nc.textPrimary)),
             ),
             Text(pctLabel,
                 style: TextStyle(
@@ -581,7 +581,7 @@ class _GoalBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: pct,
             minHeight: 6,
-            backgroundColor: NafiaColors.muted,
+            backgroundColor: context.nc.muted,
             valueColor: AlwaysStoppedAnimation(NafiaColors.brand),
           ),
         ),
@@ -652,7 +652,7 @@ class _IslamicToolCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: NafiaShadows.card,
         ),
@@ -663,18 +663,18 @@ class _IslamicToolCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
               ),
             ),
           ],
@@ -752,7 +752,7 @@ class RecentTransactionsList extends ConsumerWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: NafiaColors.surface,
+            color: context.nc.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: NafiaShadows.card,
           ),
@@ -774,10 +774,10 @@ class RecentTransactionsList extends ConsumerWidget {
                   children: [
                     Text(
                       tx.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -785,9 +785,9 @@ class RecentTransactionsList extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ],
@@ -804,15 +804,15 @@ class RecentTransactionsList extends ConsumerWidget {
                       fontWeight: FontWeight.w600,
                       color: isIncome
                           ? NafiaColors.positive
-                          : NafiaColors.textPrimary,
+                          : context.nc.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     dateFmt.format(tx.date),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                   ),
                 ],

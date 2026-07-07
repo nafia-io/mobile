@@ -56,10 +56,10 @@ class GroupedTransactionList extends StatelessWidget {
             padding: const EdgeInsets.only(top: 20, bottom: 8),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
                 letterSpacing: 0.1,
               ),
             ),
@@ -77,7 +77,7 @@ class GroupedTransactionList extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: NafiaColors.surface,
+            color: context.nc.surface,
             borderRadius: BorderRadius.vertical(
               top: isFirst ? const Radius.circular(16) : Radius.zero,
               bottom: isLast ? const Radius.circular(16) : Radius.zero,
@@ -88,11 +88,11 @@ class GroupedTransactionList extends StatelessWidget {
             children: [
               TransactionListItem(transaction: tx),
               if (!isLast)
-                const Divider(
+                Divider(
                   height: 1,
                   indent: 70,
                   endIndent: 0,
-                  color: NafiaColors.borderLight,
+                  color: context.nc.borderLight,
                 ),
             ],
           ),

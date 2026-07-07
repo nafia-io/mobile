@@ -80,7 +80,7 @@ class WalletTransactionCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: NafiaShadows.card,
       ),
@@ -114,10 +114,10 @@ class WalletTransactionCard extends ConsumerWidget {
               children: [
                 Text(
                   tx.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -126,9 +126,9 @@ class WalletTransactionCard extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                   ),
                 ],
@@ -141,7 +141,7 @@ class WalletTransactionCard extends ConsumerWidget {
             style: GoogleFonts.dmMono(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isIncome ? NafiaColors.brand : NafiaColors.textPrimary,
+              color: isIncome ? NafiaColors.brand : context.nc.textPrimary,
             ),
           ),
         ],

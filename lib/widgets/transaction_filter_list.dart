@@ -32,10 +32,10 @@ class TransactionFilterList extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? NafiaColors.brand : NafiaColors.surface,
+                  color: isSelected ? NafiaColors.brand : context.nc.surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected ? NafiaColors.brand : NafiaColors.border,
+                    color: isSelected ? NafiaColors.brand : context.nc.border,
                     width: 1.5,
                   ),
                   boxShadow: isSelected ? NafiaShadows.brandGlow() : null,
@@ -47,7 +47,7 @@ class TransactionFilterList extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: isSelected
                         ? Colors.white
-                        : NafiaColors.textSecondary,
+                        : context.nc.textSecondary,
                     letterSpacing: -0.1,
                   ),
                 ),

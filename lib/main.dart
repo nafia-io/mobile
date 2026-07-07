@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'config/app_config.dart';
 import 'config/theme.dart';
+import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
 
 Future<void> main() async {
@@ -11,28 +12,22 @@ Future<void> main() async {
   Stripe.publishableKey = AppConfig.stripePublishableKey;
   Stripe.urlScheme = 'nafia';
   await Stripe.instance.applySettings();
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-      statusBarBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.dark,
-    ),
-  );
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const ProviderScope(child: NafiaApp()));
 }
 
-class NafiaApp extends StatelessWidget {
+class NafiaApp extends ConsumerWidget {
   const NafiaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
     return MaterialApp.router(
       title: 'Nafia',
       debugShowCheckedModeBanner: false,
       theme: NafiaTheme.light,
+      darkTheme: NafiaTheme.dark,
+      themeMode: themeMode,
       routerConfig: goRouter,
     );
   }

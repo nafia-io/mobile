@@ -34,7 +34,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           ),
           Expanded(
             child: ColoredBox(
-              color: NafiaColors.scaffold,
+              color: context.nc.scaffold,
               child: IndexedStack(
                 index: _tab,
                 children: const [

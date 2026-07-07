@@ -138,7 +138,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     });
 
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       body: Column(
         children: [
           _WalletHeader(
@@ -147,8 +147,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           ),
           Expanded(
             child: Container(
-              decoration: const BoxDecoration(
-                color: NafiaColors.scaffold,
+              decoration: BoxDecoration(
+                color: context.nc.scaffold,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: _tabIndex == 0

@@ -293,9 +293,359 @@ abstract final class NafiaTheme {
         letterSpacing: -0.3,
       ),
     ),
+    extensions: const [NafiaThemeExt.light],
     );
     return base.copyWith(
       textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
     );
   }
+
+  static ThemeData get dark {
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: NafiaThemeExt.dark.scaffold,
+      colorScheme: ColorScheme.dark(
+        primary: NafiaColors.brand,
+        secondary: NafiaColors.gold,
+        surface: NafiaThemeExt.dark.surface,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: NafiaThemeExt.dark.textPrimary,
+        surfaceContainerHighest: NafiaThemeExt.dark.muted,
+        onSurfaceVariant: NafiaThemeExt.dark.textSecondary,
+        outline: NafiaThemeExt.dark.border,
+      ),
+      textTheme: TextTheme(
+        displayLarge: TextStyle(
+          fontSize: 40,
+          fontWeight: FontWeight.w800,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -2.0,
+        ),
+        displayMedium: TextStyle(
+          fontSize: 34,
+          fontWeight: FontWeight.w800,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -1.5,
+        ),
+        displaySmall: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -1.0,
+        ),
+        headlineLarge: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -0.5,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -0.3,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -0.2,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -0.2,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: -0.1,
+        ),
+        titleSmall: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textPrimary,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w400,
+          color: NafiaThemeExt.dark.textPrimary,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: NafiaThemeExt.dark.textSecondary,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          color: NafiaThemeExt.dark.textMuted,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textPrimary,
+          letterSpacing: 0.1,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: NafiaThemeExt.dark.textSecondary,
+          letterSpacing: 0.2,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+          color: NafiaThemeExt.dark.textMuted,
+          letterSpacing: 0.5,
+        ),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        centerTitle: true,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        iconTheme: IconThemeData(color: Color(0xFFF2EDE8)),
+        titleTextStyle: TextStyle(
+          color: Color(0xFFF2EDE8),
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: NafiaThemeExt.dark.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: NafiaThemeExt.dark.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: NafiaThemeExt.dark.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.negative),
+        ),
+        hintStyle: TextStyle(color: NafiaThemeExt.dark.textMuted, fontSize: 15),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NafiaColors.brand,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: NafiaThemeExt.dark.textPrimary,
+          side: BorderSide(color: NafiaThemeExt.dark.border, width: 1.5),
+          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: NafiaColors.brand,
+        foregroundColor: Colors.white,
+        elevation: 2,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: NafiaThemeExt.dark.muted,
+        selectedColor: NafiaColors.brand,
+        side: BorderSide.none,
+        labelStyle: const TextStyle(fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      dividerTheme: DividerThemeData(
+        color: NafiaThemeExt.dark.border,
+        thickness: 1,
+        space: 0,
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: NafiaThemeExt.dark.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        margin: EdgeInsets.zero,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: NafiaThemeExt.dark.textPrimary,
+        contentTextStyle: const TextStyle(color: Colors.black),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        behavior: SnackBarBehavior.floating,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: NafiaThemeExt.dark.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: TextStyle(
+          color: NafiaThemeExt.dark.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      extensions: const [NafiaThemeExt.dark],
+    );
+    return base.copyWith(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme.apply(
+        bodyColor: NafiaThemeExt.dark.textPrimary,
+        displayColor: NafiaThemeExt.dark.textPrimary,
+      )),
+    );
+  }
+}
+
+// ── Theme Extension (adaptive colors) ─────────────────────────────────────────
+
+class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
+  const NafiaThemeExt({
+    required this.scaffold,
+    required this.surface,
+    required this.surfaceAlt,
+    required this.muted,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.border,
+    required this.borderLight,
+    required this.brandLight,
+    required this.goldLight,
+    required this.positiveSurface,
+    required this.negativeSurface,
+    required this.warningSurface,
+  });
+
+  final Color scaffold;
+  final Color surface;
+  final Color surfaceAlt;
+  final Color muted;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color border;
+  final Color borderLight;
+  final Color brandLight;
+  final Color goldLight;
+  final Color positiveSurface;
+  final Color negativeSurface;
+  final Color warningSurface;
+
+  // Alias kept for backward compat — same as muted
+  Color get surfaceElevated => muted;
+
+  static const NafiaThemeExt light = NafiaThemeExt(
+    scaffold: Color(0xFFF7F3EC),
+    surface: Color(0xFFFFFFFF),
+    surfaceAlt: Color(0xFFF7F3EC),
+    muted: Color(0xFFEDE8DF),
+    textPrimary: Color(0xFF1C1917),
+    textSecondary: Color(0xFF78716C),
+    textMuted: Color(0xFFA8A29E),
+    border: Color(0xFFF0EBE3),
+    borderLight: Color(0xFFEDE8DF),
+    brandLight: Color(0xFFEFF6FF),
+    goldLight: Color(0xFFFFFBEB),
+    positiveSurface: Color(0xFFD1FAE5),
+    negativeSurface: Color(0xFFFEE2E2),
+    warningSurface: Color(0xFFFEF3C7),
+  );
+
+  static const NafiaThemeExt dark = NafiaThemeExt(
+    scaffold: Color(0xFF0F0D0A),
+    surface: Color(0xFF1C1916),
+    surfaceAlt: Color(0xFF1C1916),
+    muted: Color(0xFF2A2520),
+    textPrimary: Color(0xFFF2EDE8),
+    textSecondary: Color(0xFFA8A29E),
+    textMuted: Color(0xFF78716C),
+    border: Color(0xFF2A2520),
+    borderLight: Color(0xFF231F1C),
+    brandLight: Color(0xFF1A2E52),
+    goldLight: Color(0xFF28230F),
+    positiveSurface: Color(0xFF0A2519),
+    negativeSurface: Color(0xFF2B1010),
+    warningSurface: Color(0xFF2A1E08),
+  );
+
+  @override
+  NafiaThemeExt copyWith({
+    Color? scaffold,
+    Color? surface,
+    Color? surfaceAlt,
+    Color? muted,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
+    Color? border,
+    Color? borderLight,
+    Color? brandLight,
+    Color? goldLight,
+    Color? positiveSurface,
+    Color? negativeSurface,
+    Color? warningSurface,
+  }) => NafiaThemeExt(
+    scaffold: scaffold ?? this.scaffold,
+    surface: surface ?? this.surface,
+    surfaceAlt: surfaceAlt ?? this.surfaceAlt,
+    muted: muted ?? this.muted,
+    textPrimary: textPrimary ?? this.textPrimary,
+    textSecondary: textSecondary ?? this.textSecondary,
+    textMuted: textMuted ?? this.textMuted,
+    border: border ?? this.border,
+    borderLight: borderLight ?? this.borderLight,
+    brandLight: brandLight ?? this.brandLight,
+    goldLight: goldLight ?? this.goldLight,
+    positiveSurface: positiveSurface ?? this.positiveSurface,
+    negativeSurface: negativeSurface ?? this.negativeSurface,
+    warningSurface: warningSurface ?? this.warningSurface,
+  );
+
+  @override
+  NafiaThemeExt lerp(ThemeExtension<NafiaThemeExt>? other, double t) {
+    if (other is! NafiaThemeExt) return this;
+    return NafiaThemeExt(
+      scaffold: Color.lerp(scaffold, other.scaffold, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceAlt: Color.lerp(surfaceAlt, other.surfaceAlt, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      borderLight: Color.lerp(borderLight, other.borderLight, t)!,
+      brandLight: Color.lerp(brandLight, other.brandLight, t)!,
+      goldLight: Color.lerp(goldLight, other.goldLight, t)!,
+      positiveSurface: Color.lerp(positiveSurface, other.positiveSurface, t)!,
+      negativeSurface: Color.lerp(negativeSurface, other.negativeSurface, t)!,
+      warningSurface: Color.lerp(warningSurface, other.warningSurface, t)!,
+    );
+  }
+}
+
+extension NafiaThemeContext on BuildContext {
+  NafiaThemeExt get nc => Theme.of(this).extension<NafiaThemeExt>()!;
 }

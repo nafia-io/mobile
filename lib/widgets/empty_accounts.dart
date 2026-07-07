@@ -28,22 +28,22 @@ class EmptyAccounts extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'No accounts linked',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
                 letterSpacing: -0.5,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Connect your bank account to start tracking your finances automatically.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: NafiaColors.textSecondary,
+                color: context.nc.textSecondary,
                 height: 1.5,
               ),
             ),

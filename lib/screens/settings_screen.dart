@@ -133,9 +133,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Version 1.0.0',
-                  style: TextStyle(fontSize: 12, color: NafiaColors.textMuted),
+                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                 ),
               ],
             ),
@@ -161,17 +161,17 @@ class _SettingsSection extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10, left: 4),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
               letterSpacing: 1.0,
             ),
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: NafiaColors.surface,
+            color: context.nc.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: NafiaShadows.card,
           ),
@@ -228,26 +228,26 @@ class _SettingsItem extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 15,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                     size: 18,
                   ),
                 ],
@@ -256,11 +256,11 @@ class _SettingsItem extends StatelessWidget {
           ),
         ),
         if (!isLast)
-          const Divider(
+          Divider(
             height: 1,
             indent: 68,
             endIndent: 0,
-            color: NafiaColors.borderLight,
+            color: context.nc.borderLight,
           ),
       ],
     );
@@ -320,7 +320,7 @@ class _NafiaConfirmDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
       child: Container(
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -349,10 +349,10 @@ class _NafiaConfirmDialog extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
                 letterSpacing: -0.3,
               ),
             ),
@@ -361,10 +361,10 @@ class _NafiaConfirmDialog extends StatelessWidget {
             Text(
               body,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: NafiaColors.textSecondary,
+                color: context.nc.textSecondary,
               ),
             ),
             const SizedBox(height: 24),
@@ -399,7 +399,7 @@ class _NafiaConfirmDialog extends StatelessWidget {
               child: TextButton(
                 onPressed: () => Navigator.pop(context, false),
                 style: TextButton.styleFrom(
-                  foregroundColor: NafiaColors.textSecondary,
+                  foregroundColor: context.nc.textSecondary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

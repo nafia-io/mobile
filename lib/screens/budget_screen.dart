@@ -16,7 +16,7 @@ class BudgetScreen extends ConsumerWidget {
 
   static const _monthNote = TextStyle(
     fontSize: 12,
-    color: NafiaColors.textMuted,
+    color: context.nc.textMuted,
     fontWeight: FontWeight.w500,
     height: 1.4,
   );
@@ -40,7 +40,7 @@ class BudgetScreen extends ConsumerWidget {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -63,7 +63,7 @@ class BudgetScreen extends ConsumerWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: NafiaColors.border,
+                      color: context.nc.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -88,10 +88,10 @@ class BudgetScreen extends ConsumerWidget {
                       children: [
                         Text(
                           isEdit ? 'Edit Budget' : 'Set Budget',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                             letterSpacing: 0.8,
                           ),
                         ),
@@ -101,7 +101,7 @@ class BudgetScreen extends ConsumerWidget {
                           style: GoogleFonts.fraunces(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                       ],
@@ -111,12 +111,12 @@ class BudgetScreen extends ConsumerWidget {
                 const SizedBox(height: 28),
 
                 // Amount label
-                const Text(
+                Text(
                   'Monthly limit',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -128,10 +128,10 @@ class BudgetScreen extends ConsumerWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                   decoration: InputDecoration(
@@ -140,10 +140,10 @@ class BudgetScreen extends ConsumerWidget {
                     prefixStyle: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                     filled: true,
-                    fillColor: NafiaColors.surfaceElevated,
+                    fillColor: context.nc.muted,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -225,21 +225,21 @@ class BudgetScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: NafiaColors.surface,
+        backgroundColor: context.nc.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        title: Text(
           'Remove Budget',
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 17,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
           ),
         ),
         content: Text(
           'Remove your ${item.categoryName} budget? This applies from this month onwards.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: NafiaColors.textSecondary,
+            color: context.nc.textSecondary,
             height: 1.5,
           ),
         ),
@@ -247,8 +247,8 @@ class BudgetScreen extends ConsumerWidget {
         actions: [
           TextButton(
             style: TextButton.styleFrom(
-              backgroundColor: NafiaColors.surfaceElevated,
-              foregroundColor: NafiaColors.textSecondary,
+              backgroundColor: context.nc.muted,
+              foregroundColor: context.nc.textSecondary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -298,7 +298,7 @@ class BudgetScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -315,7 +315,7 @@ class BudgetScreen extends ConsumerWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: NafiaColors.border,
+                    color: context.nc.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -344,14 +344,14 @@ class BudgetScreen extends ConsumerWidget {
                           style: GoogleFonts.fraunces(
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                         Text(
                           '\$${budget.monthlyLimit.toStringAsFixed(0)} / month',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -369,7 +369,7 @@ class BudgetScreen extends ConsumerWidget {
                       size: 20,
                     ),
                     style: IconButton.styleFrom(
-                      backgroundColor: NafiaColors.negativeSurface,
+                      backgroundColor: context.nc.negativeSurface,
                       minimumSize: const Size(36, 36),
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
@@ -380,7 +380,7 @@ class BudgetScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              const Divider(height: 1, color: NafiaColors.border),
+              Divider(height: 1, color: context.nc.border),
               const SizedBox(height: 8),
 
               // Edit action
@@ -476,7 +476,7 @@ class BudgetScreen extends ConsumerWidget {
                         style: GoogleFonts.fraunces(
                           fontSize: 26,
                           fontWeight: FontWeight.w600,
-                          color: NafiaColors.textPrimary,
+                          color: context.nc.textPrimary,
                         ),
                       ),
                     ],
@@ -519,7 +519,7 @@ class BudgetScreen extends ConsumerWidget {
                             width: 64,
                             height: 64,
                             decoration: BoxDecoration(
-                              color: NafiaColors.brandLight,
+                              color: context.nc.brandLight,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Icon(
@@ -529,21 +529,21 @@ class BudgetScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          const Text(
+                          Text(
                             'No spending data yet',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
-                              color: NafiaColors.textPrimary,
+                              color: context.nc.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Link a bank account and your spending\nwill appear here automatically.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 14,
-                              color: NafiaColors.textMuted,
+                              color: context.nc.textMuted,
                               height: 1.5,
                             ),
                           ),
@@ -561,12 +561,12 @@ class BudgetScreen extends ConsumerWidget {
                         20,
                         10,
                       ),
-                      child: const Text(
+                      child: Text(
                         'SPENDING CATEGORIES',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                           letterSpacing: 1.1,
                         ),
                       ),
@@ -579,7 +579,7 @@ class BudgetScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: NafiaColors.surface,
+                          color: context.nc.surface,
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: NafiaShadows.card,
                         ),
@@ -628,12 +628,12 @@ class BudgetScreen extends ConsumerWidget {
                                       : null,
                                 ),
                                 if (i < overview.length - 1)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
                                     thickness: 1,
                                     indent: 64,
                                     endIndent: 0,
-                                    color: NafiaColors.borderLight,
+                                    color: context.nc.borderLight,
                                   ),
                               ],
                             ],
@@ -676,25 +676,25 @@ class _ActionTile extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: NafiaColors.textPrimary.withValues(alpha: 0.08),
+          color: context.nc.textPrimary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, color: NafiaColors.textPrimary, size: 20),
+        child: Icon(icon, color: context.nc.textPrimary, size: 20),
       ),
       title: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
-          color: NafiaColors.textPrimary,
+          color: context.nc.textPrimary,
         ),
       ),
       subtitle: subtitle != null
           ? Text(
               subtitle!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
                 fontWeight: FontWeight.w400,
               ),
             )

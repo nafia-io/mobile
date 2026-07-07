@@ -31,22 +31,22 @@ class SetupView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
+          Text(
             'Set Up Payment',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Add a payment method once and donate anytime — securely processed by Stripe.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: NafiaColors.textSecondary,
+              color: context.nc.textSecondary,
               height: 1.5,
             ),
           ),
@@ -283,46 +283,46 @@ class DonateViewState extends State<DonateView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Find your Masjid',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.8,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Donate to a verified mosque near you',
                 style: TextStyle(
                   fontSize: 14,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
               const SizedBox(height: 16),
               Container(
                 decoration: BoxDecoration(
-                  color: NafiaColors.surface,
+                  color: context.nc.surface,
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: NafiaShadows.card,
                 ),
                 child: TextField(
                   controller: _searchController,
                   onChanged: (v) => setState(() => _searchQuery = v),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Search by name or city...',
-                    hintStyle: const TextStyle(
+                    hintStyle: TextStyle(
                       fontSize: 14,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                       size: 20,
                     ),
                     suffixIcon: _searchQuery.isNotEmpty
@@ -331,9 +331,9 @@ class DonateViewState extends State<DonateView> {
                               _searchController.clear();
                               setState(() => _searchQuery = '');
                             },
-                            child: const Icon(
+                            child: Icon(
                               Icons.close_rounded,
-                              color: NafiaColors.textMuted,
+                              color: context.nc.textMuted,
                               size: 18,
                             ),
                           )
@@ -352,11 +352,11 @@ class DonateViewState extends State<DonateView> {
         ),
         Expanded(
           child: masjids.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
                     'No mosques found',
                     style: TextStyle(
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                       fontSize: 14,
                     ),
                   ),
@@ -364,7 +364,7 @@ class DonateViewState extends State<DonateView> {
               : Container(
                   margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                   decoration: BoxDecoration(
-                    color: NafiaColors.surface,
+                    color: context.nc.surface,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: NafiaShadows.card,
                   ),
@@ -372,10 +372,10 @@ class DonateViewState extends State<DonateView> {
                   child: ListView.separated(
                     padding: EdgeInsets.zero,
                     itemCount: masjids.length,
-                    separatorBuilder: (_, __) => const Divider(
+                    separatorBuilder: (_, __) => Divider(
                       height: 1,
                       indent: 62,
-                      color: NafiaColors.border,
+                      color: context.nc.border,
                     ),
                     itemBuilder: (_, i) {
                       final originalIndex = _allMasjids.indexOf(masjids[i]);
@@ -386,8 +386,8 @@ class DonateViewState extends State<DonateView> {
                           duration: const Duration(milliseconds: 220),
                           curve: Curves.easeOutCubic,
                           color: selected
-                              ? NafiaColors.brandLight
-                              : NafiaColors.surface,
+                              ? context.nc.brandLight
+                              : context.nc.surface,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 13,
@@ -400,7 +400,7 @@ class DonateViewState extends State<DonateView> {
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? NafiaColors.brand
-                                      : NafiaColors.surfaceElevated,
+                                      : context.nc.muted,
                                   borderRadius: BorderRadius.circular(11),
                                 ),
                                 child: Icon(
@@ -408,7 +408,7 @@ class DonateViewState extends State<DonateView> {
                                   size: 17,
                                   color: selected
                                       ? Colors.white
-                                      : NafiaColors.textMuted,
+                                      : context.nc.textMuted,
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -423,14 +423,14 @@ class DonateViewState extends State<DonateView> {
                                         fontWeight: FontWeight.w600,
                                         color: selected
                                             ? NafiaColors.brand
-                                            : NafiaColors.textPrimary,
+                                            : context.nc.textPrimary,
                                       ),
                                     ),
                                     Text(
                                       masjids[i].city,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
-                                        color: NafiaColors.textMuted,
+                                        color: context.nc.textMuted,
                                       ),
                                     ),
                                   ],
@@ -444,8 +444,8 @@ class DonateViewState extends State<DonateView> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: selected
-                                      ? NafiaColors.brandLight
-                                      : NafiaColors.surfaceElevated,
+                                      ? context.nc.brandLight
+                                      : context.nc.muted,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -455,7 +455,7 @@ class DonateViewState extends State<DonateView> {
                                     fontWeight: FontWeight.w700,
                                     color: selected
                                         ? NafiaColors.brand
-                                        : NafiaColors.textMuted,
+                                        : context.nc.textMuted,
                                   ),
                                 ),
                               ),
@@ -467,7 +467,7 @@ class DonateViewState extends State<DonateView> {
                                   size: 18,
                                 )
                               else
-                                const SizedBox(
+                                SizedBox(
                                   width: 18,
                                   height: 18,
                                   child: DecoratedBox(
@@ -475,7 +475,7 @@ class DonateViewState extends State<DonateView> {
                                       shape: BoxShape.circle,
                                       border: Border.fromBorderSide(
                                         BorderSide(
-                                          color: NafiaColors.border,
+                                          color: context.nc.border,
                                           width: 1.5,
                                         ),
                                       ),
@@ -510,19 +510,19 @@ class DonateViewState extends State<DonateView> {
               onTap: () => _goToStep(0),
             ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Where should it go?',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.8,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Choose the fund that matters most to you',
-            style: TextStyle(fontSize: 14, color: NafiaColors.textSecondary),
+            style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
           ),
           const SizedBox(height: 20),
           ...List.generate(_funds.length, (i) {
@@ -538,12 +538,12 @@ class DonateViewState extends State<DonateView> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: selected
-                        ? NafiaColors.brandLight
-                        : NafiaColors.surface,
+                        ? context.nc.brandLight
+                        : context.nc.surface,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: NafiaShadows.card,
                     border: Border.all(
-                      color: selected ? NafiaColors.brand : NafiaColors.border,
+                      color: selected ? NafiaColors.brand : context.nc.border,
                       width: selected ? 1.5 : 1.0,
                     ),
                   ),
@@ -555,7 +555,7 @@ class DonateViewState extends State<DonateView> {
                         decoration: BoxDecoration(
                           color: selected
                               ? NafiaColors.brand
-                              : NafiaColors.surfaceElevated,
+                              : context.nc.muted,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
@@ -563,7 +563,7 @@ class DonateViewState extends State<DonateView> {
                           size: 20,
                           color: selected
                               ? Colors.white
-                              : NafiaColors.textMuted,
+                              : context.nc.textMuted,
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -578,7 +578,7 @@ class DonateViewState extends State<DonateView> {
                                 fontWeight: FontWeight.w700,
                                 color: selected
                                     ? NafiaColors.brand
-                                    : NafiaColors.textPrimary,
+                                    : context.nc.textPrimary,
                               ),
                             ),
                             Text(
@@ -587,7 +587,7 @@ class DonateViewState extends State<DonateView> {
                                 fontSize: 12,
                                 color: selected
                                     ? NafiaColors.brand.withValues(alpha: 0.7)
-                                    : NafiaColors.textMuted,
+                                    : context.nc.textMuted,
                               ),
                             ),
                           ],
@@ -600,7 +600,7 @@ class DonateViewState extends State<DonateView> {
                           size: 20,
                         )
                       else
-                        const SizedBox(
+                        SizedBox(
                           width: 20,
                           height: 20,
                           child: DecoratedBox(
@@ -608,7 +608,7 @@ class DonateViewState extends State<DonateView> {
                               shape: BoxShape.circle,
                               border: Border.fromBorderSide(
                                 BorderSide(
-                                  color: NafiaColors.border,
+                                  color: context.nc.border,
                                   width: 1.5,
                                 ),
                               ),
@@ -655,19 +655,19 @@ class DonateViewState extends State<DonateView> {
               ],
             ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Your donation',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.8,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Every amount makes a difference',
-            style: TextStyle(fontSize: 14, color: NafiaColors.textSecondary),
+            style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
           ),
           const SizedBox(height: 22),
           // Quick amounts
@@ -687,8 +687,8 @@ class DonateViewState extends State<DonateView> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? NafiaColors.brandLight
-                            : NafiaColors.surface,
+                            ? context.nc.brandLight
+                            : context.nc.surface,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: NafiaShadows.card,
                         border: Border.all(
@@ -706,7 +706,7 @@ class DonateViewState extends State<DonateView> {
                             fontSize: 15,
                             color: isSelected
                                 ? NafiaColors.brand
-                                : NafiaColors.textSecondary,
+                                : context.nc.textSecondary,
                           ),
                         ),
                       ),
@@ -721,19 +721,19 @@ class DonateViewState extends State<DonateView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
             decoration: BoxDecoration(
-              color: NafiaColors.surface,
+              color: context.nc.surface,
               borderRadius: BorderRadius.circular(14),
               boxShadow: NafiaShadows.card,
-              border: Border.all(color: NafiaColors.border),
+              border: Border.all(color: context.nc.border),
             ),
             child: Row(
               children: [
-                const Text(
+                Text(
                   '\$',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                 ),
                 Expanded(
@@ -746,19 +746,19 @@ class DonateViewState extends State<DonateView> {
                       FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                     ],
                     onChanged: (_) => setState(() {}),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      color: NafiaColors.textPrimary,
+                      color: context.nc.textPrimary,
                       letterSpacing: -0.5,
                     ),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: '0.00',
                       hintStyle: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                       contentPadding: EdgeInsets.fromLTRB(10, 12, 0, 12),
                     ),
@@ -769,19 +769,19 @@ class DonateViewState extends State<DonateView> {
           ),
           const SizedBox(height: 22),
           // ── Frequency ─────────────────────────────────────────────────────
-          const Text(
+          Text(
             'Frequency',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textSecondary,
+              color: context.nc.textSecondary,
             ),
           ),
           const SizedBox(height: 10),
           // One-time / Recurring toggle
           Container(
             decoration: BoxDecoration(
-              color: NafiaColors.surface,
+              color: context.nc.surface,
               borderRadius: BorderRadius.circular(14),
               boxShadow: NafiaShadows.card,
             ),
@@ -810,13 +810,13 @@ class DonateViewState extends State<DonateView> {
           // Payment method header
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Payment Method',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                   ),
                 ),
               ),
@@ -828,7 +828,7 @@ class DonateViewState extends State<DonateView> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: NafiaColors.brandLight,
+                    color: context.nc.brandLight,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Row(
@@ -859,19 +859,19 @@ class DonateViewState extends State<DonateView> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: NafiaColors.surface,
+                color: context.nc.surface,
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: NafiaShadows.card,
               ),
-              child: const Text(
+              child: Text(
                 'No payment methods on file.',
-                style: TextStyle(fontSize: 13, color: NafiaColors.textMuted),
+                style: TextStyle(fontSize: 13, color: context.nc.textMuted),
               ),
             )
           else
             Container(
               decoration: BoxDecoration(
-                color: NafiaColors.surface,
+                color: context.nc.surface,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: NafiaShadows.card,
               ),
@@ -887,8 +887,8 @@ class DonateViewState extends State<DonateView> {
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
                       color: selected
-                          ? NafiaColors.brandLight
-                          : NafiaColors.surface,
+                          ? context.nc.brandLight
+                          : context.nc.surface,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 14,
@@ -901,7 +901,7 @@ class DonateViewState extends State<DonateView> {
                             decoration: BoxDecoration(
                               color: selected
                                   ? NafiaColors.brand
-                                  : NafiaColors.surfaceElevated,
+                                  : context.nc.muted,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Center(
@@ -923,14 +923,14 @@ class DonateViewState extends State<DonateView> {
                                     fontWeight: FontWeight.w700,
                                     color: selected
                                         ? NafiaColors.brand
-                                        : NafiaColors.textPrimary,
+                                        : context.nc.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   'Exp ${pm.expMonth.toString().padLeft(2, '0')}/${pm.expYear}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: NafiaColors.textMuted,
+                                    color: context.nc.textMuted,
                                   ),
                                 ),
                               ],
@@ -943,7 +943,7 @@ class DonateViewState extends State<DonateView> {
                               size: 18,
                             )
                           else
-                            const SizedBox(
+                            SizedBox(
                               width: 18,
                               height: 18,
                               child: DecoratedBox(
@@ -951,7 +951,7 @@ class DonateViewState extends State<DonateView> {
                                   shape: BoxShape.circle,
                                   border: Border.fromBorderSide(
                                     BorderSide(
-                                      color: NafiaColors.border,
+                                      color: context.nc.border,
                                       width: 1.5,
                                     ),
                                   ),
@@ -1033,7 +1033,7 @@ class DonateViewState extends State<DonateView> {
       Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(14),
           boxShadow: NafiaShadows.card,
         ),
@@ -1058,12 +1058,12 @@ class DonateViewState extends State<DonateView> {
             ),
             const SizedBox(height: 14),
             if (_recurringInterval == 'weekly') ...[
-              const Text(
+              Text(
                 'Which day?',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1081,8 +1081,8 @@ class DonateViewState extends State<DonateView> {
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           decoration: BoxDecoration(
                             color: selected
-                                ? NafiaColors.brandLight
-                                : NafiaColors.surfaceElevated,
+                                ? context.nc.brandLight
+                                : context.nc.muted,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: selected
@@ -1099,7 +1099,7 @@ class DonateViewState extends State<DonateView> {
                                 fontWeight: FontWeight.w700,
                                 color: selected
                                     ? NafiaColors.brand
-                                    : NafiaColors.textMuted,
+                                    : context.nc.textMuted,
                               ),
                             ),
                           ),
@@ -1110,12 +1110,12 @@ class DonateViewState extends State<DonateView> {
                 }),
               ),
             ] else ...[
-              const Text(
+              Text(
                 'When in the month?',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1142,7 +1142,7 @@ class DonateViewState extends State<DonateView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: NafiaColors.surfaceElevated,
+                color: context.nc.muted,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1157,9 +1157,9 @@ class DonateViewState extends State<DonateView> {
                   Expanded(
                     child: Text(
                       _firstPaymentLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.textSecondary,
+                        color: context.nc.textSecondary,
                         height: 1.45,
                       ),
                     ),
@@ -1181,10 +1181,10 @@ class DonateViewState extends State<DonateView> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        decoration: const BoxDecoration(
-          color: NafiaColors.scaffold,
+        decoration: BoxDecoration(
+          color: context.nc.scaffold,
           border: Border(
-            top: BorderSide(color: NafiaColors.border, width: 0.5),
+            top: BorderSide(color: context.nc.border, width: 0.5),
           ),
         ),
         child: Column(
@@ -1205,7 +1205,7 @@ class DonateViewState extends State<DonateView> {
                   decoration: BoxDecoration(
                     color: (active || done)
                         ? NafiaColors.brand
-                        : NafiaColors.border,
+                        : context.nc.border,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 );
@@ -1223,7 +1223,7 @@ class DonateViewState extends State<DonateView> {
                         height: 56,
                         decoration: BoxDecoration(
                           gradient: canProceed ? NafiaGradients.brand : null,
-                          color: canProceed ? null : NafiaColors.border,
+                          color: canProceed ? null : context.nc.border,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: canProceed
                               ? [
@@ -1261,7 +1261,7 @@ class DonateViewState extends State<DonateView> {
                                       style: TextStyle(
                                         color: canProceed
                                             ? Colors.white
-                                            : NafiaColors.textMuted,
+                                            : context.nc.textMuted,
                                         fontSize: 17,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -0.3,
@@ -1276,11 +1276,11 @@ class DonateViewState extends State<DonateView> {
                 ],
               )
             else
-              const Text(
+              Text(
                 'Select an option to continue',
                 style: TextStyle(
                   fontSize: 12,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1336,7 +1336,7 @@ class _FrequencyToggleOption extends StatelessWidget {
           ),
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? NafiaColors.brandLight : Colors.transparent,
+            color: selected ? context.nc.brandLight : Colors.transparent,
             borderRadius: BorderRadius.circular(11),
             border: selected
                 ? Border.all(color: NafiaColors.brand, width: 1.5)
@@ -1348,7 +1348,7 @@ class _FrequencyToggleOption extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? NafiaColors.brand : NafiaColors.textMuted,
+                color: selected ? NafiaColors.brand : context.nc.textMuted,
               ),
               const SizedBox(width: 6),
               Text(
@@ -1358,7 +1358,7 @@ class _FrequencyToggleOption extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: selected
                       ? NafiaColors.brand
-                      : NafiaColors.textSecondary,
+                      : context.nc.textSecondary,
                 ),
               ),
             ],
@@ -1393,8 +1393,8 @@ class _PillChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? NafiaColors.brandLight
-              : NafiaColors.surfaceElevated,
+              ? context.nc.brandLight
+              : context.nc.muted,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? NafiaColors.brand : Colors.transparent,
@@ -1408,7 +1408,7 @@ class _PillChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 14,
-                color: selected ? NafiaColors.brand : NafiaColors.textMuted,
+                color: selected ? NafiaColors.brand : context.nc.textMuted,
               ),
               const SizedBox(width: 5),
             ],
@@ -1417,7 +1417,7 @@ class _PillChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: selected ? NafiaColors.brand : NafiaColors.textSecondary,
+                color: selected ? NafiaColors.brand : context.nc.textSecondary,
               ),
             ),
           ],
@@ -1465,7 +1465,7 @@ class _ContextPill extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: NafiaColors.brandLight,
+        color: context.nc.brandLight,
         borderRadius: BorderRadius.circular(8),
       ),
       child: onTap == null

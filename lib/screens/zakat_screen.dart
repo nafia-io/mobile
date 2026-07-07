@@ -9,19 +9,19 @@ class ZakatScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          color: NafiaColors.textPrimary,
+          color: context.nc.textPrimary,
           onPressed: () => context.pop(),
         ),
-        title: const Text(
+        title: Text(
           'Zakat',
           style: TextStyle(
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
           ),
@@ -95,12 +95,12 @@ class ZakatScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'History',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
             const SizedBox(height: 10),
@@ -133,25 +133,25 @@ class _HistoryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: NafiaColors.border),
+        border: Border.all(color: context.nc.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 11, color: NafiaColors.textMuted),
+            style: TextStyle(fontSize: 11, color: context.nc.textMuted),
           ),
         ],
       ),

@@ -40,7 +40,7 @@ class SnapshotsTab extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(
-                  color: NafiaColors.surface,
+                  color: context.nc.surface,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: NafiaShadows.card,
                 ),
@@ -49,18 +49,18 @@ class SnapshotsTab extends ConsumerWidget {
                   children: [
                     Text(
                       monthLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                         letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 20,
-                      color: NafiaColors.textSecondary,
+                      color: context.nc.textSecondary,
                     ),
                   ],
                 ),
@@ -109,17 +109,17 @@ class _NoDataState extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             Icons.insert_chart_outlined_rounded,
             size: 48,
-            color: NafiaColors.textMuted,
+            color: context.nc.textMuted,
           ),
           SizedBox(height: 12),
           Text(
@@ -127,7 +127,7 @@ class _NoDataState extends StatelessWidget {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
           SizedBox(height: 6),
@@ -136,7 +136,7 @@ class _NoDataState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
               height: 1.5,
             ),
           ),
@@ -158,15 +158,15 @@ class _BreakdownError extends StatelessWidget {
         padding: const EdgeInsets.only(top: 48),
         child: Column(
           children: [
-            const Icon(Icons.error_outline_rounded,
-                size: 40, color: NafiaColors.textMuted),
+            Icon(Icons.error_outline_rounded,
+                size: 40, color: context.nc.textMuted),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Could not load spending data',
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary),
+                  color: context.nc.textSecondary),
             ),
             const SizedBox(height: 12),
             TextButton(
@@ -212,28 +212,28 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Spending Breakdown',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             widget.monthLabel,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
             ),
           ),
           const SizedBox(height: 20),
@@ -358,8 +358,8 @@ class _LegendItem extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
                     color: highlighted
-                        ? NafiaColors.textPrimary
-                        : NafiaColors.textSecondary,
+                        ? context.nc.textPrimary
+                        : context.nc.textSecondary,
                   ),
                 ),
                 TextSpan(
@@ -368,7 +368,7 @@ class _LegendItem extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: highlighted ? color : NafiaColors.textPrimary,
+                    color: highlighted ? color : context.nc.textPrimary,
                   ),
                 ),
               ],
@@ -468,7 +468,7 @@ class _SnapshotTile extends StatelessWidget {
             : !isPositive;
 
     final changeColor = isGood == null || isNeutral
-        ? NafiaColors.textMuted
+        ? context.nc.textMuted
         : isGood
             ? const Color(0xFF059669)
             : const Color(0xFFDC2626);
@@ -482,7 +482,7 @@ class _SnapshotTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: NafiaShadows.card,
       ),
@@ -491,19 +491,19 @@ class _SnapshotTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
               fontWeight: FontWeight.w400,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             amount,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.5,
               fontFamily: 'monospace',
             ),
@@ -570,7 +570,7 @@ class _CashflowCard extends ConsumerWidget {
         ),
       ),
       error: (_, __) => _buildCard(
-        child: const SizedBox(
+        child: SizedBox(
           height: 120,
           child: Center(
             child: Column(
@@ -579,14 +579,14 @@ class _CashflowCard extends ConsumerWidget {
                 Icon(
                   Icons.bar_chart_rounded,
                   size: 36,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                 ),
                 SizedBox(height: 8),
                 Text(
                   'Cashflow · Last 7 months',
                   style: TextStyle(
                     fontSize: 13,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                 ),
               ],
@@ -603,7 +603,7 @@ class _CashflowCard extends ConsumerWidget {
 
         if (last7.isEmpty) {
           return _buildCard(
-            child: const SizedBox(
+            child: SizedBox(
               height: 120,
               child: Center(
                 child: Column(
@@ -612,14 +612,14 @@ class _CashflowCard extends ConsumerWidget {
                     Icon(
                       Icons.bar_chart_rounded,
                       size: 36,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                     SizedBox(height: 8),
                     Text(
                       'No cashflow data yet',
                       style: TextStyle(
                         fontSize: 13,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ],
@@ -666,21 +666,21 @@ class _CashflowCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Cashflow · Last 7 months',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: NafiaColors.textPrimary,
+                  color: context.nc.textPrimary,
                   letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 'Income vs. Expenses',
                 style: TextStyle(
                   fontSize: 12,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                 ),
               ),
               const SizedBox(height: 16),
@@ -695,8 +695,8 @@ class _CashflowCard extends ConsumerWidget {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: interval,
-                      getDrawingHorizontalLine: (_) => const FlLine(
-                        color: NafiaColors.borderLight,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: context.nc.borderLight,
                         strokeWidth: 1,
                         dashArray: [3, 3],
                       ),
@@ -722,9 +722,9 @@ class _CashflowCard extends ConsumerWidget {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 _kMonthAbbr[last7[i].month.month],
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: NafiaColors.textMuted,
+                                  color: context.nc.textMuted,
                                 ),
                               ),
                             );
@@ -739,9 +739,9 @@ class _CashflowCard extends ConsumerWidget {
                           getTitlesWidget: (value, meta) {
                             return Text(
                               _yLabel(value),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
-                                color: NafiaColors.textMuted,
+                                color: context.nc.textMuted,
                               ),
                             );
                           },
@@ -751,7 +751,7 @@ class _CashflowCard extends ConsumerWidget {
                     barTouchData: BarTouchData(
                       touchTooltipData: BarTouchTooltipData(
                         getTooltipColor: (_) =>
-                            NafiaColors.textPrimary.withValues(alpha: 0.9),
+                            context.nc.textPrimary.withValues(alpha: 0.9),
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           final label = rodIndex == 0 ? 'Income' : 'Expenses';
                           final amount = NumberFormat.currency(
@@ -792,7 +792,7 @@ class _CashflowCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
@@ -837,9 +837,9 @@ class _CashflowLegendDot extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: NafiaColors.textMuted,
+            color: context.nc.textMuted,
           ),
         ),
       ],

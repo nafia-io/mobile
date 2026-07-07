@@ -175,17 +175,17 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
             letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           subtitle,
-          style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+          style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
         ),
       ],
     );
@@ -224,7 +224,7 @@ class _TotalRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 15, color: NafiaColors.textSecondary)),
+          Text(label, style: TextStyle(fontSize: 15, color: context.nc.textSecondary)),
           Text(
             fmt,
             style: TextStyle(
@@ -257,7 +257,7 @@ class _EmptyState extends StatelessWidget {
     };
     return Text(
       label,
-      style: const TextStyle(fontSize: 15, color: NafiaColors.textMuted),
+      style: TextStyle(fontSize: 15, color: context.nc.textMuted),
     );
   }
 }
@@ -316,8 +316,8 @@ class _AmanahCard extends StatelessWidget {
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: record.isPaid
-                                              ? NafiaColors.textMuted
-                                              : NafiaColors.textPrimary,
+                                              ? context.nc.textMuted
+                                              : context.nc.textPrimary,
                                           decoration: record.isPaid
                                               ? TextDecoration.lineThrough
                                               : null,
@@ -329,7 +329,7 @@ class _AmanahCard extends StatelessWidget {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: NafiaColors.positiveSurface,
+                                          color: context.nc.positiveSurface,
                                           borderRadius: BorderRadius.circular(50),
                                         ),
                                         child: const Text(
@@ -348,13 +348,13 @@ class _AmanahCard extends StatelessWidget {
                                 RichText(
                                   text: TextSpan(
                                     text: _counterpartyLabel(),
-                                    style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+                                    style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
                                     children: [
                                       TextSpan(
                                         text: record.counterparty,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w600,
-                                          color: NafiaColors.textPrimary,
+                                          color: context.nc.textPrimary,
                                         ),
                                       ),
                                     ],
@@ -369,18 +369,18 @@ class _AmanahCard extends StatelessWidget {
                                         Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.access_time_rounded, size: 13, color: NafiaColors.textMuted),
+                                            Icon(Icons.access_time_rounded, size: 13, color: context.nc.textMuted),
                                             const SizedBox(width: 4),
                                             Text(
                                               'Due: ${record.dueDate}',
-                                              style: const TextStyle(fontSize: 12, color: NafiaColors.textMuted),
+                                              style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                                             ),
                                           ],
                                         ),
                                       if (record.notes != null)
                                         Text(
                                           '"${record.notes}"',
-                                          style: const TextStyle(fontSize: 12, color: NafiaColors.textMuted),
+                                          style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                                         ),
                                     ],
                                   ),
@@ -405,9 +405,9 @@ class _AmanahCard extends StatelessWidget {
                                 ),
                                 Text(
                                   '/ $fmt',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: NafiaColors.textMuted,
+                                    color: context.nc.textMuted,
                                   ),
                                 ),
                               ],
@@ -469,7 +469,7 @@ class _AmanahCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined, color: NafiaColors.textPrimary),
+                  leading: Icon(Icons.edit_outlined, color: context.nc.textPrimary),
                   title: const Text('Edit'),
                   onTap: () {
                     Navigator.of(modalCtx).pop();
@@ -573,7 +573,7 @@ class _ProgressBar extends StatelessWidget {
               height: 5,
               child: LinearProgressIndicator(
                 value: progress,
-                backgroundColor: NafiaColors.borderLight,
+                backgroundColor: context.nc.borderLight,
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
@@ -664,13 +664,13 @@ class _ContributionSheetState extends State<_ContributionSheet> {
             const SizedBox(height: 20),
             Text(
               widget.record.description,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
-                  color: NafiaColors.textPrimary, letterSpacing: -0.3),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary, letterSpacing: -0.3),
             ),
             const SizedBox(height: 4),
             Text(
               '$paidFmt paid of $fmt',
-              style: const TextStyle(fontSize: 14, color: NafiaColors.textSecondary),
+              style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
             ),
             const SizedBox(height: 12),
             _ProgressBar(progress: widget.record.progress, color: accentColor),
@@ -682,10 +682,10 @@ class _ContributionSheetState extends State<_ContributionSheet> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
               autofocus: true,
-              style: const TextStyle(fontSize: 15, color: NafiaColors.textPrimary),
+              style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
               decoration: InputDecoration(
                 hintText: 'Max $remainFmt remaining',
-                hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
+                hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
                 filled: true,
                 fillColor: const Color(0xFFF4F5FA),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -856,16 +856,16 @@ class _RecordSheetState extends State<_RecordSheet> {
                       children: [
                         Text(
                           isEdit ? 'Edit Record' : title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                             letterSpacing: -0.3,
                           ),
                         ),
                         Text(
                           subtitle,
-                          style: const TextStyle(fontSize: 13, color: NafiaColors.textSecondary),
+                          style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
                         ),
                       ],
                     ),
@@ -879,7 +879,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                         color: const Color(0xFFF3F4F6),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close_rounded, size: 18, color: NafiaColors.textMuted),
+                      child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
                     ),
                   ),
                 ],
@@ -998,10 +998,10 @@ class _RecordSheetState extends State<_RecordSheet> {
       inputFormatters: inputFormatters,
       validator: validator,
       maxLines: maxLines,
-      style: const TextStyle(fontSize: 15, color: NafiaColors.textPrimary),
+      style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
+        hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
         filled: true,
         fillColor: const Color(0xFFF4F5FA),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1046,10 +1046,10 @@ class _RecordSheetState extends State<_RecordSheet> {
 
 Widget _fieldLabel(String label) => Text(
   label,
-  style: const TextStyle(
+  style: TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    color: NafiaColors.textMuted,
+    color: context.nc.textMuted,
     letterSpacing: 0.8,
   ),
 );
@@ -1095,17 +1095,17 @@ class _DatePickerField extends StatelessWidget {
                 label ?? 'yyyy-mm-dd',
                 style: TextStyle(
                   fontSize: 15,
-                  color: label != null ? NafiaColors.textPrimary : NafiaColors.textMuted,
+                  color: label != null ? context.nc.textPrimary : context.nc.textMuted,
                 ),
               ),
             ),
             if (date != null)
               GestureDetector(
                 onTap: () => onChanged(null),
-                child: const Icon(Icons.close_rounded, size: 16, color: NafiaColors.textMuted),
+                child: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
               )
             else
-              const Icon(Icons.calendar_month_outlined, size: 16, color: NafiaColors.textMuted),
+              Icon(Icons.calendar_month_outlined, size: 16, color: context.nc.textMuted),
           ],
         ),
       ),
@@ -1156,7 +1156,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
           opacity: _opacity.value,
           child: Container(
             decoration: BoxDecoration(
-              color: NafiaColors.surface,
+              color: context.nc.surface,
               borderRadius: BorderRadius.circular(14),
               boxShadow: NafiaShadows.card,
             ),
@@ -1166,7 +1166,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
                   Container(
                     width: 4,
                     decoration: BoxDecoration(
-                      color: NafiaColors.borderLight,
+                      color: context.nc.borderLight,
                       borderRadius: const BorderRadius.horizontal(
                           left: Radius.circular(14)),
                     ),
@@ -1208,7 +1208,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
         height: height,
         width: width,
         decoration: BoxDecoration(
-          color: NafiaColors.borderLight,
+          color: context.nc.borderLight,
           borderRadius: BorderRadius.circular(6),
         ),
       );
@@ -1230,7 +1230,7 @@ class _SubTabBar extends StatelessWidget {
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: NafiaColors.borderLight,
+        color: context.nc.borderLight,
         borderRadius: BorderRadius.circular(50),
       ),
       child: LayoutBuilder(
@@ -1271,7 +1271,7 @@ class _SubTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isActive ? NafiaColors.textPrimary : NafiaColors.textMuted,
+                              color: isActive ? context.nc.textPrimary : context.nc.textMuted,
                             ),
                             child: Text(tabs[i]),
                           ),
@@ -1327,9 +1327,9 @@ class _AboutCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                     height: 1.5,
                   ),
                 ),
@@ -1369,15 +1369,15 @@ class SadaqahTabContent extends StatelessWidget {
               child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 36),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Sadaqah',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: NafiaColors.textPrimary),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Donate to mosques and causes, manage recurring giving, and review your donation history.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: NafiaColors.textSecondary, height: 1.5),
+              style: TextStyle(fontSize: 14, color: context.nc.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 24),
             GestureDetector(
@@ -1427,15 +1427,15 @@ class ZakatTabContent extends StatelessWidget {
               child: const Icon(Icons.star_rounded, color: Color(0xFFD97706), size: 36),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Zakat',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: NafiaColors.textPrimary),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: NafiaColors.textSecondary, height: 1.5),
+              style: TextStyle(fontSize: 14, color: context.nc.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 24),
             GestureDetector(

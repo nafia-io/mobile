@@ -38,7 +38,7 @@ class RecurringTab extends ConsumerWidget {
 
     return streamsAsync.when(
       loading: () => const _RecurringSkeleton(),
-      error: (e, _) => const Center(
+      error: (e, _) => Center(
         child: Padding(
           padding: EdgeInsets.all(32),
           child: Text(
@@ -46,7 +46,7 @@ class RecurringTab extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: NafiaColors.textMuted,
+              color: context.nc.textMuted,
             ),
           ),
         ),
@@ -124,7 +124,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
         width: w,
         height: h,
         decoration: BoxDecoration(
-          color: NafiaColors.borderLight,
+          color: context.nc.borderLight,
           borderRadius: BorderRadius.circular(radius),
         ),
       );
@@ -144,7 +144,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                 decoration: BoxDecoration(
-                  color: NafiaColors.brandLight,
+                  color: context.nc.brandLight,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -178,7 +178,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 13),
                   decoration: BoxDecoration(
-                    color: NafiaColors.surface,
+                    color: context.nc.surface,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: NafiaShadows.card,
                   ),
@@ -188,7 +188,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: NafiaColors.borderLight,
+                          color: context.nc.borderLight,
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
@@ -232,7 +232,7 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
-        color: NafiaColors.brandLight,
+        color: context.nc.brandLight,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -241,11 +241,11 @@ class _SummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Monthly Subscriptions',
                   style: TextStyle(
                     fontSize: 13,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -260,11 +260,11 @@ class _SummaryCard extends StatelessWidget {
                           color: NafiaColors.brand,
                         ),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: '/mo',
                         style: TextStyle(
                           fontSize: 14,
-                          color: NafiaColors.textSecondary,
+                          color: context.nc.textSecondary,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
@@ -298,10 +298,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: NafiaColors.textSecondary,
+        color: context.nc.textSecondary,
         letterSpacing: 0.8,
       ),
     );
@@ -330,7 +330,7 @@ class _SubscriptionTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: NafiaShadows.card,
       ),
@@ -360,18 +360,18 @@ class _SubscriptionTile extends StatelessWidget {
               children: [
                 Text(
                   stream.merchantName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$categoryLabel · Next: $nextDate',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                   ),
                 ),
               ],
@@ -382,7 +382,7 @@ class _SubscriptionTile extends StatelessWidget {
             style: GoogleFonts.dmMono(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
             ),
           ),
         ],
@@ -394,20 +394,20 @@ class _SubscriptionTile extends StatelessWidget {
 class _EmptySubscriptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.repeat_rounded, size: 48, color: NafiaColors.textMuted),
+            Icon(Icons.repeat_rounded, size: 48, color: context.nc.textMuted),
             SizedBox(height: 14),
             Text(
               'No recurring subscriptions detected',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
             ),
             SizedBox(height: 6),
@@ -416,7 +416,7 @@ class _EmptySubscriptions extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
                 height: 1.5,
               ),
             ),

@@ -107,10 +107,10 @@ class TransactionListItem extends ConsumerWidget {
               children: [
                 Text(
                   transaction.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.2,
                   ),
                   maxLines: 1,
@@ -119,9 +119,9 @@ class TransactionListItem extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   displayCategory,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                   ),
                 ),
               ],
@@ -134,7 +134,7 @@ class TransactionListItem extends ConsumerWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: isIncome ? NafiaColors.positive : NafiaColors.textPrimary,
+              color: isIncome ? NafiaColors.positive : context.nc.textPrimary,
               letterSpacing: -0.3,
             ),
           ),

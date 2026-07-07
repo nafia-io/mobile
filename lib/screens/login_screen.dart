@@ -336,7 +336,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
                             size: 20,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                           ),
                           onPressed: () => setState(
                             () => _obscurePassword = !_obscurePassword,
@@ -379,21 +379,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 16),
 
                       // Divider
-                      const Row(
+                      Row(
                         children: [
-                          Expanded(child: Divider(color: NafiaColors.border)),
+                          Expanded(child: Divider(color: context.nc.border)),
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
                               'or',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: NafiaColors.textMuted,
+                                color: context.nc.textMuted,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          Expanded(child: Divider(color: NafiaColors.border)),
+                          Expanded(child: Divider(color: context.nc.border)),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -403,8 +403,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onPressed: _isLoading ? null : _handleGoogleSignIn,
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          side: const BorderSide(
-                            color: NafiaColors.border,
+                          side: BorderSide(
+                            color: context.nc.border,
                             width: 1.5,
                           ),
                           minimumSize: const Size(double.infinity, 54),
@@ -425,12 +425,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               width: 20,
                             ),
                             const SizedBox(width: 12),
-                            const Text(
+                            Text(
                               'Continue with Google',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: NafiaColors.textPrimary,
+                                color: context.nc.textPrimary,
                               ),
                             ),
                           ],
@@ -446,8 +446,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             _isSignUp
                                 ? 'Already have an account?'
                                 : "Don't have an account?",
-                            style: const TextStyle(
-                              color: NafiaColors.textSecondary,
+                            style: TextStyle(
+                              color: context.nc.textSecondary,
                               fontSize: 14,
                             ),
                           ),
@@ -524,19 +524,19 @@ class _Field extends StatelessWidget {
       keyboardType: keyboardType,
       autocorrect: autocorrect,
       obscureText: obscureText,
-      style: const TextStyle(
-        color: NafiaColors.textPrimary,
+      style: TextStyle(
+        color: context.nc.textPrimary,
         fontSize: 15,
         fontWeight: FontWeight.w500,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(
-          color: NafiaColors.textMuted,
+        hintStyle: TextStyle(
+          color: context.nc.textMuted,
           fontSize: 15,
           fontWeight: FontWeight.w400,
         ),
-        prefixIcon: Icon(icon, size: 20, color: NafiaColors.textMuted),
+        prefixIcon: Icon(icon, size: 20, color: context.nc.textMuted),
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: const Color(0xFFF4F5FC),

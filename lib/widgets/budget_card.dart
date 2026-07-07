@@ -95,10 +95,10 @@ class SpendingItemCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.categoryName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w500,
                         fontSize: 14,
-                        color: NafiaColors.textPrimary,
+                        color: context.nc.textPrimary,
                       ),
                     ),
                   ),
@@ -109,7 +109,7 @@ class SpendingItemCard extends StatelessWidget {
                       text: TextSpan(
                         style: GoogleFonts.dmMono(
                           fontSize: 12,
-                          color: NafiaColors.textSecondary,
+                          color: context.nc.textSecondary,
                         ),
                         children: [
                           TextSpan(
@@ -119,7 +119,7 @@ class SpendingItemCard extends StatelessWidget {
                             text: ' / \$${total.toStringAsFixed(0)}',
                             style: GoogleFonts.dmMono(
                               fontSize: 12,
-                              color: NafiaColors.textMuted,
+                              color: context.nc.textMuted,
                             ),
                           ),
                         ],
@@ -130,12 +130,12 @@ class SpendingItemCard extends StatelessWidget {
                       GestureDetector(
                         onTap: onEdit,
                         behavior: HitTestBehavior.opaque,
-                        child: const Padding(
+                        child: Padding(
                           padding: EdgeInsets.all(4),
                           child: Icon(
                             Icons.edit_rounded,
                             size: 13,
-                            color: NafiaColors.textMuted,
+                            color: context.nc.textMuted,
                           ),
                         ),
                       ),
@@ -145,7 +145,7 @@ class SpendingItemCard extends StatelessWidget {
                       '\$${spent.toStringAsFixed(0)}',
                       style: GoogleFonts.dmMono(
                         fontSize: 12,
-                        color: NafiaColors.textSecondary,
+                        color: context.nc.textSecondary,
                       ),
                     ),
                     if (onAddBudget != null) ...[
@@ -177,7 +177,7 @@ class SpendingItemCard extends StatelessWidget {
                       Container(
                         height: 6,
                         width: double.infinity,
-                        color: NafiaColors.muted,
+                        color: context.nc.muted,
                       ),
                       FractionallySizedBox(
                         widthFactor: progress,

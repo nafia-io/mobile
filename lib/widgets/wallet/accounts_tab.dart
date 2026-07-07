@@ -97,7 +97,7 @@ class _WalletAccountCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: NafiaShadows.card,
       ),
@@ -119,10 +119,10 @@ class _WalletAccountCard extends StatelessWidget {
               children: [
                 Text(
                   account.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -133,24 +133,24 @@ class _WalletAccountCard extends StatelessWidget {
                       child: Text(
                         account.institution,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                         ),
                       ),
                     ),
-                    const Text(
+                    Text(
                       ' ···',
                       style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                     Text(
                       account.mask,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ],
@@ -179,16 +179,16 @@ class _WalletAccountCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: isCredit
                         ? NafiaColors.negative
-                        : NafiaColors.textPrimary,
+                        : context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),
               const SizedBox(height: 3),
               Text(
                 typeLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: NafiaColors.textMuted,
+                  color: context.nc.textMuted,
                 ),
               ),
             ],
@@ -217,7 +217,7 @@ class _ConnectAccountButton extends StatelessWidget {
       child: Container(
         height: 56,
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: NafiaColors.brand.withValues(alpha: 0.35),
@@ -271,7 +271,7 @@ class _SecurityInfoCard extends StatelessWidget {
           color: NafiaColors.brand.withValues(alpha: 0.14),
         ),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.shield_outlined, color: NafiaColors.brand, size: 18),
@@ -293,7 +293,7 @@ class _SecurityInfoCard extends StatelessWidget {
                   'We use Plaid to securely connect your accounts. Your credentials are never stored.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: NafiaColors.textSecondary,
+                    color: context.nc.textSecondary,
                     height: 1.4,
                   ),
                 ),

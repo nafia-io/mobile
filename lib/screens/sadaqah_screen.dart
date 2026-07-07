@@ -32,19 +32,19 @@ class _SadaqahScreenState extends ConsumerState<SadaqahScreen> {
     final recurringDonations = state.recurringDonations;
 
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          color: NafiaColors.textPrimary,
+          color: context.nc.textPrimary,
           onPressed: () => context.pop(),
         ),
-        title: const Text(
+        title: Text(
           'Sadaqah',
           style: TextStyle(
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
           ),
@@ -54,12 +54,12 @@ class _SadaqahScreenState extends ConsumerState<SadaqahScreen> {
         top: false,
         child: CustomScrollView(
           slivers: [
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Text(
                   'New sadaqah, previous donations, and recurring schedules live here.',
-                  style: TextStyle(fontSize: 13, color: NafiaColors.textMuted),
+                  style: TextStyle(fontSize: 13, color: context.nc.textMuted),
                 ),
               ),
             ),
@@ -95,7 +95,7 @@ class _SadaqahScreenState extends ConsumerState<SadaqahScreen> {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Text(
@@ -103,7 +103,7 @@ class _SadaqahScreenState extends ConsumerState<SadaqahScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.4,
                   ),
                 ),
@@ -149,12 +149,12 @@ class _SadaqahScreenState extends ConsumerState<SadaqahScreen> {
               child: Padding(
                 key: _sadaqahHistoryKey,
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                child: const Text(
+                child: Text(
                   'Recent Sadaqah',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.4,
                   ),
                 ),

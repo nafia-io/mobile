@@ -18,7 +18,7 @@ Future<bool?> showConfirmationSheet(
   return showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,
-    backgroundColor: NafiaColors.surface,
+    backgroundColor: context.nc.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -35,7 +35,7 @@ Future<bool?> showConfirmationSheet(
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: NafiaColors.border,
+                  color: context.nc.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -43,19 +43,19 @@ Future<bool?> showConfirmationSheet(
             const SizedBox(height: 24),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
                 letterSpacing: -0.5,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               body,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: NafiaColors.textSecondary,
+                color: context.nc.textSecondary,
                 height: 1.5,
               ),
             ),
@@ -84,8 +84,8 @@ Future<bool?> showConfirmationSheet(
             TextButton(
               onPressed: () => Navigator.pop(sheetCtx, false),
               style: TextButton.styleFrom(
-                backgroundColor: NafiaColors.surfaceElevated,
-                foregroundColor: NafiaColors.textSecondary,
+                backgroundColor: context.nc.muted,
+                foregroundColor: context.nc.textSecondary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -93,10 +93,10 @@ Future<bool?> showConfirmationSheet(
               ),
               child: Text(
                 cancelLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.textSecondary,
+                  color: context.nc.textSecondary,
                 ),
               ),
             ),

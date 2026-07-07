@@ -13,28 +13,28 @@ class EmptyTransactions extends StatelessWidget {
           width: 68,
           height: 68,
           decoration: BoxDecoration(
-            color: NafiaColors.surfaceElevated,
+            color: context.nc.muted,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.receipt_long_outlined,
             size: 30,
-            color: NafiaColors.textMuted,
+            color: context.nc.textMuted,
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'No transactions yet',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Your transactions will appear here',
-          style: TextStyle(fontSize: 13, color: NafiaColors.textMuted),
+          style: TextStyle(fontSize: 13, color: context.nc.textMuted),
         ),
       ],
     );

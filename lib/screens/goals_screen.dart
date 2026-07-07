@@ -15,7 +15,7 @@ class GoalsScreen extends ConsumerWidget {
     final summary = ref.watch(currentMonthlyApiSummaryProvider);
 
     return Scaffold(
-      backgroundColor: NafiaColors.scaffold,
+      backgroundColor: context.nc.scaffold,
       body: CustomScrollView(
         slivers: [
           // ── App bar ────────────────────────────────────────────────────────
@@ -23,23 +23,23 @@ class GoalsScreen extends ConsumerWidget {
             expandedHeight: 0,
             floating: true,
             snap: true,
-            backgroundColor: NafiaColors.scaffold,
+            backgroundColor: context.nc.scaffold,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 18,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
               ),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: const Text(
+            title: Text(
               'Goals',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: NafiaColors.textPrimary,
+                color: context.nc.textPrimary,
                 letterSpacing: -0.5,
               ),
             ),
@@ -101,7 +101,7 @@ class GoalsScreen extends ConsumerWidget {
             )
           // ── Goal cards ──────────────────────────────────────────────────────
           else ...[
-            const SliverPadding(
+            SliverPadding(
               padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
               sliver: SliverToBoxAdapter(
                 child: Text(
@@ -109,7 +109,7 @@ class GoalsScreen extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -120,7 +120,7 @@ class GoalsScreen extends ConsumerWidget {
               sliver: SliverToBoxAdapter(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: NafiaColors.surface,
+                    color: context.nc.surface,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: NafiaShadows.card,
                   ),
@@ -136,11 +136,11 @@ class GoalsScreen extends ConsumerWidget {
                               _confirmDelete(context, ref, state.goals[i]),
                         ),
                         if (i < state.goals.length - 1)
-                          const Divider(
+                          Divider(
                             height: 1,
                             indent: 68,
                             endIndent: 16,
-                            color: NafiaColors.borderLight,
+                            color: context.nc.borderLight,
                           ),
                       ],
                     ],
@@ -163,7 +163,7 @@ class GoalsScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -191,7 +191,7 @@ class GoalsScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NafiaColors.surface,
+      backgroundColor: context.nc.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -221,29 +221,29 @@ class GoalsScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: NafiaColors.surface,
+        backgroundColor: context.nc.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        title: Text(
           'Delete Goal?',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w800,
-            color: NafiaColors.textPrimary,
+            color: context.nc.textPrimary,
           ),
         ),
         content: Text(
           'Remove "${goal.name}"? Any allocated savings will be untracked.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: NafiaColors.textSecondary,
+            color: context.nc.textSecondary,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: NafiaColors.textSecondary),
+              style: TextStyle(color: context.nc.textSecondary),
             ),
           ),
           TextButton(

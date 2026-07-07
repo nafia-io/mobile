@@ -60,7 +60,7 @@ class _LoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 40,
       child: Row(
         children: [
@@ -75,7 +75,7 @@ class _LoadingState extends StatelessWidget {
           SizedBox(width: 10),
           Text(
             'Loading accounts…',
-            style: TextStyle(fontSize: 13, color: NafiaColors.textMuted),
+            style: TextStyle(fontSize: 13, color: context.nc.textMuted),
           ),
         ],
       ),
@@ -95,9 +95,9 @@ class _EmptyState extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: NafiaColors.surfaceElevated,
+          color: context.nc.muted,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: NafiaColors.border),
+          border: Border.all(color: context.nc.border),
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,

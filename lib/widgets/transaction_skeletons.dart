@@ -71,7 +71,7 @@ class _SkeletonDateHeaderState extends State<SkeletonDateHeader>
               height: 12,
               width: widget.wide ? 56 : 88,
               decoration: BoxDecoration(
-                color: NafiaColors.borderLight,
+                color: context.nc.borderLight,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -122,7 +122,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: NafiaColors.surface,
+              color: context.nc.surface,
               borderRadius: BorderRadius.circular(18),
               boxShadow: NafiaShadows.card,
             ),
@@ -132,7 +132,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: NafiaColors.borderLight,
+                    color: context.nc.borderLight,
                     borderRadius: BorderRadius.circular(13),
                   ),
                 ),
@@ -145,7 +145,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
                         height: 13,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: NafiaColors.borderLight,
+                          color: context.nc.borderLight,
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
@@ -154,7 +154,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
                         height: 11,
                         width: 100,
                         decoration: BoxDecoration(
-                          color: NafiaColors.borderLight,
+                          color: context.nc.borderLight,
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),
@@ -169,7 +169,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
                       height: 13,
                       width: 60,
                       decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
+                        color: context.nc.borderLight,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
@@ -178,7 +178,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
                       height: 11,
                       width: 40,
                       decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
+                        color: context.nc.borderLight,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),

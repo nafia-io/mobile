@@ -34,7 +34,7 @@ class BudgetCard extends StatelessWidget {
     if (!hasBudget) {
       return Container(
         decoration: BoxDecoration(
-          color: NafiaColors.surface,
+          color: context.nc.surface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: NafiaShadows.card,
         ),
@@ -45,7 +45,7 @@ class BudgetCard extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: NafiaColors.brandLight,
+                color: context.nc.brandLight,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: const Icon(
@@ -55,7 +55,7 @@ class BudgetCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -64,7 +64,7 @@ class BudgetCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: NafiaColors.textPrimary,
+                      color: context.nc.textPrimary,
                     ),
                   ),
                   SizedBox(height: 2),
@@ -72,7 +72,7 @@ class BudgetCard extends StatelessWidget {
                     'Set a monthly limit to track spending',
                     style: TextStyle(
                       fontSize: 12,
-                      color: NafiaColors.textMuted,
+                      color: context.nc.textMuted,
                     ),
                   ),
                 ],
@@ -110,7 +110,7 @@ class BudgetCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: NafiaShadows.card,
       ),
@@ -125,12 +125,12 @@ class BudgetCard extends StatelessWidget {
                 // Header row
                 Row(
                   children: [
-                    const Text(
+                    Text(
                       'MONTHLY BUDGET',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                         letterSpacing: 1.0,
                       ),
                     ),
@@ -142,8 +142,8 @@ class BudgetCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: overBudget
-                            ? NafiaColors.negativeSurface
-                            : NafiaColors.surfaceElevated,
+                            ? context.nc.negativeSurface
+                            : context.nc.muted,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -153,7 +153,7 @@ class BudgetCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: overBudget
                               ? NafiaColors.negative
-                              : NafiaColors.textSecondary,
+                              : context.nc.textSecondary,
                         ),
                       ),
                     ),
@@ -173,16 +173,16 @@ class BudgetCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         color: overBudget
                             ? NafiaColors.negative
-                            : NafiaColors.textPrimary,
+                            : context.nc.textPrimary,
                         letterSpacing: -1.2,
                       ),
                     ),
                     Text(
                       ' / \$${total.toStringAsFixed(0)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w500,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -190,12 +190,12 @@ class BudgetCard extends StatelessWidget {
                     GestureDetector(
                       onTap: onEditBudget,
                       behavior: HitTestBehavior.opaque,
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.all(4),
                         child: Icon(
                           Icons.edit_rounded,
                           size: 15,
-                          color: NafiaColors.textMuted,
+                          color: context.nc.textMuted,
                         ),
                       ),
                     ),
@@ -211,7 +211,7 @@ class BudgetCard extends StatelessWidget {
                       Container(
                         height: 8,
                         width: double.infinity,
-                        color: NafiaColors.surfaceElevated,
+                        color: context.nc.muted,
                       ),
                       FractionallySizedBox(
                         widthFactor: progress,
@@ -259,7 +259,7 @@ class BudgetCard extends StatelessWidget {
                     _StatChip(
                       label: 'Budget',
                       value: '\$${total.toStringAsFixed(0)}',
-                      valueColor: NafiaColors.textSecondary,
+                      valueColor: context.nc.textSecondary,
                     ),
                     const SizedBox(width: 8),
                     _StatChip(
@@ -299,7 +299,7 @@ class _StatChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: NafiaColors.surfaceElevated,
+          color: context.nc.muted,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
@@ -316,9 +316,9 @@ class _StatChip extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: NafiaColors.textMuted,
+                color: context.nc.textMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -387,10 +387,10 @@ class CategoryTransactionRow extends StatelessWidget {
               children: [
                 Text(
                   tx.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.textPrimary,
+                    color: context.nc.textPrimary,
                     letterSpacing: -0.1,
                   ),
                   maxLines: 1,
@@ -399,9 +399,9 @@ class CategoryTransactionRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   _formatDate(tx.date),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: NafiaColors.textMuted,
+                    color: context.nc.textMuted,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -413,10 +413,10 @@ class CategoryTransactionRow extends StatelessWidget {
           // Amount
           Text(
             '\$${tx.amount.toStringAsFixed(2)}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: NafiaColors.textPrimary,
+              color: context.nc.textPrimary,
               letterSpacing: -0.3,
             ),
           ),
@@ -464,7 +464,7 @@ class CategoryEmptyBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: NafiaColors.surface,
+        color: context.nc.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: NafiaShadows.card,
       ),
@@ -472,12 +472,12 @@ class CategoryEmptyBox extends StatelessWidget {
       child: Center(
         child: Column(
           children: [
-            Icon(icon, color: NafiaColors.textMuted, size: 28),
+            Icon(icon, color: context.nc.textMuted, size: 28),
             const SizedBox(height: 10),
             Text(
               message,
-              style: const TextStyle(
-                color: NafiaColors.textMuted,
+              style: TextStyle(
+                color: context.nc.textMuted,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

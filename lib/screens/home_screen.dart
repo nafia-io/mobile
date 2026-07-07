@@ -62,8 +62,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           SliverToBoxAdapter(
             child: Container(
-              decoration: const BoxDecoration(
-                color: NafiaColors.scaffold,
+              decoration: BoxDecoration(
+                color: context.nc.scaffold,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: Column(
@@ -81,7 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 24),
                   // ── Islamic Finance Tools ──────────────────────────────────
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: Text(
                       'ISLAMIC FINANCE TOOLS',
@@ -89,7 +89,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.2,
-                        color: NafiaColors.textMuted,
+                        color: context.nc.textMuted,
                       ),
                     ),
                   ),
@@ -105,12 +105,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Upcoming Bills',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                         Text(
@@ -136,12 +136,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Budget & Goals',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                         Text(
@@ -167,12 +167,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Recent Transactions',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: NafiaColors.textPrimary,
+                            color: context.nc.textPrimary,
                           ),
                         ),
                         GestureDetector(
@@ -201,8 +201,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           accountsState.accounts.isEmpty
                               ? 'Connect a bank account to see transactions'
                               : 'No transactions yet',
-                          style: const TextStyle(
-                            color: NafiaColors.textMuted,
+                          style: TextStyle(
+                            color: context.nc.textMuted,
                             fontSize: 14,
                           ),
                         ),

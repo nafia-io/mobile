@@ -88,7 +88,7 @@ class _DeenScreenState extends State<DeenScreen>
               ),
               Expanded(
                 child: ColoredBox(
-                  color: NafiaColors.scaffold,
+                  color: context.nc.scaffold,
                   child: _buildTabContent(context),
                 ),
               ),
