@@ -6,6 +6,7 @@ import '../config/theme.dart';
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import 'fetch_error.dart';
 import 'transaction_list_item.dart';
 
 /// Opens a bottom sheet with full transaction details, fetching fresh data from the API.
@@ -41,8 +42,13 @@ class _TransactionDetailSheetState
   @override
   void initState() {
     super.initState();
-    // Backend now returns accountName directly; withAccount is applied inside fetchTransaction.
     _future = ApiService.fetchTransaction(widget.seed.id);
+  }
+
+  void _retry() {
+    setState(() {
+      _future = ApiService.fetchTransaction(widget.seed.id);
+    });
   }
 
   @override
@@ -63,6 +69,7 @@ class _TransactionDetailSheetState
                 : _TransactionDetailContent(
                     transaction: tx,
                     hasError: hasError,
+                    onRetry: _retry,
                   ),
           ),
         );
@@ -76,10 +83,12 @@ class _TransactionDetailSheetState
 class _TransactionDetailContent extends ConsumerWidget {
   final Transaction transaction;
   final bool hasError;
+  final VoidCallback onRetry;
 
   const _TransactionDetailContent({
     required this.transaction,
     required this.hasError,
+    required this.onRetry,
   });
 
   @override
@@ -200,11 +209,7 @@ class _TransactionDetailContent extends ConsumerWidget {
 
         if (hasError) ...[
           const SizedBox(height: 12),
-          Text(
-            'Could not refresh — showing cached data',
-            style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-            textAlign: TextAlign.center,
-          ),
+          FetchErrorInline(onRetry: onRetry),
         ],
       ],
     );

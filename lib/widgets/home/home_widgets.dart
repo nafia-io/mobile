@@ -10,6 +10,69 @@ import '../../widgets/islamic_header_background.dart';
 import '../../widgets/transaction_detail_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Header skeleton bar (white pulse on dark gradient background)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HeaderSkeletonBar extends StatefulWidget {
+  final double width;
+  final double height;
+  final double borderRadius;
+
+  const _HeaderSkeletonBar({
+    required this.width,
+    required this.height,
+    this.borderRadius = 8,
+  });
+
+  @override
+  State<_HeaderSkeletonBar> createState() => _HeaderSkeletonBarState();
+}
+
+class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.20, end: 0.45).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, _) => Opacity(
+          opacity: _opacity.value,
+          child: Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Header
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -18,6 +81,8 @@ class HomeHeader extends StatelessWidget {
   final int accountCount;
   final double income;
   final double spent;
+  final double sadaqah;
+  final bool isLoading;
   final VoidCallback onSettingsTap;
   final VoidCallback onNotificationTap;
 
@@ -27,6 +92,8 @@ class HomeHeader extends StatelessWidget {
     required this.accountCount,
     required this.income,
     required this.spent,
+    required this.sadaqah,
+    required this.isLoading,
     required this.onSettingsTap,
     required this.onNotificationTap,
   });
@@ -70,26 +137,32 @@ class HomeHeader extends StatelessWidget {
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      currencyFmt.format(netWorth),
-                      style: GoogleFonts.fraunces(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w300,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
+                    const SizedBox(height: 8),
+                    if (isLoading)
+                      const _HeaderSkeletonBar(width: 180, height: 42, borderRadius: 12)
+                    else
+                      Text(
+                        currencyFmt.format(netWorth),
+                        style: GoogleFonts.fraunces(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w300,
+                          color: Colors.white,
+                          letterSpacing: -0.5,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      accountCount == 0
-                          ? 'No accounts linked yet'
-                          : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.5),
+                    const SizedBox(height: 6),
+                    if (isLoading)
+                      const _HeaderSkeletonBar(width: 150, height: 10, borderRadius: 5)
+                    else
+                      Text(
+                        accountCount == 0
+                            ? 'No accounts linked yet'
+                            : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.5),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -101,6 +174,7 @@ class HomeHeader extends StatelessWidget {
                       label: 'Income',
                       value: currencyFmt.format(income),
                       valueColor: const Color(0xFF56C27A),
+                      isLoading: isLoading,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -109,14 +183,16 @@ class HomeHeader extends StatelessWidget {
                       label: 'Spent',
                       value: currencyFmt.format(spent),
                       valueColor: const Color(0xFFF5C242),
+                      isLoading: isLoading,
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: _StatChip(
                       label: 'Sadaqah',
-                      value: r'$0.00',
-                      valueColor: Color(0xFFFF7070),
+                      value: currencyFmt.format(sadaqah),
+                      valueColor: const Color(0xFFFF7070),
+                      isLoading: isLoading,
                     ),
                   ),
                 ],
@@ -202,11 +278,13 @@ class _StatChip extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
+  final bool isLoading;
 
   const _StatChip({
     required this.label,
     required this.value,
     required this.valueColor,
+    this.isLoading = false,
   });
 
   @override
@@ -219,16 +297,19 @@ class _StatChip extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(
-            value,
-            style: GoogleFonts.dmMono(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: valueColor,
+          if (isLoading)
+            const _HeaderSkeletonBar(width: 64, height: 13, borderRadius: 6)
+          else
+            Text(
+              value,
+              style: GoogleFonts.dmMono(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: valueColor,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
           const SizedBox(height: 4),
           Text(
             label,

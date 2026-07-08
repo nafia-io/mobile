@@ -48,9 +48,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       await PlaidLink.open();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -62,7 +61,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     try {
       await ApiService.exchangePublicToken(event.publicToken);
       await ref.read(accountsProvider.notifier).fetch();
-      // Start polling — fires every 4s, cascades a full refresh when sync completes
       ref.read(syncPollerProvider.notifier).startPolling();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -73,9 +71,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -99,34 +96,50 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final accounts = accountsState.accounts;
     final syncingItemIds = accountsState.syncingItemIds;
 
+    ref.listen<AccountsState>(accountsProvider, (prev, next) {
+      if (prev?.error == null && next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to retrieve accounts.')),
+        );
+      }
+    });
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Accounts'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GestureDetector(
-              onTap: _startPlaidLink,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  gradient: NafiaGradients.brand,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.add_rounded,
+      appBar: AppBar(title: const Text('Accounts')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _isLoading ? null : _startPlaidLink,
+        backgroundColor: NafiaColors.brand,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: _isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
                   color: Colors.white,
-                  size: 20,
                 ),
-              ),
-            ),
-          ),
-        ],
+              )
+            : const Icon(Icons.add_link_rounded, size: 26),
       ),
-      body: (_isLoading || accountsState.isLoading)
+      body: accountsState.isLoading && accounts.isEmpty
           ? const Center(
               child: CircularProgressIndicator(color: NafiaColors.brand),
+            )
+          : accountsState.error != null && accounts.isEmpty
+          ? RefreshIndicator(
+              color: NafiaColors.brand,
+              onRefresh: () => ref.read(accountsProvider.notifier).fetch(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.65,
+                    child: const Center(child: _ErrorPlaceholder()),
+                  ),
+                ],
+              ),
             )
           : accounts.isEmpty
           ? EmptyAccounts(onLinkAccount: _startPlaidLink)
@@ -143,6 +156,52 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _ErrorPlaceholder extends StatelessWidget {
+  const _ErrorPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.cloud_off_rounded,
+            size: 28,
+            color: context.nc.textMuted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Looks like the server went on Umrah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Swipe down and try again, inshAllah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: context.nc.textMuted,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }

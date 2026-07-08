@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/budget.dart';
 import '../services/api_service.dart';
@@ -27,6 +28,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<AuthState> build() async => _checkSession();
 
   /// Validates the stored token. On success, caches categories (1-week TTL).
+  /// On network/server error, falls back to cached state rather than logging out.
   Future<AuthState> _checkSession() async {
     final token = await AuthService.getToken();
     if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
@@ -34,7 +36,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       final session = await ApiService.validateSession();
       if (session != null) {
         final (userId, freshCategories, freshNames) = session;
-        // Use fresh categories if non-empty; else fall back to valid cache.
         final cached = await AuthService.getCachedCategories();
         final cachedNames = await AuthService.getCachedCategoryNames();
         final categories = freshCategories.isNotEmpty
@@ -56,10 +57,27 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           categoryNames: categoryNames,
         );
       }
-    } catch (_) {}
-    await AuthService.clearToken();
-    await AuthService.clearCategories();
-    return const AuthState(status: AuthStatus.unauthenticated);
+      // session == null means the server explicitly rejected the token (401/403).
+      await AuthService.clearToken();
+      await AuthService.clearCategories();
+      return const AuthState(status: AuthStatus.unauthenticated);
+    } on SocketException catch (_) {
+      // Network unreachable — trust the stored token and use cached categories.
+      return await _buildFromCache();
+    } catch (_) {
+      // Server error (5xx) or unexpected issue — same: use cache, don't log out.
+      return await _buildFromCache();
+    }
+  }
+
+  Future<AuthState> _buildFromCache() async {
+    final cached = await AuthService.getCachedCategories();
+    final cachedNames = await AuthService.getCachedCategoryNames();
+    return AuthState(
+      status: AuthStatus.authenticated,
+      categories: cached ?? const [],
+      categoryNames: cachedNames ?? const {},
+    );
   }
 
   /// Re-fetches session data (including categoryNames) without navigating away.

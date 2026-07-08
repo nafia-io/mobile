@@ -6,14 +6,12 @@ import '../../providers/accounts_provider.dart';
 
 class AccountsTab extends StatelessWidget {
   final AccountsState accountsState;
-  final bool isLinking;
-  final VoidCallback onLinkTap;
+  final Future<void> Function() onRefresh;
 
   const AccountsTab({
     super.key,
     required this.accountsState,
-    required this.isLinking,
-    required this.onLinkTap,
+    required this.onRefresh,
   });
 
   @override
@@ -21,28 +19,209 @@ class AccountsTab extends StatelessWidget {
     final accounts = accountsState.accounts;
 
     if (accountsState.isLoading && accounts.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: NafiaColors.brand),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+        children: const [
+          _SecurityInfoCard(),
+          SizedBox(height: 16),
+          _AccountCardSkeleton(),
+          SizedBox(height: 12),
+          _AccountCardSkeleton(),
+          SizedBox(height: 12),
+          _AccountCardSkeleton(),
+        ],
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+    if (accountsState.error != null && accounts.isEmpty) {
+      return RefreshIndicator(
+        color: NafiaColors.brand,
+        onRefresh: onRefresh,
+        child: const CustomScrollView(
+          physics: AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: _ErrorPlaceholder()),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: NafiaColors.brand,
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+        children: [
+          const _SecurityInfoCard(),
+          const SizedBox(height: 16),
+          ...accounts.map(
+            (a) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _WalletAccountCard(
+                account: a,
+                isSyncing: accountsState.syncingItemIds.contains(a.itemId),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Error placeholder ─────────────────────────────────────────────────────────
+
+class _ErrorPlaceholder extends StatelessWidget {
+  const _ErrorPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        ...accounts.map(
-          (a) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _WalletAccountCard(
-              account: a,
-              isSyncing: accountsState.syncingItemIds.contains(a.itemId),
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.cloud_off_rounded, size: 28, color: context.nc.textMuted),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Looks like the server went on Umrah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Swipe down and try again, inshAllah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Account card skeleton ─────────────────────────────────────────────────────
+
+class _AccountCardSkeleton extends StatefulWidget {
+  const _AccountCardSkeleton();
+
+  @override
+  State<_AccountCardSkeleton> createState() => _AccountCardSkeletonState();
+}
+
+class _AccountCardSkeletonState extends State<_AccountCardSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (context, _) => Opacity(
+          opacity: _opacity.value,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: context.nc.surface,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: NafiaShadows.card,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 13,
+                        width: 140,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 11,
+                        width: 100,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: 13,
+                      width: 64,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 11,
+                      width: 44,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        _ConnectAccountButton(isLoading: isLinking, onTap: onLinkTap),
-        const SizedBox(height: 16),
-        const _SecurityInfoCard(),
-      ],
+      ),
     );
   }
 }
@@ -141,17 +320,11 @@ class _WalletAccountCard extends StatelessWidget {
                     ),
                     Text(
                       ' ···',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.nc.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                     ),
                     Text(
                       account.mask,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.nc.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                     ),
                   ],
                 ),
@@ -177,79 +350,18 @@ class _WalletAccountCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isCredit
-                        ? NafiaColors.negative
-                        : context.nc.textPrimary,
+                    color: isCredit ? NafiaColors.negative : context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),
               const SizedBox(height: 3),
               Text(
                 typeLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.nc.textMuted,
-                ),
+                style: TextStyle(fontSize: 12, color: context.nc.textMuted),
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ── Connect button ────────────────────────────────────────────────────────────
-
-class _ConnectAccountButton extends StatelessWidget {
-  final bool isLoading;
-  final VoidCallback onTap;
-
-  const _ConnectAccountButton({
-    required this.isLoading,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: isLoading ? null : onTap,
-      child: Container(
-        height: 56,
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: NafiaColors.brand.withValues(alpha: 0.35),
-            width: 1.5,
-          ),
-        ),
-        child: isLoading
-            ? const Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: NafiaColors.brand,
-                  ),
-                ),
-              )
-            : const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.add_rounded, color: NafiaColors.brand, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Connect Account via Plaid',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: NafiaColors.brand,
-                    ),
-                  ),
-                ],
-              ),
       ),
     );
   }
@@ -274,13 +386,13 @@ class _SecurityInfoCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.shield_outlined, color: NafiaColors.brand, size: 18),
-          SizedBox(width: 10),
+          const Icon(Icons.shield_outlined, color: NafiaColors.brand, size: 18),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Bank-level security',
                   style: TextStyle(
                     fontSize: 13,
@@ -288,7 +400,7 @@ class _SecurityInfoCard extends StatelessWidget {
                     color: NafiaColors.brand,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'We use Plaid to securely connect your accounts. Your credentials are never stored.',
                   style: TextStyle(

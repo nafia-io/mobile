@@ -192,7 +192,23 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
         Expanded(
           child: txState.isLoading && txState.transactions.isEmpty
               ? const TransactionSkeletonList()
-              : accounts.isEmpty
+              : (txState.error != null || widget.accountsState.error != null) &&
+                      txState.transactions.isEmpty
+                  ? RefreshIndicator(
+                      color: NafiaColors.brand,
+                      onRefresh: widget.onRefresh,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(child: _ErrorPlaceholder()),
+                          ),
+                        ],
+                      ),
+                    )
+                  : accounts.isEmpty &&
+                          widget.accountsState.lastFetchedAt != null
                   ? CustomScrollView(
                       slivers: const [
                         SliverFillRemaining(
@@ -247,7 +263,8 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                               const SizedBox(height: 16),
                                               Text(
                                                 'No transactions found',
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style:
+                                                    GoogleFonts.plusJakartaSans(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w600,
                                                   color: context.nc.textPrimary,
@@ -257,7 +274,8 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                               Text(
                                                 'Try adjusting your filters\nor search query',
                                                 textAlign: TextAlign.center,
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style:
+                                                    GoogleFonts.plusJakartaSans(
                                                   fontSize: 13,
                                                   color: context.nc.textMuted,
                                                   height: 1.5,
@@ -378,6 +396,52 @@ class _GroupedTransactionList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+// ── Error placeholder ─────────────────────────────────────────────────────────
+
+class _ErrorPlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.cloud_off_rounded,
+            size: 28,
+            color: context.nc.textMuted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Looks like the server went on Umrah.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Swipe down and try again, inshAllah.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: context.nc.textMuted,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }

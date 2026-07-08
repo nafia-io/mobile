@@ -17,6 +17,36 @@ import '../models/transactions_dto.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import 'auth_service.dart';
 
+// ── HomeSummary ───────────────────────────────────────────────────────────────
+
+class HomeSummary {
+  final double netWorth;
+  final int accountCount;
+  final double income;
+  final double expenses;
+  final double sadaqah;
+
+  const HomeSummary({
+    required this.netWorth,
+    required this.accountCount,
+    required this.income,
+    required this.expenses,
+    required this.sadaqah,
+  });
+
+  factory HomeSummary.fromJson(Map<String, dynamic> j) => HomeSummary(
+    netWorth:     (j['netWorth']     as num).toDouble(),
+    accountCount: (j['accountCount'] as num).toInt(),
+    income:       (j['income']       as num).toDouble(),
+    expenses:     (j['expenses']     as num).toDouble(),
+    sadaqah:      (j['sadaqah']      as num).toDouble(),
+  );
+
+  static const zero = HomeSummary(
+    netWorth: 0, accountCount: 0, income: 0, expenses: 0, sadaqah: 0,
+  );
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 /// Extracts the `error` field from a backend JSON error body, falling back to [fallback].
@@ -61,7 +91,8 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) return null;
+    if (res.statusCode == 401 || res.statusCode == 403) return null;
+    if (res.statusCode != 200) throw Exception('validateSession: ${res.statusCode}');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final userId = body['userId'] as String;
     final cats = (body['categories'] as List? ?? [])
@@ -396,6 +427,21 @@ class ApiService {
       }),
     );
     if (res.statusCode != 204) throw Exception('configureRoundUps: ${res.body}');
+  }
+
+  // ── Home Summary ───────────────────────────────────────────────────────────
+
+  static Future<HomeSummary> fetchHomeSummary({int? year, int? month}) async {
+    final now = DateTime.now();
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/home/summary').replace(
+      queryParameters: {
+        'year':  '${year  ?? now.year}',
+        'month': '${month ?? now.month}',
+      },
+    );
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchHomeSummary: ${res.body}');
+    return HomeSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   // ── Monthly Summary ────────────────────────────────────────────────────────

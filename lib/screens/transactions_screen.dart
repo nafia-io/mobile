@@ -54,6 +54,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     }
   }
 
+  Future<void> _fetchAll() async {
+    await ref.read(accountsProvider.notifier).fetch();
+    await ref.read(transactionsProvider.notifier).fetch();
+  }
+
   List<Transaction> _filtered(List<Transaction> all) {
     if (_selectedAccount == null || _selectedAccount == 'All Accounts')
       return all;
@@ -65,12 +70,19 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final txState = ref.watch(transactionsProvider);
     final accountsState = ref.watch(accountsProvider);
 
-    ref.listen<TransactionsState>(transactionsProvider, (_, next) {
+    ref.listen<TransactionsState>(transactionsProvider, (prev, next) {
       if (next.syncingItemIds.isNotEmpty) {
         _syncPollIfNeeded();
       } else {
         _syncPollTimer?.cancel();
         _syncPollTimer = null;
+      }
+      if (prev?.error == null && next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to retrieve transactions.'),
+          ),
+        );
       }
     });
 
@@ -145,14 +157,26 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         color: NafiaColors.brand,
                       ),
                     )
+                  : (txState.error != null || accountsState.error != null) &&
+                          txState.transactions.isEmpty
+                  ? RefreshIndicator(
+                      color: NafiaColors.brand,
+                      onRefresh: _fetchAll,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(
+                            height: 480,
+                            child: Center(child: _ErrorPlaceholder()),
+                          ),
+                        ],
+                      ),
+                    )
                   : accounts.isEmpty
                   ? const _NoAccountsPlaceholder()
                   : RefreshIndicator(
                       color: NafiaColors.brand,
-                      onRefresh: () async {
-                        await ref.read(accountsProvider.notifier).fetch();
-                        await ref.read(transactionsProvider.notifier).fetch();
-                      },
+                      onRefresh: _fetchAll,
                       child: filtered.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -190,6 +214,52 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ErrorPlaceholder extends StatelessWidget {
+  const _ErrorPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.cloud_off_rounded,
+            size: 28,
+            color: context.nc.textMuted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Looks like the server went on Umrah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Swipe down and try again, inshAllah.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: context.nc.textMuted,
+            height: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }

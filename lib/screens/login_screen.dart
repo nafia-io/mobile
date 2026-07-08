@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,11 +61,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
         if (mounted) context.go('/home');
-      } else {
+      } else if (response.statusCode == 401 || response.statusCode == 403) {
         _showError('Invalid email or password');
+      } else {
+        _showError("Couldn't connect to the server. Please try again.");
       }
+    } on SocketException catch (_) {
+      _showError('No internet connection. Please check your network.');
+    } on TimeoutException catch (_) {
+      _showError('Connection timed out. Please try again.');
     } catch (e) {
-      _showError('Login failed: $e');
+      _showError("Something went wrong. Please try again.");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -105,8 +112,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else {
         _showError('Registration failed. Please try again');
       }
+    } on SocketException catch (_) {
+      _showError('No internet connection. Please check your network.');
+    } on TimeoutException catch (_) {
+      _showError('Connection timed out. Please try again.');
     } catch (e) {
-      _showError('Registration failed: $e');
+      _showError('Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -141,8 +152,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else {
         _showError('Google sign in failed. Please try again');
       }
+    } on SocketException catch (_) {
+      _showError('No internet connection. Please check your network.');
+    } on TimeoutException catch (_) {
+      _showError('Connection timed out. Please try again.');
     } catch (e) {
-      _showError('Google login error: $e');
+      _showError('Google sign in failed. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

@@ -40,9 +40,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     _streamEvent = PlaidLink.onEvent.listen(_onPlaidEvent);
     _streamExit = PlaidLink.onExit.listen(_onPlaidExit);
     Future.microtask(() async {
-      if (ref.read(accountsProvider).isStale) {
-        await ref.read(accountsProvider.notifier).fetch();
-      }
       if (ref.read(transactionsProvider).isStale) {
         await ref.read(transactionsProvider.notifier).fetch();
       }
@@ -128,46 +125,121 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final accountsState = ref.watch(accountsProvider);
     final txState = ref.watch(transactionsProvider);
 
-    ref.listen<TransactionsState>(transactionsProvider, (_, next) {
+    ref.listen<TransactionsState>(transactionsProvider, (prev, next) {
       if (next.syncingItemIds.isNotEmpty) {
         _syncPollIfNeeded();
       } else {
         _syncPollTimer?.cancel();
         _syncPollTimer = null;
       }
+      if (prev?.error == null && next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to retrieve transactions.')),
+        );
+      }
+    });
+
+    ref.listen<AccountsState>(accountsProvider, (prev, next) {
+      if (prev?.error == null && next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to retrieve accounts.')),
+        );
+      }
     });
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      body: Column(
+      body: Stack(
         children: [
-          _WalletHeader(
-            tabIndex: _tabIndex,
-            onTabChanged: (i) => setState(() => _tabIndex = i),
-          ),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.nc.scaffold,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          Column(
+            children: [
+              _WalletHeader(
+                tabIndex: _tabIndex,
+                onTabChanged: (i) {
+                  setState(() => _tabIndex = i);
+                  if (i == 1 && ref.read(accountsProvider).isStale) {
+                    ref.read(accountsProvider.notifier).fetch();
+                  }
+                },
               ),
-              child: _tabIndex == 0
-                  ? TransactionsTab(
-                      accountsState: accountsState,
-                      txState: txState,
-                      onRefresh: () async {
-                        await ref.read(accountsProvider.notifier).fetch();
-                        await ref.read(transactionsProvider.notifier).fetch();
-                      },
-                    )
-                  : AccountsTab(
-                      accountsState: accountsState,
-                      isLinking: _isLinking,
-                      onLinkTap: _startPlaidLink,
-                    ),
-            ),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.nc.scaffold,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  child: _tabIndex == 0
+                      ? TransactionsTab(
+                          accountsState: accountsState,
+                          txState: txState,
+                          onRefresh: () =>
+                              ref.read(transactionsProvider.notifier).fetch(),
+                        )
+                      : AccountsTab(
+                          accountsState: accountsState,
+                          onRefresh: () =>
+                              ref.read(accountsProvider.notifier).fetch(),
+                        ),
+                ),
+              ),
+            ],
           ),
+          if (_tabIndex == 1)
+            Positioned(
+              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              right: 16,
+              child: _FloatingLinkButton(
+                isLoading: _isLinking,
+                onTap: _startPlaidLink,
+              ),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Floating link button (Accounts tab)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _FloatingLinkButton extends StatelessWidget {
+  final bool isLoading;
+  final VoidCallback onTap;
+
+  const _FloatingLinkButton({required this.isLoading, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: isLoading ? null : onTap,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: NafiaColors.brand,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: NafiaColors.brand.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: isLoading
+            ? const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                ),
+              )
+            : const Icon(Icons.add_link_rounded, color: Colors.white, size: 24),
       ),
     );
   }

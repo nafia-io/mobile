@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
-import '../providers/accounts_provider.dart';
-import '../providers/monthly_summary_provider.dart';
+import '../providers/home_summary_provider.dart';
 import '../providers/transactions_provider.dart';
-import '../widgets/islamic_header_background.dart';
 import '../widgets/home/home_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,8 +22,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     Future.microtask(() {
-      if (ref.read(accountsProvider).isStale) {
-        ref.read(accountsProvider.notifier).fetch();
+      if (ref.read(homeSummaryProvider).isStale) {
+        ref.read(homeSummaryProvider.notifier).fetch();
       }
       if (ref.read(transactionsProvider).isStale) {
         ref.read(transactionsProvider.notifier).fetch();
@@ -35,16 +33,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accountsState = ref.watch(accountsProvider);
+    final homeSummary = ref.watch(homeSummaryProvider);
     final transactionsState = ref.watch(transactionsProvider);
-    final now = DateTime.now();
-    final currentMonth = DateTime(now.year, now.month);
-    final summary = ref.watch(monthlySummaryProvider(currentMonth));
 
-    final totalNetWorth = accountsState.accounts
-        .fold<double>(0, (sum, a) => sum + a.balance);
-    final accountCount = accountsState.accounts.length;
     final recentTxs = transactionsState.transactions.take(3).toList();
+    final isLoading = homeSummary.isLoading || homeSummary.lastFetchedAt == null;
 
     return Scaffold(
       backgroundColor: context.nc.headerScaffoldBg,
@@ -52,11 +45,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(
             child: HomeHeader(
-              netWorth: totalNetWorth,
-              accountCount: accountCount,
-              income: summary.totalIncome,
-              spent: summary.totalExpenses,
-              onSettingsTap: () => context.push('/settings'),
+              netWorth:     homeSummary.summary.netWorth,
+              accountCount: homeSummary.summary.accountCount,
+              income:       homeSummary.summary.income,
+              spent:        homeSummary.summary.expenses,
+              sadaqah:      homeSummary.summary.sadaqah,
+              isLoading:    isLoading,
+              onSettingsTap:     () => context.push('/settings'),
               onNotificationTap: () {},
             ),
           ),
@@ -198,7 +193,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       child: Center(
                         child: Text(
-                          accountsState.accounts.isEmpty
+                          homeSummary.summary.accountCount == 0
                               ? 'Connect a bank account to see transactions'
                               : 'No transactions yet',
                           style: TextStyle(
