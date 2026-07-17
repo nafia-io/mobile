@@ -629,39 +629,6 @@ class _CashflowCard extends ConsumerWidget {
           );
         }
 
-        final maxY = last7
-            .expand((s) => [s.totalIncome, s.totalExpenses])
-            .fold(0.0, (m, v) => v > m ? v : m);
-        final topY = maxY > 0 ? (maxY * 1.25).ceilToDouble() : 1000.0;
-        final interval = _niceInterval(topY);
-
-        final groups = last7.asMap().entries.map((e) {
-          return BarChartGroupData(
-            x: e.key,
-            barsSpace: 3,
-            barRods: [
-              BarChartRodData(
-                toY: e.value.totalIncome,
-                color: NafiaColors.brand,
-                width: 14,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(4),
-                ),
-              ),
-              BarChartRodData(
-                toY: e.value.totalExpenses,
-                color: NafiaColors.gold,
-                width: 14,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(4),
-                ),
-              ),
-            ],
-          );
-        }).toList();
-
         return _buildCard(context,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,108 +644,31 @@ class _CashflowCard extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Income vs. Expenses',
+                'Income vs. Expenses vs. Sadaqah',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.nc.textMuted,
                 ),
               ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 200,
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: topY,
-                    barGroups: groups,
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: interval,
-                      getDrawingHorizontalLine: (_) => FlLine(
-                        color: context.nc.borderLight,
-                        strokeWidth: 1,
-                        dashArray: [3, 3],
-                      ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 22,
-                          getTitlesWidget: (value, meta) {
-                            final i = value.toInt();
-                            if (i < 0 || i >= last7.length) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                _kMonthAbbr[last7[i].month.month],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.nc.textMuted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 38,
-                          interval: interval,
-                          getTitlesWidget: (value, meta) {
-                            return Text(
-                              _yLabel(value),
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: context.nc.textMuted,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    barTouchData: BarTouchData(
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (_) =>
-                            context.nc.textPrimary.withValues(alpha: 0.9),
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          final label = rodIndex == 0 ? 'Income' : 'Expenses';
-                          final amount = NumberFormat.currency(
-                            locale: 'en_US',
-                            symbol: r'$',
-                            decimalDigits: 0,
-                          ).format(rod.toY);
-                          return BarTooltipItem(
-                            '$label\n$amount',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 18),
+              for (final s in last7) ...[
+                _CashflowMonthRow(
+                  monthLabel: _kMonthAbbr[s.month.month],
+                  summary: s,
                 ),
-              ),
-              const SizedBox(height: 12),
+                if (s != last7.last) const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 14),
               const Row(
                 children: [
                   _CashflowLegendDot(color: NafiaColors.brand, label: 'Income'),
                   SizedBox(width: 16),
                   _CashflowLegendDot(color: NafiaColors.gold, label: 'Expenses'),
+                  SizedBox(width: 16),
+                  _CashflowLegendDot(
+                    color: NafiaColors.brandViolet,
+                    label: 'Sadaqah',
+                  ),
                 ],
               ),
             ],
@@ -799,20 +689,110 @@ class _CashflowCard extends ConsumerWidget {
       child: child,
     );
   }
+}
 
-  static double _niceInterval(double topY) {
-    if (topY <= 2000) return 500;
-    if (topY <= 5000) return 1000;
-    if (topY <= 10000) return 2000;
-    return (topY / 4).roundToDouble();
+/// A single month's horizontal bar, split into segments proportional to
+/// income, expenses, and sadaqah relative to each other for that month.
+/// Tapping a segment pops up a tooltip with its amount and share of the
+/// month's total.
+class _CashflowMonthRow extends StatelessWidget {
+  final String monthLabel;
+  final MonthlySummary summary;
+
+  const _CashflowMonthRow({required this.monthLabel, required this.summary});
+
+  static const _kMinSegmentFlex = 20;
+  static const _kFlexScale = 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = summary.totalIncome.abs();
+    final expenses = summary.totalExpenses.abs();
+    final sadaqah = summary.totalSadaqah.abs();
+    final total = income + expenses + sadaqah;
+
+    final segments = <_CashflowSegment>[
+      if (income > 0)
+        _CashflowSegment(NafiaColors.brand, 'Income', income),
+      if (expenses > 0)
+        _CashflowSegment(NafiaColors.gold, 'Expenses', expenses),
+      if (sadaqah > 0)
+        _CashflowSegment(NafiaColors.brandViolet, 'Sadaqah', sadaqah),
+    ];
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 32,
+          child: Text(
+            monthLabel,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 18,
+              child: total <= 0
+                  ? Container(color: context.nc.muted)
+                  : Row(
+                      children: [
+                        for (final seg in segments)
+                          Expanded(
+                            flex: (seg.amount / total * _kFlexScale)
+                                .round()
+                                .clamp(_kMinSegmentFlex, _kFlexScale),
+                            child: Tooltip(
+                              triggerMode: TooltipTriggerMode.tap,
+                              message: '${seg.label} · '
+                                  '${_amountLabel(seg.amount)} · '
+                                  '${(seg.amount / total * 100).round()}%',
+                              textStyle: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              decoration: BoxDecoration(
+                                color: context.nc.textPrimary.withValues(
+                                  alpha: 0.92,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Container(color: seg.color),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
-  static String _yLabel(double v) {
-    if (v == 0) return '\$0';
-    final k = v / 1000;
-    if (k == k.truncate()) return '\$${k.toInt()}k';
-    return '\$${k.toStringAsFixed(1)}k';
-  }
+  static String _amountLabel(double v) => NumberFormat.currency(
+    locale: 'en_US',
+    symbol: r'$',
+    decimalDigits: 0,
+  ).format(v);
+}
+
+class _CashflowSegment {
+  final Color color;
+  final String label;
+  final double amount;
+
+  const _CashflowSegment(this.color, this.label, this.amount);
 }
 
 class _CashflowLegendDot extends StatelessWidget {

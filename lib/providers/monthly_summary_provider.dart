@@ -8,6 +8,7 @@ class MonthlySummary {
   final double totalIncome;
   final double totalExpenses;
   final double netFlow; // income - expenses
+  final double totalSadaqah;
   final DateTime month;
   final int transactionCount;
 
@@ -15,6 +16,7 @@ class MonthlySummary {
     required this.totalIncome,
     required this.totalExpenses,
     required this.netFlow,
+    this.totalSadaqah = 0,
     required this.month,
     required this.transactionCount,
   });
@@ -23,12 +25,14 @@ class MonthlySummary {
     double? totalIncome,
     double? totalExpenses,
     double? netFlow,
+    double? totalSadaqah,
     DateTime? month,
     int? transactionCount,
   }) => MonthlySummary(
     totalIncome: totalIncome ?? this.totalIncome,
     totalExpenses: totalExpenses ?? this.totalExpenses,
     netFlow: netFlow ?? this.netFlow,
+    totalSadaqah: totalSadaqah ?? this.totalSadaqah,
     month: month ?? this.month,
     transactionCount: transactionCount ?? this.transactionCount,
   );
@@ -37,6 +41,7 @@ class MonthlySummary {
     totalIncome: (json['income'] as num).toDouble(),
     totalExpenses: (json['expenses'] as num).toDouble(),
     netFlow: (json['netFlow'] as num).toDouble(),
+    totalSadaqah: (json['sadaqah'] as num?)?.toDouble() ?? 0,
     month: DateTime(json['year'] as int, json['month'] as int),
     transactionCount: json['transactionCount'] as int,
   );
