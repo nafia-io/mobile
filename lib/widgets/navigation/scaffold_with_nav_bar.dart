@@ -3,6 +3,43 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 
+/// Fixed height of [_NafiaNavBar]'s content row (excludes the bottom
+/// safe-area inset, which is added on top by the [SafeArea] inside it).
+const double kNafiaNavBarHeight = 60.0;
+
+/// [ScaffoldWithNavBar] sets `extendBody: true` so screen content can
+/// visually scroll behind the translucent-feeling nav bar. That also means
+/// every branch screen's viewport reports the *full* device height,
+/// including the space the nav bar physically occupies. Any content that
+/// must be fully visible above the nav bar — most commonly a centered
+/// empty state — needs to exclude [navBarClearance] before centering, or
+/// it will appear centered in space that's partly hidden behind the bar.
+extension NafiaNavBarClearance on BuildContext {
+  double get navBarClearance =>
+      kNafiaNavBarHeight + MediaQuery.paddingOf(this).bottom;
+}
+
+/// Drop-in replacement for `SliverFillRemaining(hasScrollBody: false,
+/// child: Center(child: ...))` for any CustomScrollView living inside a
+/// branch screen of [ScaffoldWithNavBar] (Wallet, Deen, etc.). Centers
+/// [child] in the space actually visible above the bottom nav bar instead
+/// of the full extendBody viewport.
+class NavAwareEmptyState extends StatelessWidget {
+  final Widget child;
+  const NavAwareEmptyState({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: context.navBarClearance),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
 class ScaffoldWithNavBar extends StatelessWidget {
   const ScaffoldWithNavBar({required this.navigationShell, Key? key})
     : super(key: key ?? const ValueKey<String>('ScaffoldWithNavBar'));
@@ -101,7 +138,7 @@ class _NafiaNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 60,
+          height: kNafiaNavBarHeight,
           child: Row(
             children: List.generate(_items.length, (i) {
               final isSelected = currentIndex == i;

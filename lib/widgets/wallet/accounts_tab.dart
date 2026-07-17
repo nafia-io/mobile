@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/account.dart';
 import '../../providers/accounts_provider.dart';
+import '../navigation/scaffold_with_nav_bar.dart';
 
 class AccountsTab extends StatelessWidget {
   final AccountsState accountsState;
@@ -41,10 +42,20 @@ class AccountsTab extends StatelessWidget {
         child: const CustomScrollView(
           physics: AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: _ErrorPlaceholder()),
-            ),
+            NavAwareEmptyState(child: _ErrorPlaceholder()),
+          ],
+        ),
+      );
+    }
+
+    if (accounts.isEmpty) {
+      return RefreshIndicator(
+        color: NafiaColors.brand,
+        onRefresh: onRefresh,
+        child: const CustomScrollView(
+          physics: AlwaysScrollableScrollPhysics(),
+          slivers: [
+            NavAwareEmptyState(child: _NoAccountsPlaceholder()),
           ],
         ),
       );
@@ -109,6 +120,53 @@ class _ErrorPlaceholder extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
         ),
       ],
+    );
+  }
+}
+
+// ── No accounts placeholder ───────────────────────────────────────────────────
+
+class _NoAccountsPlaceholder extends StatelessWidget {
+  const _NoAccountsPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.account_balance_outlined,
+              size: 28,
+              color: context.nc.textMuted,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No accounts linked yet',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Tap the link button below to connect your first bank account.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+          ),
+        ],
+      ),
     );
   }
 }

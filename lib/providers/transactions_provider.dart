@@ -79,8 +79,18 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
   TransactionsState build() => TransactionsState.initial();
 
   /// Initial load or pull-to-refresh. Resets to page 0.
+  ///
+  /// On refresh (data already loaded), keeps the existing list visible and
+  /// relies on RefreshIndicator's own spinner instead of showing skeletons —
+  /// only a genuinely empty first load clears to [].
   Future<void> fetch() async {
-    state = state.copyWith(isLoading: true, error: null, page: 0, transactions: []);
+    final hasData = state.transactions.isNotEmpty;
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      page: 0,
+      transactions: hasData ? state.transactions : [],
+    );
     await _loadPage(0, state.filter, replace: true);
   }
 

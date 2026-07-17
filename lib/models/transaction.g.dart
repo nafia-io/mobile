@@ -17,4 +17,5 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   categoryIconUrl: json['categoryIconUrl'] as String?,
   pending: json['pending'] as bool? ?? false,
   isoCurrencyCode: json['isoCurrencyCode'] as String?,
+  isSadaqah: json['isSadaqah'] as bool? ?? false,
 );

@@ -8,6 +8,8 @@ class TransactionFilter {
   final String sortBy; // 'newest' | 'oldest' | 'highest' | 'lowest'
   final int? month; // 1-12
   final int? year;
+  final int? sinceMonth; // open-ended start month (1-12) for date ranges like "last 3mo"
+  final int? sinceYear;
 
   const TransactionFilter({
     this.search,
@@ -16,6 +18,8 @@ class TransactionFilter {
     this.sortBy = 'newest',
     this.month,
     this.year,
+    this.sinceMonth,
+    this.sinceYear,
   });
 
   int get activeCount => [
@@ -32,6 +36,8 @@ class TransactionFilter {
     String? sortBy,
     int? month,
     int? year,
+    int? sinceMonth,
+    int? sinceYear,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
@@ -43,6 +49,8 @@ class TransactionFilter {
     sortBy: sortBy ?? this.sortBy,
     month: clearMonth ? null : (month ?? this.month),
     year: year ?? this.year,
+    sinceMonth: sinceMonth ?? this.sinceMonth,
+    sinceYear: sinceYear ?? this.sinceYear,
   );
 
   static const empty = TransactionFilter();
@@ -57,8 +65,10 @@ class TransactionFilter {
       type == other.type &&
       sortBy == other.sortBy &&
       month == other.month &&
-      year == other.year;
+      year == other.year &&
+      sinceMonth == other.sinceMonth &&
+      sinceYear == other.sinceYear;
 
   @override
-  int get hashCode => Object.hash(search, category, type, sortBy, month, year);
+  int get hashCode => Object.hash(search, category, type, sortBy, month, year, sinceMonth, sinceYear);
 }

@@ -140,7 +140,7 @@ class _DeenScreenState extends State<DeenScreen>
           onSubTabChanged: _onSubTabChanged,
         );
       case _DeenTab.sadaqah:
-        return SadaqahTabContent(onNavigate: () => context.push('/insights/sadaqah'));
+        return const SadaqahTabContent();
       case _DeenTab.zakat:
         return ZakatTabContent(onNavigate: () => context.push('/insights/zakat'));
     }

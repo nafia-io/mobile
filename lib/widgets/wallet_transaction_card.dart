@@ -12,15 +12,20 @@ import '../providers/auth_provider.dart';
 ///
 /// [showCategory] controls whether the category name appears in the subtitle.
 /// Set to false on the budget detail screen where the category is already the context.
+///
+/// [subtitleOverride], when provided, replaces the category/time subtitle
+/// entirely (e.g. showing the transaction date on the Sadaqah tab).
 class WalletTransactionCard extends ConsumerWidget {
   final Transaction tx;
   final bool showCategory;
+  final String? subtitleOverride;
   final VoidCallback? onTap;
 
   const WalletTransactionCard({
     super.key,
     required this.tx,
     this.showCategory = true,
+    this.subtitleOverride,
     this.onTap,
   });
 
@@ -70,7 +75,9 @@ class WalletTransactionCard extends ConsumerWidget {
     final timeStr = hasTime ? DateFormat.jm().format(tx.datetime!) : null;
 
     final String? subtitle;
-    if (showCategory) {
+    if (subtitleOverride != null) {
+      subtitle = subtitleOverride;
+    } else if (showCategory) {
       subtitle = timeStr != null ? '$category · $timeStr' : category;
     } else {
       subtitle = timeStr;

@@ -160,6 +160,8 @@ class ApiService {
       if (f.sortBy != 'newest') 'sortBy': f.sortBy,
       if (f.month != null) 'month': '${f.month}',
       if (f.year != null) 'year': '${f.year}',
+      if (f.sinceMonth != null) 'since_month': '${f.sinceMonth}',
+      if (f.sinceYear != null) 'since_year': '${f.sinceYear}',
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
         .replace(queryParameters: params);
@@ -180,6 +182,17 @@ class ApiService {
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final accountName = body['accountName'] as String? ?? '';
     return Transaction.fromJson(body).withAccount(account: accountName, itemId: '');
+  }
+
+  /// Marks or unmarks a transaction as sadaqah. Throws on failure.
+  static Future<void> setTransactionSadaqah(String externalId, bool isSadaqah) async {
+    final encoded = Uri.encodeComponent(externalId);
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/sadaqah'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'isSadaqah': isSadaqah}),
+    );
+    if (res.statusCode != 200) throw Exception('setTransactionSadaqah: ${res.body}');
   }
 
   // ── Spending ───────────────────────────────────────────────────────────────
@@ -280,6 +293,14 @@ class ApiService {
   }
 
   // ── Sadaqah ────────────────────────────────────────────────────────────────
+
+  static Future<double> fetchSadaqahTotal(String period) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/total')
+        .replace(queryParameters: {'period': period});
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchSadaqahTotal: ${res.body}');
+    return ((jsonDecode(res.body) as Map<String, dynamic>)['total'] as num).toDouble();
+  }
 
   static Future<StripeSetupSession> setupStripePayment() async {
     final res = await http.post(

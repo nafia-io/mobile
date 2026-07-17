@@ -36,6 +36,10 @@ class Transaction {
   /// ISO 4217 currency code from Plaid (e.g. "CAD", "EUR"). Null means USD.
   final String? isoCurrencyCode;
 
+  /// Whether this transaction counts as sadaqah. Auto-set by the backend
+  /// categorizer on sync; user-editable from the transaction detail sheet.
+  final bool isSadaqah;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -54,6 +58,7 @@ class Transaction {
     this.categoryIconUrl,
     this.pending = false,
     this.isoCurrencyCode,
+    this.isSadaqah = false,
     this.account = '',
     this.itemId = '',
   });
@@ -83,6 +88,24 @@ class Transaction {
         categoryIconUrl: categoryIconUrl,
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
+        isSadaqah: isSadaqah,
+        account: account,
+        itemId: itemId,
+      );
+
+  /// Returns a copy with the sadaqah flag changed.
+  Transaction withSadaqah(bool value) => Transaction(
+        id: id,
+        accountExternalId: accountExternalId,
+        title: title,
+        amount: amount,
+        date: date,
+        datetime: datetime,
+        category: category,
+        categoryIconUrl: categoryIconUrl,
+        pending: pending,
+        isoCurrencyCode: isoCurrencyCode,
+        isSadaqah: value,
         account: account,
         itemId: itemId,
       );
@@ -92,4 +115,3 @@ DateTime _localDateFromJson(String value) => DateTime.parse(value);
 
 DateTime? _instantFromJsonNullable(Object? value) =>
     value == null ? null : DateTime.parse(value as String);
-

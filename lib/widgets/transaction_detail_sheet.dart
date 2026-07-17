@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
+import '../providers/home_summary_provider.dart';
+import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import 'fetch_error.dart';
 import 'transaction_list_item.dart';
@@ -207,11 +209,97 @@ class _TransactionDetailContent extends ConsumerWidget {
             ),
         ]),
 
+        const SizedBox(height: 12),
+        _SadaqahToggleRow(transaction: transaction),
+
         if (hasError) ...[
           const SizedBox(height: 12),
           FetchErrorInline(onRetry: onRetry),
         ],
       ],
+    );
+  }
+}
+
+// ── Sadaqah toggle ────────────────────────────────────────────────────────────
+
+class _SadaqahToggleRow extends ConsumerStatefulWidget {
+  final Transaction transaction;
+
+  const _SadaqahToggleRow({required this.transaction});
+
+  @override
+  ConsumerState<_SadaqahToggleRow> createState() => _SadaqahToggleRowState();
+}
+
+class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
+  late bool _isSadaqah = widget.transaction.isSadaqah;
+  bool _busy = false;
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    final previous = _isSadaqah;
+    setState(() {
+      _isSadaqah = value;
+      _busy = true;
+    });
+    try {
+      await ApiService.setTransactionSadaqah(widget.transaction.id, value);
+      ref
+          .read(sadaqahProvider.notifier)
+          .onTransactionSadaqahChanged(widget.transaction, value);
+      // homeSummaryProvider is demand-driven (no auto-fetch) and its owning
+      // screen stays alive inside the shell's IndexedStack, so initState's
+      // isStale check won't fire again on tab re-entry. Call fetch() directly
+      // so the Home screen's sadaqah stat is correct next time it's viewed,
+      // rather than showing a stale figure for up to 60s.
+      ref.read(homeSummaryProvider.notifier).fetch();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isSadaqah = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update sadaqah status.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: context.nc.surfaceAlt,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.volunteer_activism_outlined,
+            size: 18,
+            color: NafiaColors.brand,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Count as Sadaqah',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textPrimary,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            value: _isSadaqah,
+            onChanged: _busy ? null : _toggle,
+            activeColor: NafiaColors.brand,
+          ),
+        ],
+      ),
     );
   }
 }

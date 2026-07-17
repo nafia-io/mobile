@@ -9,6 +9,7 @@ import '../../models/transaction_filter.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
 import '../wallet_transaction_card.dart';
 import '../transaction_skeletons.dart';
@@ -200,10 +201,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(child: _ErrorPlaceholder()),
-                          ),
+                          NavAwareEmptyState(child: _ErrorPlaceholder()),
                         ],
                       ),
                     )
@@ -211,10 +209,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                           widget.accountsState.lastFetchedAt != null
                   ? CustomScrollView(
                       slivers: const [
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _NoAccountsPlaceholder(),
-                        ),
+                        NavAwareEmptyState(child: _NoAccountsPlaceholder()),
                       ],
                     )
                   : RefreshIndicator(
@@ -224,10 +219,8 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                           ? CustomScrollView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               slivers: [
-                                SliverFillRemaining(
-                                  hasScrollBody: false,
-                                  child: Center(
-                                    child: txState.syncingItemIds.isNotEmpty
+                                NavAwareEmptyState(
+                                  child: txState.syncingItemIds.isNotEmpty
                                         ? const Column(
                                             mainAxisAlignment:
                                                 MainAxisAlignment.center,
@@ -283,7 +276,6 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                               ),
                                             ],
                                           ),
-                                  ),
                                 ),
                               ],
                             )
