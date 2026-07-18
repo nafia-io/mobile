@@ -33,8 +33,6 @@ class SnapshotsTab extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          const _CashflowCard(),
-          const SizedBox(height: 16),
           Center(
             child: GestureDetector(
               onTap: () => showMonthPicker(context, ref, selectedMonth),
@@ -95,6 +93,8 @@ class SnapshotsTab extends ConsumerWidget {
             error: (_, __) => const SizedBox.shrink(),
             data: (snap) => _MonthlySnapshotCard(snapshot: snap),
           ),
+          const SizedBox(height: 16),
+          const _CashflowCard(),
         ],
       ),
     );
@@ -679,9 +679,10 @@ class _SnapshotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pct = changePct;
+    final hasPrevious = pct != null;
     final isPositive = pct != null && pct > 0;
     final isNeutral = pct != null && pct == 0;
-    final isGood = pct == null || isNeutral
+    final isGood = !hasPrevious || isNeutral
         ? null
         : positiveIsGood
             ? isPositive
@@ -693,8 +694,8 @@ class _SnapshotTile extends StatelessWidget {
             ? const Color(0xFF059669)
             : const Color(0xFFDC2626);
 
-    final changeLabel = pct == null
-        ? null
+    final changeLabel = !hasPrevious
+        ? 'New this month'
         : isNeutral
             ? '+0% vs last mo.'
             : '${isPositive ? '+' : ''}${pct.toStringAsFixed(1)}% vs last mo.';
@@ -728,17 +729,15 @@ class _SnapshotTile extends StatelessWidget {
               fontFamily: 'monospace',
             ),
           ),
-          if (changeLabel != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              changeLabel,
-              style: TextStyle(
-                fontSize: 11,
-                color: changeColor,
-                fontWeight: FontWeight.w500,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            changeLabel,
+            style: TextStyle(
+              fontSize: 11,
+              color: changeColor,
+              fontWeight: FontWeight.w500,
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -776,6 +775,7 @@ class _CashflowCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cashflowAsync = ref.watch(cashflowHistoryProvider);
+    final selectedMonth = ref.watch(selectedMonthProvider);
 
     return cashflowAsync.when(
       loading: () => _buildCard(context,
@@ -875,6 +875,11 @@ class _CashflowCard extends ConsumerWidget {
                 _CashflowMonthRow(
                   monthLabel: _kMonthAbbr[s.month.month],
                   summary: s,
+                  isSelected: s.month.year == selectedMonth.year &&
+                      s.month.month == selectedMonth.month,
+                  onSelectMonth: () => ref
+                      .read(selectedMonthProvider.notifier)
+                      .setMonth(s.month),
                 ),
                 if (s != last7.last) const SizedBox(height: 12),
               ],
@@ -914,12 +919,20 @@ class _CashflowCard extends ConsumerWidget {
 /// A single month's horizontal bar, split into segments proportional to
 /// income, expenses, and sadaqah relative to each other for that month.
 /// Tapping a segment pops up a tooltip with its amount and share of the
-/// month's total.
+/// month's total; tapping the month label jumps the rest of the tab
+/// (breakdown, snapshot) to that month.
 class _CashflowMonthRow extends StatelessWidget {
   final String monthLabel;
   final MonthlySummary summary;
+  final bool isSelected;
+  final VoidCallback onSelectMonth;
 
-  const _CashflowMonthRow({required this.monthLabel, required this.summary});
+  const _CashflowMonthRow({
+    required this.monthLabel,
+    required this.summary,
+    required this.isSelected,
+    required this.onSelectMonth,
+  });
 
   static const _kMinSegmentFlex = 20;
   static const _kFlexScale = 1000;
@@ -940,63 +953,76 @@ class _CashflowMonthRow extends StatelessWidget {
         _CashflowSegment(NafiaColors.brandViolet, 'Sadaqah', sadaqah),
     ];
 
-    return Row(
-      children: [
-        SizedBox(
-          width: 32,
-          child: Text(
-            monthLabel,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textMuted,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? NafiaColors.brand.withValues(alpha: 0.08)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onSelectMonth,
             child: SizedBox(
-              height: 18,
-              child: total <= 0
-                  ? Container(color: context.nc.muted)
-                  : Row(
-                      children: [
-                        for (final seg in segments)
-                          Expanded(
-                            flex: (seg.amount / total * _kFlexScale)
-                                .round()
-                                .clamp(_kMinSegmentFlex, _kFlexScale),
-                            child: Tooltip(
-                              triggerMode: TooltipTriggerMode.tap,
-                              message: '${seg.label} · '
-                                  '${_amountLabel(seg.amount)} · '
-                                  '${(seg.amount / total * 100).round()}%',
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              decoration: BoxDecoration(
-                                color: context.nc.textPrimary.withValues(
-                                  alpha: 0.92,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Container(color: seg.color),
-                            ),
-                          ),
-                      ],
-                    ),
+              width: 32,
+              child: Text(
+                monthLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? NafiaColors.brand : context.nc.textMuted,
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 18,
+                child: total <= 0
+                    ? Container(color: context.nc.muted)
+                    : Row(
+                        children: [
+                          for (final seg in segments)
+                            Expanded(
+                              flex: (seg.amount / total * _kFlexScale)
+                                  .round()
+                                  .clamp(_kMinSegmentFlex, _kFlexScale),
+                              child: Tooltip(
+                                triggerMode: TooltipTriggerMode.tap,
+                                message: '${seg.label} · '
+                                    '${_amountLabel(seg.amount)} · '
+                                    '${(seg.amount / total * 100).round()}%',
+                                textStyle: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: context.nc.textPrimary.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Container(color: seg.color),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
