@@ -25,7 +25,7 @@ class CollapsingScrollHeader extends StatefulWidget {
   final Widget Function(BuildContext context, double t) headerBuilder;
   final Widget child;
 
-  /// When this changes (e.g. the active tab index), the header snaps back
+  /// When this changes (e.g. the active tab index), the header eases back
   /// to expanded — [child] is about to be a freshly-scrolled-to-top widget
   /// (new tab), so the old collapse amount no longer applies.
   final Object? resetSignal;
@@ -42,19 +42,38 @@ class CollapsingScrollHeader extends StatefulWidget {
   State<CollapsingScrollHeader> createState() => _CollapsingScrollHeaderState();
 }
 
-class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader> {
+class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
+    with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _t = ValueNotifier(0);
+  late final AnimationController _resetController;
+  late final CurvedAnimation _resetCurve;
+  Tween<double> _resetTween = Tween<double>(begin: 0, end: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    _resetController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _resetCurve = CurvedAnimation(
+      parent: _resetController,
+      curve: Curves.easeOutCubic,
+    )..addListener(() => _t.value = _resetTween.evaluate(_resetCurve));
+  }
 
   @override
   void didUpdateWidget(CollapsingScrollHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.resetSignal != oldWidget.resetSignal) {
-      _t.value = 0;
+      _resetTween = Tween<double>(begin: _t.value, end: 0.0);
+      _resetController.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
+    _resetController.dispose();
     _t.dispose();
     super.dispose();
   }
@@ -65,6 +84,7 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader> {
     // movement is just the iOS rubber-band bounce that snaps back on its
     // own, not a real scroll. Ignore it so the header doesn't animate.
     if (metrics.axis == Axis.vertical && metrics.maxScrollExtent > 0) {
+      if (_resetController.isAnimating) _resetController.stop();
       final t = (metrics.pixels / widget.collapseExtent).clamp(0.0, 1.0);
       if (t != _t.value) _t.value = t;
     }
