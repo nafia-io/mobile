@@ -72,10 +72,195 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Header
+// Collapsing header — logo + notification/settings buttons always stay put;
+// the net worth total and income/spent/sadaqah chips shrink and fade out as
+// [t] goes from 0 (top of scroll) to 1 (fully collapsed). Sized and driven by
+// [HomeHeaderSliverDelegate] inside a [NestedScrollView], so the header
+// finishes collapsing before the page underneath starts scrolling — not
+// simultaneously with it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class HomeHeader extends StatelessWidget {
+class HomeCollapsingHeader extends StatelessWidget {
+  // Content heights — kept in sync with HomeHeaderSliverDelegate's
+  // maxExtent/minExtent so the sliver's forced height never mismatches what
+  // this widget actually renders. heroHeight has headroom above the hero
+  // column's measured natural height (~216px at default text scale) so
+  // larger accessibility text sizes don't overflow it.
+  static const double topBarHeight = 64;
+  static const double heroHeight = 240;
+
+  final double netWorth;
+  final int accountCount;
+  final double income;
+  final double spent;
+  final double sadaqah;
+  final bool isLoading;
+  final double t;
+  final VoidCallback onSettingsTap;
+  final VoidCallback onNotificationTap;
+
+  const HomeCollapsingHeader({
+    super.key,
+    required this.netWorth,
+    required this.accountCount,
+    required this.income,
+    required this.spent,
+    required this.sadaqah,
+    required this.isLoading,
+    required this.t,
+    required this.onSettingsTap,
+    required this.onNotificationTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currencyFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    final heroFraction = (1 - t).clamp(0.0, 1.0);
+
+    return IslamicHeaderBackground(
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            SizedBox(
+              height: topBarHeight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                child: Row(
+                  children: [
+                    const _NafiaLogo(),
+                    const Spacer(),
+                    _HeaderIconButton(
+                      icon: Icons.notifications_none_rounded,
+                      onTap: onNotificationTap,
+                    ),
+                    const SizedBox(width: 10),
+                    _HeaderIconButton(
+                      icon: Icons.tune_rounded,
+                      onTap: onSettingsTap,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(
+              height: heroHeight * heroFraction,
+              child: ClipRect(
+                child: OverflowBox(
+                  minHeight: heroHeight,
+                  maxHeight: heroHeight,
+                  alignment: Alignment.topCenter,
+                  child: Opacity(
+                    opacity: heroFraction,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      child: Column(
+                        children: [
+                          Center(
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Total Net Worth',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                if (isLoading)
+                                  const _HeaderSkeletonBar(
+                                    width: 180,
+                                    height: 42,
+                                    borderRadius: 12,
+                                  )
+                                else
+                                  Text(
+                                    currencyFmt.format(netWorth),
+                                    style: GoogleFonts.fraunces(
+                                      fontSize: 40,
+                                      fontWeight: FontWeight.w300,
+                                      color: Colors.white,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                const SizedBox(height: 6),
+                                if (isLoading)
+                                  const _HeaderSkeletonBar(
+                                    width: 150,
+                                    height: 10,
+                                    borderRadius: 5,
+                                  )
+                                else
+                                  Text(
+                                    accountCount == 0
+                                        ? 'No accounts linked yet'
+                                        : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StatChip(
+                                  label: 'Income',
+                                  value: currencyFmt.format(income),
+                                  valueColor: const Color(0xFF56C27A),
+                                  isLoading: isLoading,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _StatChip(
+                                  label: 'Spent',
+                                  value: currencyFmt.format(spent),
+                                  valueColor: const Color(0xFFF5C242),
+                                  isLoading: isLoading,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _StatChip(
+                                  label: 'Sadaqah',
+                                  value: currencyFmt.format(sadaqah),
+                                  valueColor: const Color(0xFFFF7070),
+                                  isLoading: isLoading,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sliver delegate — pins [HomeCollapsingHeader] at the top of a
+// NestedScrollView and derives its `t` from the sliver's own shrinkOffset,
+// so the collapse is exact (no drift) and NestedScrollView's built-in nested
+// scroll coordination consumes drags into the collapse first, only handing
+// scroll to the page body once fully collapsed.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
+  final double topPadding;
   final double netWorth;
   final int accountCount;
   final double income;
@@ -85,8 +270,8 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback onSettingsTap;
   final VoidCallback onNotificationTap;
 
-  const HomeHeader({
-    super.key,
+  const HomeHeaderSliverDelegate({
+    required this.topPadding,
     required this.netWorth,
     required this.accountCount,
     required this.income,
@@ -98,117 +283,43 @@ class HomeHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final currencyFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+  double get maxExtent =>
+      topPadding +
+      HomeCollapsingHeader.topBarHeight +
+      HomeCollapsingHeader.heroHeight;
 
-    return IslamicHeaderBackground(
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const _NafiaLogo(),
-                  const Spacer(),
-                  _HeaderIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    onTap: onNotificationTap,
-                  ),
-                  const SizedBox(width: 10),
-                  _HeaderIconButton(
-                    icon: Icons.tune_rounded,
-                    onTap: onSettingsTap,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      'Total Net Worth',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (isLoading)
-                      const _HeaderSkeletonBar(
-                        width: 180,
-                        height: 42,
-                        borderRadius: 12,
-                      )
-                    else
-                      Text(
-                        currencyFmt.format(netWorth),
-                        style: GoogleFonts.fraunces(
-                          fontSize: 40,
-                          fontWeight: FontWeight.w300,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    if (isLoading)
-                      const _HeaderSkeletonBar(
-                        width: 150,
-                        height: 10,
-                        borderRadius: 5,
-                      )
-                    else
-                      Text(
-                        accountCount == 0
-                            ? 'No accounts linked yet'
-                            : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.5),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatChip(
-                      label: 'Income',
-                      value: currencyFmt.format(income),
-                      valueColor: const Color(0xFF56C27A),
-                      isLoading: isLoading,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatChip(
-                      label: 'Spent',
-                      value: currencyFmt.format(spent),
-                      valueColor: const Color(0xFFF5C242),
-                      isLoading: isLoading,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatChip(
-                      label: 'Sadaqah',
-                      value: currencyFmt.format(sadaqah),
-                      valueColor: const Color(0xFFFF7070),
-                      isLoading: isLoading,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+  @override
+  double get minExtent => topPadding + HomeCollapsingHeader.topBarHeight;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final t = (shrinkOffset / HomeCollapsingHeader.heroHeight).clamp(0.0, 1.0);
+    return HomeCollapsingHeader(
+      netWorth: netWorth,
+      accountCount: accountCount,
+      income: income,
+      spent: spent,
+      sadaqah: sadaqah,
+      isLoading: isLoading,
+      t: t,
+      onSettingsTap: onSettingsTap,
+      onNotificationTap: onNotificationTap,
     );
+  }
+
+  @override
+  bool shouldRebuild(covariant HomeHeaderSliverDelegate oldDelegate) {
+    return topPadding != oldDelegate.topPadding ||
+        netWorth != oldDelegate.netWorth ||
+        accountCount != oldDelegate.accountCount ||
+        income != oldDelegate.income ||
+        spent != oldDelegate.spent ||
+        sadaqah != oldDelegate.sadaqah ||
+        isLoading != oldDelegate.isLoading;
   }
 }
 
@@ -497,10 +608,7 @@ class UpcomingBills extends ConsumerWidget {
           final i = e.key;
           final bill = e.value;
           return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 13,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
               border: i < bills.length - 1
                   ? Border(
@@ -612,7 +720,11 @@ class _UpcomingBillsSyncingState extends State<_UpcomingBillsSyncing>
           RepaintBoundary(
             child: RotationTransition(
               turns: _ctrl,
-              child: Icon(Icons.sync_rounded, size: 24, color: NafiaColors.brand),
+              child: Icon(
+                Icons.sync_rounded,
+                size: 24,
+                color: NafiaColors.brand,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -678,8 +790,7 @@ class _UpcomingBillsSkeleton extends StatefulWidget {
   const _UpcomingBillsSkeleton();
 
   @override
-  State<_UpcomingBillsSkeleton> createState() =>
-      _UpcomingBillsSkeletonState();
+  State<_UpcomingBillsSkeleton> createState() => _UpcomingBillsSkeletonState();
 }
 
 class _UpcomingBillsSkeletonState extends State<_UpcomingBillsSkeleton>
@@ -718,10 +829,7 @@ class _UpcomingBillsSkeletonState extends State<_UpcomingBillsSkeleton>
         child: Column(
           children: List.generate(3, (i) {
             return Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 13,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               decoration: BoxDecoration(
                 border: i < 2
                     ? Border(

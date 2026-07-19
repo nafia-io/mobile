@@ -36,13 +36,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final homeSummary = ref.watch(homeSummaryProvider);
     final isLoading =
         homeSummary.isLoading || homeSummary.lastFetchedAt == null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Matches the header gradient's bottom-most color, so the sliver of
+    // background that peeks through the rounded card's top corners reads as
+    // a continuation of the header rather than a mismatched lighter blue.
+    final headerBottomColor = isDark
+        ? NafiaGradients.brandDark.colors.last
+        : NafiaGradients.brand.colors.last;
 
     return Scaffold(
-      backgroundColor: context.nc.headerScaffoldBg,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: HomeHeader(
+      backgroundColor: headerBottomColor,
+      // NestedScrollView drives the header collapse and the page scroll off
+      // one coordinated offset: dragging first collapses the pinned header
+      // (net worth + chips shrink away, logo/icons bar stays put), and only
+      // once fully collapsed does the same drag start scrolling the page
+      // content beneath it — not both at once.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: HomeHeaderSliverDelegate(
+              topPadding: MediaQuery.paddingOf(context).top,
               netWorth: homeSummary.summary.netWorth,
               accountCount: homeSummary.summary.accountCount,
               income: homeSummary.summary.income,
@@ -53,17 +67,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onNotificationTap: () {},
             ),
           ),
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.nc.scaffold,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ],
+        // The rounded-top shell is a fixed backdrop, separate from the
+        // scrollable content — so its corners always sit right below the
+        // header (never scroll away with the content), giving the sense
+        // that this section stays pulled up against the header as you
+        // scroll, rather than being one card that scrolls off-screen.
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.nc.scaffold,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
               ),
+            ),
+            SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  // ── Quick Actions ──────────────────────────────────────────
+                  // ── Quick Actions ────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: QuickActions(
@@ -157,8 +182,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
-import '../widgets/islamic_header_background.dart';
-import '../widgets/sliding_tab_bar.dart';
+import '../widgets/navigation/collapsing_scroll_header.dart';
+import '../widgets/navigation/page_tab_header.dart';
 import '../models/amanah.dart';
 import '../widgets/deen/deen_widgets.dart';
 
@@ -28,13 +27,16 @@ class _DeenScreenState extends State<DeenScreen>
   late final AnimationController _fabColorCtrl;
   late final CurvedAnimation _fabColorCurve;
   Color _fabFrom = _fabColorFor(AmanaSubTab.debtsOwed);
-  Color _fabTo   = _fabColorFor(AmanaSubTab.debtsOwed);
+  Color _fabTo = _fabColorFor(AmanaSubTab.debtsOwed);
 
   static Color _fabColorFor(AmanaSubTab tab) {
     switch (tab) {
-      case AmanaSubTab.debtsOwed:  return NafiaColors.negative;
-      case AmanaSubTab.loansGiven: return NafiaColors.brand;
-      case AmanaSubTab.pledges:    return NafiaColors.gold;
+      case AmanaSubTab.debtsOwed:
+        return NafiaColors.negative;
+      case AmanaSubTab.loansGiven:
+        return NafiaColors.brand;
+      case AmanaSubTab.pledges:
+        return NafiaColors.gold;
     }
   }
 
@@ -61,16 +63,19 @@ class _DeenScreenState extends State<DeenScreen>
     // Capture mid-animation color so rapid switches feel smooth
     final current = Color.lerp(_fabFrom, _fabTo, _fabColorCurve.value)!;
     _fabFrom = current;
-    _fabTo   = _fabColorFor(newTab);
+    _fabTo = _fabColorFor(newTab);
     _fabColorCtrl.forward(from: 0);
     setState(() => _amanaSubTab = newTab);
   }
 
   AmanahType get _currentAmanahType {
     switch (_amanaSubTab) {
-      case AmanaSubTab.debtsOwed:  return AmanahType.DEBT_OWED;
-      case AmanaSubTab.loansGiven: return AmanahType.LOAN_GIVEN;
-      case AmanaSubTab.pledges:    return AmanahType.PLEDGE;
+      case AmanaSubTab.debtsOwed:
+        return AmanahType.DEBT_OWED;
+      case AmanaSubTab.loansGiven:
+        return AmanahType.LOAN_GIVEN;
+      case AmanaSubTab.pledges:
+        return AmanahType.PLEDGE;
     }
   }
 
@@ -80,19 +85,20 @@ class _DeenScreenState extends State<DeenScreen>
       backgroundColor: context.nc.headerScaffoldBg,
       body: Stack(
         children: [
-          Column(
-            children: [
-              _DeenHeader(
-                selectedTab: _activeTab.index,
-                onTabChanged: (i) => setState(() => _activeTab = _DeenTab.values[i]),
-              ),
-              Expanded(
-                child: ColoredBox(
-                  color: context.nc.scaffold,
-                  child: _buildTabContent(context),
-                ),
-              ),
-            ],
+          CollapsingScrollHeader(
+            collapseExtent: 90,
+            resetSignal: _activeTab,
+            headerBuilder: (context, t) => PageTabHeader(
+              title: 'Deen',
+              tabs: const ['Amana', 'Sadaqah', 'Zakat'],
+              selectedIndex: _activeTab.index,
+              t: t,
+              onChanged: (i) => setState(() => _activeTab = _DeenTab.values[i]),
+            ),
+            child: ColoredBox(
+              color: context.nc.scaffold,
+              child: _buildTabContent(context),
+            ),
           ),
           if (_activeTab == _DeenTab.amana)
             Positioned(
@@ -101,7 +107,11 @@ class _DeenScreenState extends State<DeenScreen>
               child: AnimatedBuilder(
                 animation: _fabColorCurve,
                 builder: (context, _) {
-                  final color = Color.lerp(_fabFrom, _fabTo, _fabColorCurve.value)!;
+                  final color = Color.lerp(
+                    _fabFrom,
+                    _fabTo,
+                    _fabColorCurve.value,
+                  )!;
                   return GestureDetector(
                     onTap: () => showAmanahRecordSheet(
                       context,
@@ -121,7 +131,11 @@ class _DeenScreenState extends State<DeenScreen>
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+                      child: const Icon(
+                        Icons.add_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
                     ),
                   );
                 },
@@ -142,64 +156,9 @@ class _DeenScreenState extends State<DeenScreen>
       case _DeenTab.sadaqah:
         return const SadaqahTabContent();
       case _DeenTab.zakat:
-        return ZakatTabContent(onNavigate: () => context.push('/insights/zakat'));
+        return ZakatTabContent(
+          onNavigate: () => context.push('/insights/zakat'),
+        );
     }
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Header (matches Insights / Wallet pattern)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DeenHeader extends StatelessWidget {
-  final int selectedTab;
-  final ValueChanged<int> onTabChanged;
-
-  const _DeenHeader({required this.selectedTab, required this.onTabChanged});
-
-  static const _tabs = ['Amana', 'Sadaqah', 'Zakat'];
-
-  @override
-  Widget build(BuildContext context) {
-    return IslamicHeaderBackground(
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'Deen Tools',
-                    style: GoogleFonts.fraunces(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const Spacer(),
-                  const Text(
-                    'بِسْمِ اللهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFFAEC6E8),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SlidingTabBar(
-                tabs: _tabs,
-                selectedIndex: selectedTab,
-                onChanged: onTabChanged,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
