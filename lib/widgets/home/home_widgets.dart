@@ -84,11 +84,10 @@ class HomeCollapsingHeader extends StatelessWidget {
   // Content heights — kept in sync with HomeHeaderSliverDelegate's
   // maxExtent/minExtent so the sliver's forced height never mismatches what
   // this widget actually renders. heroHeight has headroom above the hero
-  // column's measured natural height (~230px at default text scale, taller
-  // since the stat chips grew) so larger accessibility text sizes don't
-  // overflow it.
+  // column's measured natural height (~210px at default text scale) so
+  // larger accessibility text sizes don't overflow it.
   static const double topBarHeight = 64;
-  static const double heroHeight = 256;
+  static const double heroHeight = 236;
 
   final double netWorth;
   final int accountCount;
@@ -154,7 +153,7 @@ class HomeCollapsingHeader extends StatelessWidget {
                   child: Opacity(
                     opacity: heroFraction,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                       child: Column(
                         children: [
                           Center(
