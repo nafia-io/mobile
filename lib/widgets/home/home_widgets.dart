@@ -84,10 +84,11 @@ class HomeCollapsingHeader extends StatelessWidget {
   // Content heights — kept in sync with HomeHeaderSliverDelegate's
   // maxExtent/minExtent so the sliver's forced height never mismatches what
   // this widget actually renders. heroHeight has headroom above the hero
-  // column's measured natural height (~216px at default text scale) so
-  // larger accessibility text sizes don't overflow it.
+  // column's measured natural height (~230px at default text scale, taller
+  // since the stat chips grew) so larger accessibility text sizes don't
+  // overflow it.
   static const double topBarHeight = 64;
-  static const double heroHeight = 240;
+  static const double heroHeight = 256;
 
   final double netWorth;
   final int accountCount;
@@ -408,7 +409,7 @@ class _StatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
@@ -416,24 +417,25 @@ class _StatChip extends StatelessWidget {
       child: Column(
         children: [
           if (isLoading)
-            const _HeaderSkeletonBar(width: 64, height: 13, borderRadius: 6)
+            const _HeaderSkeletonBar(width: 72, height: 17, borderRadius: 6)
           else
             Text(
               value,
               style: GoogleFonts.dmMono(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
                 color: valueColor,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              color: Colors.white.withValues(alpha: 0.5),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.65),
             ),
           ),
         ],
