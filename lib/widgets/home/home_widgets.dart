@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../providers/upcoming_bills_provider.dart';
 import '../../widgets/islamic_header_background.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -431,39 +433,59 @@ class _QuickActionItem extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Upcoming Bills (placeholder data — Figma design)
+// Upcoming Bills — top bills due soon, as returned by the backend
 // ─────────────────────────────────────────────────────────────────────────────
 
-class UpcomingBills extends StatelessWidget {
+const _billAvatarColors = [
+  Color(0xFF1D4ED8),
+  Color(0xFF059669),
+  Color(0xFF7C3AED),
+  Color(0xFFEA580C),
+  Color(0xFF0284C7),
+  Color(0xFF0D9488),
+  Color(0xFFDC2626),
+  Color(0xFFC4962A),
+];
+
+Color _billAvatarColor(String name) =>
+    _billAvatarColors[name.hashCode.abs() % _billAvatarColors.length];
+
+String _billAvatarInitials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+'));
+  if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}';
+  if (name.length >= 2) return name.substring(0, 2);
+  return name.isNotEmpty ? name[0] : '?';
+}
+
+class UpcomingBills extends ConsumerWidget {
   const UpcomingBills({super.key});
 
-  static const _bills = [
-    _BillItem(
-      initial: 'N',
-      label: 'Netflix',
-      date: 'Jun 28',
-      amount: 15.99,
-      color: Color(0xFFDC2626),
-    ),
-    _BillItem(
-      initial: 'S',
-      label: 'Spotify',
-      date: 'Jul 1',
-      amount: 9.99,
-      color: Color(0xFF16A34A),
-    ),
-    _BillItem(
-      initial: 'P',
-      label: 'Planet Fitness',
-      date: 'Jul 5',
-      amount: 24.99,
-      color: Color(0xFF7C3AED),
-    ),
-  ];
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(upcomingBillsProvider);
+
+    if (state.isLoading && state.bills.isEmpty) {
+      return const _UpcomingBillsSkeleton();
+    }
+    if (state.isSyncing && state.bills.isEmpty) {
+      return _UpcomingBillsSyncing(
+        onRetry: () => ref.read(upcomingBillsProvider.notifier).fetch(),
+      );
+    }
+    if (state.error != null && state.bills.isEmpty) {
+      return const _UpcomingBillsMessage(
+        text: 'Could not load upcoming bills.',
+      );
+    }
+    if (state.bills.isEmpty) {
+      return const _UpcomingBillsMessage(
+        text: 'No bills due in the next 7 days.',
+      );
+    }
+
+    final bills = state.bills;
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    final dateFmt = DateFormat('MMM d');
     return Container(
       decoration: BoxDecoration(
         color: context.nc.surface,
@@ -471,13 +493,16 @@ class UpcomingBills extends StatelessWidget {
         boxShadow: NafiaShadows.card,
       ),
       child: Column(
-        children: _bills.asMap().entries.map((e) {
+        children: bills.asMap().entries.map((e) {
           final i = e.key;
           final bill = e.value;
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 13,
+            ),
             decoration: BoxDecoration(
-              border: i < _bills.length - 1
+              border: i < bills.length - 1
                   ? Border(
                       bottom: BorderSide(
                         color: context.nc.borderLight,
@@ -492,12 +517,12 @@ class UpcomingBills extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: bill.color,
+                    color: _billAvatarColor(bill.merchantName),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Center(
                     child: Text(
-                      bill.initial,
+                      _billAvatarInitials(bill.merchantName),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -512,7 +537,7 @@ class UpcomingBills extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        bill.label,
+                        bill.merchantName,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
@@ -520,7 +545,7 @@ class UpcomingBills extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        bill.date,
+                        dateFmt.format(bill.nextDueDate),
                         style: TextStyle(
                           fontSize: 11,
                           color: context.nc.textMuted,
@@ -546,19 +571,224 @@ class UpcomingBills extends StatelessWidget {
   }
 }
 
-class _BillItem {
-  final String initial;
-  final String label;
-  final String date;
-  final double amount;
-  final Color color;
-  const _BillItem({
-    required this.initial,
-    required this.label,
-    required this.date,
-    required this.amount,
-    required this.color,
-  });
+class _UpcomingBillsSyncing extends StatefulWidget {
+  final VoidCallback onRetry;
+  const _UpcomingBillsSyncing({required this.onRetry});
+
+  @override
+  State<_UpcomingBillsSyncing> createState() => _UpcomingBillsSyncingState();
+}
+
+class _UpcomingBillsSyncingState extends State<_UpcomingBillsSyncing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        children: [
+          RepaintBoundary(
+            child: RotationTransition(
+              turns: _ctrl,
+              child: Icon(Icons.sync_rounded, size: 24, color: NafiaColors.brand),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Syncing your bank data…',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: widget.onRetry,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: context.nc.brandLight,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Text(
+                'Try again',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: NafiaColors.brand,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpcomingBillsMessage extends StatelessWidget {
+  final String text;
+  const _UpcomingBillsMessage({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NafiaShadows.card,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+      ),
+    );
+  }
+}
+
+class _UpcomingBillsSkeleton extends StatefulWidget {
+  const _UpcomingBillsSkeleton();
+
+  @override
+  State<_UpcomingBillsSkeleton> createState() =>
+      _UpcomingBillsSkeletonState();
+}
+
+class _UpcomingBillsSkeletonState extends State<_UpcomingBillsSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Column(
+          children: List.generate(3, (i) {
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 13,
+              ),
+              decoration: BoxDecoration(
+                border: i < 2
+                    ? Border(
+                        bottom: BorderSide(
+                          color: context.nc.borderLight,
+                          width: 1,
+                        ),
+                      )
+                    : null,
+              ),
+              child: AnimatedBuilder(
+                animation: _opacity,
+                builder: (_, _) => Opacity(
+                  opacity: _opacity.value,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 90,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: context.nc.borderLight,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: 50,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: context.nc.borderLight,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 44,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

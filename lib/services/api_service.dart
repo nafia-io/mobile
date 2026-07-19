@@ -47,6 +47,47 @@ class HomeSummary {
   );
 }
 
+// ── RecurringFetch ───────────────────────────────────────────────────────────
+
+/// Wraps any `/insights/recurring*` response: the backend may still be pulling
+/// fresh data from Plaid, in which case it replies with `status: "syncing"`
+/// instead of blocking. Callers should surface a retry affordance for that case.
+sealed class RecurringFetch<T> {
+  const RecurringFetch();
+}
+
+class RecurringReady<T> extends RecurringFetch<T> {
+  final T data;
+  const RecurringReady(this.data);
+}
+
+class RecurringSyncing<T> extends RecurringFetch<T> {
+  const RecurringSyncing();
+}
+
+// ── UpcomingBill ─────────────────────────────────────────────────────────────
+
+class UpcomingBill {
+  final String merchantName;
+  final String? category;
+  final double amount;
+  final DateTime nextDueDate;
+
+  const UpcomingBill({
+    required this.merchantName,
+    required this.category,
+    required this.amount,
+    required this.nextDueDate,
+  });
+
+  factory UpcomingBill.fromJson(Map<String, dynamic> j) => UpcomingBill(
+    merchantName: j['merchantName'] as String,
+    category:     j['category'] as String?,
+    amount:       (j['amount'] as num).toDouble(),
+    nextDueDate:  DateTime.parse(j['nextDueDate'] as String),
+  );
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 /// Extracts the `error` field from a backend JSON error body, falling back to [fallback].
@@ -501,15 +542,33 @@ class ApiService {
         .toList();
   }
 
-  static Future<RecurringStreamsDto> fetchRecurringStreams() async {
+  static Future<RecurringFetch<RecurringStreamsDto>>
+      fetchRecurringStreams() async {
     final res = await http.get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/recurring'),
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
       throw Exception('fetchRecurringStreams: ${res.body}');
-    return RecurringStreamsDto.fromJson(
-        jsonDecode(res.body) as Map<String, dynamic>);
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (json['status'] == 'syncing') return const RecurringSyncing();
+    return RecurringReady(RecurringStreamsDto.fromJson(json));
+  }
+
+  static Future<RecurringFetch<List<UpcomingBill>>>
+      fetchUpcomingBills() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/insights/recurring/upcoming'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200)
+      throw Exception('fetchUpcomingBills: ${res.body}');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (json['status'] == 'syncing') return const RecurringSyncing();
+    final bills = (json['bills'] as List<dynamic>)
+        .map((e) => UpcomingBill.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return RecurringReady(bills);
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────

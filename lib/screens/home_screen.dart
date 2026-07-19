@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/home_summary_provider.dart';
+import '../providers/upcoming_bills_provider.dart';
 import '../widgets/home/home_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,6 +24,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Future.microtask(() {
       if (ref.read(homeSummaryProvider).isStale) {
         ref.read(homeSummaryProvider.notifier).fetch();
+      }
+      if (ref.read(upcomingBillsProvider).isStale) {
+        ref.read(upcomingBillsProvider.notifier).fetch();
       }
     });
   }
