@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
-import '../../models/transaction.dart';
-import '../../providers/auth_provider.dart';
 import '../../widgets/islamic_header_background.dart';
-import '../../widgets/transaction_detail_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Header skeleton bar (white pulse on dark gradient background)
@@ -40,9 +36,10 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.20, end: 0.45).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.20,
+      end: 0.45,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -139,7 +136,11 @@ class HomeHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     if (isLoading)
-                      const _HeaderSkeletonBar(width: 180, height: 42, borderRadius: 12)
+                      const _HeaderSkeletonBar(
+                        width: 180,
+                        height: 42,
+                        borderRadius: 12,
+                      )
                     else
                       Text(
                         currencyFmt.format(netWorth),
@@ -152,7 +153,11 @@ class HomeHeader extends StatelessWidget {
                       ),
                     const SizedBox(height: 6),
                     if (isLoading)
-                      const _HeaderSkeletonBar(width: 150, height: 10, borderRadius: 5)
+                      const _HeaderSkeletonBar(
+                        width: 150,
+                        height: 10,
+                        borderRadius: 5,
+                      )
                     else
                       Text(
                         accountCount == 0
@@ -433,9 +438,27 @@ class UpcomingBills extends StatelessWidget {
   const UpcomingBills({super.key});
 
   static const _bills = [
-    _BillItem(initial: 'N', label: 'Netflix', date: 'Jun 28', amount: 15.99, color: Color(0xFFDC2626)),
-    _BillItem(initial: 'S', label: 'Spotify', date: 'Jul 1', amount: 9.99, color: Color(0xFF16A34A)),
-    _BillItem(initial: 'P', label: 'Planet Fitness', date: 'Jul 5', amount: 24.99, color: Color(0xFF7C3AED)),
+    _BillItem(
+      initial: 'N',
+      label: 'Netflix',
+      date: 'Jun 28',
+      amount: 15.99,
+      color: Color(0xFFDC2626),
+    ),
+    _BillItem(
+      initial: 'S',
+      label: 'Spotify',
+      date: 'Jul 1',
+      amount: 9.99,
+      color: Color(0xFF16A34A),
+    ),
+    _BillItem(
+      initial: 'P',
+      label: 'Planet Fitness',
+      date: 'Jul 5',
+      amount: 24.99,
+      color: Color(0xFF7C3AED),
+    ),
   ];
 
   @override
@@ -456,7 +479,10 @@ class UpcomingBills extends StatelessWidget {
             decoration: BoxDecoration(
               border: i < _bills.length - 1
                   ? Border(
-                      bottom: BorderSide(color: context.nc.borderLight, width: 1),
+                      bottom: BorderSide(
+                        color: context.nc.borderLight,
+                        width: 1,
+                      ),
                     )
                   : null,
             ),
@@ -554,19 +580,44 @@ class BudgetGoalsSnapshot extends StatelessWidget {
       child: Column(
         children: [
           // Budget bars
-          _BudgetBar(label: 'Groceries', spent: 387, budgeted: 500, color: NafiaColors.brand),
+          _BudgetBar(
+            label: 'Groceries',
+            spent: 387,
+            budgeted: 500,
+            color: NafiaColors.brand,
+          ),
           const SizedBox(height: 12),
-          _BudgetBar(label: 'Dining Out', spent: 156, budgeted: 200, color: NafiaColors.gold),
+          _BudgetBar(
+            label: 'Dining Out',
+            spent: 156,
+            budgeted: 200,
+            color: NafiaColors.gold,
+          ),
           const SizedBox(height: 12),
-          _BudgetBar(label: 'Transportation', spent: 287, budgeted: 300, color: const Color(0xFF7C3AED)),
+          _BudgetBar(
+            label: 'Transportation',
+            spent: 287,
+            budgeted: 300,
+            color: const Color(0xFF7C3AED),
+          ),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
             child: Divider(color: context.nc.borderLight, height: 1),
           ),
           // Goals
-          _GoalBar(emoji: '🛡️', label: 'Emergency Fund', current: 6800, target: 10000),
+          _GoalBar(
+            emoji: '🛡️',
+            label: 'Emergency Fund',
+            current: 6800,
+            target: 10000,
+          ),
           const SizedBox(height: 12),
-          _GoalBar(emoji: '🕌', label: 'Hajj Fund', current: 2400, target: 8000),
+          _GoalBar(
+            emoji: '🕌',
+            label: 'Hajj Fund',
+            current: 2400,
+            target: 8000,
+          ),
         ],
       ),
     );
@@ -596,13 +647,21 @@ class _BudgetBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: context.nc.textPrimary)),
-            Text('${currFmt.format(spent)} / ${currFmt.format(budgeted)}',
-                style: GoogleFonts.dmMono(fontSize: 11, color: context.nc.textMuted)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: context.nc.textPrimary,
+              ),
+            ),
+            Text(
+              '${currFmt.format(spent)} / ${currFmt.format(budgeted)}',
+              style: GoogleFonts.dmMono(
+                fontSize: 11,
+                color: context.nc.textMuted,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -612,7 +671,9 @@ class _BudgetBar extends StatelessWidget {
             value: pct,
             minHeight: 6,
             backgroundColor: context.nc.muted,
-            valueColor: AlwaysStoppedAnimation(over ? NafiaColors.negative : color),
+            valueColor: AlwaysStoppedAnimation(
+              over ? NafiaColors.negative : color,
+            ),
           ),
         ),
       ],
@@ -644,17 +705,23 @@ class _GoalBar extends StatelessWidget {
             Text(emoji, style: const TextStyle(fontSize: 16)),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: context.nc.textPrimary)),
-            ),
-            Text(pctLabel,
+              child: Text(
+                label,
                 style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: NafiaColors.brand)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: context.nc.textPrimary,
+                ),
+              ),
+            ),
+            Text(
+              pctLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: NafiaColors.brand,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -754,158 +821,11 @@ class _IslamicToolCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(
-                fontSize: 11,
-                color: context.nc.textMuted,
-              ),
+              style: TextStyle(fontSize: 11, color: context.nc.textMuted),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Recent Transactions
-// ─────────────────────────────────────────────────────────────────────────────
-
-class RecentTransactionsList extends ConsumerWidget {
-  final List<Transaction> transactions;
-
-  const RecentTransactionsList({super.key, required this.transactions});
-
-  static Color _categoryColor(String category) {
-    const palette = [
-      Color(0xFF4F46E5),
-      Color(0xFF059669),
-      Color(0xFF3B82F6),
-      Color(0xFFF59E0B),
-      Color(0xFF7C3AED),
-      Color(0xFFEC4899),
-      Color(0xFF0891B2),
-      Color(0xFF65A30D),
-    ];
-    return palette[category.hashCode.abs() % palette.length];
-  }
-
-  static IconData _categoryIcon(String category) {
-    final lower = category.toLowerCase();
-    if (lower.contains('food') ||
-        lower.contains('grocer') ||
-        lower.contains('restaurant')) {
-      return Icons.shopping_cart_outlined;
-    } else if (lower.contains('transport') ||
-        lower.contains('uber') ||
-        lower.contains('lyft')) {
-      return Icons.directions_car_outlined;
-    } else if (lower.contains('entertain')) {
-      return Icons.play_circle_outline_rounded;
-    } else if (lower.contains('shop') || lower.contains('amazon')) {
-      return Icons.shopping_bag_outlined;
-    } else if (lower.contains('health') || lower.contains('medical')) {
-      return Icons.favorite_border_rounded;
-    } else if (lower.contains('income') ||
-        lower.contains('salary') ||
-        lower.contains('deposit')) {
-      return Icons.account_balance_outlined;
-    } else if (lower.contains('charit') || lower.contains('donat')) {
-      return Icons.volunteer_activism_outlined;
-    }
-    return Icons.receipt_outlined;
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final names = ref.watch(categoryNamesProvider);
-    final dateFmt = DateFormat('MM-dd');
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
-
-    return Column(
-      children: transactions.map((tx) {
-        final isIncome = tx.type == TransactionType.income;
-        final category = names[tx.categoryName] ?? tx.categoryName;
-        final color = isIncome
-            ? NafiaColors.positive
-            : _categoryColor(category);
-        final icon = _categoryIcon(category);
-
-        return GestureDetector(
-          onTap: () => showTransactionDetail(context, tx),
-          child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: context.nc.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.card,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tx.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: context.nc.textPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      category,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.nc.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${isIncome ? '+' : '-'}${currFmt.format(tx.displayAmount)}',
-                    style: GoogleFonts.dmMono(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isIncome
-                          ? NafiaColors.positive
-                          : context.nc.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    dateFmt.format(tx.date),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          ),
-        );
-      }).toList(),
     );
   }
 }

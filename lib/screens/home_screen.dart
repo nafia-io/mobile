@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/home_summary_provider.dart';
-import '../providers/transactions_provider.dart';
 import '../widgets/home/home_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,19 +24,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (ref.read(homeSummaryProvider).isStale) {
         ref.read(homeSummaryProvider.notifier).fetch();
       }
-      if (ref.read(transactionsProvider).isStale) {
-        ref.read(transactionsProvider.notifier).fetch();
-      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final homeSummary = ref.watch(homeSummaryProvider);
-    final transactionsState = ref.watch(transactionsProvider);
-
-    final recentTxs = transactionsState.transactions.take(3).toList();
-    final isLoading = homeSummary.isLoading || homeSummary.lastFetchedAt == null;
+    final isLoading =
+        homeSummary.isLoading || homeSummary.lastFetchedAt == null;
 
     return Scaffold(
       backgroundColor: context.nc.headerScaffoldBg,
@@ -45,13 +39,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(
             child: HomeHeader(
-              netWorth:     homeSummary.summary.netWorth,
+              netWorth: homeSummary.summary.netWorth,
               accountCount: homeSummary.summary.accountCount,
-              income:       homeSummary.summary.income,
-              spent:        homeSummary.summary.expenses,
-              sadaqah:      homeSummary.summary.sadaqah,
-              isLoading:    isLoading,
-              onSettingsTap:     () => context.push('/settings'),
+              income: homeSummary.summary.income,
+              spent: homeSummary.summary.expenses,
+              sadaqah: homeSummary.summary.sadaqah,
+              isLoading: isLoading,
+              onSettingsTap: () => context.push('/settings'),
               onNotificationTap: () {},
             ),
           ),
@@ -155,59 +149,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: BudgetGoalsSnapshot(),
                   ),
-                  const SizedBox(height: 24),
-                  // ── Recent Transactions ────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Recent Transactions',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => context.go('/wallet'),
-                          child: Text(
-                            'See all',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: NafiaColors.brand,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (recentTxs.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 24,
-                      ),
-                      child: Center(
-                        child: Text(
-                          homeSummary.summary.accountCount == 0
-                              ? 'Connect a bank account to see transactions'
-                              : 'No transactions yet',
-                          style: TextStyle(
-                            color: context.nc.textMuted,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: RecentTransactionsList(transactions: recentTxs),
-                    ),
                   const SizedBox(height: 110),
                 ],
               ),
