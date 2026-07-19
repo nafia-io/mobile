@@ -629,12 +629,13 @@ class ApiService {
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<void> markAmanahPaid(String id) async {
+  static Future<AmanahRecord> markAmanahPaid(String id) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/mark-paid'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception(_apiError(res, 'markAmanahPaid failed'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'markAmanahPaid failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
