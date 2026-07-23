@@ -1,3 +1,5 @@
+import '../utils/currency_format.dart';
+
 class SavedPaymentMethod {
   final String paymentMethodId;
   final String brand; // 'visa', 'mastercard', etc.
@@ -81,10 +83,7 @@ class RecurringDonation {
         createdAt: (json['createdAt'] as num).toInt(),
       );
 
-  String get formattedAmount {
-    final dollars = amount / 100.0;
-    return '\$${dollars.toStringAsFixed(2)}';
-  }
+  String get formattedAmount => formatMinorUnits(amount, currency);
 
   String get intervalLabel {
     if (interval == 'weekly') {
@@ -118,6 +117,9 @@ class RecurringDonation {
 
 class DonationResponse {
   final String id;
+  final int? charityOrganizationId;
+  final int? fundId;
+  final String? fundLabel;
   final int amount; // cents
   final String currency;
   final String status;
@@ -125,6 +127,9 @@ class DonationResponse {
 
   const DonationResponse({
     required this.id,
+    this.charityOrganizationId,
+    this.fundId,
+    this.fundLabel,
     required this.amount,
     required this.currency,
     required this.status,
@@ -134,16 +139,16 @@ class DonationResponse {
   factory DonationResponse.fromJson(Map<String, dynamic> json) =>
       DonationResponse(
         id: json['id'] as String,
+        charityOrganizationId: (json['charityOrganizationId'] as num?)?.toInt(),
+        fundId: (json['fundId'] as num?)?.toInt(),
+        fundLabel: json['fundLabel'] as String?,
         amount: (json['amount'] as num).toInt(),
         currency: json['currency'] as String,
         status: json['status'] as String,
         createdAt: (json['createdAt'] as num?)?.toInt(),
       );
 
-  String get formattedAmount {
-    final dollars = amount / 100.0;
-    return '\$${dollars.toStringAsFixed(2)}';
-  }
+  String get formattedAmount => formatMinorUnits(amount, currency);
 
   DateTime? get createdAtDate => createdAt != null
       ? DateTime.fromMillisecondsSinceEpoch(createdAt!)

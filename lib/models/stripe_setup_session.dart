@@ -13,3 +13,19 @@ class StripeSetupSession {
         setupIntentId: json['setupIntentId'] as String,
       );
 }
+
+class StripePaymentIntentSession {
+  final String paymentIntentClientSecret;
+  final String paymentIntentId;
+
+  const StripePaymentIntentSession({
+    required this.paymentIntentClientSecret,
+    required this.paymentIntentId,
+  });
+
+  factory StripePaymentIntentSession.fromJson(Map<String, dynamic> json) =>
+      StripePaymentIntentSession(
+        paymentIntentClientSecret: json['paymentIntentClientSecret'] as String,
+        paymentIntentId: json['paymentIntentId'] as String,
+      );
+}

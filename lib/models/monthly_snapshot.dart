@@ -37,8 +37,10 @@ class MonthlySnapshot {
         previous: MonthlySummaryData.fromJson(json['previous'] as Map<String, dynamic>),
       );
 
-  double? _pctChange(double current, double previous) =>
-      previous == 0 ? null : ((current - previous) / previous) * 100;
+  double? _pctChange(double current, double previous) {
+    if (previous == 0) return current == 0 ? 0 : null;
+    return ((current - previous) / previous) * 100;
+  }
 
   double? get incomeChangePct    => _pctChange(current.income,   previous.income);
   double? get expensesChangePct  => _pctChange(current.expenses, previous.expenses);

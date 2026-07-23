@@ -10,38 +10,51 @@ class SlidingTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
+  /// Overall bar height. Defaults to the original 44 — pass a smaller value
+  /// (e.g. inside a compact header row) to shrink the whole control.
+  final double height;
+
+  /// Tab label font size. Scale this down together with [height].
+  final double fontSize;
+
   const SlidingTabBar({
     super.key,
     required this.tabs,
     required this.selectedIndex,
     required this.onChanged,
+    this.height = 44,
+    this.fontSize = 14,
   });
 
   @override
   Widget build(BuildContext context) {
+    const inset = 4.0;
+    final pillHeight = height - inset * 2;
     return Container(
-      height: 44,
+      height: height,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(height / 2.75),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final pillWidth = (constraints.maxWidth - 8) / tabs.length;
-          final pillLeft = 4.0 + selectedIndex * pillWidth;
+          final pillWidth = (constraints.maxWidth - inset * 2) / tabs.length;
+          final pillLeft = inset + selectedIndex * pillWidth;
           return Stack(
             children: [
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 left: pillLeft,
-                top: 4,
+                top: inset,
                 width: pillWidth,
-                height: 36,
-                child: const DecoratedBox(
+                height: pillHeight,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(pillHeight / 3),
+                    ),
                   ),
                 ),
               ),
@@ -53,18 +66,22 @@ class SlidingTabBar extends StatelessWidget {
                       onTap: () => onChanged(i),
                       behavior: HitTestBehavior.opaque,
                       child: SizedBox(
-                        height: 44,
+                        height: height,
                         child: Center(
                           child: AnimatedDefaultTextStyle(
                             duration: const Duration(milliseconds: 200),
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: fontSize,
                               fontWeight: FontWeight.w600,
                               color: isActive
                                   ? NafiaColors.brand
                                   : Colors.white.withValues(alpha: 0.7),
                             ),
-                            child: Text(tabs[i]),
+                            child: Text(
+                              tabs[i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ),

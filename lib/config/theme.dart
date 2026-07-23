@@ -91,6 +91,43 @@ abstract final class NafiaShadows {
   ];
 }
 
+// ── Arabic text (Qur'an / Hadith) ───────────────────────────────────────────
+// Cairo — used app-wide for every Qur'an verse and hadith so this content
+// always reads consistently rather than each screen picking its own font.
+abstract final class NafiaArabicText {
+  static TextStyle style({
+    double fontSize = 20,
+    FontWeight fontWeight = FontWeight.w600,
+    Color? color,
+    double height = 1.6,
+  }) => GoogleFonts.cairo(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        height: height,
+      );
+}
+
+// ── Numeric display (money, stats) ──────────────────────────────────────────
+// Fraunces — the serif display font used for the Home screen's net worth
+// figure. Used app-wide for other prominent monetary/numeric displays (e.g.
+// donation amounts) so they carry the same distinctive, premium look.
+abstract final class NafiaNumberText {
+  static TextStyle style({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.w600,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) => GoogleFonts.fraunces(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+      );
+}
+
 abstract final class NafiaTheme {
   static ThemeData get light {
     final base = ThemeData(

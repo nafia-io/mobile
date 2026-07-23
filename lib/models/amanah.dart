@@ -11,6 +11,7 @@ class AmanahRecord {
   final bool isPaid;
   final double paidAmount;
   final int createdAt;
+  final int? paidAt;
 
   const AmanahRecord({
     required this.id,
@@ -23,6 +24,7 @@ class AmanahRecord {
     required this.isPaid,
     required this.paidAmount,
     required this.createdAt,
+    this.paidAt,
   });
 
   double get progress => amount > 0 ? (paidAmount / amount).clamp(0.0, 1.0) : 0.0;
@@ -38,6 +40,7 @@ class AmanahRecord {
     bool? isPaid,
     double? paidAmount,
     int? createdAt,
+    int? paidAt,
   }) => AmanahRecord(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -49,6 +52,7 @@ class AmanahRecord {
     isPaid: isPaid ?? this.isPaid,
     paidAmount: paidAmount ?? this.paidAmount,
     createdAt: createdAt ?? this.createdAt,
+    paidAt: paidAt ?? this.paidAt,
   );
 
   factory AmanahRecord.fromJson(Map<String, dynamic> json) => AmanahRecord(
@@ -62,6 +66,7 @@ class AmanahRecord {
     isPaid: json['isPaid'] as bool,
     paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0.0,
     createdAt: json['createdAt'] as int,
+    paidAt: json['paidAt'] as int?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -75,5 +80,6 @@ class AmanahRecord {
     'isPaid': isPaid,
     'paidAmount': paidAmount,
     'createdAt': createdAt,
+    if (paidAt != null) 'paidAt': paidAt,
   };
 }

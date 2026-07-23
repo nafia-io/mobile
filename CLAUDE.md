@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Verification
+
+**Never run `flutter run`, build the app, or launch/interact with the iOS/Android simulator to test or verify changes.** Verify with `dart analyze` / `flutter analyze` and `flutter test` only. The user runs and checks the app themselves.
+
 ## Commands
 
 ```bash

@@ -17,11 +17,14 @@ class AmanahState {
       );
 
   List<AmanahRecord> byType(AmanahType type) {
-    final filtered = records.where((r) => r.type == type).toList();
-    filtered.sort((a, b) {
-      if (a.isPaid != b.isPaid) return a.isPaid ? 1 : -1;
-      return _compareByDueDate(a, b);
-    });
+    final filtered = records.where((r) => r.type == type && !r.isPaid).toList();
+    filtered.sort(_compareByDueDate);
+    return filtered;
+  }
+
+  List<AmanahRecord> completedByType(AmanahType type) {
+    final filtered = records.where((r) => r.type == type && r.isPaid).toList();
+    filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return filtered;
   }
 }
@@ -104,7 +107,10 @@ class AmanahNotifier extends Notifier<AmanahState> {
           .toList(),
     );
     try {
-      await ApiService.markAmanahPaid(id);
+      final updated = await ApiService.markAmanahPaid(id);
+      state = state.copyWith(
+        records: state.records.map((r) => r.id == id ? updated : r).toList(),
+      );
     } catch (e) {
       await fetch();
     }

@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:plaid_flutter/plaid_flutter.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/sync_poller_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
-import '../widgets/islamic_header_background.dart';
-import '../widgets/sliding_tab_bar.dart';
+import '../widgets/navigation/collapsing_scroll_header.dart';
+import '../widgets/navigation/page_tab_header.dart';
 import '../widgets/wallet/accounts_tab.dart';
 import '../widgets/wallet/transactions_tab.dart';
 
@@ -79,8 +78,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       await PlaidLink.open();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLinking = false);
@@ -96,13 +96,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Account linked! Transactions are syncing.')),
+            content: Text('Account linked! Transactions are syncing.'),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLinking = false);
@@ -151,39 +153,39 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       backgroundColor: context.nc.scaffold,
       body: Stack(
         children: [
-          Column(
-            children: [
-              _WalletHeader(
-                tabIndex: _tabIndex,
-                onTabChanged: (i) {
-                  setState(() => _tabIndex = i);
-                  if (i == 1 && ref.read(accountsProvider).isStale) {
-                    ref.read(accountsProvider.notifier).fetch();
-                  }
-                },
+          CollapsingScrollHeader(
+            collapseExtent: 90,
+            resetSignal: _tabIndex,
+            headerBuilder: (context, t) => PageTabHeader(
+              title: 'Wallet',
+              tabs: const ['Transactions', 'Accounts'],
+              selectedIndex: _tabIndex,
+              t: t,
+              onChanged: (i) {
+                setState(() => _tabIndex = i);
+                if (i == 1 && ref.read(accountsProvider).isStale) {
+                  ref.read(accountsProvider.notifier).fetch();
+                }
+              },
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: context.nc.scaffold,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.nc.scaffold,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(28)),
-                  ),
-                  child: _tabIndex == 0
-                      ? TransactionsTab(
-                          accountsState: accountsState,
-                          txState: txState,
-                          onRefresh: () =>
-                              ref.read(transactionsProvider.notifier).fetch(),
-                        )
-                      : AccountsTab(
-                          accountsState: accountsState,
-                          onRefresh: () =>
-                              ref.read(accountsProvider.notifier).fetch(),
-                        ),
-                ),
-              ),
-            ],
+              child: _tabIndex == 0
+                  ? TransactionsTab(
+                      accountsState: accountsState,
+                      txState: txState,
+                      onRefresh: () =>
+                          ref.read(transactionsProvider.notifier).fetch(),
+                    )
+                  : AccountsTab(
+                      accountsState: accountsState,
+                      onRefresh: () =>
+                          ref.read(accountsProvider.notifier).fetch(),
+                    ),
+            ),
           ),
           if (_tabIndex == 1)
             Positioned(
@@ -240,48 +242,6 @@ class _FloatingLinkButton extends StatelessWidget {
                 ),
               )
             : const Icon(Icons.add_link_rounded, color: Colors.white, size: 24),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Header
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _WalletHeader extends StatelessWidget {
-  final int tabIndex;
-  final ValueChanged<int> onTabChanged;
-
-  const _WalletHeader({required this.tabIndex, required this.onTabChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return IslamicHeaderBackground(
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Wallet',
-                style: GoogleFonts.fraunces(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 16),
-              SlidingTabBar(
-                tabs: const ['Transactions', 'Accounts'],
-                selectedIndex: tabIndex,
-                onChanged: onTabChanged,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

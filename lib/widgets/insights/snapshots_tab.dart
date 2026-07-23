@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,8 +33,6 @@ class SnapshotsTab extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          const _CashflowCard(),
-          const SizedBox(height: 16),
           Center(
             child: GestureDetector(
               onTap: () => showMonthPicker(context, ref, selectedMonth),
@@ -93,6 +93,8 @@ class SnapshotsTab extends ConsumerWidget {
             error: (_, __) => const SizedBox.shrink(),
             data: (snap) => _MonthlySnapshotCard(snapshot: snap),
           ),
+          const SizedBox(height: 16),
+          const _CashflowCard(),
         ],
       ),
     );
@@ -195,6 +197,9 @@ class _BreakdownContent extends ConsumerStatefulWidget {
 
 class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
   final _touchedIndex = ValueNotifier<int?>(null);
+  final _stackKey = GlobalKey();
+  final _chartBoxKey = GlobalKey();
+  List<GlobalKey> _legendKeys = [];
 
   @override
   void dispose() {
@@ -202,9 +207,28 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
     super.dispose();
   }
 
+  List<GlobalKey> _keysFor(int length) {
+    if (_legendKeys.length != length) {
+      _legendKeys = List.generate(length, (_) => GlobalKey());
+    }
+    return _legendKeys;
+  }
+
+  int? _legendIndexAt(Offset globalPosition) {
+    for (var i = 0; i < _legendKeys.length; i++) {
+      final box =
+          _legendKeys[i].currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached) continue;
+      final local = box.globalToLocal(globalPosition);
+      if ((Offset.zero & box.size).contains(local)) return i;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final cats = widget.breakdown.categories;
+    final keys = _keysFor(cats.length);
     final categoryNames = ref.watch(categoryNamesProvider);
     final currencyFmt =
         NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
@@ -216,104 +240,303 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.card,
       ),
+      child: Stack(
+        key: _stackKey,
+        clipBehavior: Clip.none,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Spending Breakdown',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.monthLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.nc.textMuted,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ValueListenableBuilder<int?>(
+                valueListenable: _touchedIndex,
+                builder: (_, touched, __) => Column(
+                  children: [
+                    SizedBox(
+                      key: _chartBoxKey,
+                      height: 200,
+                      child: PieChart(
+                        PieChartData(
+                          pieTouchData: PieTouchData(
+                            touchCallback: (event, response) {
+                              if (!event.isInterestedForInteractions ||
+                                  response == null ||
+                                  response.touchedSection == null) {
+                                _touchedIndex.value = null;
+                              } else {
+                                _touchedIndex.value = response
+                                    .touchedSection!.touchedSectionIndex;
+                              }
+                            },
+                          ),
+                          sectionsSpace: 3,
+                          centerSpaceRadius: 60,
+                          sections: List.generate(cats.length, (i) {
+                            final cat = cats[i];
+                            return PieChartSectionData(
+                              color: _categoryColor(cat.categoryId),
+                              value: cat.totalSpent,
+                              radius: i == touched ? 46 : 34,
+                              showTitle: false,
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      // Long-press (rather than a raw pointer-down) so this
+                      // claims the gesture arena only once the hold is
+                      // deliberate — a quick swipe over the legend exceeds
+                      // touch slop before the deadline and cancels, leaving
+                      // the enclosing scroll view free to handle it normally
+                      // instead of fighting with it.
+                      onLongPressStart: (details) => _touchedIndex.value =
+                          _legendIndexAt(details.globalPosition),
+                      onLongPressMoveUpdate: (details) => _touchedIndex.value =
+                          _legendIndexAt(details.globalPosition),
+                      onLongPressEnd: (_) => _touchedIndex.value = null,
+                      onLongPressCancel: () => _touchedIndex.value = null,
+                      child: Wrap(
+                        spacing: 16,
+                        runSpacing: 10,
+                        children: [
+                          for (var i = 0; i < cats.length; i++)
+                            ConstrainedBox(
+                              key: keys[i],
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: _LegendItem(
+                                cat: cats[i],
+                                displayName:
+                                    categoryNames[cats[i].categoryName] ??
+                                        cats[i].categoryName,
+                                highlighted: i == touched,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Leader-line callout, painted as the Stack's last child so it
+          // always renders above the legend below it, regardless of overlap.
+          // Wrapped in Positioned.fill so the nested Stack below (whose
+          // children are all Positioned) gets the bounded constraints it
+          // needs from the outer Stack's already-resolved size.
+          Positioned.fill(
+            child: ValueListenableBuilder<int?>(
+              valueListenable: _touchedIndex,
+              builder: (_, touched, __) {
+                if (touched == null) return const SizedBox.shrink();
+                final chartBox =
+                    _chartBoxKey.currentContext?.findRenderObject()
+                        as RenderBox?;
+                final stackBox = _stackKey.currentContext?.findRenderObject()
+                    as RenderBox?;
+                if (chartBox == null ||
+                    stackBox == null ||
+                    !chartBox.attached ||
+                    !stackBox.attached) {
+                  return const SizedBox.shrink();
+                }
+                final callout = _buildPieCallout(
+                  cats: cats,
+                  touchedIndex: touched,
+                  size: chartBox.size,
+                  categoryNames: categoryNames,
+                  currencyFmt: currencyFmt,
+                );
+                if (callout == null) return const SizedBox.shrink();
+
+                final chartOrigin =
+                    chartBox.localToGlobal(Offset.zero, ancestor: stackBox);
+                final absLabelX = chartOrigin.dx + callout.label.dx;
+
+                return IgnorePointer(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: chartOrigin.dx,
+                        top: chartOrigin.dy,
+                        width: chartBox.size.width,
+                        height: chartBox.size.height,
+                        child: CustomPaint(
+                          painter: _PieCalloutLinePainter(callout),
+                        ),
+                      ),
+                      Positioned(
+                        left: callout.rightSide ? absLabelX + 6 : null,
+                        right: callout.rightSide
+                            ? null
+                            : stackBox.size.width - absLabelX + 6,
+                        top: chartOrigin.dy + callout.label.dy,
+                        child: FractionalTranslation(
+                          translation: const Offset(0, -0.5),
+                          child: _PieCalloutBubble(callout: callout),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Pie callout (leader-line label) ──────────────────────────────────────────
+//
+// Titles drawn inside a slice get clipped/illegible on small wedges, so the
+// touched section's value is shown in a small bubble outside the pie,
+// connected back to the slice by a short leader line — the classic
+// "exploded label" treatment for narrow pie slices.
+
+const _kPieCenterSpaceRadius = 60.0;
+const _kPieTouchedRadius = 46.0;
+const _kCalloutEdgeGap = 4.0;
+const _kCalloutBendLength = 20.0;
+const _kCalloutLabelGap = 8.0;
+
+class _PieCallout {
+  final Offset edge;
+  final Offset bend;
+  final Offset label;
+  final bool rightSide;
+  final Color color;
+  final String name;
+  final String amount;
+
+  const _PieCallout({
+    required this.edge,
+    required this.bend,
+    required this.label,
+    required this.rightSide,
+    required this.color,
+    required this.name,
+    required this.amount,
+  });
+}
+
+/// Mirrors fl_chart's own section-angle math (see
+/// [PieChartPainter.getBadgeOffsets] in the fl_chart source) so the leader
+/// line starts exactly at the touched slice's outer edge.
+_PieCallout? _buildPieCallout({
+  required List<CategoryBreakdown> cats,
+  required int touchedIndex,
+  required Size size,
+  required Map<String, String> categoryNames,
+  required NumberFormat currencyFmt,
+}) {
+  if (touchedIndex < 0 || touchedIndex >= cats.length) return null;
+  final total = cats.fold<double>(0, (s, c) => s + c.totalSpent);
+  if (total <= 0) return null;
+
+  var startDeg = 0.0;
+  for (var i = 0; i < touchedIndex; i++) {
+    startDeg += 360 * (cats[i].totalSpent / total);
+  }
+  final sweepDeg = 360 * (cats[touchedIndex].totalSpent / total);
+  final midRad = (startDeg + sweepDeg / 2) * math.pi / 180;
+  final dir = Offset(math.cos(midRad), math.sin(midRad));
+  final center = Offset(size.width / 2, size.height / 2);
+
+  final outer = _kPieCenterSpaceRadius + _kPieTouchedRadius;
+  final edge = center + dir * (outer + _kCalloutEdgeGap);
+  final bend = center + dir * (outer + _kCalloutEdgeGap + _kCalloutBendLength);
+  final rightSide = dir.dx >= 0;
+  final label =
+      bend + Offset(rightSide ? _kCalloutLabelGap : -_kCalloutLabelGap, 0);
+
+  final cat = cats[touchedIndex];
+  return _PieCallout(
+    edge: edge,
+    bend: bend,
+    label: label,
+    rightSide: rightSide,
+    color: _categoryColor(cat.categoryId),
+    name: categoryNames[cat.categoryName] ?? cat.categoryName,
+    amount: currencyFmt.format(cat.totalSpent),
+  );
+}
+
+class _PieCalloutLinePainter extends CustomPainter {
+  final _PieCallout callout;
+
+  const _PieCalloutLinePainter(this.callout);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = callout.color
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    final path = Path()
+      ..moveTo(callout.edge.dx, callout.edge.dy)
+      ..lineTo(callout.bend.dx, callout.bend.dy)
+      ..lineTo(callout.label.dx, callout.label.dy);
+    canvas.drawPath(path, linePaint);
+    canvas.drawCircle(callout.edge, 2.5, Paint()..color = callout.color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PieCalloutLinePainter oldDelegate) => true;
+}
+
+class _PieCalloutBubble extends StatelessWidget {
+  final _PieCallout callout;
+
+  const _PieCalloutBubble({required this.callout});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: context.nc.textPrimary.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Spending Breakdown',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: context.nc.textPrimary,
-              letterSpacing: -0.2,
+            callout.name,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.white70,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 2),
           Text(
-            widget.monthLabel,
-            style: TextStyle(
+            callout.amount,
+            style: const TextStyle(
               fontSize: 12,
-              color: context.nc.textMuted,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ValueListenableBuilder<int?>(
-            valueListenable: _touchedIndex,
-            builder: (_, touched, __) => Column(
-              children: [
-                SizedBox(
-                  height: 200,
-                  child: PieChart(
-                    PieChartData(
-                      pieTouchData: PieTouchData(
-                        touchCallback: (event, response) {
-                          if (!event.isInterestedForInteractions ||
-                              response == null ||
-                              response.touchedSection == null) {
-                            _touchedIndex.value = null;
-                          } else {
-                            _touchedIndex.value =
-                                response.touchedSection!.touchedSectionIndex;
-                          }
-                        },
-                      ),
-                      sectionsSpace: 3,
-                      centerSpaceRadius: 60,
-                      sections: List.generate(cats.length, (i) {
-                        final cat = cats[i];
-                        final isTouched = i == touched;
-                        return PieChartSectionData(
-                          color: _categoryColor(cat.categoryId),
-                          value: cat.totalSpent,
-                          title: isTouched
-                              ? currencyFmt.format(cat.totalSpent)
-                              : '',
-                          radius: isTouched ? 46 : 34,
-                          titleStyle: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ...List.generate((cats.length / 2).ceil(), (row) {
-                  final l = row * 2;
-                  final r = row * 2 + 1;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _LegendItem(
-                            cat: cats[l],
-                            displayName: categoryNames[cats[l].categoryName] ??
-                                cats[l].categoryName,
-                            highlighted: l == touched,
-                            currencyFmt: currencyFmt,
-                          ),
-                        ),
-                        if (r < cats.length)
-                          Expanded(
-                            child: _LegendItem(
-                              cat: cats[r],
-                              displayName:
-                                  categoryNames[cats[r].categoryName] ??
-                                      cats[r].categoryName,
-                              highlighted: r == touched,
-                              currencyFmt: currencyFmt,
-                            ),
-                          )
-                        else
-                          const Expanded(child: SizedBox()),
-                      ],
-                    ),
-                  );
-                }),
-              ],
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -326,13 +549,11 @@ class _LegendItem extends StatelessWidget {
   final CategoryBreakdown cat;
   final String displayName;
   final bool highlighted;
-  final NumberFormat currencyFmt;
 
   const _LegendItem({
     required this.cat,
     required this.displayName,
     required this.highlighted,
-    required this.currencyFmt,
   });
 
   @override
@@ -363,8 +584,7 @@ class _LegendItem extends StatelessWidget {
                   ),
                 ),
                 TextSpan(
-                  text:
-                      '${currencyFmt.format(cat.totalSpent)} · ${cat.percentage.round()}%',
+                  text: '${cat.percentage.round()}%',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -459,9 +679,10 @@ class _SnapshotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pct = changePct;
+    final hasPrevious = pct != null;
     final isPositive = pct != null && pct > 0;
     final isNeutral = pct != null && pct == 0;
-    final isGood = pct == null || isNeutral
+    final isGood = !hasPrevious || isNeutral
         ? null
         : positiveIsGood
             ? isPositive
@@ -473,8 +694,8 @@ class _SnapshotTile extends StatelessWidget {
             ? const Color(0xFF059669)
             : const Color(0xFFDC2626);
 
-    final changeLabel = pct == null
-        ? null
+    final changeLabel = !hasPrevious
+        ? 'New this month'
         : isNeutral
             ? '+0% vs last mo.'
             : '${isPositive ? '+' : ''}${pct.toStringAsFixed(1)}% vs last mo.';
@@ -508,17 +729,15 @@ class _SnapshotTile extends StatelessWidget {
               fontFamily: 'monospace',
             ),
           ),
-          if (changeLabel != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              changeLabel,
-              style: TextStyle(
-                fontSize: 11,
-                color: changeColor,
-                fontWeight: FontWeight.w500,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            changeLabel,
+            style: TextStyle(
+              fontSize: 11,
+              color: changeColor,
+              fontWeight: FontWeight.w500,
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -556,6 +775,7 @@ class _CashflowCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cashflowAsync = ref.watch(cashflowHistoryProvider);
+    final selectedMonth = ref.watch(selectedMonthProvider);
 
     return cashflowAsync.when(
       loading: () => _buildCard(context,
@@ -629,39 +849,6 @@ class _CashflowCard extends ConsumerWidget {
           );
         }
 
-        final maxY = last7
-            .expand((s) => [s.totalIncome, s.totalExpenses])
-            .fold(0.0, (m, v) => v > m ? v : m);
-        final topY = maxY > 0 ? (maxY * 1.25).ceilToDouble() : 1000.0;
-        final interval = _niceInterval(topY);
-
-        final groups = last7.asMap().entries.map((e) {
-          return BarChartGroupData(
-            x: e.key,
-            barsSpace: 3,
-            barRods: [
-              BarChartRodData(
-                toY: e.value.totalIncome,
-                color: NafiaColors.brand,
-                width: 14,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(4),
-                ),
-              ),
-              BarChartRodData(
-                toY: e.value.totalExpenses,
-                color: NafiaColors.gold,
-                width: 14,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(4),
-                ),
-              ),
-            ],
-          );
-        }).toList();
-
         return _buildCard(context,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,108 +864,36 @@ class _CashflowCard extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Income vs. Expenses',
+                'Income vs. Expenses vs. Sadaqah',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.nc.textMuted,
                 ),
               ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 200,
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: topY,
-                    barGroups: groups,
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: interval,
-                      getDrawingHorizontalLine: (_) => FlLine(
-                        color: context.nc.borderLight,
-                        strokeWidth: 1,
-                        dashArray: [3, 3],
-                      ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 22,
-                          getTitlesWidget: (value, meta) {
-                            final i = value.toInt();
-                            if (i < 0 || i >= last7.length) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                _kMonthAbbr[last7[i].month.month],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.nc.textMuted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 38,
-                          interval: interval,
-                          getTitlesWidget: (value, meta) {
-                            return Text(
-                              _yLabel(value),
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: context.nc.textMuted,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    barTouchData: BarTouchData(
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (_) =>
-                            context.nc.textPrimary.withValues(alpha: 0.9),
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          final label = rodIndex == 0 ? 'Income' : 'Expenses';
-                          final amount = NumberFormat.currency(
-                            locale: 'en_US',
-                            symbol: r'$',
-                            decimalDigits: 0,
-                          ).format(rod.toY);
-                          return BarTooltipItem(
-                            '$label\n$amount',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+              const SizedBox(height: 18),
+              for (final s in last7) ...[
+                _CashflowMonthRow(
+                  monthLabel: _kMonthAbbr[s.month.month],
+                  summary: s,
+                  isSelected: s.month.year == selectedMonth.year &&
+                      s.month.month == selectedMonth.month,
+                  onSelectMonth: () => ref
+                      .read(selectedMonthProvider.notifier)
+                      .setMonth(s.month),
                 ),
-              ),
-              const SizedBox(height: 12),
+                if (s != last7.last) const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 14),
               const Row(
                 children: [
                   _CashflowLegendDot(color: NafiaColors.brand, label: 'Income'),
                   SizedBox(width: 16),
                   _CashflowLegendDot(color: NafiaColors.gold, label: 'Expenses'),
+                  SizedBox(width: 16),
+                  _CashflowLegendDot(
+                    color: NafiaColors.brandViolet,
+                    label: 'Sadaqah',
+                  ),
                 ],
               ),
             ],
@@ -799,20 +914,131 @@ class _CashflowCard extends ConsumerWidget {
       child: child,
     );
   }
+}
 
-  static double _niceInterval(double topY) {
-    if (topY <= 2000) return 500;
-    if (topY <= 5000) return 1000;
-    if (topY <= 10000) return 2000;
-    return (topY / 4).roundToDouble();
+/// A single month's horizontal bar, split into segments proportional to
+/// income, expenses, and sadaqah relative to each other for that month.
+/// Tapping a segment pops up a tooltip with its amount and share of the
+/// month's total; tapping the month label jumps the rest of the tab
+/// (breakdown, snapshot) to that month.
+class _CashflowMonthRow extends StatelessWidget {
+  final String monthLabel;
+  final MonthlySummary summary;
+  final bool isSelected;
+  final VoidCallback onSelectMonth;
+
+  const _CashflowMonthRow({
+    required this.monthLabel,
+    required this.summary,
+    required this.isSelected,
+    required this.onSelectMonth,
+  });
+
+  static const _kMinSegmentFlex = 20;
+  static const _kFlexScale = 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = summary.totalIncome.abs();
+    final expenses = summary.totalExpenses.abs();
+    final sadaqah = summary.totalSadaqah.abs();
+    final total = income + expenses + sadaqah;
+
+    final segments = <_CashflowSegment>[
+      if (income > 0)
+        _CashflowSegment(NafiaColors.brand, 'Income', income),
+      if (expenses > 0)
+        _CashflowSegment(NafiaColors.gold, 'Expenses', expenses),
+      if (sadaqah > 0)
+        _CashflowSegment(NafiaColors.brandViolet, 'Sadaqah', sadaqah),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? NafiaColors.brand.withValues(alpha: 0.08)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onSelectMonth,
+            child: SizedBox(
+              width: 32,
+              child: Text(
+                monthLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? NafiaColors.brand : context.nc.textMuted,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 18,
+                child: total <= 0
+                    ? Container(color: context.nc.muted)
+                    : Row(
+                        children: [
+                          for (final seg in segments)
+                            Expanded(
+                              flex: (seg.amount / total * _kFlexScale)
+                                  .round()
+                                  .clamp(_kMinSegmentFlex, _kFlexScale),
+                              child: Tooltip(
+                                triggerMode: TooltipTriggerMode.tap,
+                                message: '${seg.label} · '
+                                    '${_amountLabel(seg.amount)} · '
+                                    '${(seg.amount / total * 100).round()}%',
+                                textStyle: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: context.nc.textPrimary.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Container(color: seg.color),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
-  static String _yLabel(double v) {
-    if (v == 0) return '\$0';
-    final k = v / 1000;
-    if (k == k.truncate()) return '\$${k.toInt()}k';
-    return '\$${k.toStringAsFixed(1)}k';
-  }
+  static String _amountLabel(double v) => NumberFormat.currency(
+    locale: 'en_US',
+    symbol: r'$',
+    decimalDigits: 0,
+  ).format(v);
+}
+
+class _CashflowSegment {
+  final Color color;
+  final String label;
+  final double amount;
+
+  const _CashflowSegment(this.color, this.label, this.amount);
 }
 
 class _CashflowLegendDot extends StatelessWidget {

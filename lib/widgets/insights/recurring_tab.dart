@@ -6,6 +6,7 @@ import '../../config/theme.dart';
 import '../../models/recurring_stream.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/recurring_provider.dart';
+import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
 
 class RecurringTab extends ConsumerWidget {
   const RecurringTab({super.key});
@@ -51,7 +52,13 @@ class RecurringTab extends ConsumerWidget {
           ),
         ),
       ),
-      data: (dto) {
+      data: (fetch) {
+        if (fetch is RecurringSyncing<RecurringStreamsDto>) {
+          return _SyncingSubscriptions(
+            onRetry: () => ref.invalidate(recurringStreamsProvider),
+          );
+        }
+        final dto = (fetch as RecurringReady<RecurringStreamsDto>).data;
         final active = dto.outflowStreams
             .where((s) => s.isActive && s.status != 'TOMBSTONED')
             .toList()
@@ -386,6 +393,99 @@ class _SubscriptionTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SyncingSubscriptions extends StatefulWidget {
+  const _SyncingSubscriptions({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  State<_SyncingSubscriptions> createState() => _SyncingSubscriptionsState();
+}
+
+class _SyncingSubscriptionsState extends State<_SyncingSubscriptions>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RepaintBoundary(
+              child: RotationTransition(
+                turns: _ctrl,
+                child: Icon(
+                  Icons.sync_rounded,
+                  size: 48,
+                  color: NafiaColors.brand,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Syncing your bank data',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'This can take a moment for newly linked\naccounts. Check back shortly.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: context.nc.textMuted,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: widget.onRetry,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: context.nc.brandLight,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Text(
+                  'Try again',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: NafiaColors.brand,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

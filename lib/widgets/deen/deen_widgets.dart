@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
@@ -60,7 +61,10 @@ class AmanaTab extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: _SectionHeader(subTab: subTab),
+            child: _SectionHeader(
+              subTab: subTab,
+              onViewCompleted: () => _showCompletedSheet(context, subTab, type),
+            ),
           ),
         ),
         if (state.isLoading)
@@ -160,13 +164,129 @@ void showAmanahRecordSheet(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Completed items sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+void _showCompletedSheet(BuildContext context, AmanaSubTab subTab, AmanahType type) {
+  final titles = {
+    AmanaSubTab.debtsOwed:  'Completed Debts',
+    AmanaSubTab.loansGiven: 'Completed Loans',
+    AmanaSubTab.pledges:    'Completed Pledges',
+  };
+  showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => Consumer(
+      builder: (_, ref, __) {
+        final records = ref.watch(amanahProvider).completedByType(type);
+        return _CompletedSheet(title: titles[subTab]!, records: records);
+      },
+    ),
+  );
+}
+
+class _CompletedSheet extends StatelessWidget {
+  final String title;
+  final List<AmanahRecord> records;
+
+  const _CompletedSheet({required this.title, required this.records});
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.3,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (context, scrollController) => Container(
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.nc.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: context.nc.muted,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: records.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No completed items yet',
+                        style: TextStyle(fontSize: 14, color: context.nc.textMuted),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: scrollController,
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.paddingOf(context).bottom + 24),
+                      itemCount: records.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _CompletedAmanahTile(record: records[i]),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Section header with Record button
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   final AmanaSubTab subTab;
+  final VoidCallback onViewCompleted;
 
-  const _SectionHeader({required this.subTab});
+  const _SectionHeader({
+    required this.subTab,
+    required this.onViewCompleted,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -177,22 +297,47 @@ class _SectionHeader extends StatelessWidget {
     };
     final (title, subtitle) = labels[subTab]!;
 
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.3,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          subtitle,
-          style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
+        const SizedBox(width: 12),
+        Tooltip(
+          message: 'View completed',
+          child: GestureDetector(
+            onTap: onViewCompleted,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: context.nc.muted,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.check_rounded, size: 19, color: context.nc.textSecondary),
+            ),
+          ),
         ),
       ],
     );
@@ -280,11 +425,11 @@ class _AmanahCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = _accentColor();
-    final fmt = '\$${record.amount.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+    final accentColor = _cardAccentColor(record.type);
+    final fmt = _fmtAmount(record.amount);
 
     return GestureDetector(
-      onTap: () => _showActions(context),
+      onTap: () => _showAmanahActions(context, record),
       child: Container(
         decoration: BoxDecoration(
           color: context.nc.surface,
@@ -297,7 +442,7 @@ class _AmanahCard extends StatelessWidget {
               Container(
                 width: 4,
                 decoration: BoxDecoration(
-                  color: record.isPaid ? NafiaColors.positive : accentColor,
+                  color: accentColor,
                   borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
                 ),
               ),
@@ -314,47 +459,18 @@ class _AmanahCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        record.description,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: record.isPaid
-                                              ? context.nc.textMuted
-                                              : context.nc.textPrimary,
-                                          decoration: record.isPaid
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                    if (record.isPaid) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: context.nc.positiveSurface,
-                                          borderRadius: BorderRadius.circular(50),
-                                        ),
-                                        child: const Text(
-                                          'Paid',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: NafiaColors.positive,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
+                                Text(
+                                  record.description,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.nc.textPrimary,
+                                  ),
                                 ),
                                 const SizedBox(height: 3),
                                 RichText(
                                   text: TextSpan(
-                                    text: _counterpartyLabel(),
+                                    text: _counterpartyLabel(record.type),
                                     style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
                                     children: [
                                       TextSpan(
@@ -406,7 +522,7 @@ class _AmanahCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
-                                    color: record.isPaid ? NafiaColors.positive : accentColor,
+                                    color: accentColor,
                                     letterSpacing: -0.3,
                                   ),
                                 ),
@@ -425,17 +541,14 @@ class _AmanahCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: record.isPaid ? NafiaColors.positive : accentColor,
+                                color: accentColor,
                                 letterSpacing: -0.3,
                               ),
                             ),
                         ],
                       ),
                       const SizedBox(height: 10),
-                      _ProgressBar(
-                        progress: record.progress,
-                        color: record.isPaid ? NafiaColors.positive : accentColor,
-                      ),
+                      _ProgressBar(progress: record.progress, color: accentColor),
                     ],
                   ),
                 ),
@@ -446,116 +559,197 @@ class _AmanahCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _showActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalCtx) => Consumer(
-        builder: (_, ref, __) {
-          return Container(
-            decoration: BoxDecoration(
-              color: modalCtx.nc.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+// ─────────────────────────────────────────────────────────────────────────────
+// Completed Amanah tile — compact, minimal list treatment for the
+// completed-items sheet (no progress bar, no "Paid" badge; the checkmark
+// icon alone carries the completed state).
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _CompletedAmanahTile extends StatelessWidget {
+  final AmanahRecord record;
+
+  const _CompletedAmanahTile({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => _showAmanahActions(context, record),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.nc.borderLight),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: context.nc.positiveSurface,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.check_rounded, size: 16, color: NafiaColors.positive),
             ),
-            padding: EdgeInsets.fromLTRB(0, 0, 0, MediaQuery.viewPaddingOf(context).bottom + 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: modalCtx.nc.border,
-                      borderRadius: BorderRadius.circular(2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    record.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: context.nc.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  leading: Icon(Icons.edit_outlined, color: context.nc.textPrimary),
-                  title: const Text('Edit'),
-                  onTap: () {
-                    Navigator.of(modalCtx).pop();
-                    showAmanahRecordSheet(context, record: record, type: record.type);
-                  },
-                ),
-                if (!record.isPaid) ...[
-                  ListTile(
-                    leading: const Icon(Icons.payments_outlined, color: NafiaColors.brand),
-                    title: const Text('Add Contribution'),
-                    onTap: () {
-                      final notifier = ref.read(amanahProvider.notifier);
-                      Navigator.of(modalCtx).pop();
-                      _showContributionSheet(context, record, notifier);
-                    },
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_counterpartyLabel(record.type)}${record.counterparty}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.check_circle_outline_rounded, color: NafiaColors.positive),
-                    title: const Text('Mark as Complete'),
-                    onTap: () {
-                      final notifier = ref.read(amanahProvider.notifier);
-                      Navigator.of(modalCtx).pop();
-                      notifier.markPaid(record.id);
-                    },
-                  ),
+                  if (record.paidAt != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Completed ${DateFormat('MMM d, yyyy').format(DateTime.fromMillisecondsSinceEpoch(record.paidAt!))}',
+                      style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+                    ),
+                  ],
                 ],
-                ListTile(
-                  leading: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
-                  title: const Text('Delete', style: TextStyle(color: NafiaColors.negative)),
-                  onTap: () async {
-                    final notifier = ref.read(amanahProvider.notifier);
-                    Navigator.of(modalCtx).pop();
-                    final confirmed = await showConfirmationSheet(
-                      context,
-                      title: 'Delete Record',
-                      body: 'Are you sure you want to delete "${record.description}"?',
-                      confirmLabel: 'Delete',
-                      destructive: true,
-                    );
-                    if (confirmed == true) notifier.delete(record.id);
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
+              ),
             ),
-          );
-        },
+            const SizedBox(width: 12),
+            Text(
+              _fmtAmount(record.amount),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Color _accentColor() {
-    switch (record.type) {
-      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
-      case AmanahType.LOAN_GIVEN:  return NafiaColors.positive;
-      case AmanahType.PLEDGE:      return NafiaColors.warning;
-    }
+void _showAmanahActions(BuildContext context, AmanahRecord record) {
+  showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    builder: (modalCtx) => Consumer(
+      builder: (_, ref, __) {
+        return Container(
+          decoration: BoxDecoration(
+            color: modalCtx.nc.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(0, 0, 0, MediaQuery.viewPaddingOf(context).bottom + 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: modalCtx.nc.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: Icon(Icons.edit_outlined, color: context.nc.textPrimary),
+                title: const Text('Edit'),
+                onTap: () {
+                  Navigator.of(modalCtx).pop();
+                  showAmanahRecordSheet(context, record: record, type: record.type);
+                },
+              ),
+              if (!record.isPaid) ...[
+                ListTile(
+                  leading: const Icon(Icons.payments_outlined, color: NafiaColors.brand),
+                  title: const Text('Add Contribution'),
+                  onTap: () {
+                    final notifier = ref.read(amanahProvider.notifier);
+                    Navigator.of(modalCtx).pop();
+                    _showContributionSheet(context, record, notifier);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.check_circle_outline_rounded, color: NafiaColors.positive),
+                  title: const Text('Mark as Complete'),
+                  onTap: () {
+                    final notifier = ref.read(amanahProvider.notifier);
+                    Navigator.of(modalCtx).pop();
+                    notifier.markPaid(record.id);
+                  },
+                ),
+              ],
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
+                title: const Text('Delete', style: TextStyle(color: NafiaColors.negative)),
+                onTap: () async {
+                  final notifier = ref.read(amanahProvider.notifier);
+                  Navigator.of(modalCtx).pop();
+                  final confirmed = await showConfirmationSheet(
+                    context,
+                    title: 'Delete Record',
+                    body: 'Are you sure you want to delete "${record.description}"?',
+                    confirmLabel: 'Delete',
+                    destructive: true,
+                  );
+                  if (confirmed == true) notifier.delete(record.id);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+Color _cardAccentColor(AmanahType type) {
+  switch (type) {
+    case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+    case AmanahType.LOAN_GIVEN:  return NafiaColors.positive;
+    case AmanahType.PLEDGE:      return NafiaColors.warning;
   }
+}
 
-  String _counterpartyLabel() {
-    switch (record.type) {
-      case AmanahType.DEBT_OWED:   return 'Owed to: ';
-      case AmanahType.LOAN_GIVEN:  return 'Owed by: ';
-      case AmanahType.PLEDGE:      return 'For: ';
-    }
+String _counterpartyLabel(AmanahType type) {
+  switch (type) {
+    case AmanahType.DEBT_OWED:   return 'Owed to: ';
+    case AmanahType.LOAN_GIVEN:  return 'Owed by: ';
+    case AmanahType.PLEDGE:      return 'For: ';
   }
+}
 
-  String _fmtAmount(double v) =>
-      '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+String _fmtAmount(double v) =>
+    '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
 
-  void _showContributionSheet(BuildContext context, AmanahRecord record, AmanahNotifier notifier) {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ContributionSheet(record: record, onSave: (amount) => notifier.contribute(record.id, amount)),
-    );
-  }
+void _showContributionSheet(BuildContext context, AmanahRecord record, AmanahNotifier notifier) {
+  showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _ContributionSheet(record: record, onSave: (amount) => notifier.contribute(record.id, amount)),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -875,18 +1069,6 @@ class _RecordSheetState extends State<_RecordSheet> {
                           style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
                         ),
                       ],
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
                     ),
                   ),
                 ],
@@ -1372,9 +1554,6 @@ class SadaqahTabContent extends ConsumerStatefulWidget {
 }
 
 class _SadaqahTabContentState extends ConsumerState<SadaqahTabContent> {
-  int _subTab = 0; // 0=Summary 1=Donate 2=Round-Ups
-  static const _subTabs = ['Summary', 'Donate', 'Round-Ups'];
-
   @override
   void initState() {
     super.initState();
@@ -1383,28 +1562,7 @@ class _SadaqahTabContentState extends ConsumerState<SadaqahTabContent> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: _SubTabBar(
-            tabs: _subTabs,
-            selectedIndex: _subTab,
-            onTap: (i) => setState(() => _subTab = i),
-          ),
-        ),
-        Expanded(child: _buildSubTabContent()),
-      ],
-    );
-  }
-
-  Widget _buildSubTabContent() {
-    switch (_subTab) {
-      case 0: return const _SadaqahSummaryTab();
-      case 1: return const _SadaqahEmptyTab(label: 'Donate');
-      case 2: return const _SadaqahEmptyTab(label: 'Round-Ups');
-      default: return const SizedBox.shrink();
-    }
+    return const _SadaqahSummaryTab();
   }
 }
 
@@ -1540,6 +1698,180 @@ class _SadaqahSummaryTab extends ConsumerWidget {
         ],
       ),
     ));
+  }
+}
+
+// ── Sadaqah menu sheet (opened from the Deen screen's "+" button) ─────────────
+
+void showSadaqahMenuSheet(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetCtx) => const _SadaqahMenuSheet(),
+  );
+}
+
+class _SadaqahMenuSheet extends StatelessWidget {
+  const _SadaqahMenuSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.nc.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: context.nc.brandLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Center(
+                  child: Text('🕌', style: TextStyle(fontSize: 24)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sadaqah',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    Text(
+                      'Choose how you\'d like to give',
+                      style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SadaqahMenuRow(
+            icon: Icons.mosque_rounded,
+            iconBg: context.nc.brandLight,
+            iconColor: NafiaColors.brand,
+            title: 'Make a Donation',
+            subtitle: 'Give to a verified masjid or org',
+            onTap: () {
+              Navigator.of(context).pop();
+              context.push('/donate/masjid');
+            },
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
+          _SadaqahMenuRow(
+            icon: Icons.currency_exchange_rounded,
+            iconBg: context.nc.goldLight,
+            iconColor: NafiaColors.gold,
+            title: 'Configure Round-Ups',
+            subtitle: 'Donate spare change automatically',
+            onTap: () {
+              Navigator.of(context).pop();
+              context.push('/insights/round-ups');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SadaqahMenuRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SadaqahMenuRow({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1684,50 +2016,6 @@ class _SadaqahEmptyList extends StatelessWidget {
               'Give a little. The akhira returns are unmatched.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.4),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Empty placeholder for Donate / Round-Ups sub-tabs ─────────────────────────
-
-class _SadaqahEmptyTab extends StatelessWidget {
-  final String label;
-  const _SadaqahEmptyTab({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: context.nc.muted,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                label == 'Donate' ? Icons.favorite_rounded : Icons.autorenew_rounded,
-                color: context.nc.textMuted,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              label,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coming soon.',
-              style: TextStyle(fontSize: 14, color: context.nc.textMuted),
             ),
           ],
         ),

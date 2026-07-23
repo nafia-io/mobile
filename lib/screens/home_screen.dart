@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/home_summary_provider.dart';
-import '../providers/transactions_provider.dart';
+import '../providers/upcoming_bills_provider.dart';
 import '../widgets/home/home_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,8 +25,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (ref.read(homeSummaryProvider).isStale) {
         ref.read(homeSummaryProvider.notifier).fetch();
       }
-      if (ref.read(transactionsProvider).isStale) {
-        ref.read(transactionsProvider.notifier).fetch();
+      if (ref.read(upcomingBillsProvider).isStale) {
+        ref.read(upcomingBillsProvider.notifier).fetch();
       }
     });
   }
@@ -34,38 +34,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final homeSummary = ref.watch(homeSummaryProvider);
-    final transactionsState = ref.watch(transactionsProvider);
-
-    final recentTxs = transactionsState.transactions.take(3).toList();
-    final isLoading = homeSummary.isLoading || homeSummary.lastFetchedAt == null;
+    final isLoading =
+        homeSummary.isLoading || homeSummary.lastFetchedAt == null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Matches the header gradient's bottom-most color, so the sliver of
+    // background that peeks through the rounded card's top corners reads as
+    // a continuation of the header rather than a mismatched lighter blue.
+    final headerBottomColor = isDark
+        ? NafiaGradients.brandDark.colors.last
+        : NafiaGradients.brand.colors.last;
 
     return Scaffold(
-      backgroundColor: context.nc.headerScaffoldBg,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: HomeHeader(
-              netWorth:     homeSummary.summary.netWorth,
+      backgroundColor: headerBottomColor,
+      // NestedScrollView drives the header collapse and the page scroll off
+      // one coordinated offset: dragging first collapses the pinned header
+      // (net worth + chips shrink away, logo/icons bar stays put), and only
+      // once fully collapsed does the same drag start scrolling the page
+      // content beneath it — not both at once.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: HomeHeaderSliverDelegate(
+              topPadding: MediaQuery.paddingOf(context).top,
+              netWorth: homeSummary.summary.netWorth,
               accountCount: homeSummary.summary.accountCount,
-              income:       homeSummary.summary.income,
-              spent:        homeSummary.summary.expenses,
-              sadaqah:      homeSummary.summary.sadaqah,
-              isLoading:    isLoading,
-              onSettingsTap:     () => context.push('/settings'),
+              income: homeSummary.summary.income,
+              spent: homeSummary.summary.expenses,
+              sadaqah: homeSummary.summary.sadaqah,
+              isLoading: isLoading,
               onNotificationTap: () {},
+              onProfileTap: () => context.push('/settings'),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.nc.scaffold,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ],
+        // The rounded-top shell is a fixed backdrop, separate from the
+        // scrollable content — so its corners always sit right below the
+        // header (never scroll away with the content), giving the sense
+        // that this section stays pulled up against the header as you
+        // scroll, rather than being one card that scrolls off-screen.
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.nc.scaffold,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
               ),
+            ),
+            SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  // ── Quick Actions ──────────────────────────────────────────
+                  // ── Quick Actions ────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: QuickActions(
@@ -155,65 +178,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: BudgetGoalsSnapshot(),
                   ),
-                  const SizedBox(height: 24),
-                  // ── Recent Transactions ────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Recent Transactions',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => context.go('/wallet'),
-                          child: Text(
-                            'See all',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: NafiaColors.brand,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (recentTxs.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 24,
-                      ),
-                      child: Center(
-                        child: Text(
-                          homeSummary.summary.accountCount == 0
-                              ? 'Connect a bank account to see transactions'
-                              : 'No transactions yet',
-                          style: TextStyle(
-                            color: context.nc.textMuted,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: RecentTransactionsList(transactions: recentTxs),
-                    ),
                   const SizedBox(height: 110),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

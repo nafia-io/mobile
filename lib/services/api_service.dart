@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/amanah.dart';
 import '../models/budget.dart';
+import '../models/charity_organization.dart';
 import '../models/goal.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
@@ -44,6 +45,47 @@ class HomeSummary {
 
   static const zero = HomeSummary(
     netWorth: 0, accountCount: 0, income: 0, expenses: 0, sadaqah: 0,
+  );
+}
+
+// ── RecurringFetch ───────────────────────────────────────────────────────────
+
+/// Wraps any `/insights/recurring*` response: the backend may still be pulling
+/// fresh data from Plaid, in which case it replies with `status: "syncing"`
+/// instead of blocking. Callers should surface a retry affordance for that case.
+sealed class RecurringFetch<T> {
+  const RecurringFetch();
+}
+
+class RecurringReady<T> extends RecurringFetch<T> {
+  final T data;
+  const RecurringReady(this.data);
+}
+
+class RecurringSyncing<T> extends RecurringFetch<T> {
+  const RecurringSyncing();
+}
+
+// ── UpcomingBill ─────────────────────────────────────────────────────────────
+
+class UpcomingBill {
+  final String merchantName;
+  final String? category;
+  final double amount;
+  final DateTime nextDueDate;
+
+  const UpcomingBill({
+    required this.merchantName,
+    required this.category,
+    required this.amount,
+    required this.nextDueDate,
+  });
+
+  factory UpcomingBill.fromJson(Map<String, dynamic> j) => UpcomingBill(
+    merchantName: j['merchantName'] as String,
+    category:     j['category'] as String?,
+    amount:       (j['amount'] as num).toDouble(),
+    nextDueDate:  DateTime.parse(j['nextDueDate'] as String),
   );
 }
 
@@ -320,13 +362,59 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('confirmStripeSetup: ${res.body}');
   }
 
-  static Future<DonationResponse> createDonation({required int amount, String currency = 'usd', String? paymentMethodId}) async {
+  static Future<DonationResponse> createDonation({
+    required int amount,
+    String currency = 'usd',
+    String? paymentMethodId,
+    int? charityOrganizationId,
+    int? fundId,
+    String? fundLabel,
+  }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/donate'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'amount': amount, 'currency': currency, if (paymentMethodId != null) 'paymentMethodId': paymentMethodId}),
+      body: jsonEncode({
+        'amount': amount, 'currency': currency,
+        if (paymentMethodId != null) 'paymentMethodId': paymentMethodId,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
+        if (fundLabel != null) 'fundLabel': fundLabel,
+      }),
     );
     if (res.statusCode != 201) throw Exception('createDonation: ${res.body}');
+    return DonationResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<StripePaymentIntentSession> createPaymentIntent({
+    required int amount,
+    String currency = 'usd',
+    int? charityOrganizationId,
+    int? fundId,
+    String? fundLabel,
+    required bool savePaymentMethod,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-intent'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'amount': amount, 'currency': currency,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
+        if (fundLabel != null) 'fundLabel': fundLabel,
+        'savePaymentMethod': savePaymentMethod,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception('createPaymentIntent: ${res.body}');
+    return StripePaymentIntentSession.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<DonationResponse> confirmPaymentIntent(String paymentIntentId) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-payment-intent'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'paymentIntentId': paymentIntentId}),
+    );
+    if (res.statusCode != 201) throw Exception('confirmPaymentIntent: ${res.body}');
     return DonationResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -376,6 +464,7 @@ class ApiService {
     required int amount, required String interval, int? weeklyDay,
     String? monthlyTiming, required String masjidName, required String fundName,
     required String paymentMethodId, String currency = 'usd',
+    int? charityOrganizationId, int? fundId,
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
@@ -385,6 +474,8 @@ class ApiService {
         if (weeklyDay != null) 'weeklyDay': weeklyDay,
         if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
         'masjidName': masjidName, 'fundName': fundName, 'paymentMethodId': paymentMethodId,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
       }),
     );
     if (res.statusCode != 201) throw Exception('createRecurringDonation: ${res.body}');
@@ -450,6 +541,29 @@ class ApiService {
     if (res.statusCode != 204) throw Exception('configureRoundUps: ${res.body}');
   }
 
+  // ── Charity Organizations ─────────────────────────────────────────────────
+
+  static Future<List<CharityOrganization>> fetchCharityOrganizations({
+    String? search,
+    double? lat,
+    double? lng,
+    int limit = 50,
+  }) async {
+    final params = <String, String>{
+      'limit': '$limit',
+      if (search?.isNotEmpty == true) 'search': search!,
+      if (lat != null) 'lat': '$lat',
+      if (lng != null) 'lng': '$lng',
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations')
+        .replace(queryParameters: params);
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchCharityOrganizations: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => CharityOrganization.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   // ── Home Summary ───────────────────────────────────────────────────────────
 
   static Future<HomeSummary> fetchHomeSummary({int? year, int? month}) async {
@@ -501,15 +615,33 @@ class ApiService {
         .toList();
   }
 
-  static Future<RecurringStreamsDto> fetchRecurringStreams() async {
+  static Future<RecurringFetch<RecurringStreamsDto>>
+      fetchRecurringStreams() async {
     final res = await http.get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/recurring'),
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
       throw Exception('fetchRecurringStreams: ${res.body}');
-    return RecurringStreamsDto.fromJson(
-        jsonDecode(res.body) as Map<String, dynamic>);
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (json['status'] == 'syncing') return const RecurringSyncing();
+    return RecurringReady(RecurringStreamsDto.fromJson(json));
+  }
+
+  static Future<RecurringFetch<List<UpcomingBill>>>
+      fetchUpcomingBills() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/insights/recurring/upcoming'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200)
+      throw Exception('fetchUpcomingBills: ${res.body}');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (json['status'] == 'syncing') return const RecurringSyncing();
+    final bills = (json['bills'] as List<dynamic>)
+        .map((e) => UpcomingBill.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return RecurringReady(bills);
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────
@@ -629,12 +761,13 @@ class ApiService {
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<void> markAmanahPaid(String id) async {
+  static Future<AmanahRecord> markAmanahPaid(String id) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/mark-paid'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception(_apiError(res, 'markAmanahPaid failed'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'markAmanahPaid failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
