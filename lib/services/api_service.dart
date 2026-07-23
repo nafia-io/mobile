@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/amanah.dart';
 import '../models/budget.dart';
+import '../models/charity_organization.dart';
 import '../models/goal.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
@@ -361,13 +362,59 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('confirmStripeSetup: ${res.body}');
   }
 
-  static Future<DonationResponse> createDonation({required int amount, String currency = 'usd', String? paymentMethodId}) async {
+  static Future<DonationResponse> createDonation({
+    required int amount,
+    String currency = 'usd',
+    String? paymentMethodId,
+    int? charityOrganizationId,
+    int? fundId,
+    String? fundLabel,
+  }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/donate'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'amount': amount, 'currency': currency, if (paymentMethodId != null) 'paymentMethodId': paymentMethodId}),
+      body: jsonEncode({
+        'amount': amount, 'currency': currency,
+        if (paymentMethodId != null) 'paymentMethodId': paymentMethodId,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
+        if (fundLabel != null) 'fundLabel': fundLabel,
+      }),
     );
     if (res.statusCode != 201) throw Exception('createDonation: ${res.body}');
+    return DonationResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<StripePaymentIntentSession> createPaymentIntent({
+    required int amount,
+    String currency = 'usd',
+    int? charityOrganizationId,
+    int? fundId,
+    String? fundLabel,
+    required bool savePaymentMethod,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-intent'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'amount': amount, 'currency': currency,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
+        if (fundLabel != null) 'fundLabel': fundLabel,
+        'savePaymentMethod': savePaymentMethod,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception('createPaymentIntent: ${res.body}');
+    return StripePaymentIntentSession.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<DonationResponse> confirmPaymentIntent(String paymentIntentId) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-payment-intent'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'paymentIntentId': paymentIntentId}),
+    );
+    if (res.statusCode != 201) throw Exception('confirmPaymentIntent: ${res.body}');
     return DonationResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -417,6 +464,7 @@ class ApiService {
     required int amount, required String interval, int? weeklyDay,
     String? monthlyTiming, required String masjidName, required String fundName,
     required String paymentMethodId, String currency = 'usd',
+    int? charityOrganizationId, int? fundId,
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
@@ -426,6 +474,8 @@ class ApiService {
         if (weeklyDay != null) 'weeklyDay': weeklyDay,
         if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
         'masjidName': masjidName, 'fundName': fundName, 'paymentMethodId': paymentMethodId,
+        if (charityOrganizationId != null) 'charityOrganizationId': charityOrganizationId,
+        if (fundId != null) 'fundId': fundId,
       }),
     );
     if (res.statusCode != 201) throw Exception('createRecurringDonation: ${res.body}');
@@ -489,6 +539,29 @@ class ApiService {
       }),
     );
     if (res.statusCode != 204) throw Exception('configureRoundUps: ${res.body}');
+  }
+
+  // ── Charity Organizations ─────────────────────────────────────────────────
+
+  static Future<List<CharityOrganization>> fetchCharityOrganizations({
+    String? search,
+    double? lat,
+    double? lng,
+    int limit = 50,
+  }) async {
+    final params = <String, String>{
+      'limit': '$limit',
+      if (search?.isNotEmpty == true) 'search': search!,
+      if (lat != null) 'lat': '$lat',
+      if (lng != null) 'lng': '$lng',
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations')
+        .replace(queryParameters: params);
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchCharityOrganizations: ${res.body}');
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => CharityOrganization.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   // ── Home Summary ───────────────────────────────────────────────────────────

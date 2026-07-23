@@ -6,6 +6,7 @@ import '../screens/budget_screen.dart';
 import '../screens/deen_screen.dart';
 import '../screens/insights_screen.dart';
 import '../screens/donations_screen.dart';
+import '../screens/masjid_selection_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
@@ -77,9 +78,7 @@ final goRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
-          navigatorKey: GlobalKey<NavigatorState>(
-            debugLabel: 'walletNav',
-          ),
+          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'walletNav'),
           routes: [
             GoRoute(
               path: '/wallet',
@@ -122,15 +121,6 @@ final goRouter = GoRouter(
             ),
           ],
         ),
-        StatefulShellBranch(
-          navigatorKey: GlobalKey<NavigatorState>(debugLabel: 'profileNav'),
-          routes: [
-            GoRoute(
-              path: '/profile',
-              builder: (context, state) => const SettingsScreen(),
-            ),
-          ],
-        ),
       ],
     ),
     GoRoute(
@@ -142,6 +132,13 @@ final goRouter = GoRouter(
       path: '/donate',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const DonationsScreen(),
+      routes: [
+        GoRoute(
+          path: 'masjid',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) => const MasjidSelectionScreen(),
+        ),
+      ],
     ),
     GoRoute(
       path: '/settings',

@@ -339,6 +339,8 @@ class DonateViewState extends State<DonateView> {
                           )
                         : null,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,
@@ -504,7 +506,7 @@ class DonateViewState extends State<DonateView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (masjid != null)
-            _ContextPill(
+            ContextPill(
               icon: Icons.mosque_rounded,
               label: masjid.name,
               onTap: () => _goToStep(0),
@@ -641,13 +643,13 @@ class DonateViewState extends State<DonateView> {
               runSpacing: 6,
               children: [
                 if (masjid != null)
-                  _ContextPill(
+                  ContextPill(
                     icon: Icons.mosque_rounded,
                     label: masjid.name,
                     onTap: () => _goToStep(0),
                   ),
                 if (fund != null)
-                  _ContextPill(
+                  ContextPill(
                     icon: fund.icon,
                     label: fund.label,
                     onTap: () => _goToStep(1),
@@ -754,6 +756,8 @@ class DonateViewState extends State<DonateView> {
                     ),
                     decoration: InputDecoration(
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       hintText: '0.00',
                       hintStyle: TextStyle(
                         fontSize: 28,
@@ -778,31 +782,9 @@ class DonateViewState extends State<DonateView> {
             ),
           ),
           const SizedBox(height: 10),
-          // One-time / Recurring toggle
-          Container(
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: NafiaShadows.card,
-            ),
-            child: Row(
-              children: [
-                _FrequencyToggleOption(
-                  label: 'One-time',
-                  icon: Icons.bolt_rounded,
-                  selected: !_isRecurring,
-                  onTap: () => setState(() => _isRecurring = false),
-                  isLeft: true,
-                ),
-                _FrequencyToggleOption(
-                  label: 'Recurring',
-                  icon: Icons.autorenew_rounded,
-                  selected: _isRecurring,
-                  onTap: () => setState(() => _isRecurring = true),
-                  isLeft: false,
-                ),
-              ],
-            ),
+          FrequencyToggle(
+            isRecurring: _isRecurring,
+            onChanged: (recurring) => setState(() => _isRecurring = recurring),
           ),
           // Recurring sub-options
           if (_isRecurring) ..._buildRecurringOptions(),
@@ -1043,13 +1025,13 @@ class DonateViewState extends State<DonateView> {
             // Weekly / Monthly
             Row(
               children: [
-                _PillChip(
+                PillChip(
                   label: 'Weekly',
                   selected: _recurringInterval == 'weekly',
                   onTap: () => setState(() => _recurringInterval = 'weekly'),
                 ),
                 const SizedBox(width: 8),
-                _PillChip(
+                PillChip(
                   label: 'Monthly',
                   selected: _recurringInterval == 'monthly',
                   onTap: () => setState(() => _recurringInterval = 'monthly'),
@@ -1121,14 +1103,14 @@ class DonateViewState extends State<DonateView> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  _PillChip(
+                  PillChip(
                     label: 'Beginning of month',
                     icon: Icons.first_page_rounded,
                     selected: _monthlyTiming == 'beginning',
                     onTap: () => setState(() => _monthlyTiming = 'beginning'),
                   ),
                   const SizedBox(width: 8),
-                  _PillChip(
+                  PillChip(
                     label: 'End of month',
                     icon: Icons.last_page_rounded,
                     selected: _monthlyTiming == 'end',
@@ -1304,79 +1286,129 @@ class DonateViewState extends State<DonateView> {
   }
 }
 
-// ── Frequency toggle option ────────────────────────────────────────────────────
-class _FrequencyToggleOption extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool isLeft;
+// ── Frequency toggle (One-time / Recurring) ───────────────────────────────────
+// Sliding-pill segmented control, matching the same mechanic as the app's tab
+// switchers (see `_SubTabBar` in deen_widgets.dart): an AnimatedPositioned
+// background pill slides between segments instead of each segment drawing
+// its own border/fill when selected.
+class FrequencyToggle extends StatelessWidget {
+  final bool isRecurring;
+  final ValueChanged<bool> onChanged;
 
-  const _FrequencyToggleOption({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-    required this.isLeft,
+  const FrequencyToggle({super.key, required this.isRecurring, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return SlidingSegmentedControl(
+      labels: const ['One-time', 'Recurring'],
+      icons: const [Icons.bolt_rounded, Icons.autorenew_rounded],
+      selectedIndex: isRecurring ? 1 : 0,
+      onChanged: (i) => onChanged(i == 1),
+    );
+  }
+}
+
+/// Generic sliding-pill segmented control: an AnimatedPositioned background
+/// pill slides between segments instead of each segment drawing its own
+/// border/fill when selected — the same mechanic the app's tab switchers use
+/// (see `_SubTabBar` in deen_widgets.dart), reused here for any mutually
+/// exclusive choice (frequency, weekly/monthly, day-of-week, etc).
+class SlidingSegmentedControl extends StatelessWidget {
+  final List<String> labels;
+  final List<IconData>? icons;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final double height;
+  final double fontSize;
+
+  const SlidingSegmentedControl({
+    super.key,
+    required this.labels,
+    this.icons,
+    required this.selectedIndex,
+    required this.onChanged,
+    this.height = 56,
+    this.fontSize = 14,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          margin: EdgeInsets.only(
-            left: isLeft ? 3 : 0,
-            right: isLeft ? 0 : 3,
-            top: 3,
-            bottom: 3,
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? context.nc.brandLight : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            border: selected
-                ? Border.all(color: NafiaColors.brand, width: 1.5)
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / labels.length;
+          return Stack(
             children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? NafiaColors.brand : context.nc.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? NafiaColors.brand
-                      : context.nc.textSecondary,
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                left: selectedIndex * segmentWidth,
+                top: 0,
+                width: segmentWidth,
+                height: constraints.maxHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.nc.surface,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: NafiaShadows.card,
+                  ),
                 ),
               ),
+              Row(
+                children: List.generate(labels.length, (i) {
+                  final selected = i == selectedIndex;
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: SizedBox(
+                        height: constraints.maxHeight,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (icons != null) ...[
+                              Icon(icons![i], size: 16, color: selected ? NafiaColors.brand : context.nc.textSecondary),
+                              const SizedBox(width: 6),
+                            ],
+                            AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 200),
+                              style: TextStyle(
+                                fontSize: fontSize,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? NafiaColors.brand : context.nc.textSecondary,
+                              ),
+                              child: Text(labels[i]),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
 // ── Pill chip ──────────────────────────────────────────────────────────────────
-class _PillChip extends StatelessWidget {
+class PillChip extends StatelessWidget {
   final String label;
   final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
-  const _PillChip({
+  const PillChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1428,12 +1460,12 @@ class _PillChip extends StatelessWidget {
 }
 
 // ── Context pill ───────────────────────────────────────────────────────────────
-class _ContextPill extends StatelessWidget {
+class ContextPill extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
 
-  const _ContextPill({required this.icon, required this.label, this.onTap});
+  const ContextPill({super.key, required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {

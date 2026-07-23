@@ -141,6 +141,34 @@ class _DeenScreenState extends State<DeenScreen>
                 },
               ),
             ),
+          if (_activeTab == _DeenTab.sadaqah)
+            Positioned(
+              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              right: 16,
+              child: GestureDetector(
+                onTap: () => showSadaqahMenuSheet(context),
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: NafiaColors.brand,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: NafiaColors.brand.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

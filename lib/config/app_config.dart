@@ -21,7 +21,7 @@ abstract final class AppConfig {
   /// Use `pk_test_...` for testing, switch to `pk_live_...` for production.
   /// Get your test key from: https://dashboard.stripe.com/test/apikeys
   static const String stripePublishableKey =
-      'pk_test_51TNccU17Y6DOUnLaP0EX3W3KFowaxmk3RWSIAl5RXGzitl1nzn9uXBZkMHFDpnS0N4BF8x1HYdKG3VPS6O8yEOOS00NJv4PUgk';
+      'pk_test_51TKesS2Z150peviCx7euSNCcUSSNljE1R1kNRXPOAayDZpnmQwwR0zhvXGhDITAh8ICqdwEn7BIVRHgiUp7wclv400sX1GDFN0';
 
   // ── Feature flags ──────────────────────────────────────────────────────────
 

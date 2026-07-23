@@ -48,14 +48,20 @@ class ScaffoldWithNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Every remaining branch (Home, Wallet, Insights, Deen) pins a dark blue/
+    // navy header directly behind the status bar (IslamicHeaderBackground /
+    // NafiaColors.headerScaffoldBg — both NafiaGradients.brand/brandDark),
+    // regardless of the app's light/dark theme, so status bar icons are
+    // always light here. Profile moved out of the shell (see the Home
+    // header's profile icon), so there's no branch left with a light
+    // scaffold background to special-case.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
+      value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
         extendBody: true,
@@ -115,11 +121,6 @@ class _NafiaNavBar extends StatelessWidget {
       activeIcon: Icons.nights_stay_rounded,
       label: 'Deen',
     ),
-    _NavItem(
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-      label: 'Profile',
-    ),
   ];
 
   @override
@@ -156,9 +157,7 @@ class _NafiaNavBar extends StatelessWidget {
                           duration: const Duration(milliseconds: 180),
                           switchInCurve: Curves.easeOutCubic,
                           child: Icon(
-                            isSelected
-                                ? _items[i].activeIcon
-                                : _items[i].icon,
+                            isSelected ? _items[i].activeIcon : _items[i].icon,
                             key: ValueKey(isSelected),
                             color: isSelected
                                 ? NafiaColors.brand

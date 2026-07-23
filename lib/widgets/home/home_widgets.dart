@@ -96,8 +96,8 @@ class HomeCollapsingHeader extends StatelessWidget {
   final double sadaqah;
   final bool isLoading;
   final double t;
-  final VoidCallback onSettingsTap;
   final VoidCallback onNotificationTap;
+  final VoidCallback onProfileTap;
 
   const HomeCollapsingHeader({
     super.key,
@@ -108,8 +108,8 @@ class HomeCollapsingHeader extends StatelessWidget {
     required this.sadaqah,
     required this.isLoading,
     required this.t,
-    required this.onSettingsTap,
     required this.onNotificationTap,
+    required this.onProfileTap,
   });
 
   @override
@@ -131,13 +131,18 @@ class HomeCollapsingHeader extends StatelessWidget {
                     const _NafiaLogo(),
                     const Spacer(),
                     _HeaderIconButton(
+                      icon: Icons.tune_rounded,
+                      onTap: () {}, // filter — not built yet
+                    ),
+                    const SizedBox(width: 10),
+                    _HeaderIconButton(
                       icon: Icons.notifications_none_rounded,
                       onTap: onNotificationTap,
                     ),
                     const SizedBox(width: 10),
                     _HeaderIconButton(
-                      icon: Icons.tune_rounded,
-                      onTap: onSettingsTap,
+                      icon: Icons.person_outline_rounded,
+                      onTap: onProfileTap,
                     ),
                   ],
                 ),
@@ -267,8 +272,8 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   final double spent;
   final double sadaqah;
   final bool isLoading;
-  final VoidCallback onSettingsTap;
   final VoidCallback onNotificationTap;
+  final VoidCallback onProfileTap;
 
   const HomeHeaderSliverDelegate({
     required this.topPadding,
@@ -278,8 +283,8 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
     required this.spent,
     required this.sadaqah,
     required this.isLoading,
-    required this.onSettingsTap,
     required this.onNotificationTap,
+    required this.onProfileTap,
   });
 
   @override
@@ -306,8 +311,8 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
       sadaqah: sadaqah,
       isLoading: isLoading,
       t: t,
-      onSettingsTap: onSettingsTap,
       onNotificationTap: onNotificationTap,
+      onProfileTap: onProfileTap,
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
@@ -1070,18 +1071,6 @@ class _RecordSheetState extends State<_RecordSheet> {
                       ],
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 24),
@@ -1565,9 +1554,6 @@ class SadaqahTabContent extends ConsumerStatefulWidget {
 }
 
 class _SadaqahTabContentState extends ConsumerState<SadaqahTabContent> {
-  int _subTab = 0; // 0=Summary 1=Donate 2=Round-Ups
-  static const _subTabs = ['Summary', 'Donate', 'Round-Ups'];
-
   @override
   void initState() {
     super.initState();
@@ -1576,28 +1562,7 @@ class _SadaqahTabContentState extends ConsumerState<SadaqahTabContent> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: _SubTabBar(
-            tabs: _subTabs,
-            selectedIndex: _subTab,
-            onTap: (i) => setState(() => _subTab = i),
-          ),
-        ),
-        Expanded(child: _buildSubTabContent()),
-      ],
-    );
-  }
-
-  Widget _buildSubTabContent() {
-    switch (_subTab) {
-      case 0: return const _SadaqahSummaryTab();
-      case 1: return const _SadaqahEmptyTab(label: 'Donate');
-      case 2: return const _SadaqahEmptyTab(label: 'Round-Ups');
-      default: return const SizedBox.shrink();
-    }
+    return const _SadaqahSummaryTab();
   }
 }
 
@@ -1733,6 +1698,180 @@ class _SadaqahSummaryTab extends ConsumerWidget {
         ],
       ),
     ));
+  }
+}
+
+// ── Sadaqah menu sheet (opened from the Deen screen's "+" button) ─────────────
+
+void showSadaqahMenuSheet(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetCtx) => const _SadaqahMenuSheet(),
+  );
+}
+
+class _SadaqahMenuSheet extends StatelessWidget {
+  const _SadaqahMenuSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.nc.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: context.nc.brandLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Center(
+                  child: Text('🕌', style: TextStyle(fontSize: 24)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sadaqah',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    Text(
+                      'Choose how you\'d like to give',
+                      style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SadaqahMenuRow(
+            icon: Icons.mosque_rounded,
+            iconBg: context.nc.brandLight,
+            iconColor: NafiaColors.brand,
+            title: 'Make a Donation',
+            subtitle: 'Give to a verified masjid or org',
+            onTap: () {
+              Navigator.of(context).pop();
+              context.push('/donate/masjid');
+            },
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
+          _SadaqahMenuRow(
+            icon: Icons.currency_exchange_rounded,
+            iconBg: context.nc.goldLight,
+            iconColor: NafiaColors.gold,
+            title: 'Configure Round-Ups',
+            subtitle: 'Donate spare change automatically',
+            onTap: () {
+              Navigator.of(context).pop();
+              context.push('/insights/round-ups');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SadaqahMenuRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SadaqahMenuRow({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1877,50 +2016,6 @@ class _SadaqahEmptyList extends StatelessWidget {
               'Give a little. The akhira returns are unmatched.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.4),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Empty placeholder for Donate / Round-Ups sub-tabs ─────────────────────────
-
-class _SadaqahEmptyTab extends StatelessWidget {
-  final String label;
-  const _SadaqahEmptyTab({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: context.nc.muted,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                label == 'Donate' ? Icons.favorite_rounded : Icons.autorenew_rounded,
-                color: context.nc.textMuted,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              label,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coming soon.',
-              style: TextStyle(fontSize: 14, color: context.nc.textMuted),
             ),
           ],
         ),
