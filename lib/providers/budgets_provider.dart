@@ -148,18 +148,18 @@ final budgetsProvider = NotifierProvider<BudgetsNotifier, BudgetsState>(
 // ── Top budgets (home snapshot) ─────────────────────────────────────────────
 
 class TopBudgetsState {
-  final List<BudgetWithSpending> budgets;
+  final BudgetOverview overview;
   final bool isLoading;
   final String? error;
 
-  const TopBudgetsState({required this.budgets, required this.isLoading, this.error});
+  const TopBudgetsState({required this.overview, required this.isLoading, this.error});
 
   TopBudgetsState copyWith({
-    List<BudgetWithSpending>? budgets,
+    BudgetOverview? overview,
     bool? isLoading,
     String? error,
   }) => TopBudgetsState(
-    budgets: budgets ?? this.budgets,
+    overview: overview ?? this.overview,
     isLoading: isLoading ?? this.isLoading,
     error: error,
   );
@@ -169,14 +169,14 @@ class TopBudgetsNotifier extends Notifier<TopBudgetsState> {
   @override
   TopBudgetsState build() {
     Future.microtask(fetch);
-    return const TopBudgetsState(budgets: [], isLoading: true);
+    return TopBudgetsState(overview: BudgetOverview.empty(), isLoading: true);
   }
 
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final budgets = await ApiService.fetchTopBudgets(limit: 3);
-      state = state.copyWith(budgets: budgets, isLoading: false);
+      final overview = await ApiService.fetchTopBudgets(limit: 3);
+      state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
