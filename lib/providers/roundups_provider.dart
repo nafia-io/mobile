@@ -52,18 +52,43 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
 
   Future<bool> saveSetup({
     required List<String> accountIds,
-    required String interval,
-    int? weeklyDay,
-    String? monthlyTiming,
+    required List<({int fundId, double percent})> allocations,
+    required String paymentMethodId,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
       await ApiService.configureRoundUps(
         accountIds: accountIds,
-        interval: interval,
-        weeklyDay: weeklyDay,
-        monthlyTiming: monthlyTiming,
+        allocations: allocations,
+        paymentMethodId: paymentMethodId,
       );
+      await fetchOverview();
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
+  /// Skips (or un-skips) just the next scheduled charge — round-ups stays
+  /// active and keeps accumulating, tried again next month.
+  Future<bool> skipNextCharge({bool skip = true}) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      await ApiService.skipNextRoundUpCharge(skip: skip);
+      await fetchOverview();
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
+  /// Turns round-ups off entirely — no further reminders or charges until set up again.
+  Future<bool> deactivate() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      await ApiService.deactivateRoundUps();
       await fetchOverview();
       return true;
     } catch (e) {

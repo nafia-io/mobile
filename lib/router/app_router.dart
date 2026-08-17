@@ -8,6 +8,7 @@ import '../screens/insights_screen.dart';
 import '../screens/donations_screen.dart';
 import '../screens/masjid_selection_screen.dart';
 import '../screens/roundups_screen.dart';
+import '../screens/round_up_setup_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/sadaqah_screen.dart';
@@ -107,6 +108,13 @@ final goRouter = GoRouter(
                   path: 'round-ups',
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) => const RoundUpsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: 'configure',
+                      parentNavigatorKey: _rootNavigatorKey,
+                      builder: (context, state) => const RoundUpSetupScreen(),
+                    ),
+                  ],
                 ),
               ],
             ),

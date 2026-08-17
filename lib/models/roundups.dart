@@ -26,35 +26,29 @@ class RoundUpsConnectedAccount {
       );
 }
 
-class RoundUpsSchedule {
-  final String interval;
-  final int? weeklyDay;
-  final String? monthlyTiming;
+class RoundUpsAllocation {
+  final int fundId;
+  final String fundLabel;
+  final int organizationId;
+  final String organizationName;
+  final double percent;
 
-  const RoundUpsSchedule({
-    required this.interval,
-    this.weeklyDay,
-    this.monthlyTiming,
+  const RoundUpsAllocation({
+    required this.fundId,
+    required this.fundLabel,
+    required this.organizationId,
+    required this.organizationName,
+    required this.percent,
   });
 
-  factory RoundUpsSchedule.fromJson(Map<String, dynamic> json) =>
-      RoundUpsSchedule(
-        interval: json['interval'] as String,
-        weeklyDay: (json['weeklyDay'] as num?)?.toInt(),
-        monthlyTiming: json['monthlyTiming'] as String?,
+  factory RoundUpsAllocation.fromJson(Map<String, dynamic> json) =>
+      RoundUpsAllocation(
+        fundId: (json['fundId'] as num).toInt(),
+        fundLabel: json['fundLabel'] as String,
+        organizationId: (json['organizationId'] as num).toInt(),
+        organizationName: json['organizationName'] as String,
+        percent: (json['percent'] as num).toDouble(),
       );
-
-  String get label {
-    if (interval == 'weekly') {
-      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      final day = weeklyDay != null
-          ? days[(weeklyDay! - 1).clamp(0, 6)]
-          : 'week';
-      return 'Weekly · $day';
-    }
-    if (monthlyTiming == 'beginning') return 'Monthly · 1st';
-    return 'Monthly · End';
-  }
 }
 
 class RoundUpsHistoryEntry {
@@ -65,6 +59,7 @@ class RoundUpsHistoryEntry {
   final int spentAmountCents;
   final int roundUpAmountCents;
   final int occurredAt;
+  final String status; // 'PENDING' | 'COLLECTED'
 
   const RoundUpsHistoryEntry({
     required this.transactionId,
@@ -74,6 +69,7 @@ class RoundUpsHistoryEntry {
     required this.spentAmountCents,
     required this.roundUpAmountCents,
     required this.occurredAt,
+    required this.status,
   });
 
   factory RoundUpsHistoryEntry.fromJson(Map<String, dynamic> json) =>
@@ -85,6 +81,7 @@ class RoundUpsHistoryEntry {
         spentAmountCents: (json['spentAmountCents'] as num).toInt(),
         roundUpAmountCents: (json['roundUpAmountCents'] as num).toInt(),
         occurredAt: (json['occurredAt'] as num).toInt(),
+        status: json['status'] as String? ?? 'PENDING',
       );
 
   DateTime get occurredAtDate =>
@@ -96,40 +93,81 @@ class RoundUpsHistoryEntry {
   String get spentLabel => centsToCurrency(spentAmountCents);
 
   String get roundUpLabel => centsToCurrency(roundUpAmountCents);
+
+  bool get isCollected => status == 'COLLECTED';
+}
+
+class RoundUpsTransferHistoryEntry {
+  final String id;
+  final String attemptedOn; // ISO local date, e.g. "2026-08-04"
+  final int totalCents;
+  final String status; // SUCCEEDED | FAILED | SKIPPED_BELOW_MINIMUM
+  final String? failureReason;
+
+  const RoundUpsTransferHistoryEntry({
+    required this.id,
+    required this.attemptedOn,
+    required this.totalCents,
+    required this.status,
+    this.failureReason,
+  });
+
+  factory RoundUpsTransferHistoryEntry.fromJson(Map<String, dynamic> json) =>
+      RoundUpsTransferHistoryEntry(
+        id: json['id'] as String,
+        attemptedOn: json['attemptedOn'] as String,
+        totalCents: (json['totalCents'] as num).toInt(),
+        status: json['status'] as String,
+        failureReason: json['failureReason'] as String?,
+      );
+
+  String get totalLabel => '\$${(totalCents / 100.0).toStringAsFixed(2)}';
+
+  bool get isSkippedBelowMinimum => status == 'SKIPPED_BELOW_MINIMUM';
+
+  bool get isSucceeded => status == 'SUCCEEDED';
 }
 
 class RoundUpsOverview {
   final bool hasSetup;
   final int accumulatedTotalCents;
+  final int minimumTransferCents;
+  final int? nextReminderAt;
   final int? nextChargeAt;
-  final RoundUpsSchedule? schedule;
+  final bool skipNextCharge;
+  final List<RoundUpsAllocation> allocations;
   final List<RoundUpsConnectedAccount> connectedAccounts;
   final List<RoundUpsConnectedAccount> selectedAccounts;
-  final Map<String, int> accumulationsByAccountCents;
   final List<RoundUpsHistoryEntry> history;
+  final List<RoundUpsTransferHistoryEntry> transferHistory;
 
   const RoundUpsOverview({
     required this.hasSetup,
     required this.accumulatedTotalCents,
+    this.minimumTransferCents = 500,
+    this.nextReminderAt,
     this.nextChargeAt,
-    this.schedule,
+    this.skipNextCharge = false,
+    this.allocations = const [],
     this.connectedAccounts = const [],
     this.selectedAccounts = const [],
-    this.accumulationsByAccountCents = const {},
     this.history = const [],
+    this.transferHistory = const [],
   });
 
   factory RoundUpsOverview.fromJson(Map<String, dynamic> json) {
-    final rawMap =
-        (json['accumulationsByAccountCents'] as Map<String, dynamic>?);
     return RoundUpsOverview(
       hasSetup: json['hasSetup'] as bool? ?? false,
       accumulatedTotalCents:
           (json['accumulatedTotalCents'] as num?)?.toInt() ?? 0,
+      minimumTransferCents:
+          (json['minimumTransferCents'] as num?)?.toInt() ?? 500,
+      nextReminderAt: (json['nextReminderAt'] as num?)?.toInt(),
       nextChargeAt: (json['nextChargeAt'] as num?)?.toInt(),
-      schedule: json['schedule'] == null
-          ? null
-          : RoundUpsSchedule.fromJson(json['schedule'] as Map<String, dynamic>),
+      skipNextCharge: json['skipNextCharge'] as bool? ?? false,
+      allocations: ((json['allocations'] as List<dynamic>?) ?? [])
+          .map((e) => RoundUpsAllocation.fromJson(e as Map<String, dynamic>))
+          .toList(),
       connectedAccounts: ((json['connectedAccounts'] as List<dynamic>?) ?? [])
           .map(
             (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
@@ -140,12 +178,12 @@ class RoundUpsOverview {
             (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
           )
           .toList(),
-      accumulationsByAccountCents: {
-        for (final entry in (rawMap ?? {}).entries)
-          entry.key: (entry.value as num).toInt(),
-      },
       history: ((json['history'] as List<dynamic>?) ?? [])
           .map((e) => RoundUpsHistoryEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      transferHistory: ((json['transferHistory'] as List<dynamic>?) ?? [])
+          .map((e) =>
+              RoundUpsTransferHistoryEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -153,7 +191,16 @@ class RoundUpsOverview {
   String get accumulatedLabel =>
       '\$${(accumulatedTotalCents / 100.0).toStringAsFixed(2)}';
 
+  String get minimumTransferLabel =>
+      '\$${(minimumTransferCents / 100.0).toStringAsFixed(2)}';
+
+  bool get isBelowMinimum => accumulatedTotalCents < minimumTransferCents;
+
   DateTime? get nextChargeDate => nextChargeAt == null
       ? null
       : DateTime.fromMillisecondsSinceEpoch(nextChargeAt!);
+
+  DateTime? get nextReminderDate => nextReminderAt == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(nextReminderAt!);
 }

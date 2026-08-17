@@ -8,6 +8,7 @@ import '../../config/theme.dart';
 import '../../models/amanah.dart';
 import '../../providers/amanah_provider.dart';
 import '../../providers/sadaqah_provider.dart';
+import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
@@ -2035,48 +2036,13 @@ class ZakatTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(Icons.star_rounded, color: Color(0xFFD97706), size: 36),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Zakat',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: context.nc.textSecondary, height: 1.5),
-            ),
-            const SizedBox(height: 24),
-            GestureDetector(
-              onTap: onNavigate,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD97706),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Text(
-                  'Open Zakat',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-              ),
-            ),
-          ],
-        ),
+      child: AppEmptyState(
+        icon: Icons.star_rounded,
+        accentColor: const Color(0xFFD97706),
+        title: 'Zakat',
+        message: 'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
+        buttonLabel: 'Open Zakat',
+        onButtonTap: onNavigate,
       ),
     );
   }

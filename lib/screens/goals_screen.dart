@@ -4,6 +4,7 @@ import '../config/theme.dart';
 import '../models/goal.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/goals/goals_widgets.dart';
 
 class GoalsScreen extends ConsumerWidget {
@@ -95,8 +96,14 @@ class GoalsScreen extends ConsumerWidget {
           else if (!state.isLoading && state.goals.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyGoals(
-                onCreateTap: () => _showCreateGoalSheet(context, ref),
+              child: Center(
+                child: AppEmptyState(
+                  icon: Icons.flag_rounded,
+                  title: 'No goals yet',
+                  message: 'Create a goal and your monthly\nnet savings will flow toward it automatically.',
+                  buttonLabel: 'Create My First Goal',
+                  onButtonTap: () => _showCreateGoalSheet(context, ref),
+                ),
               ),
             )
           // ── Goal cards ──────────────────────────────────────────────────────

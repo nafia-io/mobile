@@ -162,9 +162,9 @@ class _DeenScreenState extends State<DeenScreen>
                     ],
                   ),
                   child: const Icon(
-                    Icons.add_rounded,
+                    Icons.volunteer_activism_rounded,
                     color: Colors.white,
-                    size: 28,
+                    size: 26,
                   ),
                 ),
               ),

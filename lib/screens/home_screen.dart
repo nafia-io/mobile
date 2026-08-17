@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/home_summary_provider.dart';
+import '../providers/roundups_provider.dart';
 import '../providers/upcoming_bills_provider.dart';
 import '../widgets/home/home_widgets.dart';
+import '../widgets/home/upcoming_sadaqah_banner.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Home Screen
@@ -28,6 +30,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (ref.read(upcomingBillsProvider).isStale) {
         ref.read(upcomingBillsProvider.notifier).fetch();
       }
+      // Independent of the rest of this screen's data — never awaited, never
+      // blocks initial paint. The banner itself stays invisible until this
+      // resolves and only then fades/slides in (no skeleton).
+      ref.read(roundUpsProvider.notifier).fetchOverview();
     });
   }
 
@@ -96,6 +102,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onGoalsTap: () => context.push('/goals'),
                       onAccountsTap: () => context.push('/accounts'),
                     ),
+                  ),
+                  // ── Upcoming Sadaqah (round-ups) ────────────────────────────
+                  // No SizedBox around this — the banner is invisible (zero
+                  // height, zero margin) until it has something to show, so it
+                  // must own its own spacing or a hidden banner would still
+                  // leave a gap between Quick Actions and the section below.
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: UpcomingSadaqahBanner(),
                   ),
                   const SizedBox(height: 24),
                   // ── Islamic Finance Tools ──────────────────────────────────

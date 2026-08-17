@@ -526,19 +526,39 @@ class ApiService {
   }
 
   static Future<void> configureRoundUps({
-    required List<String> accountIds, required String interval,
-    int? weeklyDay, String? monthlyTiming,
+    required List<String> accountIds,
+    required List<({int fundId, double percent})> allocations,
+    required String paymentMethodId,
   }) async {
     final res = await http.post(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/setup'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
-        'accountIds': accountIds, 'interval': interval,
-        if (weeklyDay != null) 'weeklyDay': weeklyDay,
-        if (monthlyTiming != null) 'monthlyTiming': monthlyTiming,
+        'accountIds': accountIds,
+        'allocations': allocations
+            .map((a) => {'fundId': a.fundId, 'percent': a.percent})
+            .toList(),
+        'paymentMethodId': paymentMethodId,
       }),
     );
     if (res.statusCode != 204) throw Exception('configureRoundUps: ${res.body}');
+  }
+
+  static Future<void> skipNextRoundUpCharge({bool skip = true}) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/skip-next'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'skip': skip}),
+    );
+    if (res.statusCode != 204) throw Exception('skipNextRoundUpCharge: ${res.body}');
+  }
+
+  static Future<void> deactivateRoundUps() async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/deactivate'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deactivateRoundUps: ${res.body}');
   }
 
   // ── Charity Organizations ─────────────────────────────────────────────────

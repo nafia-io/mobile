@@ -1514,6 +1514,142 @@ class ContextPill extends StatelessWidget {
   }
 }
 
+// ── Wizard step indicator ────────────────────────────────────────────────────
+// Shared by the donation ("Make a donation") and round-up setup wizards —
+// numbered circle steps with animated connector lines, driven by a caller-
+// supplied label list so each wizard can have its own phase names.
+
+const _kWizardCircleSlot = 30.0; // fixed slot the circle animates within, so its center never shifts
+const _kWizardLineHeight = 2.0;
+
+class WizardStepIndicator extends StatelessWidget {
+  final List<String> labels;
+  final int currentPhase;
+  final ValueChanged<int> onTapPhase;
+
+  const WizardStepIndicator({
+    super.key,
+    required this.labels,
+    required this.currentPhase,
+    required this.onTapPhase,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      // Top-aligned so every item (circle column or connector line) can position
+      // its own focal point at the same fixed y-offset from the row's top,
+      // independent of the row's overall height (driven by the label text).
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(labels.length * 2 - 1, (i) {
+        if (i.isOdd) {
+          final filled = (i ~/ 2) < currentPhase;
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: _kWizardCircleSlot / 2 - _kWizardLineHeight / 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: _WizardAnimatedProgressLine(filled: filled),
+              ),
+            ),
+          );
+        }
+        final step = i ~/ 2;
+        final isDone = step < currentPhase;
+        final isCurrent = step == currentPhase;
+        final isReachable = step <= currentPhase;
+        return GestureDetector(
+          onTap: isReachable ? () => onTapPhase(step) : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: _kWizardCircleSlot,
+                height: _kWizardCircleSlot,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    width: isCurrent ? _kWizardCircleSlot : 26,
+                    height: isCurrent ? _kWizardCircleSlot : 26,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (isDone || isCurrent) ? NafiaColors.brand : context.nc.muted,
+                      boxShadow: isCurrent
+                          ? [BoxShadow(color: NafiaColors.brand.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2))]
+                          : null,
+                    ),
+                    child: Center(
+                      child: isDone
+                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
+                          : Text(
+                              '${step + 1}',
+                              style: NafiaNumberText.style(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: isCurrent ? Colors.white : context.nc.textMuted,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                labels[step],
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
+                  color: isCurrent ? context.nc.textPrimary : context.nc.textMuted,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// A connector line that visibly grows/shrinks its brand-colored fill from one
+/// end as [filled] flips, instead of snapping color — the "line animating
+/// between steps" effect.
+class _WizardAnimatedProgressLine extends StatelessWidget {
+  final bool filled;
+
+  const _WizardAnimatedProgressLine({required this.filled});
+
+  @override
+  Widget build(BuildContext context) {
+    // `Positioned` children don't count toward a Stack's own size, so with the
+    // fill as the *only* non-positioned child, the Stack (and thus the
+    // background track) would collapse to the fill's own size — often zero.
+    // DecoratedBox-with-child + Align sidesteps that: the background is sized
+    // by the tight constraints flowing down from the outer SizedBox, always
+    // full width, and the fill is positioned inside it independently.
+    return SizedBox(
+      height: _kWizardLineHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: context.nc.border),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: filled ? 1 : 0),
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, _) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: t,
+              heightFactor: 1,
+              child: DecoratedBox(decoration: BoxDecoration(color: NafiaColors.brand)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Data models ───────────────────────────────────────────────────────────────
 class _Masjid {
   final String name;

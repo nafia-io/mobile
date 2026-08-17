@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../config/theme.dart';
 import '../providers/roundups_provider.dart';
+import '../widgets/app_empty_state.dart';
+import '../widgets/confirmation_sheet.dart';
 import '../widgets/roundups/roundups_widgets.dart';
 
 class RoundUpsScreen extends ConsumerStatefulWidget {
@@ -20,47 +22,61 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
     Future.microtask(() => ref.read(roundUpsProvider.notifier).fetchOverview());
   }
 
-  Future<void> _openSetupModal() async {
-    final state = ref.read(roundUpsProvider);
-    final overview = state.overview;
-    final result = await showModalBottomSheet<RoundUpsSetupDraft>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => RoundUpsSetupSheet(
-        accounts: state.connectedAccounts,
-        initialSelectedIds:
-            overview?.selectedAccounts.map((a) => a.accountId).toSet() ?? {},
-        initialInterval: overview?.schedule?.interval ?? 'weekly',
-        initialWeeklyDay: overview?.schedule?.weeklyDay ?? 1,
-      ),
+  Future<void> _openSetup() async {
+    await context.push('/insights/round-ups/configure');
+    // saveSetup already refetches the overview on success; this covers the
+    // case where the user backed out without saving.
+    if (mounted) ref.read(roundUpsProvider.notifier).fetchOverview();
+  }
+
+  Future<void> _openOptionsSheet(bool skipNextCharge) async {
+    final action = await showRoundUpsOptionsSheet(context, skipNextCharge: skipNextCharge);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case RoundUpsMenuAction.toggleSkip:
+        _skipNextCharge(skipNextCharge);
+      case RoundUpsMenuAction.deactivate:
+        _deactivate();
+    }
+  }
+
+  Future<void> _skipNextCharge(bool alreadySkipped) async {
+    if (alreadySkipped) {
+      final ok = await ref.read(roundUpsProvider.notifier).skipNextCharge(skip: false);
+      if (!ok && mounted) _showError('Could not undo the skip');
+      return;
+    }
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Skip Next Charge',
+      body:
+          "This month's round-up won't be charged. Your accumulated total stays as-is and carries over to the following month.",
+      confirmLabel: 'Skip It',
     );
+    if (confirmed == true) {
+      final ok = await ref.read(roundUpsProvider.notifier).skipNextCharge();
+      if (!ok && mounted) _showError('Could not skip the next charge');
+    }
+  }
 
-    if (result == null || !mounted) return;
+  Future<void> _deactivate() async {
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Turn Off Round Ups',
+      body:
+          'This stops all future reminders and charges. Your current setup will be removed — you can set it up again anytime.',
+      confirmLabel: 'Turn Off',
+      destructive: true,
+    );
+    if (confirmed == true) {
+      final ok = await ref.read(roundUpsProvider.notifier).deactivate();
+      if (!ok && mounted) _showError('Could not turn off round-ups');
+    }
+  }
 
-    final success = await ref
-        .read(roundUpsProvider.notifier)
-        .saveSetup(
-          accountIds: result.selectedAccountIds,
-          interval: result.interval,
-          weeklyDay: result.interval == 'weekly' ? result.weeklyDay : null,
-          monthlyTiming: result.interval == 'monthly' ? 'end' : null,
-        );
-
-    if (!mounted) return;
-    final error = ref.read(roundUpsProvider).error;
+  void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Round ups have been updated.'
-              : (error ?? 'Failed to save round ups setup.'),
-        ),
-      ),
+      SnackBar(content: Text(message), backgroundColor: NafiaColors.negative),
     );
   }
 
@@ -87,6 +103,13 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
             letterSpacing: -0.3,
           ),
         ),
+        actions: [
+          if (overview != null && overview.hasSetup)
+            IconButton(
+              icon: Icon(Icons.more_vert_rounded, color: context.nc.textPrimary),
+              onPressed: () => _openOptionsSheet(overview.skipNextCharge),
+            ),
+        ],
       ),
       body: state.isLoading && overview == null
           ? const Center(
@@ -97,16 +120,35 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
               onRefresh: () =>
                   ref.read(roundUpsProvider.notifier).fetchOverview(),
               child: (overview == null || !overview.hasSetup)
-                  ? ListView(
+                  // A plain, un-padded centered empty state — this screen has
+                  // no bottom nav bar to compensate for (it's pushed on the
+                  // root navigator, not a ScaffoldWithNavBar branch), so
+                  // NavAwareEmptyState's nav-bar-clearance padding would
+                  // actually push this off-center rather than fix it.
+                  ? CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                      children: [
-                        RoundUpsEmptyState(onSetupTap: _openSetupModal),
+                      slivers: [
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Center(
+                              child: AppEmptyState(
+                                icon: Icons.currency_exchange_rounded,
+                                accentColor: const Color(0xFF047857),
+                                title: 'Set up Round Ups',
+                                message: 'Select the accounts you want to track and choose when your accumulated round ups should be charged.',
+                                buttonLabel: 'Set Up Round Ups',
+                                onButtonTap: _openSetup,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     )
                   : RoundUpsLoadedView(
                       overview: overview,
-                      onEditSetupTap: _openSetupModal,
+                      onEditSetupTap: _openSetup,
                     ),
             ),
     );

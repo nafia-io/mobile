@@ -7,7 +7,7 @@ import '../providers/accounts_provider.dart';
 import '../providers/sync_poller_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/account_card.dart';
-import '../widgets/empty_accounts.dart';
+import '../widgets/app_empty_state.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
@@ -142,7 +142,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               ),
             )
           : accounts.isEmpty
-          ? EmptyAccounts(onLinkAccount: _startPlaidLink)
+          ? Center(
+              child: AppEmptyState(
+                icon: Icons.account_balance_outlined,
+                title: 'No accounts linked',
+                message: 'Connect your bank account to start tracking your finances automatically.',
+                buttonLabel: 'Link Account',
+                onButtonTap: _startPlaidLink,
+              ),
+            )
           : RefreshIndicator(
               color: NafiaColors.brand,
               onRefresh: () => ref.read(accountsProvider.notifier).fetch(),
