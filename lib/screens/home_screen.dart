@@ -135,26 +135,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   // ── Upcoming Bills ─────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Upcoming Bills',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          'View all',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: NafiaColors.brand,
-                          ),
-                        ),
-                      ],
+                    child: _SectionHeader(
+                      title: 'Upcoming Bills',
+                      onTap: () => context.go('/insights?tab=recurring'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -163,35 +146,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: UpcomingBills(),
                   ),
                   const SizedBox(height: 24),
-                  // ── Budget & Goals Snapshot ────────────────────────────────
+                  // ── Budget Snapshot ─────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Budget & Goals',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          'See all',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: NafiaColors.brand,
-                          ),
-                        ),
-                      ],
+                    child: _SectionHeader(
+                      title: 'Budgets',
+                      onTap: () => context.push('/budget'),
                     ),
                   ),
                   const SizedBox(height: 10),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: BudgetGoalsSnapshot(),
+                    child: BudgetSnapshotCard(),
+                  ),
+                  const SizedBox(height: 24),
+                  // ── Goals Snapshot ───────────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionHeader(
+                      title: 'Goals',
+                      onTap: () => context.push('/goals'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: GoalsSnapshotCard(),
                   ),
                   const SizedBox(height: 110),
                 ],
@@ -200,6 +180,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Section header: title + trailing chevron (replaces a separate "See all" link)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final VoidCallback? onTap;
+
+  const _SectionHeader({required this.title, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            // Explicit height strips the ambient line-height the theme's
+            // Plus Jakarta Sans TextTheme applies, which otherwise adds
+            // asymmetric leading above/below the glyphs and throws off
+            // centering against the icon's tight bounding box.
+            height: 1.0,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        Icon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: context.nc.textMuted,
+        ),
+      ],
+    );
+    if (onTap == null) return row;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: row,
     );
   }
 }

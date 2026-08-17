@@ -70,6 +70,7 @@ class SpendingItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = budgetCategoryColor(item.categoryId);
+    final icon = budgetCategoryIcon(item.categoryId);
     final hasBudget = item.hasBudget;
     final budget = item.budget;
     final spent = item.totalSpent;
@@ -91,6 +92,18 @@ class SpendingItemCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  // Category icon
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: color, size: 17),
+                  ),
+                  const SizedBox(width: 12),
+
                   // Category name
                   Expanded(
                     child: Text(
@@ -167,27 +180,35 @@ class SpendingItemCard extends StatelessWidget {
                 ],
               ),
 
-              // Progress bar (budgeted rows only)
+              // Progress bar (budgeted rows only) — indented past the icon
+              // so it lines up under the category name above.
               if (hasBudget) ...[
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: Stack(
-                    children: [
-                      Container(
-                        height: 6,
-                        width: double.infinity,
-                        color: context.nc.muted,
-                      ),
-                      FractionallySizedBox(
-                        widthFactor: progress,
-                        child: Container(
-                          height: 6,
-                          color: overBudget ? NafiaColors.negative : color,
+                Row(
+                  children: [
+                    const SizedBox(width: 48),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Stack(
+                          children: [
+                            Container(
+                              height: 6,
+                              width: double.infinity,
+                              color: context.nc.muted,
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: progress,
+                              child: Container(
+                                height: 6,
+                                color: overBudget ? NafiaColors.negative : color,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ],

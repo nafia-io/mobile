@@ -1,315 +1,371 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
+import '../providers/auth_provider.dart';
 import '../providers/budgets_provider.dart';
-import '../providers/spending_provider.dart';
 import '../screens/category_detail_screen.dart';
-import '../widgets/budget_summary_card.dart';
 import '../widgets/budget_card.dart';
+import '../widgets/insights/month_picker.dart';
 
 class BudgetScreen extends ConsumerWidget {
   const BudgetScreen({super.key});
 
-  // ── Budget amount bottom sheet ────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedMonth = ref.watch(selectedBudgetMonthProvider);
 
-  static TextStyle _monthNote(BuildContext context) => TextStyle(
-    fontSize: 12,
-    color: context.nc.textMuted,
-    fontWeight: FontWeight.w500,
-    height: 1.4,
-  );
+    ref.listen(selectedBudgetMonthProvider, (prev, next) {
+      if (prev == null || prev.year != next.year || prev.month != next.month) {
+        ref
+            .read(budgetsProvider.notifier)
+            .fetch(year: next.year, month: next.month);
+      }
+    });
 
-  void _showBudgetSheet(
-    BuildContext context,
-    WidgetRef ref, {
-    required String categoryId,
-    required String categoryName,
-    Budget? existing,
-  }) {
-    final color = budgetCategoryColor(categoryId);
-    final icon = budgetCategoryIcon(categoryId);
-    final isEdit = existing != null;
-    final controller = TextEditingController(
-      text: isEdit ? existing.monthlyLimit.toStringAsFixed(0) : '',
-    );
-    double amount = existing?.monthlyLimit ?? 0.0;
+    ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
+      if (next.error != null && next.error != prev?.error) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(next.error!),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    });
 
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => Padding(
-        // Push the sheet up when the keyboard appears
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+    final budgetsState = ref.watch(budgetsProvider);
+    final monthLabel = DateFormat('MMMM yyyy').format(selectedMonth);
+
+    return Scaffold(
+      backgroundColor: context.nc.scaffold,
+      appBar: AppBar(
+        backgroundColor: context.nc.scaffold,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: context.nc.textPrimary,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
         ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Drag handle
-                Center(
+        title: Text(
+          'Budgets',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: context.nc.textPrimary,
+            letterSpacing: -0.5,
+          ),
+        ),
+        centerTitle: false,
+      ),
+      body: budgetsState.isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: NafiaColors.brand,
+                strokeWidth: 2,
+              ),
+            )
+          : _BudgetBody(
+              selectedMonth: selectedMonth,
+              monthLabel: monthLabel,
+              budgetsState: budgetsState,
+            ),
+    );
+  }
+}
+
+class _BudgetBody extends ConsumerWidget {
+  final DateTime selectedMonth;
+  final String monthLabel;
+  final BudgetsState budgetsState;
+
+  const _BudgetBody({
+    required this.selectedMonth,
+    required this.monthLabel,
+    required this.budgetsState,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overview = budgetsState.overview;
+    final totalBudgeted = overview.totalBudgeted;
+    final totalSpent = overview.totalSpent;
+    final overBudget = totalBudgeted > 0 && totalSpent > totalBudgeted;
+
+    final budgetedItems =
+        (overview.budgets.toList()
+              ..sort((a, b) => a.categoryName.compareTo(b.categoryName)))
+            .map(
+              (b) => SpendingBudgetItem(
+                categoryId: b.categoryId,
+                categoryName: b.categoryName,
+                totalSpent: b.spent,
+                budget: Budget(
+                  id: b.id,
+                  categoryId: b.categoryId,
+                  categoryName: b.categoryName,
+                  monthlyLimit: b.monthlyLimit,
+                ),
+              ),
+            )
+            .toList();
+
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: NafiaColors.brand,
+          onRefresh: () async {
+            await ref
+                .read(budgetsProvider.notifier)
+                .fetch(year: selectedMonth.year, month: selectedMonth.month);
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              Center(
+                child: GestureDetector(
+                  onTap: () => showMonthPicker(
+                    context,
+                    ref,
+                    selectedMonth,
+                    provider: selectedBudgetMonthProvider,
+                  ),
                   child: Container(
-                    width: 40,
-                    height: 4,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: context.nc.border,
-                      borderRadius: BorderRadius.circular(2),
+                      color: context.nc.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: NafiaShadows.card,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          monthLabel,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: context.nc.textPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: context.nc.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
-
-                // Category identity
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SummaryTile(
+                      label: 'Budgeted',
+                      value: '\$${totalBudgeted.toStringAsFixed(2)}',
+                      valueColor: context.nc.textPrimary,
                     ),
-                    const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _SummaryTile(
+                      label: 'Spent',
+                      value: '\$${totalSpent.toStringAsFixed(2)}',
+                      valueColor: overBudget
+                          ? NafiaColors.negative
+                          : NafiaColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Text(
+                'Budget Categories',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (budgetedItems.isNotEmpty)
+                Container(
+                  decoration: BoxDecoration(
+                    color: context.nc.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: NafiaShadows.card,
+                  ),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < budgetedItems.length; i++) ...[
+                        SpendingItemCard(
+                          item: budgetedItems[i],
+                          onTap: () =>
+                              Navigator.of(context, rootNavigator: true).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => CategoryDetailScreen(
+                                    item: budgetedItems[i],
+                                  ),
+                                ),
+                              ),
+                        ),
+                        if (i < budgetedItems.length - 1)
+                          Divider(
+                            height: 1,
+                            indent: 64,
+                            endIndent: 16,
+                            color: context.nc.borderLight,
+                          ),
+                      ],
+                    ],
+                  ),
+                )
+              else
+                GestureDetector(
+                  onTap: () => _showCategoryPicker(context, ref),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: context.nc.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: NafiaShadows.card,
+                    ),
+                    child: Column(
                       children: [
-                        Text(
-                          isEdit ? 'Edit Budget' : 'Set Budget',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textMuted,
-                            letterSpacing: 0.8,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: NafiaColors.brand.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            size: 26,
+                            color: NafiaColors.brand,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 12),
                         Text(
-                          categoryName,
-                          style: GoogleFonts.fraunces(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
+                          'Add your first budget',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                             color: context.nc.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tap here to create a budget\nand start tracking your spending.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.nc.textMuted,
+                            height: 1.5,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-
-                // Amount label
-                Text(
-                  'Monthly limit',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: context.nc.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 10),
-
-                // Amount field
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textPrimary,
-                    letterSpacing: -0.3,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0',
-                    prefixText: '\$ ',
-                    prefixStyle: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: context.nc.textMuted,
-                    ),
-                    filled: true,
-                    fillColor: context.nc.muted,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: color, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 16,
-                    ),
-                  ),
-                  onChanged: (val) => amount = double.tryParse(val) ?? 0.0,
-                ),
-                const SizedBox(height: 24),
-
-                // Submit button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      // Re-read the field value in case onChanged wasn't called
-                      amount = double.tryParse(controller.text) ?? amount;
-                      if (amount > 0) {
-                        if (isEdit) {
-                          ref
-                              .read(budgetsProvider.notifier)
-                              .update(existing.categoryId, amount);
-                        } else {
-                          ref
-                              .read(budgetsProvider.notifier)
-                              .create(categoryId, categoryName, amount);
-                        }
-                        Navigator.pop(sheetCtx);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: NafiaColors.brand,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      isEdit ? 'Save Changes' : 'Set Budget',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                if (isEdit) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Changes apply from this month onwards. Previous months are unaffected.',
-                    textAlign: TextAlign.center,
-                    style: _monthNote(context),
-                  ),
-                ],
-              ],
-            ),
+            ],
           ),
         ),
+        Positioned(
+          bottom: MediaQuery.paddingOf(context).bottom + 16,
+          right: 16,
+          child: _FloatingAddBudgetButton(
+            onTap: () => _showCategoryPicker(context, ref),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Floating add-budget button ────────────────────────────────────────────────
+
+class _FloatingAddBudgetButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _FloatingAddBudgetButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: NafiaColors.brand,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: NafiaColors.brand.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
       ),
     );
   }
+}
 
-  // ── Delete confirmation dialog ────────────────────────────────────────────
+// ── Budget sheet helpers ──────────────────────────────────────────────────────
 
-  void _showDeleteConfirmation(
-    BuildContext context,
-    WidgetRef ref,
-    SpendingBudgetItem item,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: context.nc.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Remove Budget',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 17,
-            color: context.nc.textPrimary,
-          ),
-        ),
-        content: Text(
-          'Remove your ${item.categoryName} budget? This applies from this month onwards.',
-          style: TextStyle(
-            fontSize: 14,
-            color: context.nc.textSecondary,
-            height: 1.5,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(
-              backgroundColor: context.nc.muted,
-              foregroundColor: context.nc.textSecondary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              minimumSize: Size.zero,
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: NafiaColors.negative,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              minimumSize: Size.zero,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ref.read(budgetsProvider.notifier).delete(item.budget!.categoryId);
-            },
-            child: const Text(
-              'Remove',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-          ),
-        ],
+void _showBudgetSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required String categoryId,
+  required String categoryName,
+  Budget? existing,
+}) {
+  final color = budgetCategoryColor(categoryId);
+  final icon = budgetCategoryIcon(categoryId);
+  final isEdit = existing != null;
+  final controller = TextEditingController(
+    text: isEdit ? existing.monthlyLimit.toStringAsFixed(0) : '',
+  );
+  double amount = existing?.monthlyLimit ?? 0.0;
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
       ),
-    );
-  }
-
-  // ── Tap/long-press action sheet for budgeted cards ───────────────────────
-
-  void _showBudgetActions(
-    BuildContext context,
-    WidgetRef ref,
-    SpendingBudgetItem item,
-  ) {
-    final budget = item.budget!;
-    final color = budgetCategoryColor(item.categoryId);
-    final icon = budgetCategoryIcon(item.categoryId);
-
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
+      child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
               Center(
                 child: Container(
                   width: 40,
@@ -320,385 +376,294 @@ class BudgetScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-
-              // Category identity
+              const SizedBox(height: 22),
               Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(icon, color: color, size: 20),
+                    child: Icon(icon, color: color, size: 22),
                   ),
                   const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.categoryName,
-                          style: GoogleFonts.fraunces(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          '\$${budget.monthlyLimit.toStringAsFixed(0)} / month',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.nc.textMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      _showDeleteConfirmation(context, ref, item);
-                    },
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: NafiaColors.negative,
-                      size: 20,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: context.nc.negativeSurface,
-                      minimumSize: const Size(36, 36),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Divider(height: 1, color: context.nc.border),
-              const SizedBox(height: 8),
-
-              // Edit action
-              _ActionTile(
-                icon: Icons.edit_outlined,
-                label: 'Adjust Budget',
-                subtitle: 'Changes apply from this month onwards',
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showBudgetSheet(
-                    context,
-                    ref,
-                    categoryId: item.categoryId,
-                    categoryName: item.categoryName,
-                    existing: budget,
-                  );
-                },
-              ),
-
-              // View transactions
-              _ActionTile(
-                icon: Icons.receipt_long_outlined,
-                label: 'View Transactions',
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => CategoryDetailScreen(item: item),
-                    ),
-                  );
-                },
-              ),
-
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Build ─────────────────────────────────────────────────────────────────
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final spendingState = ref.watch(spendingProvider);
-    final budgetsState = ref.watch(budgetsProvider);
-    final overview = ref.watch(spendingOverviewProvider);
-
-    ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
-      if (next.error != null && next.error != prev?.error) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(next.error!),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade700,
-        ));
-      }
-    });
-
-    final isLoading = spendingState.isLoading || budgetsState.isLoading;
-
-    // Summary card data: only count spending that has a corresponding budget
-    final budgetedItems = overview.where((i) => i.hasBudget).toList();
-    final totalBudgeted = budgetedItems.fold(
-      0.0,
-      (s, i) => s + i.budget!.monthlyLimit,
-    );
-    final totalSpentOnBudgets = budgetedItems.fold(
-      0.0,
-      (s, i) => s + i.totalSpent,
-    );
-    final hasBudgets = budgetedItems.isNotEmpty;
-
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await ref.read(spendingProvider.notifier).fetch();
-            await ref.read(budgetsProvider.notifier).fetch();
-          },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              // ── Header ─────────────────────────────────────────────────
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-                  child: Row(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Budgets',
-                        style: GoogleFonts.fraunces(
-                          fontSize: 26,
+                        isEdit ? 'Edit Budget' : 'Set Budget',
+                        style: TextStyle(
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
+                          color: context.nc.textMuted,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        categoryName,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                           color: context.nc.textPrimary,
+                          letterSpacing: -0.5,
                         ),
                       ),
                     ],
                   ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Text(
+                'Monthly limit',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textSecondary,
                 ),
               ),
-
-              // ── Loading ────────────────────────────────────────────────
-              if (isLoading)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: 60),
-                    child: Center(child: CircularProgressIndicator()),
+              const SizedBox(height: 10),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+                decoration: InputDecoration(
+                  hintText: '0',
+                  prefixText: '\$ ',
+                  prefixStyle: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textMuted,
                   ),
-                )
-              else ...[
-                // ── Summary card (always shown) ──────────────────────
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: BudgetSummaryCard(
-                      spent: totalSpentOnBudgets,
-                      total: totalBudgeted,
-                      left: totalBudgeted - totalSpentOnBudgets,
-                      isEmpty: !hasBudgets,
+                  filled: true,
+                  fillColor: context.nc.muted,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: color, width: 1.5),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 16,
+                  ),
+                ),
+                onChanged: (val) => amount = double.tryParse(val) ?? 0.0,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    amount = double.tryParse(controller.text) ?? amount;
+                    if (amount > 0) {
+                      if (isEdit) {
+                        ref
+                            .read(budgetsProvider.notifier)
+                            .update(existing.categoryId, amount);
+                      } else {
+                        ref
+                            .read(budgetsProvider.notifier)
+                            .create(categoryId, categoryName, amount);
+                      }
+                      Navigator.pop(sheetCtx);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: NafiaColors.brand,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: Text(
+                    isEdit ? 'Save Changes' : 'Set Budget',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-
-                // ── Empty state ────────────────────────────────────────
-                if (overview.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: context.nc.brandLight,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_wallet_outlined,
-                              color: NafiaColors.brand,
-                              size: 30,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No spending data yet',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: context.nc.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Link a bank account and your spending\nwill appear here automatically.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: context.nc.textMuted,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else ...[
-                  // ── Section label ──────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        hasBudgets ? 24 : 20,
-                        20,
-                        10,
-                      ),
-                      child: Text(
-                        'SPENDING CATEGORIES',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: context.nc.textMuted,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // ── Grouped category list ──────────────────────────
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: context.nc.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: NafiaShadows.card,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: Column(
-                            children: [
-                              for (int i = 0; i < overview.length; i++) ...[
-                                SpendingItemCard(
-                                  item: overview[i],
-                                  onTap: overview[i].hasBudget
-                                      ? () => _showBudgetActions(
-                                          context,
-                                          ref,
-                                          overview[i],
-                                        )
-                                      : () {
-                                          Navigator.of(
-                                            context,
-                                            rootNavigator: true,
-                                          ).push(
-                                            MaterialPageRoute<void>(
-                                              builder: (_) =>
-                                                  CategoryDetailScreen(
-                                                item: overview[i],
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                  onEdit: overview[i].hasBudget
-                                      ? () => _showBudgetSheet(
-                                          context,
-                                          ref,
-                                          categoryId: overview[i].categoryId,
-                                          categoryName: overview[i].categoryName,
-                                          existing: overview[i].budget,
-                                        )
-                                      : null,
-                                  onAddBudget: !overview[i].hasBudget
-                                      ? () => _showBudgetSheet(
-                                          context,
-                                          ref,
-                                          categoryId: overview[i].categoryId,
-                                          categoryName: overview[i].categoryName,
-                                        )
-                                      : null,
-                                ),
-                                if (i < overview.length - 1)
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    indent: 64,
-                                    endIndent: 0,
-                                    color: context.nc.borderLight,
-                                  ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-// ── Action tile helper ────────────────────────────────────────────────────────
+void _showCategoryPicker(BuildContext context, WidgetRef ref) {
+  final allCategories = ref.read(categoriesProvider);
+  final budgetedIds = ref
+      .read(budgetsProvider)
+      .overview
+      .budgets
+      .map((b) => b.categoryId)
+      .toSet();
+  final available =
+      allCategories.where((c) => !budgetedIds.contains(c.id)).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
 
-class _ActionTile extends StatelessWidget {
-  final IconData icon;
+  if (available.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('All categories already have a budget.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return;
+  }
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => DraggableScrollableSheet(
+      initialChildSize: 0.55,
+      minChildSize: 0.3,
+      maxChildSize: 0.85,
+      expand: false,
+      builder: (_, scrollController) => Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: context.nc.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Choose a category',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: ListView.builder(
+              controller: scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: available.length,
+              itemBuilder: (_, index) {
+                final cat = available[index];
+                final color = budgetCategoryColor(cat.id);
+                final icon = budgetCategoryIcon(cat.id);
+                return ListTile(
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _showBudgetSheet(
+                      context,
+                      ref,
+                      categoryId: cat.id,
+                      categoryName: cat.name,
+                    );
+                  },
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: color, size: 18),
+                  ),
+                  title: Text(
+                    cat.name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ── Summary tile ──────────────────────────────────────────────────────────────
+
+class _SummaryTile extends StatelessWidget {
   final String label;
-  final String? subtitle;
-  final VoidCallback onTap;
+  final String value;
+  final Color valueColor;
 
-  const _ActionTile({
-    required this.icon,
+  const _SummaryTile({
     required this.label,
-    required this.onTap,
-    this.subtitle,
+    required this.value,
+    required this.valueColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: context.nc.textPrimary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Icon(icon, color: context.nc.textPrimary, size: 20),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
       ),
-      title: Text(
-        label,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: context.nc.textPrimary,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+              letterSpacing: -0.5,
+            ),
+          ),
+        ],
       ),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle!,
-              style: TextStyle(
-                fontSize: 12,
-                color: context.nc.textMuted,
-                fontWeight: FontWeight.w400,
-              ),
-            )
-          : null,
     );
   }
 }

@@ -288,6 +288,22 @@ class ApiService {
     return BudgetOverview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  static Future<List<BudgetWithSpending>> fetchTopBudgets({int? year, int? month, int limit = 3}) async {
+    final now = DateTime.now();
+    final params = {
+      'year': '${year ?? now.year}',
+      'month': '${month ?? now.month}',
+      'limit': '$limit',
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets/top')
+        .replace(queryParameters: params);
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch top budgets'));
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => BudgetWithSpending.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   static Future<BudgetWithSpending> createBudget(
     String categoryId,
     double monthlyLimit,

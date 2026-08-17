@@ -5,23 +5,32 @@ import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
 import '../widgets/insights/snapshots_tab.dart';
 import '../widgets/insights/recurring_tab.dart';
-import '../widgets/insights/budget_tab.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Insights Screen  (Snapshots + Recurring + Budget tabs)
+// Insights Screen  (Snapshots + Recurring tabs)
 // ─────────────────────────────────────────────────────────────────────────────
 
 class InsightsScreen extends ConsumerStatefulWidget {
-  const InsightsScreen({super.key});
+  final int initialTab;
+
+  const InsightsScreen({super.key, this.initialTab = 0});
 
   @override
   ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
 }
 
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
-  static const _tabs = ['Snapshots', 'Recurring', 'Budget'];
+  static const _tabs = ['Snapshots', 'Recurring'];
+
+  @override
+  void didUpdateWidget(covariant InsightsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      setState(() => _tab = widget.initialTab);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +50,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           color: context.nc.scaffold,
           child: IndexedStack(
             index: _tab,
-            children: const [SnapshotsTab(), RecurringTab(), BudgetTab()],
+            children: const [SnapshotsTab(), RecurringTab()],
           ),
         ),
       ),

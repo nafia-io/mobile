@@ -144,3 +144,48 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
 final budgetsProvider = NotifierProvider<BudgetsNotifier, BudgetsState>(
   () => BudgetsNotifier(),
 );
+
+// ── Top budgets (home snapshot) ─────────────────────────────────────────────
+
+class TopBudgetsState {
+  final List<BudgetWithSpending> budgets;
+  final bool isLoading;
+  final String? error;
+
+  const TopBudgetsState({required this.budgets, required this.isLoading, this.error});
+
+  TopBudgetsState copyWith({
+    List<BudgetWithSpending>? budgets,
+    bool? isLoading,
+    String? error,
+  }) => TopBudgetsState(
+    budgets: budgets ?? this.budgets,
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+  );
+}
+
+class TopBudgetsNotifier extends Notifier<TopBudgetsState> {
+  @override
+  TopBudgetsState build() {
+    Future.microtask(fetch);
+    return const TopBudgetsState(budgets: [], isLoading: true);
+  }
+
+  Future<void> fetch() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final budgets = await ApiService.fetchTopBudgets(limit: 3);
+      state = state.copyWith(budgets: budgets, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+}
+
+final topBudgetsProvider = NotifierProvider<TopBudgetsNotifier, TopBudgetsState>(
+  () => TopBudgetsNotifier(),
+);

@@ -4,6 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../models/budget.dart';
+import '../../models/goal.dart';
+import '../../providers/budgets_provider.dart';
+import '../budget_card.dart';
+import '../../providers/goals_provider.dart';
 import '../../providers/upcoming_bills_provider.dart';
 import '../../widgets/islamic_header_background.dart';
 import '../nafia_mark.dart';
@@ -890,118 +895,153 @@ class _UpcomingBillsSkeletonState extends State<_UpcomingBillsSkeleton>
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Budget & Goals Snapshot (placeholder data — Figma design)
+// Budget Snapshot — live data from topBudgetsProvider
 // ─────────────────────────────────────────────────────────────────────────────
 
-class BudgetGoalsSnapshot extends StatelessWidget {
-  const BudgetGoalsSnapshot({super.key});
+class BudgetSnapshotCard extends ConsumerWidget {
+  const BudgetSnapshotCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: NafiaShadows.card,
-      ),
-      child: Column(
-        children: [
-          // Budget bars
-          _BudgetBar(
-            label: 'Groceries',
-            spent: 387,
-            budgeted: 500,
-            color: NafiaColors.brand,
-          ),
-          const SizedBox(height: 12),
-          _BudgetBar(
-            label: 'Dining Out',
-            spent: 156,
-            budgeted: 200,
-            color: NafiaColors.gold,
-          ),
-          const SizedBox(height: 12),
-          _BudgetBar(
-            label: 'Transportation',
-            spent: 287,
-            budgeted: 300,
-            color: const Color(0xFF7C3AED),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(color: context.nc.borderLight, height: 1),
-          ),
-          // Goals
-          _GoalBar(
-            emoji: '🛡️',
-            label: 'Emergency Fund',
-            current: 6800,
-            target: 10000,
-          ),
-          const SizedBox(height: 12),
-          _GoalBar(
-            emoji: '🕌',
-            label: 'Hajj Fund',
-            current: 2400,
-            target: 8000,
-          ),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(topBudgetsProvider);
+    final showSkeleton = state.isLoading && state.budgets.isEmpty;
+
+    return GestureDetector(
+      onTap: () => context.push('/budget'),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: showSkeleton
+            ? const Column(
+                children: [
+                  _BudgetSnapshotSkeleton(),
+                  SizedBox(height: 16),
+                  _BudgetSnapshotSkeleton(),
+                  SizedBox(height: 16),
+                  _BudgetSnapshotSkeleton(),
+                ],
+              )
+            : state.budgets.isEmpty
+            ? _SnapshotEmptyState(
+                icon: Icons.calculate_outlined,
+                label: 'No budgets set yet — tap to create one.',
+              )
+            : Column(
+                children: [
+                  for (int i = 0; i < state.budgets.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 16),
+                    _BudgetSnapshotBar(budget: state.budgets[i]),
+                  ],
+                ],
+              ),
       ),
     );
   }
 }
 
-class _BudgetBar extends StatelessWidget {
-  final String label;
-  final double spent;
-  final double budgeted;
-  final Color color;
+class _BudgetSnapshotBar extends StatelessWidget {
+  final BudgetWithSpending budget;
 
-  const _BudgetBar({
-    required this.label,
-    required this.spent,
-    required this.budgeted,
-    required this.color,
-  });
+  const _BudgetSnapshotBar({required this.budget});
 
   @override
   Widget build(BuildContext context) {
-    final pct = (spent / budgeted).clamp(0.0, 1.0);
-    final over = spent > budgeted;
+    final pct = budget.monthlyLimit > 0
+        ? (budget.spent / budget.monthlyLimit).clamp(0.0, 1.0)
+        : 0.0;
+    final over = budget.spent > budget.monthlyLimit;
+    final color = budgetCategoryColor(budget.categoryId);
+    final icon = budgetCategoryIcon(budget.categoryId);
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
-    return Column(
+
+    final Color pillColor;
+    final Color pillBg;
+    if (over) {
+      pillColor = NafiaColors.negative;
+      pillBg = NafiaColors.negativeSurface;
+    } else if (pct >= 0.75) {
+      pillColor = NafiaColors.warning;
+      pillBg = NafiaColors.warningSurface;
+    } else {
+      pillColor = NafiaColors.positive;
+      pillBg = NafiaColors.positiveSurface;
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: context.nc.textPrimary,
-              ),
-            ),
-            Text(
-              '${currFmt.format(spent)} / ${currFmt.format(budgeted)}',
-              style: GoogleFonts.dmMono(
-                fontSize: 11,
-                color: context.nc.textMuted,
-              ),
-            ),
-          ],
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: color, size: 17),
         ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: pct,
-            minHeight: 6,
-            backgroundColor: context.nc.muted,
-            valueColor: AlwaysStoppedAnimation(
-              over ? NafiaColors.negative : color,
-            ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      budget.categoryName,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pillBg,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${(pct * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: pillColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${currFmt.format(budget.spent)} of ${currFmt.format(budget.monthlyLimit)}',
+                style: GoogleFonts.dmMono(
+                  fontSize: 11,
+                  color: context.nc.textMuted,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 5,
+                  backgroundColor: context.nc.muted,
+                  valueColor: AlwaysStoppedAnimation(pillColor),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -1009,32 +1049,72 @@ class _BudgetBar extends StatelessWidget {
   }
 }
 
-class _GoalBar extends StatelessWidget {
-  final String emoji;
-  final String label;
-  final double current;
-  final double target;
+// ─────────────────────────────────────────────────────────────────────────────
+// Goals Snapshot — live data from goalsProvider
+// ─────────────────────────────────────────────────────────────────────────────
 
-  const _GoalBar({
-    required this.emoji,
-    required this.label,
-    required this.current,
-    required this.target,
-  });
+class GoalsSnapshotCard extends ConsumerWidget {
+  const GoalsSnapshotCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(goalsProvider);
+    final showSkeleton = state.isLoading && state.goals.isEmpty;
+    final topGoals = state.goals.take(2).toList();
+
+    return GestureDetector(
+      onTap: () => context.push('/goals'),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: showSkeleton
+            ? const Column(
+                children: [
+                  _SnapshotBarSkeleton(),
+                  SizedBox(height: 12),
+                  _SnapshotBarSkeleton(),
+                ],
+              )
+            : topGoals.isEmpty
+            ? _SnapshotEmptyState(
+                icon: Icons.flag_outlined,
+                label: 'No goals yet — tap to add one.',
+              )
+            : Column(
+                children: [
+                  for (int i = 0; i < topGoals.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    _GoalSnapshotBar(goal: topGoals[i]),
+                  ],
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _GoalSnapshotBar extends StatelessWidget {
+  final Goal goal;
+
+  const _GoalSnapshotBar({required this.goal});
 
   @override
   Widget build(BuildContext context) {
-    final pct = (current / target).clamp(0.0, 1.0);
+    final pct = goal.progress;
     final pctLabel = '${(pct * 100).round()}%';
     return Column(
       children: [
         Row(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 16)),
+            Text(goal.emoji, style: const TextStyle(fontSize: 16)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                label,
+                goal.name,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
@@ -1063,6 +1143,218 @@ class _GoalBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared snapshot-card helpers: empty state + skeleton row
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SnapshotEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _SnapshotEmptyState({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: context.nc.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SnapshotBarSkeleton extends StatefulWidget {
+  const _SnapshotBarSkeleton();
+
+  @override
+  State<_SnapshotBarSkeleton> createState() => _SnapshotBarSkeletonState();
+}
+
+class _SnapshotBarSkeletonState extends State<_SnapshotBarSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, __) => Opacity(
+          opacity: _opacity.value,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 90,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: context.nc.borderLight,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  Container(
+                    width: 64,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: context.nc.borderLight,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                height: 6,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: context.nc.borderLight,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetSnapshotSkeleton extends StatefulWidget {
+  const _BudgetSnapshotSkeleton();
+
+  @override
+  State<_BudgetSnapshotSkeleton> createState() =>
+      _BudgetSnapshotSkeletonState();
+}
+
+class _BudgetSnapshotSkeletonState extends State<_BudgetSnapshotSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, __) => Opacity(
+          opacity: _opacity.value,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: context.nc.borderLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: 84,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: context.nc.borderLight,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        Container(
+                          width: 32,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: context.nc.borderLight,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      width: 96,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 5,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -92,7 +92,9 @@ final goRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/insights',
-              builder: (context, state) => const InsightsScreen(),
+              builder: (context, state) => InsightsScreen(
+                initialTab: state.uri.queryParameters['tab'] == 'recurring' ? 1 : 0,
+              ),
               routes: [
                 GoRoute(
                   path: 'sadaqah',
@@ -157,6 +159,11 @@ final goRouter = GoRouter(
       path: '/goals',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const GoalsScreen(),
+    ),
+    GoRoute(
+      path: '/budget',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const BudgetScreen(),
     ),
   ],
 );
