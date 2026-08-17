@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../providers/upcoming_bills_provider.dart';
 import '../../widgets/islamic_header_background.dart';
+import '../nafia_mark.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Header skeleton bar (white pulse on dark gradient background)
@@ -340,24 +341,7 @@ class _NafiaLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.20),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Text(
-              '☽',
-              style: GoogleFonts.fraunces(
-                fontSize: 14,
-                color: NafiaColors.gold,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
+        const NafiaMark(height: 22),
         const SizedBox(width: 8),
         Text(
           'nafia',
