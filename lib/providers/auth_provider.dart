@@ -3,24 +3,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/budget.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../utils/jwt_decode.dart';
 
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthState {
   final AuthStatus status;
   final String? userId;
+  final String? email;
+  final String? displayName;
   final List<CategoryInfo> categories;
   final Map<String, String> categoryNames;
 
   const AuthState({
     required this.status,
     this.userId,
+    this.email,
+    this.displayName,
     this.categories = const [],
     this.categoryNames = const {},
   });
 
   static AuthState initial() => const AuthState(status: AuthStatus.unknown);
   bool get isAuthenticated => status == AuthStatus.authenticated;
+}
+
+/// Reads the `email`/`name` claims embedded in the JWT at login time (see
+/// nafia-api's JwtService) so the client can render identity without an
+/// extra round trip. Returns (null, null) if the token is missing or malformed.
+(String? email, String? displayName) _identityFromToken(String? token) {
+  if (token == null) return (null, null);
+  final claims = decodeJwtPayload(token);
+  return (claims?['email'] as String?, claims?['name'] as String?);
 }
 
 class AuthNotifier extends AsyncNotifier<AuthState> {
@@ -32,6 +46,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<AuthState> _checkSession() async {
     final token = await AuthService.getToken();
     if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
+    final (email, displayName) = _identityFromToken(token);
     try {
       final session = await ApiService.validateSession();
       if (session != null) {
@@ -53,6 +68,8 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         return AuthState(
           status: AuthStatus.authenticated,
           userId: userId,
+          email: email,
+          displayName: displayName,
           categories: categories,
           categoryNames: categoryNames,
         );
@@ -63,18 +80,20 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       return const AuthState(status: AuthStatus.unauthenticated);
     } on SocketException catch (_) {
       // Network unreachable — trust the stored token and use cached categories.
-      return await _buildFromCache();
+      return await _buildFromCache(email: email, displayName: displayName);
     } catch (_) {
       // Server error (5xx) or unexpected issue — same: use cache, don't log out.
-      return await _buildFromCache();
+      return await _buildFromCache(email: email, displayName: displayName);
     }
   }
 
-  Future<AuthState> _buildFromCache() async {
+  Future<AuthState> _buildFromCache({String? email, String? displayName}) async {
     final cached = await AuthService.getCachedCategories();
     final cachedNames = await AuthService.getCachedCategoryNames();
     return AuthState(
       status: AuthStatus.authenticated,
+      email: email,
+      displayName: displayName,
       categories: cached ?? const [],
       categoryNames: cachedNames ?? const {},
     );

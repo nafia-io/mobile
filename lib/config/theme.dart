@@ -627,7 +627,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     headerScaffoldBg: Color(0xFF1D4ED8),
   );
 
-  // Dark palette from Figma Make (DskZL9X87jMYG5Wzx0DsoE) — cool dark navy
+  // Dark palette from Figma Make (DskZL9X87jMYG5Wzx0DsoE) — cool dark navy.
+  // goldLight/positiveSurface/negativeSurface/warningSurface are pill/badge
+  // accents that Figma's getC() never darkens — they render as the same
+  // light pastel chip in dark mode, so we keep them identical to Figma's
+  // unconditional hex values rather than a darkened tint.
   static const NafiaThemeExt dark = NafiaThemeExt(
     scaffold: Color(0xFF0C1223),
     surface: Color(0xFF162033),
@@ -639,10 +643,10 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     border: Color(0xFF1E3A5F),
     borderLight: Color(0xFF162033),
     brandLight: Color(0xFF0F1A33),
-    goldLight: Color(0xFF1C1608),
-    positiveSurface: Color(0xFF0A2018),
-    negativeSurface: Color(0xFF250B0B),
-    warningSurface: Color(0xFF211A08),
+    goldLight: Color(0xFFFFFBEB),
+    positiveSurface: Color(0xFFF0FDF4),
+    negativeSurface: Color(0xFFFEF2F2),
+    warningSurface: Color(0xFFFEF3C7),
     navBg: Color(0xFF0F1A33),
     headerScaffoldBg: Color(0xFF0F1A33),
   );

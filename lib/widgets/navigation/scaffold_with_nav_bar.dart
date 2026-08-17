@@ -161,7 +161,7 @@ class _NafiaNavBar extends StatelessWidget {
                             key: ValueKey(isSelected),
                             color: isSelected
                                 ? NafiaColors.brand
-                                : context.nc.textMuted,
+                                : context.nc.textSecondary,
                             size: 24,
                           ),
                         ),
@@ -175,7 +175,7 @@ class _NafiaNavBar extends StatelessWidget {
                                 : FontWeight.w400,
                             color: isSelected
                                 ? NafiaColors.brand
-                                : context.nc.textMuted,
+                                : context.nc.textSecondary,
                           ),
                           child: Text(_items[i].label),
                         ),

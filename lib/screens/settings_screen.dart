@@ -1,220 +1,469 @@
+import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/confirmation_sheet.dart';
+import '../widgets/islamic_header_background.dart';
 
+/// Settings screen — also serves as the app's Profile screen, reached from
+/// the Home header's profile icon (there's no separate nav-bar destination
+/// for it). Styled after the Figma Make prototype's Profile tab
+/// (DskZL9X87jMYG5Wzx0DsoE): a gradient identity header over grouped card
+/// lists. Real functionality (theme, connected accounts, sign out, delete
+/// account) sits alongside a couple of items that don't have a destination
+/// yet and are presentational only.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
+    final topPadding = MediaQuery.paddingOf(context).top;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          _AppearanceSection(),
-          const SizedBox(height: 20),
-          _SettingsSection(
-            title: 'Banking',
-            items: [
-              _SettingsItem(
-                icon: Icons.account_balance_outlined,
-                iconColor: NafiaColors.brand,
-                title: 'Connected Accounts',
-                subtitle: 'Link, view, or remove bank accounts',
-                onTap: () => context.push('/accounts'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsSection(
-            title: 'Preferences',
-            items: [
-              _SettingsItem(
-                icon: Icons.notifications_outlined,
-                iconColor: const Color(0xFFF59E0B),
-                title: 'Notifications',
-                subtitle: 'Manage alerts and reminders',
-                onTap: () {},
-              ),
-              _SettingsItem(
-                icon: Icons.lock_outline_rounded,
-                iconColor: const Color(0xFF059669),
-                title: 'Privacy & Security',
-                subtitle: 'App lock and data preferences',
-                onTap: () {},
-                isLast: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _SettingsSection(
-            title: 'Account',
-            items: [
-              _SettingsItem(
-                icon: Icons.logout_rounded,
-                iconColor: const Color(0xFFEF4444),
-                title: 'Sign Out',
-                subtitle: 'Sign out of your Nafia account',
-                onTap: () async {
-                  final confirmed = await _NafiaConfirmDialog.show(
-                    context,
-                    icon: Icons.logout_rounded,
-                    iconColor: const Color(0xFFEF4444),
-                    title: 'Sign Out',
-                    body: "You'll be signed out of your Nafia account on this device.",
-                    confirmLabel: 'Sign Out',
-                    destructive: false,
-                  );
-                  if (confirmed == true) {
-                    await ref.read(authProvider.notifier).logout();
-                    if (context.mounted) context.go('/login');
-                  }
-                },
-              ),
-              _SettingsItem(
-                icon: Icons.delete_forever_rounded,
-                iconColor: const Color(0xFFEF4444),
-                title: 'Delete Account',
-                subtitle: 'Permanently delete your account and all data',
-                onTap: () async {
-                  final confirmed = await _NafiaConfirmDialog.show(
-                    context,
-                    icon: Icons.delete_forever_rounded,
-                    iconColor: const Color(0xFFEF4444),
-                    title: 'Delete Account',
-                    body: 'This will permanently erase your account, bank connections, and all transaction history. This action cannot be undone.',
-                    confirmLabel: 'Delete Account',
-                    destructive: true,
-                  );
-                  if (confirmed == true) {
-                    try {
-                      await ApiService.deleteAccount();
-                      await ref.read(authProvider.notifier).logout();
-                      if (context.mounted) context.go('/login');
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Failed to delete account. Please try again.'),
-                          ),
-                        );
-                      }
-                    }
-                  }
-                },
-                isLast: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
-          // App info
-          Center(
-            child: Column(
-              children: [
-                ShaderMask(
-                  blendMode: BlendMode.srcIn,
-                  shaderCallback: (bounds) =>
-                      NafiaGradients.brand.createShader(bounds),
-                  child: const Text(
-                    'nafia',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Version 1.0.0',
-                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-                ),
-              ],
+      child: Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _ProfileHeaderDelegate(topPadding: topPadding),
             ),
-          ),
-        ],
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                child: Column(
+                  children: [
+                    _ProfileCardGroup(
+                      iconColor: NafiaColors.brand,
+                      items: [
+                        _ProfileItemData(
+                          icon: Icons.credit_card_outlined,
+                          label: 'Connected Accounts',
+                          subtitle: 'Link, view, or remove bank accounts',
+                          onTap: () => context.push('/accounts'),
+                        ),
+                        const _ProfileItemData(
+                          icon: Icons.notifications_outlined,
+                          label: 'Notifications',
+                          subtitle: 'Bill reminders, zakat alerts',
+                        ),
+                        const _ProfileItemData(
+                          icon: Icons.shield_outlined,
+                          label: 'Privacy & Security',
+                          subtitle: 'Biometrics, 2FA',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const _ProfileCardGroup(
+                      iconColor: NafiaColors.gold,
+                      items: [
+                        _ProfileItemData(
+                          icon: Icons.menu_book_outlined,
+                          label: 'Islamic Finance Resources',
+                          subtitle: 'Articles, fatwas, guides',
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.favorite_border_rounded,
+                          label: 'Halal Investing Guide',
+                          subtitle: 'Screened stocks & sukuk',
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.bolt_outlined,
+                          label: 'Refer a Friend',
+                          subtitle: 'Earn rewards for referrals',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const _AppearanceCard(),
+                    const SizedBox(height: 16),
+                    _ProfileCardGroup(
+                      iconColor: const Color(0xFFEF4444),
+                      items: [
+                        _ProfileItemData(
+                          icon: Icons.logout_rounded,
+                          label: 'Sign Out',
+                          subtitle: 'Sign out of your Nafia account',
+                          onTap: () async {
+                            final confirmed = await showConfirmationSheet(
+                              context,
+                              title: 'Sign Out',
+                              body:
+                                  "You'll be signed out of your Nafia account on this device.",
+                              confirmLabel: 'Sign Out',
+                            );
+                            if (confirmed == true) {
+                              await ref.read(authProvider.notifier).logout();
+                              if (context.mounted) context.go('/login');
+                            }
+                          },
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.delete_forever_rounded,
+                          label: 'Delete Account',
+                          subtitle:
+                              'Permanently delete your account and all data',
+                          onTap: () async {
+                            final confirmed = await showConfirmationSheet(
+                              context,
+                              title: 'Delete Account',
+                              body:
+                                  'This will permanently erase your account, bank connections, and all transaction history. This action cannot be undone.',
+                              confirmLabel: 'Delete Account',
+                              destructive: true,
+                            );
+                            if (confirmed == true) {
+                              try {
+                                await ApiService.deleteAccount();
+                                await ref.read(authProvider.notifier).logout();
+                                if (context.mounted) context.go('/login');
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Failed to delete account. Please try again.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const _ProfileFooter(),
+                    // Guarantees enough scroll room for the header to reach
+                    // full collapse through ordinary scrolling — see
+                    // _ProfileHeader.collapseDelta's doc comment. Comfortably
+                    // above that minimum so it isn't right on the edge.
+                    const SizedBox(height: _ProfileHeader.collapseDelta + 40),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Appearance section (theme selector)
+// Identity header
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _AppearanceSection extends ConsumerWidget {
-  const _AppearanceSection();
+/// Drives [_ProfileHeader]'s collapse directly off the CustomScrollView's own
+/// sliver geometry — unlike a Column+Expanded header (whose shrinking box
+/// grows the scrollable's viewport, which shrinks maxScrollExtent, which can
+/// clamp the scroll position back mid-gesture and force the header back open
+/// in a flicker loop), a pinned SliverPersistentHeader's shrinkOffset is
+/// derived from the scroll position in one consistent pass, so there's no
+/// feedback loop and no need for extra content to pad out the scroll range.
+class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double topPadding;
+
+  const _ProfileHeaderDelegate({required this.topPadding});
+
+  @override
+  double get maxExtent => _ProfileHeader._expandedHeight + topPadding;
+
+  @override
+  double get minExtent => _ProfileHeader._collapsedHeight + topPadding;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    return _ProfileHeader(t: t, topPadding: topPadding);
+  }
+
+  @override
+  bool shouldRebuild(covariant _ProfileHeaderDelegate oldDelegate) =>
+      oldDelegate.topPadding != topPadding;
+}
+
+/// Collapses as the body scrolls (driven by [_ProfileHeaderDelegate]): the
+/// avatar+name shrink and slide up from their own row into the back-button
+/// row, while the "Profile" title and the secondary details (email, Premium
+/// Member badge) fade out — matching the collapsing pattern used by
+/// [PageTabHeader] on Wallet/Insights/Deen.
+class _ProfileHeader extends ConsumerWidget {
+  final double t;
+  final double topPadding;
+
+  const _ProfileHeader({required this.t, required this.topPadding});
+
+  static const double _expandedHeight = 160;
+  static const double _collapsedHeight = 58;
+  // Scroll room needed below the header for it to reach full collapse
+  // (shrinkOffset must reach this before `t` hits 1). See the matching
+  // trailing SizedBox in SettingsScreen's body — content must exceed the
+  // viewport by at least this much, or normal scrolling bottoms out before
+  // the header finishes collapsing, and only a fling's momentary overshoot
+  // past the resting scroll position (i.e. overscroll) ever reaches it.
+  static const double collapseDelta = _expandedHeight - _collapsedHeight;
+  static const double _expandedAvatarSize = 64;
+  static const double _collapsedAvatarSize = 34;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref
+        .watch(authProvider)
+        .when(data: (s) => s, loading: () => null, error: (_, __) => null);
+    final displayName = auth?.displayName;
+    final email = auth?.email;
+    final nameLabel = displayName ?? email ?? 'Your Account';
+    final initial = nameLabel.isNotEmpty ? nameLabel[0].toUpperCase() : '?';
+    final showEmail = email != null && email != nameLabel;
+
+    final contentHeight = lerpDouble(_expandedHeight, _collapsedHeight, t)!;
+    final avatarSize = lerpDouble(
+      _expandedAvatarSize,
+      _collapsedAvatarSize,
+      t,
+    )!;
+    final avatarFontSize = lerpDouble(24, 14, t)!;
+    final identityLeft = lerpDouble(20, 68, t)!;
+    final identityTop = lerpDouble(68, 12, t)!;
+    final identityGap = lerpDouble(16, 10, t)!;
+    final nameFontSize = lerpDouble(18, 15, t)!;
+    // Secondary details (email + badge) fade out over the first ~60% of the
+    // collapse so they're fully gone before the avatar finishes sliding in
+    // next to the back button, rather than crossing paths with it.
+    final detailsFade = (1 - t / 0.6).clamp(0.0, 1.0);
+    final titleFade = (1 - t / 0.7).clamp(0.0, 1.0);
+
+    return IslamicHeaderBackground(
+      child: Padding(
+        padding: EdgeInsets.only(top: topPadding),
+        child: SizedBox(
+          height: contentHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 20,
+                top: 12,
+                child: _HeaderBackButton(onTap: () => context.pop()),
+              ),
+              Positioned(
+                left: 68,
+                // Same top+height box as the back button (not a hand-picked
+                // `top` guess) so Align below can center this against it —
+                // matches how the original Row(crossAxisAlignment: center)
+                // auto-centered the two before this became a Stack.
+                top: 12,
+                height: 36,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Opacity(
+                    opacity: titleFade,
+                    child: Text(
+                      'Profile',
+                      style: GoogleFonts.fraunces(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: identityLeft,
+                top: identityTop,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: avatarSize,
+                      height: avatarSize,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: NafiaColors.gold,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        initial,
+                        style: GoogleFonts.fraunces(
+                          fontSize: avatarFontSize,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: identityGap),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          nameLabel,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: nameFontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (detailsFade > 0.01) ...[
+                          if (showEmail) ...[
+                            const SizedBox(height: 2),
+                            Opacity(
+                              opacity: detailsFade,
+                              child: Text(
+                                email,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.6),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 4),
+                          Opacity(
+                            opacity: detailsFade,
+                            child: const Row(
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: NafiaColors.gold,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Premium Member',
+                                  style: TextStyle(
+                                    color: NafiaColors.gold,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderBackButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _HeaderBackButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.arrow_back_rounded,
+          color: Colors.white,
+          size: 18,
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Appearance (theme picker) — restyled to match the card-group icon
+// treatment below, but kept as its own card since it needs a custom
+// trailing control (chips) instead of a chevron.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentMode = ref.watch(themeProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10, left: 4),
-          child: Text(
-            'APPEARANCE',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: context.nc.textMuted,
-              letterSpacing: 1.0,
+    return Container(
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.brightness_6_outlined,
+              size: 16,
+              color: NafiaColors.brand,
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: context.nc.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.card,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Icon(Icons.brightness_6_outlined, color: NafiaColors.brand, size: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Theme',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: context.nc.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Choose your preferred appearance',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.nc.textMuted,
-                      ),
-                    ),
-                  ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Theme',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              _ThemeChips(currentMode: currentMode),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  'Choose your preferred appearance',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          _ThemeChips(currentMode: currentMode),
+        ],
+      ),
     );
   }
 }
@@ -262,275 +511,150 @@ class _ThemeChips extends ConsumerWidget {
   }
 }
 
-class _SettingsSection extends StatelessWidget {
-  final String title;
-  final List<_SettingsItem> items;
+// ─────────────────────────────────────────────────────────────────────────────
+// Grouped card list (Connected Accounts / Notifications / ..., the
+// resources group, and the Sign Out / Delete Account group)
+// ─────────────────────────────────────────────────────────────────────────────
 
-  const _SettingsSection({required this.title, required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10, left: 4),
-          child: Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: context.nc.textMuted,
-              letterSpacing: 1.0,
-            ),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: context.nc.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.card,
-          ),
-          child: Column(children: items),
-        ),
-      ],
-    );
-  }
-}
-
-class _SettingsItem extends StatelessWidget {
+class _ProfileItemData {
   final IconData icon;
-  final Color iconColor;
-  final String title;
+  final String label;
   final String subtitle;
-  final VoidCallback onTap;
-  final bool isLast;
+  final VoidCallback? onTap;
 
-  const _SettingsItem({
+  const _ProfileItemData({
     required this.icon,
-    required this.iconColor,
-    required this.title,
+    required this.label,
     required this.subtitle,
-    required this.onTap,
-    this.isLast = false,
+    this.onTap,
   });
+}
+
+class _ProfileCardGroup extends StatelessWidget {
+  final Color iconColor;
+  final List<_ProfileItemData> items;
+
+  const _ProfileCardGroup({required this.iconColor, required this.items});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, color: iconColor, size: 18),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.nc.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: context.nc.textMuted,
-                    size: 18,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (!isLast)
-          Divider(
-            height: 1,
-            indent: 68,
-            endIndent: 0,
-            color: context.nc.borderLight,
-          ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Custom confirmation dialog
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _NafiaConfirmDialog extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String body;
-  final String confirmLabel;
-  final bool destructive;
-
-  const _NafiaConfirmDialog({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.body,
-    required this.confirmLabel,
-    required this.destructive,
-  });
-
-  static Future<bool?> show(
-    BuildContext context, {
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String body,
-    required String confirmLabel,
-    required bool destructive,
-  }) {
-    return showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
-      builder: (_) => _NafiaConfirmDialog(
-        icon: icon,
-        iconColor: iconColor,
-        title: title,
-        body: body,
-        confirmLabel: confirmLabel,
-        destructive: destructive,
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            _ProfileItem(data: items[i], iconColor: iconColor),
+            if (i < items.length - 1)
+              Divider(height: 1, indent: 68, color: context.nc.borderLight),
+          ],
+        ],
       ),
     );
   }
+}
+
+class _ProfileItem extends StatelessWidget {
+  final _ProfileItemData data;
+  final Color iconColor;
+
+  const _ProfileItem({required this.data, required this.iconColor});
 
   @override
   Widget build(BuildContext context) {
-    final confirmBg = destructive ? const Color(0xFFEF4444) : NafiaColors.brand;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap:
+            data.onTap ??
+            () {}, // presentational only unless a destination exists
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: context.nc.muted,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(data.icon, size: 16, color: iconColor),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data.label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      data.subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 14,
+                color: context.nc.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 32,
-              offset: const Offset(0, 8),
+// ─────────────────────────────────────────────────────────────────────────────
+// Footer plaque
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ProfileFooter extends StatelessWidget {
+  const _ProfileFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'nafia · v1.0.0 · Made with intention',
+            style: TextStyle(fontSize: 11, color: context.nc.textSecondary),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'وَمَا تُنفِقُوا مِن خَيْرٍ فَلِأَنفُسِكُمْ',
+            style: NafiaArabicText.style(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textMuted,
             ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Icon badge
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.10),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: iconColor, size: 26),
-            ),
-            const SizedBox(height: 18),
-            // Title
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textPrimary,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Body
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                color: context.nc.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            // Confirm button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: confirmBg,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  confirmLabel,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Cancel button
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.nc.textSecondary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
