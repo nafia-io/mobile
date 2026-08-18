@@ -238,6 +238,28 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('setTransactionSadaqah: ${res.body}');
   }
 
+  /// Links (or unlinks, when [goalId] is null) a transaction to a goal. Throws on failure.
+  static Future<void> setTransactionGoalLink(String externalId, String? goalId) async {
+    final encoded = Uri.encodeComponent(externalId);
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/goal'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'goalId': goalId}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionGoalLink'));
+  }
+
+  /// Sets (or clears, when [note] is null/blank) a transaction's note. Throws on failure.
+  static Future<void> setTransactionNote(String externalId, String? note) async {
+    final encoded = Uri.encodeComponent(externalId);
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/notes'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'note': note}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionNote'));
+  }
+
   // ── Spending ───────────────────────────────────────────────────────────────
 
   static Future<List<SpendingCategory>> fetchSpending() async {

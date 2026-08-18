@@ -11,6 +11,18 @@ class Goal {
   final double initialAmount;
   final double currentAmount;
   final double flowAmount;
+
+  /// Same as [currentAmount] but excludes the current in-progress month, so it
+  /// only ever reflects completed, closed-book months. [isCompleted] is based
+  /// on this rather than [currentAmount] so a goal doesn't flip to "achieved"
+  /// from live, still-changing savings and then flip back if a later expense
+  /// this month drags net savings back down.
+  final double confirmedAmount;
+
+  /// Total ever spent via transactions manually linked to this goal — money
+  /// actually put toward the purchase, tracked as its own dimension alongside
+  /// [currentAmount]. Never subtracted from currentAmount/confirmedAmount.
+  final double totalSpent;
   final int createdAt;
 
   const Goal({
@@ -24,13 +36,18 @@ class Goal {
     required this.initialAmount,
     required this.currentAmount,
     required this.flowAmount,
+    required this.confirmedAmount,
+    required this.totalSpent,
     required this.createdAt,
   });
 
   double get progress =>
       targetAmount > 0 ? (currentAmount / targetAmount).clamp(0.0, 1.0) : 0.0;
 
-  bool get isCompleted => currentAmount >= targetAmount;
+  double get spentProgress =>
+      targetAmount > 0 ? (totalSpent / targetAmount).clamp(0.0, 1.0) : 0.0;
+
+  bool get isCompleted => confirmedAmount >= targetAmount;
 
   double get remaining =>
       (targetAmount - currentAmount).clamp(0.0, targetAmount);
@@ -46,6 +63,8 @@ class Goal {
     double? initialAmount,
     double? currentAmount,
     double? flowAmount,
+    double? confirmedAmount,
+    double? totalSpent,
     int? createdAt,
   }) => Goal(
     id: id ?? this.id,
@@ -58,6 +77,8 @@ class Goal {
     initialAmount: initialAmount ?? this.initialAmount,
     currentAmount: currentAmount ?? this.currentAmount,
     flowAmount: flowAmount ?? this.flowAmount,
+    confirmedAmount: confirmedAmount ?? this.confirmedAmount,
+    totalSpent: totalSpent ?? this.totalSpent,
     createdAt: createdAt ?? this.createdAt,
   );
 
@@ -72,6 +93,8 @@ class Goal {
     initialAmount: (json['initialAmount'] as num?)?.toDouble() ?? 0.0,
     currentAmount: (json['currentAmount'] as num?)?.toDouble() ?? 0.0,
     flowAmount: (json['flowAmount'] as num?)?.toDouble() ?? 0.0,
+    confirmedAmount: (json['confirmedAmount'] as num?)?.toDouble() ?? 0.0,
+    totalSpent: (json['totalSpent'] as num?)?.toDouble() ?? 0.0,
     createdAt: json['createdAt'] as int,
   );
 
@@ -86,6 +109,8 @@ class Goal {
     'initialAmount': initialAmount,
     'currentAmount': currentAmount,
     'flowAmount': flowAmount,
+    'confirmedAmount': confirmedAmount,
+    'totalSpent': totalSpent,
     'createdAt': createdAt,
   };
 }

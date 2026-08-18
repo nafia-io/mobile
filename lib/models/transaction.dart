@@ -40,6 +40,14 @@ class Transaction {
   /// categorizer on sync; user-editable from the transaction detail sheet.
   final bool isSadaqah;
 
+  /// Goal this transaction is manually linked to, as a record of money spent
+  /// toward it. Null means unlinked. User-editable from the transaction
+  /// detail sheet; never set automatically.
+  final String? goalId;
+
+  /// Free-text note the user attached to this transaction, if any.
+  final String? notes;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -59,6 +67,8 @@ class Transaction {
     this.pending = false,
     this.isoCurrencyCode,
     this.isSadaqah = false,
+    this.goalId,
+    this.notes,
     this.account = '',
     this.itemId = '',
   });
@@ -89,6 +99,8 @@ class Transaction {
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: isSadaqah,
+        goalId: goalId,
+        notes: notes,
         account: account,
         itemId: itemId,
       );
@@ -106,6 +118,46 @@ class Transaction {
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: value,
+        goalId: goalId,
+        notes: notes,
+        account: account,
+        itemId: itemId,
+      );
+
+  /// Returns a copy with the linked goal changed (null unlinks it).
+  Transaction withGoalLink(String? goalId) => Transaction(
+        id: id,
+        accountExternalId: accountExternalId,
+        title: title,
+        amount: amount,
+        date: date,
+        datetime: datetime,
+        category: category,
+        categoryIconUrl: categoryIconUrl,
+        pending: pending,
+        isoCurrencyCode: isoCurrencyCode,
+        isSadaqah: isSadaqah,
+        goalId: goalId,
+        notes: notes,
+        account: account,
+        itemId: itemId,
+      );
+
+  /// Returns a copy with the note changed (null/empty clears it).
+  Transaction withNotes(String? value) => Transaction(
+        id: id,
+        accountExternalId: accountExternalId,
+        title: title,
+        amount: amount,
+        date: date,
+        datetime: datetime,
+        category: category,
+        categoryIconUrl: categoryIconUrl,
+        pending: pending,
+        isoCurrencyCode: isoCurrencyCode,
+        isSadaqah: isSadaqah,
+        goalId: goalId,
+        notes: (value == null || value.trim().isEmpty) ? null : value.trim(),
         account: account,
         itemId: itemId,
       );

@@ -31,7 +31,7 @@ class CashFlowHero extends StatelessWidget {
     final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
     final net = summary.netFlow;
     final hasPositiveNet = net > 0;
-    final allocations = _resolveAllocations(net);
+    final contributions = _thisMonthContributions();
 
     return Container(
       width: double.infinity,
@@ -143,7 +143,7 @@ class CashFlowHero extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            _allocationSummary(net, allocations),
+                            _allocationSummary(net, goals, contributions),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Colors.white.withValues(alpha: 0.75),
@@ -174,33 +174,41 @@ class CashFlowHero extends StatelessWidget {
     );
   }
 
-  Map<String, double> _resolveAllocations(double net) {
-    if (net <= 0 || goals.isEmpty) return {};
-    final sorted = [...goals]..sort((a, b) => a.priority.compareTo(b.priority));
-    final explicit = sorted.where((g) => g.allocationPercent > 0).toList();
-    final auto = sorted.where((g) => g.allocationPercent <= 0).toList();
-    final explicitSum = explicit
-        .fold(0.0, (s, g) => s + g.allocationPercent)
-        .clamp(0.0, 100.0);
-    final remaining = (100.0 - explicitSum).clamp(0.0, 100.0);
-    final autoPct = auto.isNotEmpty ? remaining / auto.length : 0.0;
-    final result = <String, double>{};
-    for (final g in sorted) {
-      final pct = g.allocationPercent > 0 ? g.allocationPercent : autoPct;
-      result[g.id] = net * pct / 100.0;
-    }
-    return result;
-  }
+  /// This month's actual per-goal contribution, taken straight from the
+  /// server's own numbers rather than re-deriving the split client-side:
+  /// currentAmount includes the pending (in-progress) month, confirmedAmount
+  /// doesn't, so the difference is exactly what this month contributed —
+  /// already correctly capped/redistributed across goals server-side. A
+  /// naive percent-of-net estimate can't see a goal near its target getting
+  /// capped, so it was overstating what "split" actually means.
+  Map<String, double> _thisMonthContributions() => {
+    for (final g in goals) g.id: g.currentAmount - g.confirmedAmount,
+  };
 }
 
-String _allocationSummary(double net, Map<String, double> allocations) {
+/// "Split" implies dividing evenly or completely, which isn't true once
+/// allocation percentages or a near-complete goal are in play — so this
+/// names what's actually happening instead: which goal(s) got money this
+/// month, and how much of the month's savings has nowhere to go yet.
+String _allocationSummary(double net, List<Goal> goals, Map<String, double> contributions) {
   final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
-  final goalCount = allocations.length;
-  final noun = goalCount == 1 ? 'goal' : 'goals';
-  final totalAllocated = allocations.values.fold(0.0, (s, v) => s + v);
+  final totalAllocated = contributions.values.fold(0.0, (s, v) => s + v);
   final unallocated = (net - totalAllocated).clamp(0.0, net);
-  if (unallocated < 1) return 'Split across $goalCount $noun';
-  return 'Split across $goalCount $noun · ${fmt.format(unallocated)} unallocated';
+  final active = goals.where((g) => (contributions[g.id] ?? 0) >= 1).toList()
+    ..sort((a, b) => (contributions[b.id] ?? 0).compareTo(contributions[a.id] ?? 0));
+
+  final suffix = unallocated >= 1 ? ' · ${fmt.format(unallocated)} unallocated' : '';
+
+  if (active.isEmpty) {
+    return unallocated >= 1
+        ? 'Goals fully funded$suffix'
+        : 'All goals fully funded this month';
+  }
+  if (active.length == 1) {
+    final only = active.first;
+    return '${fmt.format(contributions[only.id])} going to ${only.name} this month$suffix';
+  }
+  return 'Funding ${active.length} goals this month$suffix';
 }
 
 class _FlowStat extends StatelessWidget {
@@ -1040,5 +1048,139 @@ class GoalFormBodyState extends State<GoalFormBody> {
     if (!mounted) return;
     setState(() => _submitting = false);
     if (saved != null) widget.onSaved(saved);
+  }
+}
+
+// ── Goal detail "..." menu ─────────────────────────────────────────────────────
+
+enum GoalMenuAction { edit, delete }
+
+/// The "..." menu on the goal detail screen — a bottom sheet, not a
+/// PopupMenuButton, matching this app's sheet-driven pattern everywhere else
+/// (showConfirmationSheet, the Round Ups menu) rather than a dated dropdown.
+Future<GoalMenuAction?> showGoalOptionsSheet(BuildContext context) {
+  return showModalBottomSheet<GoalMenuAction>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => const _GoalOptionsSheet(),
+  );
+}
+
+class _GoalOptionsSheet extends StatelessWidget {
+  const _GoalOptionsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.nc.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Goal Options',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: context.nc.textPrimary,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _GoalMenuRow(
+            icon: Icons.edit_outlined,
+            iconBg: NafiaColors.brand.withValues(alpha: 0.10),
+            iconColor: NafiaColors.brand,
+            title: 'Edit Goal',
+            subtitle: 'Change the name, target, or allocation',
+            onTap: () => Navigator.of(context).pop(GoalMenuAction.edit),
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
+          _GoalMenuRow(
+            icon: Icons.delete_outline_rounded,
+            iconBg: NafiaColors.negativeSurface,
+            iconColor: NafiaColors.negative,
+            title: 'Delete Goal',
+            subtitle: 'Remove this goal and untrack its savings',
+            onTap: () => Navigator.of(context).pop(GoalMenuAction.delete),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalMenuRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _GoalMenuRow({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12.5, color: context.nc.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

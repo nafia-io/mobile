@@ -97,6 +97,9 @@ class GoalsNotifier extends Notifier<GoalsState> {
     );
     try {
       await ApiService.deleteGoal(id);
+      // Re-fetch so remaining goals' currentAmount/allocationPercent reflect
+      // the recomputed auto-split now that this goal is out of the pool.
+      await fetch();
     } catch (e) {
       await fetch();
     }
