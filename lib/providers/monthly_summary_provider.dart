@@ -113,7 +113,8 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
 
   for (final tx in monthTransactions) {
     if (tx.type == TransactionType.income) {
-      totalIncome += tx.amount;
+      // Plaid sign convention: income transactions carry a negative amount.
+      totalIncome += -tx.amount;
     } else {
       totalExpenses += tx.amount;
     }

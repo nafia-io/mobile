@@ -99,7 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: QuickActions(
                       onTransactionsTap: () => context.go('/wallet'),
-                      onGoalsTap: () => context.push('/goals'),
+                      onGoalsTap: () => context.push('/goals?action=add'),
                       onAccountsTap: () => context.push('/accounts'),
                     ),
                   ),

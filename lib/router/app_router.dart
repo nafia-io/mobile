@@ -5,19 +5,19 @@ import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
 import '../screens/deen_screen.dart';
 import '../screens/insights_screen.dart';
-import '../screens/donations_screen.dart';
 import '../screens/masjid_selection_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/round_up_setup_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
-import '../screens/sadaqah_screen.dart';
+import '../screens/onboarding_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/transactions_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/income_expenses_detail_screen.dart';
 import '../screens/goals_screen.dart';
+import '../screens/goal_detail_screen.dart';
 import '../screens/splash_screen.dart';
 import '../services/auth_service.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
@@ -33,6 +33,7 @@ final goRouter = GoRouter(
   redirect: (context, state) async {
     final loc = state.matchedLocation;
     if (loc == '/splash') return null; // splash manages its own navigation
+    if (loc == '/onboarding') return null; // reachable regardless of auth state
     final hasToken = await AuthService.getToken() != null;
     if (!hasToken && loc != '/login') return '/login';
     if (hasToken && loc == '/login') return '/home';
@@ -40,6 +41,7 @@ final goRouter = GoRouter(
   },
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+    GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     StatefulShellRoute(
       builder: (context, state, navigationShell) {
@@ -93,14 +95,11 @@ final goRouter = GoRouter(
             GoRoute(
               path: '/insights',
               builder: (context, state) => InsightsScreen(
-                initialTab: state.uri.queryParameters['tab'] == 'recurring' ? 1 : 0,
+                initialTab: state.uri.queryParameters['tab'] == 'recurring'
+                    ? 1
+                    : 0,
               ),
               routes: [
-                GoRoute(
-                  path: 'sadaqah',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  builder: (context, state) => const SadaqahScreen(),
-                ),
                 GoRoute(
                   path: 'zakat',
                   parentNavigatorKey: _rootNavigatorKey,
@@ -139,16 +138,9 @@ final goRouter = GoRouter(
       builder: (context, state) => const AccountsScreen(),
     ),
     GoRoute(
-      path: '/donate',
+      path: '/donate/masjid',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const DonationsScreen(),
-      routes: [
-        GoRoute(
-          path: 'masjid',
-          parentNavigatorKey: _rootNavigatorKey,
-          builder: (context, state) => const MasjidSelectionScreen(),
-        ),
-      ],
+      builder: (context, state) => const MasjidSelectionScreen(),
     ),
     GoRoute(
       path: '/settings',
@@ -158,7 +150,17 @@ final goRouter = GoRouter(
     GoRoute(
       path: '/goals',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const GoalsScreen(),
+      builder: (context, state) => GoalsScreen(
+        autoOpenAddSheet: state.uri.queryParameters['action'] == 'add',
+      ),
+      routes: [
+        GoRoute(
+          path: ':id',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) =>
+              GoalDetailScreen(goalId: state.pathParameters['id']!),
+        ),
+      ],
     ),
     GoRoute(
       path: '/budget',

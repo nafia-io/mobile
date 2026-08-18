@@ -87,8 +87,8 @@ class CashFlowHero extends StatelessWidget {
                     hasPositiveNet
                         ? fmt.format(net)
                         : (net == 0
-                            ? fmt.format(0)
-                            : '−${fmt.format(net.abs())}'),
+                              ? fmt.format(0)
+                              : '−${fmt.format(net.abs())}'),
                     style: TextStyle(
                       color: hasPositiveNet
                           ? Colors.white
@@ -122,106 +122,37 @@ class CashFlowHero extends StatelessWidget {
                       ),
                     ],
                   ),
+                  // Where this flows is already shown in full detail by the
+                  // goal cards below (name, icon, amount, progress) — this
+                  // banner only adds the one thing they don't: the split
+                  // itself, at a glance.
                   if (goals.isNotEmpty && hasPositiveNet) ...[
-                    const SizedBox(height: 20),
-                    Text(
-                      'ALLOCATED TO GOALS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.55),
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _AllocationStrip(
-                      goals: goals,
-                      allocations: allocations,
-                      net: net,
+                    const SizedBox(height: 16),
+                    Container(
+                      height: 1,
+                      color: Colors.white.withValues(alpha: 0.14),
                     ),
                     const SizedBox(height: 12),
-                    ...List.generate(goals.length, (i) {
-                      final allocated = allocations[goals[i].id] ?? 0.0;
-                      if (allocated <= 0) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: goalColor(i),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${goals[i].emoji} ${goals[i].name}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              fmt.format(allocated),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.call_split_rounded,
+                          size: 14,
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
-                      );
-                    }),
-                    Builder(builder: (ctx) {
-                      final totalAllocated = allocations.values.fold(
-                        0.0,
-                        (s, v) => s + v,
-                      );
-                      final unallocated = (net - totalAllocated).clamp(0.0, net);
-                      if (unallocated < 1) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                shape: BoxShape.circle,
-                              ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _allocationSummary(net, allocations),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.75),
+                              fontWeight: FontWeight.w500,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Unallocated',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.55),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              fmt.format(unallocated),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white.withValues(alpha: 0.55),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      );
-                    }),
+                      ],
+                    ),
                   ] else if (goals.isEmpty) ...[
                     const SizedBox(height: 14),
                     Text(
@@ -260,6 +191,16 @@ class CashFlowHero extends StatelessWidget {
     }
     return result;
   }
+}
+
+String _allocationSummary(double net, Map<String, double> allocations) {
+  final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+  final goalCount = allocations.length;
+  final noun = goalCount == 1 ? 'goal' : 'goals';
+  final totalAllocated = allocations.values.fold(0.0, (s, v) => s + v);
+  final unallocated = (net - totalAllocated).clamp(0.0, net);
+  if (unallocated < 1) return 'Split across $goalCount $noun';
+  return 'Split across $goalCount $noun · ${fmt.format(unallocated)} unallocated';
 }
 
 class _FlowStat extends StatelessWidget {
@@ -317,67 +258,18 @@ class _FlowStat extends StatelessWidget {
   }
 }
 
-// ── Segmented allocation strip ────────────────────────────────────────────────
-
-class _AllocationStrip extends StatelessWidget {
-  final List<Goal> goals;
-  final Map<String, double> allocations;
-  final double net;
-
-  const _AllocationStrip({
-    required this.goals,
-    required this.allocations,
-    required this.net,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final totalAllocated = allocations.values.fold(0.0, (s, v) => s + v);
-    final unallocatedFrac =
-        net > 0 ? ((net - totalAllocated) / net).clamp(0.0, 1.0) : 0.0;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        height: 10,
-        child: Row(
-          children: [
-            ...List.generate(goals.length, (i) {
-              final alloc = allocations[goals[i].id] ?? 0.0;
-              if (alloc <= 0 || net <= 0) return const SizedBox.shrink();
-              return Flexible(
-                flex: ((alloc / net) * 1000).round(),
-                child: Container(color: goalColor(i)),
-              );
-            }),
-            if (unallocatedFrac > 0.001)
-              Flexible(
-                flex: (unallocatedFrac * 1000).round(),
-                child: Container(
-                  color: Colors.white.withValues(alpha: 0.18),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Single Goal Card ──────────────────────────────────────────────────────────
 
 class GoalCard extends StatelessWidget {
   final Goal goal;
   final Color color;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onTap;
 
   const GoalCard({
     super.key,
     required this.goal,
     required this.color,
-    required this.onEdit,
-    required this.onDelete,
+    required this.onTap,
   });
 
   @override
@@ -385,14 +277,12 @@ class GoalCard extends StatelessWidget {
     final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
     final isCompleted = goal.isCompleted;
     final accentColor = isCompleted ? NafiaColors.positive : color;
-    final hasInitial = goal.initialAmount > 0;
-    final hasFlow = goal.flowAmount > 0;
+    final percent = (goal.progress * 100).round();
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onEdit,
-        onLongPress: onDelete,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -417,13 +307,13 @@ class GoalCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
                                 goal.name,
                                 style: TextStyle(
                                   fontSize: 15,
@@ -434,116 +324,266 @@ class GoalCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            if (isCompleted)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                              const SizedBox(height: 3),
+                              Text(
+                                '${fmt.format(goal.currentAmount)} of ${fmt.format(goal.targetAmount)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.nc.textMuted,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: context.nc.positiveSurface,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Reached',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: NafiaColors.positive,
-                                  ),
-                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          goal.allocationPercent > 0
-                              ? '${goal.allocationPercent.toStringAsFixed(0)}% of monthly savings'
-                              : 'Auto from monthly savings',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.nc.textMuted,
-                            fontWeight: FontWeight.w500,
+                            ],
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        if (isCompleted)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.nc.positiveSurface,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'Reached',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: NafiaColors.positive,
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            '$percent%',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: NafiaColors.brand,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        fmt.format(goal.currentAmount),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: isCompleted
-                              ? NafiaColors.positive
-                              : context.nc.textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      Text(
-                        'of ${fmt.format(goal.targetAmount)}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.nc.textMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              // Stacked bar: lighter = initial seed, solid = flow
-              _StackedProgressBar(
-                targetAmount: goal.targetAmount,
-                initialAmount: goal.initialAmount,
-                flowAmount: goal.flowAmount,
-                color: accentColor,
-                isCompleted: isCompleted,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (hasInitial) ...[
-                    _BreakdownPill(
-                      label: 'Started with',
-                      value: fmt.format(goal.initialAmount),
-                      color: accentColor.withValues(alpha: 0.45),
+              FlatProgressBar(progress: goal.progress, color: accentColor),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Goal card skeleton (first-load only) ──────────────────────────────────────
+
+class GoalCardSkeleton extends StatefulWidget {
+  const GoalCardSkeleton({super.key});
+
+  @override
+  State<GoalCardSkeleton> createState() => _GoalCardSkeletonState();
+}
+
+class _GoalCardSkeletonState extends State<GoalCardSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (context, _) => Opacity(
+          opacity: _opacity.value,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            height: 13,
+                            width: 120,
+                            decoration: BoxDecoration(
+                              color: context.nc.borderLight,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            height: 11,
+                            width: 90,
+                            decoration: BoxDecoration(
+                              color: context.nc.borderLight,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 8),
-                  ],
-                  if (hasFlow) ...[
-                    _BreakdownPill(
-                      label: 'From savings',
-                      value: fmt.format(goal.flowAmount),
-                      color: accentColor,
-                    ),
-                  ],
-                  if (!hasInitial && !hasFlow)
-                    Text(
-                      '${(goal.progress * 100).toStringAsFixed(0)}% there',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: accentColor,
-                        fontWeight: FontWeight.w600,
+                    Container(
+                      height: 15,
+                      width: 32,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                  const Spacer(),
-                  if (!isCompleted)
-                    Text(
-                      '${fmt.format(goal.remaining)} to go',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.nc.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  height: 6,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Flat progress bar ─────────────────────────────────────────────────────────
+
+class FlatProgressBar extends StatelessWidget {
+  final double progress;
+  final Color color;
+
+  const FlatProgressBar({
+    super.key,
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: SizedBox(
+        height: 6,
+        child: Stack(
+          children: [
+            Container(color: color.withValues(alpha: 0.14)),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: progress.clamp(0.0, 1.0),
+              child: Container(color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Goal Form Bottom Sheet ────────────────────────────────────────────────────
+
+typedef GoalFormCallback =
+    Future<Goal?> Function({
+      required String name,
+      required String emoji,
+      required double targetAmount,
+      required double allocationPercent,
+      required double initialAmount,
+    });
+
+/// Bottom-sheet wrapper around [GoalFormBody] — used for both creating and
+/// editing a goal. Once [onSubmit] reports success, pops itself and then
+/// runs [onSaved] (if given) with the saved goal — e.g. to navigate to its
+/// detail screen. Defaults to just popping.
+class GoalFormSheet extends StatelessWidget {
+  final Goal? existing;
+  final GoalFormCallback onSubmit;
+  final ValueChanged<Goal>? onSaved;
+
+  const GoalFormSheet({
+    super.key,
+    this.existing,
+    required this.onSubmit,
+    this.onSaved,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.nc.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              GoalFormBody(
+                existing: existing,
+                onSubmit: onSubmit,
+                onSaved: (goal) {
+                  Navigator.of(context).pop();
+                  onSaved?.call(goal);
+                },
               ),
             ],
           ),
@@ -553,130 +593,27 @@ class GoalCard extends StatelessWidget {
   }
 }
 
-// ── Stacked progress bar ──────────────────────────────────────────────────────
-
-class _StackedProgressBar extends StatelessWidget {
-  final double targetAmount;
-  final double initialAmount;
-  final double flowAmount;
-  final Color color;
-  final bool isCompleted;
-
-  const _StackedProgressBar({
-    required this.targetAmount,
-    required this.initialAmount,
-    required this.flowAmount,
-    required this.color,
-    required this.isCompleted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final initialFrac =
-        targetAmount > 0 ? (initialAmount / targetAmount).clamp(0.0, 1.0) : 0.0;
-    final flowFrac =
-        targetAmount > 0
-            ? (flowAmount / targetAmount).clamp(0.0, 1.0 - initialFrac)
-            : 0.0;
-
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        final total = constraints.maxWidth;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: SizedBox(
-            height: 5,
-            child: Stack(
-              children: [
-                Container(width: total, color: color.withValues(alpha: 0.12)),
-                if (initialFrac > 0)
-                  Container(
-                    width: total * initialFrac,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.40),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                if (flowFrac > 0)
-                  Positioned(
-                    left: total * initialFrac,
-                    child: Container(
-                      width: total * flowFrac,
-                      decoration: BoxDecoration(
-                        gradient: isCompleted
-                            ? NafiaGradients.positiveGrad
-                            : LinearGradient(
-                                colors: [color, color.withValues(alpha: 0.75)],
-                              ),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _BreakdownPill extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-
-  const _BreakdownPill({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$label · $value',
-          style: TextStyle(
-            fontSize: 11,
-            color: context.nc.textMuted,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Goal Form Bottom Sheet ────────────────────────────────────────────────────
-
-typedef GoalFormCallback =
-    Future<void> Function({
-      required String name,
-      required String emoji,
-      required double targetAmount,
-      required double allocationPercent,
-      required double initialAmount,
-    });
-
-class GoalFormSheet extends StatefulWidget {
+/// The goal name/target/allocation/emoji fields and submit button, wrapped
+/// by [GoalFormSheet] for both creating and editing a goal.
+class GoalFormBody extends StatefulWidget {
   final Goal? existing;
   final GoalFormCallback onSubmit;
 
-  const GoalFormSheet({super.key, this.existing, required this.onSubmit});
+  /// Called with the saved goal once [onSubmit] completes successfully.
+  final ValueChanged<Goal> onSaved;
+
+  const GoalFormBody({
+    super.key,
+    this.existing,
+    required this.onSubmit,
+    required this.onSaved,
+  });
 
   @override
-  State<GoalFormSheet> createState() => GoalFormSheetState();
+  State<GoalFormBody> createState() => GoalFormBodyState();
 }
 
-class GoalFormSheetState extends State<GoalFormSheet> {
+class GoalFormBodyState extends State<GoalFormBody> {
   late final TextEditingController _nameController;
   late final TextEditingController _amountController;
   late final TextEditingController _initialAmountController;
@@ -685,17 +622,33 @@ class GoalFormSheetState extends State<GoalFormSheet> {
   bool _submitting = false;
 
   static const _defaultEmojis = [
-    '🏠',
-    '🚗',
-    '✈️',
-    '📱',
-    '💍',
-    '🎓',
-    '🌴',
-    '💰',
     '🎯',
-    '🏋️',
+    '🛡️',
+    '🏢',
+    '🏠',
+    '✈️',
+    '🌿',
+    '🔗',
+    '🎓',
+    '🚗',
+    '💎',
   ];
+
+  static const _emojiColors = <String, Color>{
+    '🎯': NafiaColors.brand,
+    '🛡️': Color(0xFFDC5B5B),
+    '🏢': Color(0xFFB08968),
+    '🏠': Color(0xFFD97A3E),
+    '✈️': Color(0xFF4FA8DE),
+    '🌿': Color(0xFF4C9A6A),
+    '🔗': Color(0xFF8B8B8B),
+    '🎓': Color(0xFF2B3A55),
+    '🚗': Color(0xFFC24545),
+    '💎': Color(0xFF5B7FD1),
+  };
+
+  static Color _colorForEmoji(String emoji) =>
+      _emojiColors[emoji] ?? NafiaColors.brand;
 
   @override
   void initState() {
@@ -706,10 +659,9 @@ class GoalFormSheetState extends State<GoalFormSheet> {
       text: e != null ? e.targetAmount.toStringAsFixed(0) : '',
     );
     _initialAmountController = TextEditingController(
-      text:
-          e != null && e.initialAmount > 0
-              ? e.initialAmount.toStringAsFixed(0)
-              : '',
+      text: e != null && e.initialAmount > 0
+          ? e.initialAmount.toStringAsFixed(0)
+          : '',
     );
     _emoji = e?.emoji ?? '🎯';
     _allocationPercent = e?.allocationPercent ?? 0.0;
@@ -727,334 +679,290 @@ class GoalFormSheetState extends State<GoalFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.nc.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header
+        Row(
+          children: [
+            GestureDetector(
+              onTap: _pickEmoji,
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: context.nc.brandLight,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Center(
+                  child: Text(_emoji, style: const TextStyle(fontSize: 26)),
                 ),
               ),
-              const SizedBox(height: 20),
-
-              // Header
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: _pickEmoji,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: context.nc.brandLight,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _emoji,
-                          style: const TextStyle(fontSize: 26),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isEdit ? 'Edit Goal' : 'New Goal',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: context.nc.textMuted,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Virtual savings target',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: context.nc.textPrimary,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-
-              // Name
-              Text(
-                'Goal name',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.sentences,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'e.g. Emergency Fund',
-                  hintStyle: TextStyle(color: context.nc.textMuted),
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: NafiaColors.brand,
-                      width: 1.5,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Target amount
-              Text(
-                'Target amount',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  prefixText: '\$ ',
-                  prefixStyle: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textMuted,
-                  ),
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: NafiaColors.brand,
-                      width: 1.5,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // I already have (optional)
-              Text(
-                'I already have (optional)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _initialAmountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  prefixText: '\$ ',
-                  prefixStyle: TextStyle(
-                    fontSize: 16,
+            ),
+            const SizedBox(width: 14),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isEdit ? 'Edit Goal' : 'New Goal',
+                  style: TextStyle(
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: context.nc.textMuted,
-                  ),
-                  helperText: 'Existing savings already put toward this goal',
-                  helperStyle: TextStyle(
-                    fontSize: 11,
-                    color: context.nc.textMuted,
-                  ),
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: NafiaColors.brand,
-                      width: 1.5,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 16,
+                    letterSpacing: 0.8,
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 2),
+                Text(
+                  'Virtual savings target',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
 
-              // Allocation
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Monthly savings allocation',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.nc.textSecondary,
-                    ),
-                  ),
-                  Text(
-                    _allocationPercent <= 0
-                        ? 'Auto'
-                        : '${_allocationPercent.toStringAsFixed(0)}%',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: NafiaColors.brand,
-                    ),
-                  ),
-                ],
+        // Name
+        Text(
+          'Goal name',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _nameController,
+          textCapitalization: TextCapitalization.sentences,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+          ),
+          decoration: InputDecoration(
+            hintText: 'e.g. Emergency Fund',
+            hintStyle: TextStyle(color: context.nc.textMuted),
+            filled: true,
+            fillColor: context.nc.muted,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(
+                color: NafiaColors.brand,
+                width: 1.5,
               ),
-              const SizedBox(height: 6),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: NafiaColors.brand,
-                  inactiveTrackColor: context.nc.brandLight,
-                  thumbColor: NafiaColors.brand,
-                  overlayColor: NafiaColors.brand.withValues(alpha: 0.12),
-                  trackHeight: 4,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 8,
-                  ),
-                ),
-                child: Slider(
-                  value: _allocationPercent,
-                  min: 0,
-                  max: 100,
-                  divisions: 20,
-                  onChanged: (v) => setState(() => _allocationPercent = v),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Auto',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.nc.textMuted,
-                      ),
-                    ),
-                    Text(
-                      '100%',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.nc.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
 
-              // Submit
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _submitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: NafiaColors.brand,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: NafiaColors.brand.withValues(
-                      alpha: 0.5,
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _submitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          _isEdit ? 'Save Changes' : 'Create Goal',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
+        // Target amount
+        Text(
+          'Target amount',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _amountController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: context.nc.textPrimary,
+            letterSpacing: -0.3,
+          ),
+          decoration: InputDecoration(
+            hintText: '0',
+            prefixText: '\$ ',
+            prefixStyle: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textMuted,
+            ),
+            filled: true,
+            fillColor: context.nc.muted,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(
+                color: NafiaColors.brand,
+                width: 1.5,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // I already have (optional)
+        Text(
+          'I already have (optional)',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _initialAmountController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textPrimary,
+            letterSpacing: -0.3,
+          ),
+          decoration: InputDecoration(
+            hintText: '0',
+            prefixText: '\$ ',
+            prefixStyle: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textMuted,
+            ),
+            helperText: 'Existing savings already put toward this goal',
+            helperStyle: TextStyle(fontSize: 11, color: context.nc.textMuted),
+            filled: true,
+            fillColor: context.nc.muted,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(
+                color: NafiaColors.brand,
+                width: 1.5,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Allocation
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Monthly savings allocation',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textSecondary,
+              ),
+            ),
+            Text(
+              _allocationPercent <= 0
+                  ? 'Auto'
+                  : '${_allocationPercent.toStringAsFixed(0)}%',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: NafiaColors.brand,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: NafiaColors.brand,
+            inactiveTrackColor: context.nc.brandLight,
+            thumbColor: NafiaColors.brand,
+            overlayColor: NafiaColors.brand.withValues(alpha: 0.12),
+            trackHeight: 4,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+          ),
+          child: Slider(
+            value: _allocationPercent,
+            min: 0,
+            max: 100,
+            divisions: 20,
+            onChanged: (v) => setState(() => _allocationPercent = v),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Auto',
+                style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+              ),
+              Text(
+                '100%',
+                style: TextStyle(fontSize: 11, color: context.nc.textMuted),
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 22),
+
+        // Submit
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _submitting ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: NafiaColors.brand,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: NafiaColors.brand.withValues(alpha: 0.5),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 0,
+            ),
+            child: _submitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    _isEdit ? 'Save Changes' : 'Create Goal',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1085,6 +993,7 @@ class GoalFormSheetState extends State<GoalFormSheet> {
               runSpacing: 12,
               children: _defaultEmojis.map((e) {
                 final selected = e == _emoji;
+                final color = _colorForEmoji(e);
                 return GestureDetector(
                   onTap: () {
                     setState(() => _emoji = e);
@@ -1094,16 +1003,14 @@ class GoalFormSheetState extends State<GoalFormSheet> {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: selected
-                          ? context.nc.brandLight
-                          : context.nc.muted,
-                      borderRadius: BorderRadius.circular(14),
+                      color: color.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
                       border: selected
                           ? Border.all(color: NafiaColors.brand, width: 2)
                           : null,
                     ),
                     child: Center(
-                      child: Text(e, style: const TextStyle(fontSize: 26)),
+                      child: Text(e, style: const TextStyle(fontSize: 24)),
                     ),
                   ),
                 );
@@ -1119,18 +1026,19 @@ class GoalFormSheetState extends State<GoalFormSheet> {
   Future<void> _submit() async {
     final name = _nameController.text.trim();
     final amount = double.tryParse(_amountController.text) ?? 0.0;
-    final initialAmount =
-        double.tryParse(_initialAmountController.text) ?? 0.0;
+    final initialAmount = double.tryParse(_initialAmountController.text) ?? 0.0;
     if (name.isEmpty || amount <= 0) return;
 
     setState(() => _submitting = true);
-    await widget.onSubmit(
+    final saved = await widget.onSubmit(
       name: name,
       emoji: _emoji,
       targetAmount: amount,
       allocationPercent: _allocationPercent,
       initialAmount: initialAmount,
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (saved != null) widget.onSaved(saved);
   }
 }

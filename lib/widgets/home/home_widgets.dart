@@ -1449,7 +1449,7 @@ class IslamicToolsRow extends StatelessWidget {
             emoji: '🤲',
             title: 'Sadaqah',
             subtitle: 'Donate now',
-            onTap: () => context.push('/insights/sadaqah'),
+            onTap: () => context.push('/donate/masjid'),
           ),
         ),
         const SizedBox(width: 12),

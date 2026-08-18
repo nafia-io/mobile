@@ -5,10 +5,17 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../services/onboarding_service.dart';
 import '../widgets/nafia_mark.dart';
 
 class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
+
+  Future<void> _routeUnauthenticated(BuildContext context) async {
+    final hasSeenOnboarding = await OnboardingService.hasSeenOnboarding();
+    if (!context.mounted) return;
+    context.go(hasSeenOnboarding ? '/login' : '/onboarding');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -16,9 +23,13 @@ class SplashScreen extends ConsumerWidget {
     ref.listen<AsyncValue<AuthState>>(authProvider, (_, next) {
       switch (next) {
         case AsyncData(:final value):
-          context.go(value.isAuthenticated ? '/home' : '/login');
+          if (value.isAuthenticated) {
+            context.go('/home');
+          } else {
+            _routeUnauthenticated(context);
+          }
         case AsyncError():
-          context.go('/login');
+          _routeUnauthenticated(context);
         default:
           break; // still loading — stay on splash
       }

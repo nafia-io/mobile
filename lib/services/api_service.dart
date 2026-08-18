@@ -5,6 +5,7 @@ import '../models/amanah.dart';
 import '../models/budget.dart';
 import '../models/charity_organization.dart';
 import '../models/goal.dart';
+import '../models/goal_monthly_contribution.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
 import '../models/roundups.dart';
@@ -619,10 +620,10 @@ class ApiService {
 
   static Future<MonthlySummary> fetchMonthlySummary(int year, int month) async {
     final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/summary/monthly?year=$year&month=$month'),
+      Uri.parse('${AppConfig.baseUrl}/api/insights/summary?year=$year&month=$month'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchMonthlySummary: ${res.body}');
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchMonthlySummary'));
     return MonthlySummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -687,7 +688,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchGoals: ${res.body}');
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoals'));
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => Goal.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -707,7 +708,7 @@ class ApiService {
         if (priority != null) 'priority': priority,
       }),
     );
-    if (res.statusCode != 201) throw Exception('createGoal: ${res.body}');
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoal'));
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -725,7 +726,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode(body),
     );
-    if (res.statusCode != 200) throw Exception('updateGoal: ${res.body}');
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'updateGoal'));
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -734,7 +735,22 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception('deleteGoal: ${res.body}');
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoal'));
+  }
+
+  static Future<List<GoalMonthlyContribution>> fetchGoalHistory(
+    String goalId, {
+    int page = 0,
+    int pageSize = kGoalHistoryPageSize,
+  }) async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/$goalId/history?page=$page&pageSize=$pageSize'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalHistory'));
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => GoalMonthlyContribution.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   // ── Amanah ─────────────────────────────────────────────────────────────────

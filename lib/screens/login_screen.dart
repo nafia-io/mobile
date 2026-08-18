@@ -257,6 +257,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: () => context.push('/onboarding'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white.withValues(alpha: 0.8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      ),
+                      icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
+                      label: const Text(
+                        'Take the tour',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
               ),

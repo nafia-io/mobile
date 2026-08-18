@@ -1,0 +1,401 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import '../config/theme.dart';
+import '../models/goal.dart';
+import '../models/goal_monthly_contribution.dart';
+import '../providers/goal_history_provider.dart';
+import '../providers/goals_provider.dart';
+import '../widgets/confirmation_sheet.dart';
+import '../widgets/goals/goals_widgets.dart';
+import '../widgets/transaction_skeletons.dart';
+
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+class GoalDetailScreen extends ConsumerWidget {
+  final String goalId;
+
+  const GoalDetailScreen({super.key, required this.goalId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goalsState = ref.watch(goalsProvider);
+    final goal = goalsState.goals.where((g) => g.id == goalId).firstOrNull;
+    final historyState = ref.watch(goalHistoryProvider(goalId));
+
+    if (goal == null) {
+      return Scaffold(
+        backgroundColor: context.nc.scaffold,
+        appBar: AppBar(backgroundColor: context.nc.scaffold, elevation: 0),
+        body: const Center(child: CircularProgressIndicator(color: NafiaColors.brand, strokeWidth: 2)),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: context.nc.scaffold,
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollEndNotification &&
+              n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+            ref.read(goalHistoryProvider(goalId).notifier).loadMore();
+          }
+          return false;
+        },
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 0,
+              floating: true,
+              snap: true,
+              backgroundColor: context.nc.scaffold,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: Text(
+                goal.name,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              centerTitle: false,
+              actions: [
+                IconButton(
+                  icon: Icon(Icons.edit_outlined, size: 20, color: context.nc.textSecondary),
+                  onPressed: () => _showEditGoalSheet(context, ref, goal),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: NafiaColors.negative),
+                  onPressed: () => _confirmDelete(context, ref, goal),
+                ),
+                const SizedBox(width: 4),
+              ],
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              sliver: SliverToBoxAdapter(child: _GoalHero(goal: goal)),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  'MONTHLY HISTORY',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textMuted,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+              ),
+            ),
+            if (historyState.isLoading && historyState.entries.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                sliver: SliverList.list(
+                  children: List.generate(
+                    4,
+                    (_) => const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: TransactionSkeleton(),
+                    ),
+                  ),
+                ),
+              )
+            else if (historyState.entries.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    'No history yet.',
+                    style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                sliver: SliverList.separated(
+                  itemCount: historyState.entries.length + (historyState.isLoadingMore ? 2 : 0),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, i) {
+                    if (i >= historyState.entries.length) {
+                      return const TransactionSkeleton();
+                    }
+                    return _MonthRow(entry: historyState.entries[i]);
+                  },
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditGoalSheet(BuildContext context, WidgetRef ref, Goal goal) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.nc.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => GoalFormSheet(
+        existing: goal,
+        onSubmit: ({
+          required name,
+          required emoji,
+          required targetAmount,
+          required allocationPercent,
+          required initialAmount,
+        }) async {
+          await ref.read(goalsProvider.notifier).update(
+            goal.id,
+            name: name,
+            emoji: emoji,
+            targetAmount: targetAmount,
+            allocationPercent: allocationPercent,
+            initialAmount: initialAmount,
+          );
+          ref.invalidate(goalHistoryProvider(goal.id));
+          return goal;
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Goal goal) async {
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Delete Goal?',
+      body: 'Remove "${goal.name}"? Any allocated savings will be untracked.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (confirmed == true) {
+      ref.read(goalsProvider.notifier).delete(goal.id);
+      if (context.mounted) Navigator.of(context).pop();
+    }
+  }
+}
+
+// ── Hero ─────────────────────────────────────────────────────────────────────
+
+class _GoalHero extends StatelessWidget {
+  final Goal goal;
+
+  const _GoalHero({required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final isCompleted = goal.isCompleted;
+    final accentColor = isCompleted ? NafiaColors.positive : NafiaColors.brand;
+    final percent = (goal.progress * 100).round();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: Text(goal.emoji, style: const TextStyle(fontSize: 28)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${fmt.format(goal.currentAmount)} of ${fmt.format(goal.targetAmount)}',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      goal.allocationPercent > 0
+                          ? '${goal.allocationPercent.toStringAsFixed(0)}% of monthly savings'
+                          : 'Auto from monthly savings',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$percent%',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: accentColor,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FlatProgressBar(progress: goal.progress, color: accentColor),
+          if (goal.initialAmount > 0 || goal.flowAmount > 0) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (goal.initialAmount > 0) ...[
+                  _AmountBreakdown(
+                    label: 'Started with',
+                    value: fmt.format(goal.initialAmount),
+                    color: accentColor.withValues(alpha: 0.45),
+                  ),
+                  const SizedBox(width: 24),
+                ],
+                _AmountBreakdown(
+                  label: 'From savings',
+                  value: fmt.format(goal.flowAmount),
+                  color: accentColor,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AmountBreakdown extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _AmountBreakdown({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: context.nc.textMuted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: context.nc.textPrimary,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Month row ────────────────────────────────────────────────────────────────
+
+class _MonthRow extends StatelessWidget {
+  final GoalMonthlyContribution entry;
+
+  const _MonthRow({required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_monthNames[entry.month - 1]} ${entry.year}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Total: ${fmt.format(entry.cumulativeAmount)}',
+                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            entry.contribution > 0
+                ? '+${fmt.format(entry.contribution)}'
+                : fmt.format(0),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: entry.contribution > 0
+                  ? NafiaColors.positive
+                  : context.nc.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
