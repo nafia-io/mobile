@@ -9,15 +9,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Run on device/emulator
+# Run on device/emulator (defaults to dev.nafia.io)
 flutter run
 
 # Run on specific device
 flutter run -d <device-id>
 
-# Build
-flutter build apk
-flutter build ios
+# Build against prod (nafia.io) — this is also the default with no --dart-define
+flutter build apk --dart-define=ENV=prod
+flutter build ios --dart-define=ENV=prod
+
+# Build against dev (dev.nafia.io)
+flutter build apk --dart-define=ENV=dev
+flutter build ios --dart-define=ENV=dev
+
+# Run/build against a local backend via ngrok tunnel
+flutter run --dart-define=ENV=local
 
 # Analyze (lint) — use dart analyze if flutter analyze crashes
 flutter analyze
@@ -39,7 +46,7 @@ flutter pub run build_runner build --delete-conflicting-outputs
 
 **Navigation:** `go_router` with a `StatefulShellRoute` for the bottom nav bar. The shell has 5 branches: Home, Wallet, Insights, Deen, Profile. Routes outside the shell (Accounts, Donate, Goals, Settings as full-screen) use `parentNavigatorKey: _rootNavigatorKey`. Auth redirect is handled in `GoRouter.redirect` — checks `AuthService.getToken()` on every navigation.
 
-**API layer:** `lib/services/api_service.dart` — a single static class with all HTTP calls. All methods attach a `Bearer` JWT via `_authHeaders()`. Base URL switches between prod (`nafia.io/api`) and a dev ngrok tunnel based on `kReleaseMode` — see `lib/config/app_config.dart`. No Dio; uses the plain `http` package.
+**API layer:** `lib/services/api_service.dart` — a single static class with all HTTP calls. All methods attach a `Bearer` JWT via `_authHeaders()`. Base URL is chosen by `AppConfig.baseUrl` based on the `ENV` dart-define (`prod` → `nafia.io`, `dev` → `dev.nafia.io`, `local` → ngrok tunnel), defaulting to `prod` for release builds and `dev` otherwise — see `lib/config/app_config.dart`. Every call site appends its own `/api/...` path, so `baseUrl` must NOT include a trailing `/api`. No Dio; uses the plain `http` package.
 
 DTOs and domain types defined **inside** `api_service.dart` (not in `models/`): `LinkedItemDto`, `TransactionsDto`, `StripeSetupSession`, `TransactionFilter`, `kTransactionPageSize`. Do not move or duplicate these without updating all import sites.
 
@@ -110,6 +117,6 @@ Providers follow a consistent shape:
 
 ## Dev environment note
 
-`AppConfig._devUrl` points to an ngrok tunnel URL that changes. Update `lib/config/app_config.dart` when the tunnel URL changes.
+`AppConfig` picks its base URL from the `ENV` dart-define (`prod`, `dev`, or `local`; see `lib/config/app_config.dart`). `dev` (the default for `flutter run`) points at the stable `https://dev.nafia.io/api` server. `local` points at `AppConfig._localUrl`, an ngrok tunnel for testing against a backend running on your own machine — update that constant when the tunnel URL changes.
 
 `AppConfig.disableCategoriesCache` must be `false` in production. It is set to `true` during active development to force fresh category fetches; leaving it `true` in a release build causes 2 extra API calls on every session start.

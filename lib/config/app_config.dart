@@ -5,17 +5,43 @@ abstract final class AppConfig {
   // ── API base URL ───────────────────────────────────────────────────────────
 
   /// Production API base URL.
-  static const String _prodUrl = 'https://nafia.io/api';
+  static const String _prodUrl = 'https://nafia.io';
 
-  /// Dev tunnel URL (ngrok). Used for all non-release builds.
-  static const String _devUrl = 'https://groin-relative-rebalance.ngrok-free.dev';
+  /// Stable dev server. Default target for dev builds/runs.
+  static const String _devUrl = 'https://dev.nafia.io';
+
+  /// Local backend via ngrok tunnel. Opt-in only (`--dart-define=ENV=local`)
+  /// for testing against a backend running on your own machine. Update this
+  /// when the tunnel URL changes.
+  static const String _localUrl = 'https://groin-relative-rebalance.ngrok-free.dev';
+
+  /// Build/run environment: `prod`, `dev`, or `local`.
+  ///
+  /// Set explicitly with `--dart-define=ENV=<prod|dev|local>`. If not set,
+  /// defaults to `prod` for release builds (`flutter build ...`) and `dev`
+  /// otherwise (`flutter run`).
+  static const String _env = String.fromEnvironment(
+    'ENV',
+    defaultValue: kReleaseMode ? 'prod' : 'dev',
+  );
 
   /// Base URL of the Nafia API.
   ///
-  /// - Release build (`flutter build apk --release`, `flutter build ios`, etc.)
-  ///   → [_prodUrl]
-  /// - Debug / profile (`flutter run`, `flutter run --profile`) → [_devUrl]
-  static String get baseUrl => kReleaseMode ? _prodUrl : _devUrl;
+  /// - `flutter build apk` / `flutter build ios` (no `--dart-define`) → prod
+  /// - `flutter build apk --dart-define=ENV=dev` → dev.nafia.io
+  /// - `flutter run` (no `--dart-define`) → dev.nafia.io
+  /// - `--dart-define=ENV=local` → local ngrok tunnel
+  static String get baseUrl {
+    switch (_env) {
+      case 'prod':
+        return _prodUrl;
+      case 'local':
+        return _localUrl;
+      case 'dev':
+      default:
+        return _devUrl;
+    }
+  }
 
   /// Your Stripe publishable key.
   /// Use `pk_test_...` for testing, switch to `pk_live_...` for production.
