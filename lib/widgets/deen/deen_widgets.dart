@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +7,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/amanah.dart';
+import '../../models/sadaqah_feed_item.dart';
 import '../../providers/amanah_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/sadaqah_provider.dart';
+import '../../services/sadaqah_banner_service.dart';
 import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
@@ -1641,7 +1645,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
 
           // ── Donations list ────────────────────────────────────────────────
-          if (state.isLoadingTransactions && state.transactions.isEmpty) ...[
+          if (state.isLoadingItems && state.items.isEmpty) ...[
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList(
@@ -1655,29 +1659,28 @@ class _SadaqahSummaryTab extends ConsumerWidget {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 120)),
-          ] else if (state.transactions.isEmpty) ...[
+          ] else if (state.items.isEmpty) ...[
             // SliverFillRemaining must be the last sliver — no spacer after it.
             const NavAwareEmptyState(child: _SadaqahEmptyList()),
           ] else ...[
+            const SliverToBoxAdapter(child: _SadaqahFeedExplainerBanner()),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, i) {
-                    final tx = state.transactions[i];
-                    final dateLabel = tx.datetime != null
-                        ? DateFormat('MMM d, yyyy · h:mm a').format(tx.datetime!)
-                        : DateFormat('MMM d, yyyy').format(tx.date);
+                    final item = state.items[i];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: WalletTransactionCard(
-                        tx: tx,
-                        subtitleOverride: dateLabel,
-                        onTap: () => showTransactionDetail(context, tx),
+                      child: _SadaqahFeedItemCard(
+                        item: item,
+                        onTap: () => item.source == SadaqahSource.flagged
+                            ? showTransactionDetail(context, item.toTransactionSeed())
+                            : showSadaqahDonationDetail(context, item),
                       ),
                     );
                   },
-                  childCount: state.transactions.length,
+                  childCount: state.items.length,
                 ),
               ),
             ),
@@ -1699,6 +1702,330 @@ class _SadaqahSummaryTab extends ConsumerWidget {
         ],
       ),
     ));
+  }
+}
+
+// ── Explainer banner (shown once, dismissible, never shown again) ─────────────
+
+/// Explains what shows up in the Sadaqah feed the first time the user has
+/// anything in it. Dismissing it (the X) persists via [SadaqahBannerService]
+/// so it never shows again on this device.
+class _SadaqahFeedExplainerBanner extends StatefulWidget {
+  const _SadaqahFeedExplainerBanner();
+
+  @override
+  State<_SadaqahFeedExplainerBanner> createState() => _SadaqahFeedExplainerBannerState();
+}
+
+class _SadaqahFeedExplainerBannerState extends State<_SadaqahFeedExplainerBanner> {
+  bool _dismissedLocally = false;
+  bool _checked = false;
+  bool _alreadyDismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final dismissed = await SadaqahBannerService.isDismissed();
+    if (!mounted) return;
+    setState(() {
+      _alreadyDismissed = dismissed;
+      _checked = true;
+    });
+  }
+
+  Future<void> _dismiss() async {
+    setState(() => _dismissedLocally = true);
+    await SadaqahBannerService.markDismissed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_checked || _dismissedLocally || _alreadyDismissed) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: NafiaColors.brand.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(Icons.info_outline_rounded, color: NafiaColors.brand, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'What shows up here',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Donations you make, recurring gifts, round-ups, and any transaction you flag as sadaqah — all in one place.',
+                    style: TextStyle(fontSize: 12, color: context.nc.textMuted, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: IconButton(
+                icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
+                padding: EdgeInsets.zero,
+                onPressed: _dismiss,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Unified feed row: donation (manual/recurring/round-up) or flagged tx ──────
+
+class _SadaqahSourceMeta {
+  final IconData icon;
+  final Color color;
+  final String label;
+  const _SadaqahSourceMeta(this.icon, this.color, this.label);
+}
+
+const Map<SadaqahSource, _SadaqahSourceMeta> _sadaqahSourceMeta = {
+  SadaqahSource.manual: _SadaqahSourceMeta(
+      Icons.volunteer_activism_outlined, NafiaColors.brand, 'Donation'),
+  SadaqahSource.recurring: _SadaqahSourceMeta(
+      Icons.volunteer_activism_outlined, NafiaColors.brand, 'Recurring donation'),
+  SadaqahSource.roundUp: _SadaqahSourceMeta(
+      Icons.currency_exchange_rounded, NafiaColors.gold, 'Round-up'),
+};
+
+class _SadaqahFeedItemCard extends ConsumerWidget {
+  final SadaqahFeedItem item;
+  final VoidCallback onTap;
+
+  const _SadaqahFeedItemCard({required this.item, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dateLabel = DateFormat('MMM d, yyyy').format(item.date);
+
+    final IconData icon;
+    final Color color;
+    final String subtitle;
+    final String? iconUrl;
+
+    if (item.source == SadaqahSource.flagged) {
+      final names = ref.watch(categoryNamesProvider);
+      final category = names[item.category ?? ''] ?? (item.category ?? '');
+      icon = WalletTransactionCard.categoryIcon(category);
+      color = WalletTransactionCard.categoryColor(category);
+      subtitle = dateLabel;
+      iconUrl = item.categoryIconUrl;
+    } else {
+      final meta = _sadaqahSourceMeta[item.source]!;
+      icon = meta.icon;
+      color = meta.color;
+      subtitle = '$dateLabel · ${meta.label}';
+      iconUrl = null;
+    }
+
+    // No leading "-" here, unlike WalletTransactionCard's expense rows — a
+    // sadaqah entry is framed as good given (khair), not money lost.
+    final amountDisplay =
+        NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(item.amount);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: iconUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: iconUrl,
+                        width: 40,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) =>
+                            Icon(icon, color: color, size: 18),
+                      ),
+                    )
+                  : Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: context.nc.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              amountDisplay,
+              style: GoogleFonts.dmMono(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Donation detail sheet (read-only — manual/recurring/round-up entries) ─────
+
+void showSadaqahDonationDetail(BuildContext context, SadaqahFeedItem item) {
+  final meta = _sadaqahSourceMeta[item.source]!;
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.nc.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: meta.color.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(meta.icon, color: meta.color, size: 26),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(item.amount),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                item.title,
+                style: TextStyle(fontSize: 15, color: context.nc.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 24),
+            _SadaqahDetailRow(label: 'Type', value: meta.label),
+            _SadaqahDetailRow(label: 'Date', value: DateFormat('MMM d, yyyy').format(item.date)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _SadaqahDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _SadaqahDetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -9,6 +9,7 @@ import '../models/goal_monthly_contribution.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
 import '../models/roundups.dart';
+import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/monthly_snapshot.dart';
 import '../models/recurring_stream.dart';
@@ -381,6 +382,20 @@ class ApiService {
     final res = await http.get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahTotal: ${res.body}');
     return ((jsonDecode(res.body) as Map<String, dynamic>)['total'] as num).toDouble();
+  }
+
+  /// The unified Sadaqah tab feed: Stripe donations (manual/recurring/round-up)
+  /// merged with flagged Plaid transactions the backend hasn't linked to one.
+  static Future<SadaqahFeedPage> fetchSadaqahFeed({
+    required String period,
+    int page = 0,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/feed').replace(
+      queryParameters: {'period': period, 'page': '$page'},
+    );
+    final res = await http.get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception('fetchSadaqahFeed: ${res.body}');
+    return SadaqahFeedPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<StripeSetupSession> setupStripePayment() async {

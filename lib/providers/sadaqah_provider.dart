@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/sadaqah_feed_item.dart';
 import '../models/transaction.dart';
-import '../models/transaction_filter.dart';
 import '../services/api_service.dart';
-import 'accounts_provider.dart';
 
 // ── Period enum ───────────────────────────────────────────────────────────────
 
@@ -29,25 +28,6 @@ enum SadaqahPeriod {
       case SadaqahPeriod.thisYear:    return 'this_year';
     }
   }
-
-  TransactionFilter transactionFilter() {
-    final now = DateTime.now();
-    switch (this) {
-      case SadaqahPeriod.allTime:
-        return const TransactionFilter(type: 'charity');
-      case SadaqahPeriod.thisMonth:
-        return TransactionFilter(type: 'charity', month: now.month, year: now.year);
-      case SadaqahPeriod.last3Months:
-        final start = DateTime(now.year, now.month - 2, 1);
-        return TransactionFilter(
-          type: 'charity',
-          sinceMonth: start.month,
-          sinceYear: start.year,
-        );
-      case SadaqahPeriod.thisYear:
-        return TransactionFilter(type: 'charity', year: now.year);
-    }
-  }
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -56,8 +36,8 @@ class SadaqahState {
   final SadaqahPeriod period;
   final double? total;
   final bool isLoadingTotal;
-  final List<Transaction> transactions;
-  final bool isLoadingTransactions;
+  final List<SadaqahFeedItem> items;
+  final bool isLoadingItems;
   final bool isLoadingMore;
   final bool hasMore;
   final int page;
@@ -67,8 +47,8 @@ class SadaqahState {
     required this.period,
     this.total,
     this.isLoadingTotal = true,
-    this.transactions = const [],
-    this.isLoadingTransactions = true,
+    this.items = const [],
+    this.isLoadingItems = true,
     this.isLoadingMore = false,
     this.hasMore = false,
     this.page = 0,
@@ -82,8 +62,8 @@ class SadaqahState {
     SadaqahPeriod? period,
     double? total,
     bool? isLoadingTotal,
-    List<Transaction>? transactions,
-    bool? isLoadingTransactions,
+    List<SadaqahFeedItem>? items,
+    bool? isLoadingItems,
     bool? isLoadingMore,
     bool? hasMore,
     int? page,
@@ -94,8 +74,8 @@ class SadaqahState {
         period: period ?? this.period,
         total: clearTotal ? null : (total ?? this.total),
         isLoadingTotal: isLoadingTotal ?? this.isLoadingTotal,
-        transactions: transactions ?? this.transactions,
-        isLoadingTransactions: isLoadingTransactions ?? this.isLoadingTransactions,
+        items: items ?? this.items,
+        isLoadingItems: isLoadingItems ?? this.isLoadingItems,
         isLoadingMore: isLoadingMore ?? this.isLoadingMore,
         hasMore: hasMore ?? this.hasMore,
         page: page ?? this.page,
@@ -115,17 +95,17 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
   Future<void> fetch() async {
     final period = state.period;
     final hasTotal = state.total != null;
-    final hasTxs = state.transactions.isNotEmpty;
+    final hasItems = state.items.isNotEmpty;
     state = state.copyWith(
       isLoadingTotal: true,
-      isLoadingTransactions: true,
-      transactions: hasTxs ? state.transactions : [],
+      isLoadingItems: true,
+      items: hasItems ? state.items : [],
       page: 0,
       hasMore: false,
       clearTotal: !hasTotal,
       error: null,
     );
-    await Future.wait([_fetchTotal(period), _fetchTransactionPage(0, period)]);
+    await Future.wait([_fetchTotal(period), _fetchFeedPage(0, period)]);
   }
 
   Future<void> _fetchTotal(SadaqahPeriod period) async {
@@ -137,43 +117,20 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     }
   }
 
-  Future<void> _fetchTransactionPage(int page, SadaqahPeriod period) async {
+  Future<void> _fetchFeedPage(int page, SadaqahPeriod period) async {
     try {
-      final filter = period.transactionFilter();
-      final dto = await ApiService.fetchTransactions(page: page, filter: filter);
-      if (dto == null) {
-        state = state.copyWith(
-          transactions: page == 0 ? [] : state.transactions,
-          isLoadingTransactions: false,
-          isLoadingMore: false,
-          hasMore: false,
-        );
-        return;
-      }
-
-      final accountById = {
-        for (final a in ref.read(accountsProvider).accounts) a.id: a,
-      };
-
-      final newTxs = dto.transactions.map((tx) {
-        final acc = accountById[tx.accountExternalId];
-        return tx.withAccount(
-          account: acc?.name ?? tx.accountExternalId,
-          itemId: acc?.itemId ?? tx.accountExternalId,
-        );
-      }).toList();
-
-      final combined = page == 0 ? newTxs : [...state.transactions, ...newTxs];
+      final result = await ApiService.fetchSadaqahFeed(period: period.apiKey, page: page);
+      final combined = page == 0 ? result.items : [...state.items, ...result.items];
       state = state.copyWith(
-        transactions: combined,
-        isLoadingTransactions: false,
+        items: combined,
+        isLoadingItems: false,
         isLoadingMore: false,
-        hasMore: dto.transactions.length >= kTransactionPageSize,
+        hasMore: result.hasMore,
         page: page,
       );
     } catch (e) {
       state = state.copyWith(
-        isLoadingTransactions: false,
+        isLoadingItems: false,
         isLoadingMore: false,
         error: e.toString(),
       );
@@ -186,19 +143,22 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     fetch();
   }
 
-  /// Applies a sadaqah flag change made from the transaction detail sheet.
+  /// Applies a sadaqah flag change made from a transaction detail sheet.
   ///
-  /// Un-marking a transaction that is currently in the list removes it
+  /// Un-marking a flagged transaction currently in the feed removes it
   /// locally and subtracts its amount from the total — no refetch, per UX
   /// requirement. Any other case (marking on, or un-marking a transaction
-  /// not in the loaded list) falls back to a quiet [fetch], which keeps
-  /// existing content visible while it refreshes.
+  /// not in the loaded feed) falls back to a quiet [fetch], which keeps
+  /// existing content visible while it refreshes. Only ever called for a
+  /// [SadaqahSource.flagged] item — donation-sourced entries have no
+  /// sadaqah toggle to begin with.
   void onTransactionSadaqahChanged(Transaction tx, bool isSadaqah) {
-    final inList = state.transactions.any((t) => t.id == tx.id);
+    final inList = state.items.any(
+      (i) => i.source == SadaqahSource.flagged && i.transactionExternalId == tx.id,
+    );
     if (!isSadaqah && inList) {
       state = state.copyWith(
-        transactions:
-            state.transactions.where((t) => t.id != tx.id).toList(),
+        items: state.items.where((i) => i.transactionExternalId != tx.id).toList(),
         total: state.total == null ? null : state.total! - tx.amount,
       );
     } else {
@@ -207,10 +167,10 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
   }
 
   Future<void> loadMore() async {
-    if (state.isLoadingMore || !state.hasMore || state.isLoadingTransactions) return;
+    if (state.isLoadingMore || !state.hasMore || state.isLoadingItems) return;
     final nextPage = state.page + 1;
     state = state.copyWith(isLoadingMore: true);
-    await _fetchTransactionPage(nextPage, state.period);
+    await _fetchFeedPage(nextPage, state.period);
   }
 }
 
