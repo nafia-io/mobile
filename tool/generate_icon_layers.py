@@ -82,7 +82,12 @@ def main() -> None:
         mark.putalpha(a)
         mark = mark.crop(bbox).resize((tw, th), Image.LANCZOS)
         canvas = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-        canvas.paste(mark, ((CANVAS - tw) // 2, (CANVAS - th) // 2), mark)
+        # No mask arg: the destination region is empty, so this is a straight
+        # overwrite. Pasting *with* `mark` as its own mask instead blends each
+        # semi-transparent pixel's RGB toward the canvas's incidental (0,0,0)
+        # fill before alpha is applied — darkening/muddying the whole mark
+        # once composited over anything but black.
+        canvas.paste(mark, ((CANVAS - tw) // 2, (CANVAS - th) // 2))
         canvas.save(out)
         print(f"  wrote {out}  mark {tw}x{th}px")
 
