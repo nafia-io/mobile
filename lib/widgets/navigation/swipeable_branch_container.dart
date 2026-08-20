@@ -67,6 +67,10 @@ class _SwipeableBranchContainerState extends State<SwipeableBranchContainer> {
   Widget build(BuildContext context) {
     return PageView(
       controller: _pageController,
+      // Branch switching only happens via the bottom nav bar (which drives
+      // this through didUpdateWidget's animateToPage) — swiping between tabs
+      // is not a supported interaction, so user-driven paging is disabled.
+      physics: const NeverScrollableScrollPhysics(),
       onPageChanged: _onPageChanged,
       children: widget.children
           .map((child) => _KeepAliveWidget(child: child))

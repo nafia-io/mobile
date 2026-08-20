@@ -9,11 +9,32 @@ import '../screens/category_detail_screen.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/insights/month_picker.dart';
 
-class BudgetScreen extends ConsumerWidget {
-  const BudgetScreen({super.key});
+class BudgetScreen extends ConsumerStatefulWidget {
+  /// Opens the create-budget category picker automatically once this screen
+  /// has loaded — used when navigating here specifically to set a budget
+  /// (e.g. the home screen's "Set Budget" quick action) rather than just to
+  /// browse the list.
+  final bool autoOpenAddSheet;
+
+  const BudgetScreen({super.key, this.autoOpenAddSheet = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BudgetScreen> createState() => _BudgetScreenState();
+}
+
+class _BudgetScreenState extends ConsumerState<BudgetScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoOpenAddSheet) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showCategoryPicker(context, ref);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selectedMonth = ref.watch(selectedBudgetMonthProvider);
 
     ref.listen(selectedBudgetMonthProvider, (prev, next) {
@@ -64,18 +85,154 @@ class BudgetScreen extends ConsumerWidget {
         ),
         centerTitle: false,
       ),
-      body: budgetsState.isLoading
-          ? const Center(
-              child: CircularProgressIndicator(
-                color: NafiaColors.brand,
-                strokeWidth: 2,
-              ),
-            )
+      body: budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
+          ? const _BudgetScreenSkeleton()
           : _BudgetBody(
               selectedMonth: selectedMonth,
               monthLabel: monthLabel,
               budgetsState: budgetsState,
             ),
+    );
+  }
+}
+
+// ── Skeleton ──────────────────────────────────────────────────────────────────
+
+class _BudgetScreenSkeleton extends StatefulWidget {
+  const _BudgetScreenSkeleton();
+
+  @override
+  State<_BudgetScreenSkeleton> createState() => _BudgetScreenSkeletonState();
+}
+
+class _BudgetScreenSkeletonState extends State<_BudgetScreenSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.3, end: 0.7).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _box(double w, double h, {double radius = 8}) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+          color: context.nc.borderLight,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      );
+
+  Widget _summaryTileSkeleton() => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: context.nc.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: NafiaShadows.card,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _box(60, 11),
+              const SizedBox(height: 8),
+              _box(80, 18, radius: 6),
+            ],
+          ),
+        ),
+      );
+
+  Widget _categoryRowSkeleton({bool last = false}) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: _box(double.infinity, 13)),
+                    const SizedBox(width: 12),
+                    _box(64, 11),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const SizedBox(width: 48),
+                    Expanded(child: _box(double.infinity, 6, radius: 4)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (!last)
+            Divider(height: 1, indent: 64, endIndent: 16, color: context.nc.borderLight),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, __) => Opacity(
+          opacity: _opacity.value,
+          child: ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
+            children: [
+              Center(child: _box(150, 40, radius: 20)),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _summaryTileSkeleton(),
+                  const SizedBox(width: 12),
+                  _summaryTileSkeleton(),
+                ],
+              ),
+              const SizedBox(height: 28),
+              _box(160, 18, radius: 6),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: context.nc.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: NafiaShadows.card,
+                ),
+                child: Column(
+                  children: [
+                    for (int i = 0; i < 4; i++)
+                      _categoryRowSkeleton(last: i == 3),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

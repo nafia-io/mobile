@@ -5,7 +5,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/jwt_decode.dart';
 
-enum AuthStatus { unknown, authenticated, unauthenticated }
+enum AuthStatus { unknown, authenticated, unauthenticated, connectionError }
 
 class AuthState {
   final AuthStatus status;
@@ -26,6 +26,7 @@ class AuthState {
 
   static AuthState initial() => const AuthState(status: AuthStatus.unknown);
   bool get isAuthenticated => status == AuthStatus.authenticated;
+  bool get isConnectionError => status == AuthStatus.connectionError;
 }
 
 /// Reads the `email`/`name` claims embedded in the JWT at login time (see
@@ -42,7 +43,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<AuthState> build() async => _checkSession();
 
   /// Validates the stored token. On success, caches categories (1-week TTL).
-  /// On network/server error, falls back to cached state rather than logging out.
+  /// On network/server error, falls back to cached state rather than logging
+  /// out — but only when there's an actual cached session to fall back to.
+  /// A reachable-but-broken backend (a dead tunnel, a bad deploy) fails the
+  /// same way as no network at all: neither should silently drop the user
+  /// into a blank home screen when there's nothing real to show them.
   Future<AuthState> _checkSession() async {
     final token = await AuthService.getToken();
     if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
@@ -79,22 +84,28 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       await AuthService.clearCategories();
       return const AuthState(status: AuthStatus.unauthenticated);
     } on SocketException catch (_) {
-      // Network unreachable — trust the stored token and use cached categories.
+      // Network unreachable — trust the stored token and use cached categories
+      // if we actually have any; otherwise there's nothing to fall back to.
       return await _buildFromCache(email: email, displayName: displayName);
     } catch (_) {
-      // Server error (5xx) or unexpected issue — same: use cache, don't log out.
+      // Server reachable but the response was unusable (5xx, a proxy/tunnel
+      // error page, malformed JSON) — same: use cache if there is one,
+      // otherwise this is a connection problem, not a login problem.
       return await _buildFromCache(email: email, displayName: displayName);
     }
   }
 
   Future<AuthState> _buildFromCache({String? email, String? displayName}) async {
     final cached = await AuthService.getCachedCategories();
+    if (cached == null) {
+      return const AuthState(status: AuthStatus.connectionError);
+    }
     final cachedNames = await AuthService.getCachedCategoryNames();
     return AuthState(
       status: AuthStatus.authenticated,
       email: email,
       displayName: displayName,
-      categories: cached ?? const [],
+      categories: cached,
       categoryNames: cachedNames ?? const {},
     );
   }

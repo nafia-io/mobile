@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
+import '../widgets/navigation/swipeable_tab_view.dart';
 import '../models/amanah.dart';
 import '../widgets/deen/deen_widgets.dart';
 
@@ -87,6 +88,8 @@ class _DeenScreenState extends State<DeenScreen>
         children: [
           CollapsingScrollHeader(
             collapseExtent: 90,
+            expandedExtent: PageTabHeader.expandedHeight(context),
+            collapsedExtent: PageTabHeader.collapsedHeight(context),
             resetSignal: _activeTab,
             headerBuilder: (context, t) => PageTabHeader(
               title: 'Deen',
@@ -97,7 +100,21 @@ class _DeenScreenState extends State<DeenScreen>
             ),
             child: ColoredBox(
               color: context.nc.scaffold,
-              child: _buildTabContent(context),
+              child: SwipeableTabView(
+                selectedIndex: _activeTab.index,
+                onChanged: (i) =>
+                    setState(() => _activeTab = _DeenTab.values[i]),
+                children: [
+                  AmanaTab(
+                    subTab: _amanaSubTab,
+                    onSubTabChanged: _onSubTabChanged,
+                  ),
+                  const SadaqahTabContent(),
+                  ZakatTabContent(
+                    onNavigate: () => context.push('/insights/zakat'),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_activeTab == _DeenTab.amana)
@@ -172,21 +189,5 @@ class _DeenScreenState extends State<DeenScreen>
         ],
       ),
     );
-  }
-
-  Widget _buildTabContent(BuildContext context) {
-    switch (_activeTab) {
-      case _DeenTab.amana:
-        return AmanaTab(
-          subTab: _amanaSubTab,
-          onSubTabChanged: _onSubTabChanged,
-        );
-      case _DeenTab.sadaqah:
-        return const SadaqahTabContent();
-      case _DeenTab.zakat:
-        return ZakatTabContent(
-          onNavigate: () => context.push('/insights/zakat'),
-        );
-    }
   }
 }

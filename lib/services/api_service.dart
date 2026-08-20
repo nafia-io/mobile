@@ -131,10 +131,12 @@ class ApiService {
   /// Validates the stored token with the backend.
   /// Returns (userId, categories, categoryNames) on success, or null if expired/invalid.
   static Future<(String userId, List<CategoryInfo> categories, Map<String, String> categoryNames)?> validateSession() async {
-    final res = await http.get(
-      Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
-      headers: await _authHeaders(),
-    );
+    final res = await http
+        .get(
+          Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
     if (res.statusCode == 401 || res.statusCode == 403) return null;
     if (res.statusCode != 200) throw Exception('validateSession: ${res.statusCode}');
     final body = jsonDecode(res.body) as Map<String, dynamic>;

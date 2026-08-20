@@ -115,7 +115,7 @@ class _ErrorPlaceholder extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Swipe down and try again, inshAllah.',
+          'Swipe down and try again, inshaAllah.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
         ),

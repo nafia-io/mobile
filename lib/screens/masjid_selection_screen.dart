@@ -10,6 +10,7 @@ import '../config/theme.dart';
 import '../models/charity_organization.dart';
 import '../providers/charity_organizations_provider.dart';
 import '../providers/donation_provider.dart';
+import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../utils/currency_format.dart';
@@ -1055,6 +1056,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   }
 
   void _showSuccessAndClose() {
+    // The Deen screen's Sadaqah tab is already mounted underneath this flow
+    // (we're pushed on top of it, not rebuilt), so it won't pick up the new
+    // donation on its own — invalidate now so it's refetching by the time
+    // the success screen's onDone pops back to it.
+    ref.invalidate(sadaqahProvider);
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 420),

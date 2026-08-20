@@ -165,7 +165,9 @@ final goRouter = GoRouter(
     GoRoute(
       path: '/budget',
       parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const BudgetScreen(),
+      builder: (context, state) => BudgetScreen(
+        autoOpenAddSheet: state.uri.queryParameters['action'] == 'add',
+      ),
     ),
   ],
 );

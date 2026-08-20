@@ -12,16 +12,33 @@ import 'package:flutter/material.dart';
 /// font sizes, heights, and positions to `t` for a continuous slide instead
 /// of a hard cut between two fixed states.
 ///
-/// The header shrinking makes [child]'s Expanded region grow, which raises
-/// its viewport height and therefore lowers its `maxScrollExtent`. If
-/// [child]'s content isn't at least [collapseExtent] px taller than its
-/// fully-expanded-header viewport size, that shrinking maxScrollExtent can
-/// force the scroll position back down mid-gesture — which re-expands the
-/// header, which shrinks the viewport back, repeating in a flicker loop.
-/// Give [child] a trailing spacer of at least [collapseExtent] px so this
-/// can't happen (see `home_screen.dart`'s `_collapseExtent` for an example).
+/// ## Why [child] is translated instead of resized
+///
+/// The obvious layout — `Column(children: [header, Expanded(child)])` — makes
+/// the header's shrinking height change [child]'s viewport height on *every
+/// scroll frame*. That forces a full `RenderViewport.performLayout` (and a
+/// re-layout of every visible list item) 60–120 times a second, which is the
+/// single most expensive thing a scrolling screen can do. It also makes
+/// `maxScrollExtent` shrink as the header collapses, which can shove the
+/// scroll position back down mid-gesture and flicker the header open again.
+///
+/// Instead, [child] is given a *constant* viewport — pinned below the
+/// **collapsed** header height — and translated down by the remaining
+/// `expandedExtent - collapsedExtent` while the header is expanded. The
+/// visual result is identical, but the translate is paint-only: the list
+/// never re-lays-out, `maxScrollExtent` is stable, and the flicker loop is
+/// structurally impossible.
 class CollapsingScrollHeader extends StatefulWidget {
   final double collapseExtent;
+
+  /// Total height the header occupies at `t == 0` (including any status-bar
+  /// padding it consumes). See `PageTabHeader.expandedHeight`.
+  final double expandedExtent;
+
+  /// Total height the header occupies at `t == 1`. See
+  /// `PageTabHeader.collapsedHeight`.
+  final double collapsedExtent;
+
   final Widget Function(BuildContext context, double t) headerBuilder;
   final Widget child;
 
@@ -33,6 +50,8 @@ class CollapsingScrollHeader extends StatefulWidget {
   const CollapsingScrollHeader({
     super.key,
     required this.collapseExtent,
+    required this.expandedExtent,
+    required this.collapsedExtent,
     required this.headerBuilder,
     required this.child,
     this.resetSignal,
@@ -74,6 +93,7 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
   @override
   void dispose() {
     _resetController.dispose();
+    _resetCurve.dispose();
     _t.dispose();
     super.dispose();
   }
@@ -93,16 +113,43 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final travel = widget.expandedExtent - widget.collapsedExtent;
+
+    return Stack(
       children: [
-        ValueListenableBuilder<double>(
-          valueListenable: _t,
-          builder: (context, t, _) => widget.headerBuilder(context, t),
+        // Constant-size viewport, translated — never re-laid-out on scroll.
+        Positioned(
+          top: widget.collapsedExtent,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: ClipRect(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _t,
+              // `child` is built once and handed through untouched, so a
+              // scroll frame only updates the Transform's offset.
+              child: RepaintBoundary(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: widget.child,
+                ),
+              ),
+              builder: (context, t, child) => Transform.translate(
+                offset: Offset(0, travel * (1 - t)),
+                child: child,
+              ),
+            ),
+          ),
         ),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
-            child: widget.child,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _t,
+              builder: (context, t, _) => widget.headerBuilder(context, t),
+            ),
           ),
         ),
       ],

@@ -69,6 +69,14 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
+  # Android 8+ composites two 108dp layers and masks them to the launcher's
+  # shape. Without these, the launcher falls back to shrinking the legacy
+  # square icon inside a white container. `icon_foreground`/`icon_monochrome`
+  # are generated from icon.png by tool/generate_icon_layers.py — rerun it
+  # (then this task) whenever icon.png changes.
+  adaptive_icon_background: "#2055D0"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/icon_monochrome.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -82,7 +90,9 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/icon/
+    # assets/icon/ is deliberately NOT bundled: it holds the launcher-icon
+    # source art, which flutter_launcher_icons reads from disk at build time.
+    # Nothing loads it at runtime, so shipping it just bloats the app.
     - assets/illustrations/onboarding/
 
   # An image asset can refer to one or more resolution-specific "variants", see

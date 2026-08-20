@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
+import '../widgets/navigation/swipeable_tab_view.dart';
 import '../widgets/insights/snapshots_tab.dart';
 import '../widgets/insights/recurring_tab.dart';
 
@@ -38,6 +39,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       backgroundColor: context.nc.headerScaffoldBg,
       body: CollapsingScrollHeader(
         collapseExtent: 90,
+        expandedExtent: PageTabHeader.expandedHeight(context),
+        collapsedExtent: PageTabHeader.collapsedHeight(context),
         resetSignal: _tab,
         headerBuilder: (context, t) => PageTabHeader(
           title: 'Insights',
@@ -48,8 +51,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         ),
         child: ColoredBox(
           color: context.nc.scaffold,
-          child: IndexedStack(
-            index: _tab,
+          child: SwipeableTabView(
+            selectedIndex: _tab,
+            onChanged: (i) => setState(() => _tab = i),
             children: const [SnapshotsTab(), RecurringTab()],
           ),
         ),

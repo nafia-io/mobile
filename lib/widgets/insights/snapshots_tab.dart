@@ -10,6 +10,7 @@ import '../../models/spending_breakdown.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/insights_provider.dart';
 import '../../providers/monthly_summary_provider.dart';
+import '../../utils/cashflow_window.dart';
 import 'month_picker.dart';
 
 class SnapshotsTab extends ConsumerWidget {
@@ -69,27 +70,18 @@ class SnapshotsTab extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           breakdownAsync.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: CircularProgressIndicator(
-                  color: NafiaColors.brand,
-                  strokeWidth: 2,
-                ),
-              ),
-            ),
+            loading: () => const _BreakdownSkeleton(),
             error: (_, __) => _BreakdownError(
               onRetry: () =>
                   ref.invalidate(spendingBreakdownProvider(selectedMonth)),
             ),
             data: (breakdown) => breakdown.hasData
-                ? _BreakdownContent(
-                    breakdown: breakdown, monthLabel: monthLabel)
+                ? _BreakdownContent(breakdown: breakdown)
                 : const _NoDataState(),
           ),
           const SizedBox(height: 12),
           snapshotAsync.when(
-            loading: () => const SizedBox.shrink(),
+            loading: () => const _SnapshotGridSkeleton(),
             error: (_, __) => const SizedBox.shrink(),
             data: (snap) => _MonthlySnapshotCard(snapshot: snap),
           ),
@@ -183,13 +175,184 @@ class _BreakdownError extends StatelessWidget {
   }
 }
 
+// ── Skeletons ──────────────────────────────────────────────────────────────────
+
+/// Shared shimmer wrapper — pulses [child]'s opacity, matching the skeleton
+/// treatment used across the rest of the app (see TransactionSkeleton).
+class _SkeletonPulse extends StatefulWidget {
+  final Widget child;
+
+  const _SkeletonPulse({required this.child});
+
+  @override
+  State<_SkeletonPulse> createState() => _SkeletonPulseState();
+}
+
+class _SkeletonPulseState extends State<_SkeletonPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.3, end: 0.7).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (_, child) => Opacity(opacity: _opacity.value, child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+Widget _skelBox(BuildContext context, double w, double h, {double radius = 8}) {
+  return Container(
+    width: w,
+    height: h,
+    decoration: BoxDecoration(
+      color: context.nc.borderLight,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+}
+
+class _BreakdownSkeleton extends StatelessWidget {
+  const _BreakdownSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _skelBox(context, 150, 15, radius: 6),
+            const SizedBox(height: 8),
+            _skelBox(context, 110, 12, radius: 6),
+            const SizedBox(height: 20),
+            Center(
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  color: context.nc.borderLight,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 16,
+              runSpacing: 10,
+              children: [
+                for (int i = 0; i < 5; i++)
+                  _skelBox(context, i.isEven ? 90.0 : 70.0, 13, radius: 6),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SnapshotGridSkeleton extends StatelessWidget {
+  const _SnapshotGridSkeleton();
+
+  Widget _tile(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _skelBox(context, 70, 11, radius: 6),
+          const SizedBox(height: 8),
+          _skelBox(context, 60, 20, radius: 6),
+          const SizedBox(height: 8),
+          _skelBox(context, 90, 11, radius: 6),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      child: Column(
+        children: [
+          Row(children: [_tile(context), const SizedBox(width: 12), _tile(context)]),
+          const SizedBox(height: 12),
+          Row(children: [_tile(context), const SizedBox(width: 12), _tile(context)]),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashflowSkeleton extends StatelessWidget {
+  const _CashflowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return _SkeletonPulse(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _skelBox(context, 150, 15, radius: 6),
+          const SizedBox(height: 6),
+          _skelBox(context, 170, 12, radius: 6),
+          const SizedBox(height: 18),
+          for (int i = 0; i < 7; i++) ...[
+            Row(
+              children: [
+                _skelBox(context, 24, 11, radius: 4),
+                const SizedBox(width: 10),
+                Expanded(child: _skelBox(context, double.infinity, 18, radius: 6)),
+              ],
+            ),
+            if (i < 6) const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 // ── Spending breakdown card ───────────────────────────────────────────────────
 
 class _BreakdownContent extends ConsumerStatefulWidget {
   final SpendingBreakdown breakdown;
-  final String monthLabel;
 
-  const _BreakdownContent({required this.breakdown, required this.monthLabel});
+  const _BreakdownContent({required this.breakdown});
 
   @override
   ConsumerState<_BreakdownContent> createState() => _BreakdownContentState();
@@ -258,7 +421,8 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
               ),
               const SizedBox(height: 2),
               Text(
-                widget.monthLabel,
+                '${cats.length} ${cats.length == 1 ? 'category' : 'categories'}'
+                ' · ${currencyFmt.format(widget.breakdown.totalExpenses)} spent',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.nc.textMuted,
@@ -375,6 +539,12 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
 
                 return IgnorePointer(
                   child: Stack(
+                    // The callout bubble sits outside the pie's touched
+                    // radius and can land past this Stack's fitted bounds
+                    // (it's sized by Positioned.fill, not by its Positioned
+                    // children) — without this it gets hard-clipped there
+                    // and disappears behind the card edge.
+                    clipBehavior: Clip.none,
                     children: [
                       Positioned(
                         left: chartOrigin.dx,
@@ -516,7 +686,10 @@ class _PieCalloutBubble extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: context.nc.textPrimary.withValues(alpha: 0.92),
+        // Fixed dark scrim rather than context.nc.textPrimary: that token
+        // flips to a near-white color in dark mode, which combined with
+        // this bubble's hardcoded white text made the label unreadable.
+        color: NafiaColors.textPrimary.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -778,17 +951,7 @@ class _CashflowCard extends ConsumerWidget {
     final selectedMonth = ref.watch(selectedMonthProvider);
 
     return cashflowAsync.when(
-      loading: () => _buildCard(context,
-        child: const SizedBox(
-          height: 220,
-          child: Center(
-            child: CircularProgressIndicator(
-              color: NafiaColors.brand,
-              strokeWidth: 2,
-            ),
-          ),
-        ),
-      ),
+      loading: () => _buildCard(context, child: const _CashflowSkeleton()),
       error: (_, __) => _buildCard(context,
         child: SizedBox(
           height: 120,
@@ -803,7 +966,7 @@ class _CashflowCard extends ConsumerWidget {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  'Cashflow · Last 7 months',
+                  'Cashflow unavailable',
                   style: TextStyle(
                     fontSize: 13,
                     color: context.nc.textMuted,
@@ -817,11 +980,9 @@ class _CashflowCard extends ConsumerWidget {
       data: (summaries) {
         final sorted = [...summaries]
           ..sort((a, b) => a.month.compareTo(b.month));
-        final last7 = sorted.length > 7
-            ? sorted.sublist(sorted.length - 7)
-            : sorted;
+        final visibleMonths = windowAroundMonth(sorted, selectedMonth);
 
-        if (last7.isEmpty) {
+        if (visibleMonths.isEmpty) {
           return _buildCard(context,
             child: SizedBox(
               height: 120,
@@ -854,7 +1015,8 @@ class _CashflowCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Cashflow · Last 7 months',
+                'Cashflow · Last ${visibleMonths.length} '
+                '${visibleMonths.length == 1 ? 'month' : 'months'}',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -871,7 +1033,7 @@ class _CashflowCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              for (final s in last7) ...[
+              for (final s in visibleMonths) ...[
                 _CashflowMonthRow(
                   monthLabel: _kMonthAbbr[s.month.month],
                   summary: s,
@@ -881,7 +1043,7 @@ class _CashflowCard extends ConsumerWidget {
                       .read(selectedMonthProvider.notifier)
                       .setMonth(s.month),
                 ),
-                if (s != last7.last) const SizedBox(height: 12),
+                if (s != visibleMonths.last) const SizedBox(height: 12),
               ],
               const SizedBox(height: 14),
               const Row(
@@ -953,76 +1115,99 @@ class _CashflowMonthRow extends StatelessWidget {
         _CashflowSegment(NafiaColors.brandViolet, 'Sadaqah', sadaqah),
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? NafiaColors.brand.withValues(alpha: 0.08)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSelectMonth,
-            child: SizedBox(
-              width: 32,
-              child: Text(
-                monthLabel,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? NafiaColors.brand : context.nc.textMuted,
+    return Stack(
+      // The highlight is painted in a Positioned that overflows the row's
+      // own bounds (via clipBehavior: none) so it gets breathing room around
+      // the label and bar without the row itself growing — the Column's
+      // inter-row spacing is unaffected since Stack sizes to the Padding
+      // child, not the overflowing Positioned.
+      clipBehavior: Clip.none,
+      children: [
+        if (isSelected)
+          Positioned(
+            left: -12,
+            right: -12,
+            top: -4,
+            bottom: -4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: NafiaColors.brand.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onSelectMonth,
+                child: SizedBox(
+                  width: 32,
+                  child: Text(
+                    monthLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected
+                          ? NafiaColors.brand
+                          : context.nc.textMuted,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                height: 18,
-                child: total <= 0
-                    ? Container(color: context.nc.muted)
-                    : Row(
-                        children: [
-                          for (final seg in segments)
-                            Expanded(
-                              flex: (seg.amount / total * _kFlexScale)
-                                  .round()
-                                  .clamp(_kMinSegmentFlex, _kFlexScale),
-                              child: Tooltip(
-                                triggerMode: TooltipTriggerMode.tap,
-                                message: '${seg.label} · '
-                                    '${_amountLabel(seg.amount)} · '
-                                    '${(seg.amount / total * 100).round()}%',
-                                textStyle: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: context.nc.textPrimary.withValues(
-                                    alpha: 0.92,
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    height: 18,
+                    child: total <= 0
+                        ? Container(color: context.nc.muted)
+                        : Row(
+                            children: [
+                              for (final seg in segments)
+                                Expanded(
+                                  flex: (seg.amount / total * _kFlexScale)
+                                      .round()
+                                      .clamp(_kMinSegmentFlex, _kFlexScale),
+                                  child: Tooltip(
+                                    triggerMode: TooltipTriggerMode.tap,
+                                    message: '${seg.label} · '
+                                        '${_amountLabel(seg.amount)} · '
+                                        '${(seg.amount / total * 100).round()}%',
+                                    textStyle: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      // Same fixed dark scrim as the pie
+                                      // callout bubble — context.nc.textPrimary
+                                      // inverts to near-white in dark mode and
+                                      // would hide this tooltip's hardcoded
+                                      // white text.
+                                      color: NafiaColors.textPrimary
+                                          .withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    child: Container(color: seg.color),
                                   ),
-                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                child: Container(color: seg.color),
-                              ),
-                            ),
-                        ],
-                      ),
+                            ],
+                          ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

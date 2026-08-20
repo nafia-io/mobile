@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+
+/// A [PageView] that keeps [selectedIndex] (owned by the caller, typically
+/// mirrored in a [PageTabHeader]) in sync with the user's swipes: tapping a
+/// tab in the header changes [selectedIndex], which pages the [PageView] via
+/// [didUpdateWidget]; swiping the content calls [onChanged] so the header's
+/// active tab follows. Each child is kept alive once built (own scroll
+/// position, animation state, etc. survive swiping away) — same pattern as
+/// [SwipeableBranchContainer]'s `_KeepAliveWidget`, just scoped to the tabs
+/// within a single screen instead of the bottom-nav branches.
+class SwipeableTabView extends StatefulWidget {
+  const SwipeableTabView({
+    super.key,
+    required this.selectedIndex,
+    required this.onChanged,
+    required this.children,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final List<Widget> children;
+
+  @override
+  State<SwipeableTabView> createState() => _SwipeableTabViewState();
+}
+
+class _SwipeableTabViewState extends State<SwipeableTabView> {
+  late final PageController _pageController;
+  bool _isAnimating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: widget.selectedIndex);
+  }
+
+  @override
+  void didUpdateWidget(SwipeableTabView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex != oldWidget.selectedIndex) {
+      final isAlreadyAtTarget =
+          _pageController.hasClients &&
+          _pageController.page?.round() == widget.selectedIndex;
+
+      if (!isAlreadyAtTarget) {
+        _isAnimating = true;
+        _pageController
+            .animateToPage(
+              widget.selectedIndex,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+            )
+            .then((_) => _isAnimating = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _onPageChanged(int index) {
+    if (_isAnimating) return;
+    if (index != widget.selectedIndex) widget.onChanged(index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageView(
+      controller: _pageController,
+      onPageChanged: _onPageChanged,
+      children: widget.children
+          .map((child) => _KeepAlive(child: child))
+          .toList(),
+    );
+  }
+}
+
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}

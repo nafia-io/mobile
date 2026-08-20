@@ -351,7 +351,7 @@ class _GroupedTransactionList extends StatelessWidget {
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
-        20, 8, 20, MediaQuery.of(context).padding.bottom + 24,
+        14, 8, 14, MediaQuery.of(context).padding.bottom + 24,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) {
@@ -425,7 +425,7 @@ class _ErrorPlaceholder extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Swipe down and try again, inshAllah.',
+          'Swipe down and try again, inshaAllah.',
           textAlign: TextAlign.center,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13,

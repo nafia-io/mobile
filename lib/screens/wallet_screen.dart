@@ -9,6 +9,7 @@ import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
+import '../widgets/navigation/swipeable_tab_view.dart';
 import '../widgets/wallet/accounts_tab.dart';
 import '../widgets/wallet/transactions_tab.dart';
 
@@ -155,6 +156,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         children: [
           CollapsingScrollHeader(
             collapseExtent: 90,
+            expandedExtent: PageTabHeader.expandedHeight(context),
+            collapsedExtent: PageTabHeader.collapsedHeight(context),
             resetSignal: _tabIndex,
             headerBuilder: (context, t) => PageTabHeader(
               title: 'Wallet',
@@ -173,18 +176,28 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 color: context.nc.scaffold,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              child: _tabIndex == 0
-                  ? TransactionsTab(
-                      accountsState: accountsState,
-                      txState: txState,
-                      onRefresh: () =>
-                          ref.read(transactionsProvider.notifier).fetch(),
-                    )
-                  : AccountsTab(
-                      accountsState: accountsState,
-                      onRefresh: () =>
-                          ref.read(accountsProvider.notifier).fetch(),
-                    ),
+              child: SwipeableTabView(
+                selectedIndex: _tabIndex,
+                onChanged: (i) {
+                  setState(() => _tabIndex = i);
+                  if (i == 1 && ref.read(accountsProvider).isStale) {
+                    ref.read(accountsProvider.notifier).fetch();
+                  }
+                },
+                children: [
+                  TransactionsTab(
+                    accountsState: accountsState,
+                    txState: txState,
+                    onRefresh: () =>
+                        ref.read(transactionsProvider.notifier).fetch(),
+                  ),
+                  AccountsTab(
+                    accountsState: accountsState,
+                    onRefresh: () =>
+                        ref.read(accountsProvider.notifier).fetch(),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_tabIndex == 1)

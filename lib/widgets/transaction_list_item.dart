@@ -57,6 +57,13 @@ class TransactionListItem extends ConsumerWidget {
     return Icons.receipt_outlined;
   }
 
+  /// `NumberFormat` construction parses a pattern and builds a symbol table —
+  /// far too expensive to redo for every row that scrolls into view.
+  static final NumberFormat _currency = NumberFormat.currency(
+    symbol: r'$',
+    decimalDigits: 2,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final names = ref.watch(categoryNamesProvider);
@@ -69,11 +76,6 @@ class TransactionListItem extends ConsumerWidget {
         ? Icons.account_balance_outlined
         : _categoryIcon(displayCategory);
     final iconUrl = transaction.categoryIconUrl;
-
-    final currencyFormat = NumberFormat.currency(
-      symbol: '\$',
-      decimalDigits: 2,
-    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -133,7 +135,7 @@ class TransactionListItem extends ConsumerWidget {
 
           // Amount
           Text(
-            '${isIncome ? '+' : '−'}${currencyFormat.format(transaction.displayAmount)}',
+            '${isIncome ? '+' : '−'}${_currency.format(transaction.displayAmount)}',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

@@ -63,6 +63,19 @@ class WalletTransactionCard extends ConsumerWidget {
     return Icons.receipt_outlined;
   }
 
+  /// Hoisted out of [build]: this widget is rebuilt for every row scrolling
+  /// into view, and constructing an intl formatter (pattern parse + symbol
+  /// table) or resolving a Google font per row is pure per-frame waste.
+  static final NumberFormat _currency = NumberFormat.currency(
+    symbol: r'$',
+    decimalDigits: 2,
+  );
+  static final DateFormat _time = DateFormat.jm();
+  static final TextStyle _amountStyle = GoogleFonts.dmMono(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final names = ref.watch(categoryNamesProvider);
@@ -72,7 +85,7 @@ class WalletTransactionCard extends ConsumerWidget {
     final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
     final iconUrl = tx.categoryIconUrl;
     final hasTime = tx.datetime != null;
-    final timeStr = hasTime ? DateFormat.jm().format(tx.datetime!) : null;
+    final timeStr = hasTime ? _time.format(tx.datetime!) : null;
 
     final String? subtitle;
     if (subtitleOverride != null) {
@@ -84,12 +97,12 @@ class WalletTransactionCard extends ConsumerWidget {
     }
 
     final amountDisplay =
-        '${isIncome ? '+' : '-'}${NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(tx.displayAmount)}';
+        '${isIncome ? '+' : '-'}${_currency.format(tx.displayAmount)}';
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
@@ -149,9 +162,7 @@ class WalletTransactionCard extends ConsumerWidget {
           const SizedBox(width: 12),
           Text(
             amountDisplay,
-            style: GoogleFonts.dmMono(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+            style: _amountStyle.copyWith(
               color: isIncome ? NafiaColors.brand : context.nc.textPrimary,
             ),
           ),

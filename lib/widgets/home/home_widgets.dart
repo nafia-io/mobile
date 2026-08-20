@@ -445,12 +445,14 @@ class QuickActions extends StatelessWidget {
   final VoidCallback onTransactionsTap;
   final VoidCallback onGoalsTap;
   final VoidCallback onAccountsTap;
+  final VoidCallback onBudgetTap;
 
   const QuickActions({
     super.key,
     required this.onTransactionsTap,
     required this.onGoalsTap,
     required this.onAccountsTap,
+    required this.onBudgetTap,
   });
 
   @override
@@ -469,7 +471,7 @@ class QuickActions extends StatelessWidget {
             icon: Icons.calculate_outlined,
             label: 'Set Budget',
             color: NafiaColors.brand,
-            onTap: null,
+            onTap: onBudgetTap,
           ),
           _QuickActionItem(
             icon: Icons.receipt_long_outlined,
@@ -986,9 +988,13 @@ class _GoalsBentoTile extends ConsumerWidget {
       child: showSkeleton
           ? const _GoalsBentoSkeleton()
           : topGoals.isEmpty
-          ? const _SnapshotEmptyState(
-              icon: Icons.flag_outlined,
-              label: 'No goals yet — tap to add one.',
+          ? const Expanded(
+              child: Center(
+                child: _SnapshotEmptyState(
+                  icon: Icons.flag_outlined,
+                  label: 'No goals yet — tap to add one.',
+                ),
+              ),
             )
           : _GoalsBentoContent(
               goals: topGoals,
@@ -1182,19 +1188,31 @@ class _BillsBentoTile extends ConsumerWidget {
     if (showSkeleton) {
       child = const _BillsBentoSkeleton();
     } else if (state.isSyncing && state.bills.isEmpty) {
-      child = const _SnapshotEmptyState(
-        icon: Icons.sync_rounded,
-        label: 'Syncing your bank data…',
+      child = const Expanded(
+        child: Center(
+          child: _SnapshotEmptyState(
+            icon: Icons.sync_rounded,
+            label: 'Syncing your bank data…',
+          ),
+        ),
       );
     } else if (state.error != null && state.bills.isEmpty) {
-      child = const _SnapshotEmptyState(
-        icon: Icons.error_outline_rounded,
-        label: 'Could not load bills.',
+      child = const Expanded(
+        child: Center(
+          child: _SnapshotEmptyState(
+            icon: Icons.error_outline_rounded,
+            label: 'Could not load bills.',
+          ),
+        ),
       );
     } else if (state.bills.isEmpty) {
-      child = const _SnapshotEmptyState(
-        icon: Icons.receipt_long_outlined,
-        label: 'No bills due in the next 7 days.',
+      child = const Expanded(
+        child: Center(
+          child: _SnapshotEmptyState(
+            icon: Icons.receipt_long_outlined,
+            label: 'No bills due in the next 7 days.',
+          ),
+        ),
       );
     } else {
       child = _BillsBentoContent(bills: state.bills);
@@ -1440,7 +1458,7 @@ class IslamicToolsRow extends StatelessWidget {
             emoji: '🤝',
             title: 'Amana',
             subtitle: 'Manage debts',
-            onTap: null,
+            onTap: () => context.go('/deen'),
           ),
         ),
         const SizedBox(width: 12),

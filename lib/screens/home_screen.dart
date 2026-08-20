@@ -101,6 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onTransactionsTap: () => context.go('/wallet'),
                       onGoalsTap: () => context.push('/goals?action=add'),
                       onAccountsTap: () => context.push('/accounts'),
+                      onBudgetTap: () => context.push('/budget?action=add'),
                     ),
                   ),
                   // ── Upcoming Sadaqah (round-ups) ────────────────────────────
