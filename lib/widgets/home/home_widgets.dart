@@ -726,7 +726,8 @@ class _BudgetsBentoTile extends ConsumerWidget {
     final showSkeleton = state.isLoading && overview.budgets.isEmpty;
 
     return _BentoTile(
-      onTap: () => context.push('/budget'),
+      onTap: () =>
+          context.push('/budget').then((_) => ref.invalidate(topBudgetsProvider)),
       icon: Icons.calculate_outlined,
       iconColor: NafiaColors.brand,
       iconBg: context.nc.brandLight,
@@ -798,6 +799,17 @@ class _BudgetsBentoContent extends StatelessWidget {
         for (int i = 0; i < overview.budgets.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           _BudgetCategoryRow(budget: overview.budgets[i]),
+        ],
+        if (overview.totalCount > overview.budgets.length) ...[
+          const SizedBox(height: 8),
+          Text(
+            '+${overview.totalCount - overview.budgets.length} more',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textMuted,
+            ),
+          ),
         ],
       ],
     );

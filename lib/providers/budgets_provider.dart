@@ -91,6 +91,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
         totalBudgeted: budgets.fold(0.0, (s, b) => s + b.monthlyLimit),
         totalSpent: budgets.fold(0.0, (s, b) => s + b.spent),
         budgets: budgets,
+        totalCount: budgets.length,
       ),
     );
   }
@@ -175,7 +176,7 @@ class TopBudgetsNotifier extends Notifier<TopBudgetsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final overview = await ApiService.fetchTopBudgets(limit: 3);
+      final overview = await ApiService.fetchTopBudgets(limit: 5);
       state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
       state = state.copyWith(

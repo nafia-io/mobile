@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
+import '../providers/budgets_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
 import '../providers/upcoming_bills_provider.dart';
@@ -101,7 +102,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onTransactionsTap: () => context.go('/wallet'),
                       onGoalsTap: () => context.push('/goals?action=add'),
                       onAccountsTap: () => context.push('/accounts'),
-                      onBudgetTap: () => context.push('/budget?action=add'),
+                      onBudgetTap: () => context
+                          .push('/budget?action=add')
+                          .then((_) => ref.invalidate(topBudgetsProvider)),
                     ),
                   ),
                   // ── Upcoming Sadaqah (round-ups) ────────────────────────────

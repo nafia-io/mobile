@@ -95,10 +95,15 @@ class BudgetOverview {
   final double totalSpent;
   final List<BudgetWithSpending> budgets;
 
+  /// Every budget the user has for the month, regardless of how many
+  /// [budgets] was truncated to (e.g. the home screen's top-N snapshot).
+  final int totalCount;
+
   const BudgetOverview({
     required this.totalBudgeted,
     required this.totalSpent,
     required this.budgets,
+    required this.totalCount,
   });
 
   factory BudgetOverview.fromJson(Map<String, dynamic> json) => BudgetOverview(
@@ -107,10 +112,15 @@ class BudgetOverview {
     budgets: (json['budgets'] as List<dynamic>)
         .map((e) => BudgetWithSpending.fromJson(e as Map<String, dynamic>))
         .toList(),
+    totalCount: json['totalCount'] as int,
   );
 
-  static BudgetOverview empty() =>
-      const BudgetOverview(totalBudgeted: 0, totalSpent: 0, budgets: []);
+  static BudgetOverview empty() => const BudgetOverview(
+    totalBudgeted: 0,
+    totalSpent: 0,
+    budgets: [],
+    totalCount: 0,
+  );
 }
 
 class SpendingCategory {

@@ -7,6 +7,7 @@ import '../providers/accounts_provider.dart';
 import '../providers/sync_poller_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
+import '../utils/transaction_page_size.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
 import '../widgets/navigation/swipeable_tab_view.dart';
@@ -39,9 +40,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     _streamSuccess = PlaidLink.onSuccess.listen(_onPlaidSuccess);
     _streamEvent = PlaidLink.onEvent.listen(_onPlaidEvent);
     _streamExit = PlaidLink.onExit.listen(_onPlaidExit);
+    final initialPageSize = transactionPageSizeForScreenHeight(
+      MediaQuery.sizeOf(context).height,
+    );
     Future.microtask(() async {
       if (ref.read(transactionsProvider).isStale) {
-        await ref.read(transactionsProvider.notifier).fetch();
+        await ref
+            .read(transactionsProvider.notifier)
+            .fetch(pageSize: initialPageSize);
       }
       _syncPollIfNeeded();
     });
@@ -188,8 +194,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   TransactionsTab(
                     accountsState: accountsState,
                     txState: txState,
-                    onRefresh: () =>
-                        ref.read(transactionsProvider.notifier).fetch(),
+                    onRefresh: () => ref
+                        .read(transactionsProvider.notifier)
+                        .fetch(
+                          pageSize: transactionPageSizeForScreenHeight(
+                            MediaQuery.sizeOf(context).height,
+                          ),
+                        ),
                   ),
                   AccountsTab(
                     accountsState: accountsState,

@@ -15,6 +15,7 @@ class TransactionsState {
   final String? error;
   final TransactionFilter filter;
   final int page;
+  final int pageSize;
   final DateTime? lastFetchedAt;
 
   const TransactionsState({
@@ -26,6 +27,7 @@ class TransactionsState {
     required this.noAccount,
     required this.filter,
     required this.page,
+    required this.pageSize,
     this.error,
     this.lastFetchedAt,
   });
@@ -45,6 +47,7 @@ class TransactionsState {
     bool? noAccount,
     TransactionFilter? filter,
     int? page,
+    int? pageSize,
     String? error,
     DateTime? lastFetchedAt,
   }) => TransactionsState(
@@ -56,6 +59,7 @@ class TransactionsState {
     noAccount: noAccount ?? this.noAccount,
     filter: filter ?? this.filter,
     page: page ?? this.page,
+    pageSize: pageSize ?? this.pageSize,
     error: error,
     lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
   );
@@ -69,6 +73,7 @@ class TransactionsState {
     noAccount: false,
     filter: TransactionFilter.empty,
     page: 0,
+    pageSize: kTransactionPageSize,
   );
 }
 
@@ -80,18 +85,24 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
 
   /// Initial load or pull-to-refresh. Resets to page 0.
   ///
+  /// [pageSize] lets the caller size the first page to the screen (see
+  /// `transactionPageSizeForScreenHeight`); omit it to reuse whatever page
+  /// size is already in state (e.g. background refetches after a Plaid sync).
+  ///
   /// On refresh (data already loaded), keeps the existing list visible and
   /// relies on RefreshIndicator's own spinner instead of showing skeletons —
   /// only a genuinely empty first load clears to [].
-  Future<void> fetch() async {
+  Future<void> fetch({int? pageSize}) async {
+    final effectivePageSize = pageSize ?? state.pageSize;
     final hasData = state.transactions.isNotEmpty;
     state = state.copyWith(
       isLoading: true,
       error: null,
       page: 0,
+      pageSize: effectivePageSize,
       transactions: hasData ? state.transactions : [],
     );
-    await _loadPage(0, state.filter, replace: true);
+    await _loadPage(0, state.filter, effectivePageSize, replace: true);
   }
 
   /// Load next page and append to current list.
@@ -99,7 +110,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
     final nextPage = state.page + 1;
     state = state.copyWith(isLoadingMore: true);
-    await _loadPage(nextPage, state.filter, replace: false);
+    await _loadPage(nextPage, state.filter, state.pageSize, replace: false);
   }
 
   /// Debounced search — updates filter.search, resets to page 0.
@@ -116,7 +127,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
       error: null,
     );
     _debounce = Timer(const Duration(milliseconds: 400), () {
-      _loadPage(0, newFilter, replace: true);
+      _loadPage(0, newFilter, state.pageSize, replace: true);
     });
   }
 
@@ -132,13 +143,19 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
       isLoading: true,
       error: null,
     );
-    await _loadPage(0, merged, replace: true);
+    await _loadPage(0, merged, state.pageSize, replace: true);
   }
 
-  Future<void> _loadPage(int page, TransactionFilter filter, {required bool replace}) async {
+  Future<void> _loadPage(
+    int page,
+    TransactionFilter filter,
+    int pageSize, {
+    required bool replace,
+  }) async {
     try {
       final dto = await ApiService.fetchTransactions(
         page: page,
+        pageSize: pageSize,
         filter: filter,
       );
 
@@ -167,7 +184,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
       }).toList();
 
       final combined = replace ? newTxs : [...state.transactions, ...newTxs];
-      final hasMore = dto.transactions.length >= kTransactionPageSize;
+      final hasMore = dto.transactions.length >= pageSize;
 
       state = state.copyWith(
         transactions: combined,

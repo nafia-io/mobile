@@ -1,4 +1,5 @@
 const kTransactionPageSize = 10;
+const kMaxTransactionPageSize = 100;
 
 /// Mirrors the backend TransactionFilter. All fields optional (null = no filter).
 class TransactionFilter {

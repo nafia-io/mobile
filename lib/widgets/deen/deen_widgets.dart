@@ -11,6 +11,7 @@ import '../../models/sadaqah_feed_item.dart';
 import '../../providers/amanah_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/sadaqah_provider.dart';
+import '../../services/amana_about_card_service.dart';
 import '../../services/sadaqah_banner_service.dart';
 import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
@@ -44,13 +45,10 @@ class AmanaTab extends ConsumerWidget {
     return CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
-            child: _AboutCard(
-              title: 'About Amana',
-              body:
-                  '"Fulfill all trusts." (Quran 4:58). Track your debts, loans given, and charitable pledges with honesty and clarity.',
-            ),
+          child: _AboutCard(
+            title: 'About Amana',
+            body:
+                '"Fulfill all trusts." (Quran 4:58). Track your debts, loans given, and charitable pledges with honesty and clarity.',
           ),
         ),
         SliverToBoxAdapter(
@@ -1488,56 +1486,154 @@ class _SubTabBar extends StatelessWidget {
 // About card
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _AboutCard extends StatelessWidget {
+class _AboutCard extends StatefulWidget {
   final String title;
   final String body;
   const _AboutCard({required this.title, required this.body});
 
   @override
+  State<_AboutCard> createState() => _AboutCardState();
+}
+
+class _AboutCardState extends State<_AboutCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _dismissController;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  bool _checked = false;
+  bool _dismissed = false;
+  bool _collapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dismissController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _opacity = Tween<double>(begin: 1, end: 0).animate(
+      CurvedAnimation(parent: _dismissController, curve: Curves.easeIn),
+    );
+    _slide = Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.12)).animate(
+      CurvedAnimation(parent: _dismissController, curve: Curves.easeIn),
+    );
+    _load();
+  }
+
+  Future<void> _load() async {
+    final dismissed = await AmanaAboutCardService.isDismissed();
+    if (!mounted) return;
+    setState(() {
+      _dismissed = dismissed;
+      _checked = true;
+    });
+  }
+
+  Future<void> _dismiss() async {
+    await _dismissController.forward();
+    if (!mounted) return;
+    // Collapse only after the fade/slide finishes, so the card shrinks away
+    // rather than the content visibly squashing while still visible.
+    setState(() => _collapsed = true);
+    await AmanaAboutCardService.markDismissed();
+  }
+
+  @override
+  void dispose() {
+    _dismissController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!_checked || _dismissed) return const SizedBox.shrink();
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.nc.warningSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark
-              ? const Color(0xFFC4962A).withValues(alpha: 0.35)
-              : const Color(0xFFFDE68A),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFFD97706)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFD97706),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: _collapsed
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+              child: FadeTransition(
+                opacity: _opacity,
+                child: SlideTransition(
+                  position: _slide,
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      // warningSurface is a Figma-locked pastel meant for small
+                      // badges that stay bright even in dark mode — fine for a
+                      // pill, but a full-bleed card in that same bright cream
+                      // reads as a UI bug against the dark navy background. Use
+                      // a proper dark-adaptive amber wash here instead.
+                      color: isDark
+                          ? Color.alphaBlend(
+                              const Color(0xFFC4962A).withValues(alpha: 0.14),
+                              context.nc.surface,
+                            )
+                          : context.nc.warningSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFFC4962A).withValues(alpha: 0.35)
+                            : const Color(0xFFFDE68A),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 18,
+                          color: Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.title,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.body,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: context.nc.textSecondary,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: Color(0xFFD97706),
+                            ),
+                            padding: EdgeInsets.zero,
+                            onPressed: _dismiss,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  body,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.nc.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
     );
   }
 }

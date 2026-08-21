@@ -316,7 +316,7 @@ class ApiService {
 
   /// Totals cover every budget; the [BudgetOverview.budgets] list is bounded
   /// to the top [limit] budgets by percent of monthly limit spent.
-  static Future<BudgetOverview> fetchTopBudgets({int? year, int? month, int limit = 3}) async {
+  static Future<BudgetOverview> fetchTopBudgets({int? year, int? month, int limit = 5}) async {
     final now = DateTime.now();
     final params = {
       'year': '${year ?? now.year}',
