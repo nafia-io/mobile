@@ -917,12 +917,14 @@ class ApiService {
     double? lat,
     double? lng,
     int limit = 50,
+    bool zakatOnly = false,
   }) async {
     final params = <String, String>{
       'limit': '$limit',
       if (search?.isNotEmpty == true) 'search': search!,
       if (lat != null) 'lat': '$lat',
       if (lng != null) 'lng': '$lng',
+      if (zakatOnly) 'zakatOnly': 'true',
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations')
         .replace(queryParameters: params);

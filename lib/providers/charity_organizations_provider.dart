@@ -9,6 +9,7 @@ class CharityOrganizationsState {
   final bool isLoading;
   final String? error;
   final String searchQuery;
+  final bool zakatOnly;
   final LocationPermissionResult? locationStatus;
   final double? userLat;
   final double? userLng;
@@ -18,6 +19,7 @@ class CharityOrganizationsState {
     this.isLoading = false,
     this.error,
     this.searchQuery = '',
+    this.zakatOnly = false,
     this.locationStatus,
     this.userLat,
     this.userLng,
@@ -30,6 +32,7 @@ class CharityOrganizationsState {
     bool? isLoading,
     String? error,
     String? searchQuery,
+    bool? zakatOnly,
     LocationPermissionResult? locationStatus,
     double? userLat,
     double? userLng,
@@ -38,6 +41,7 @@ class CharityOrganizationsState {
     isLoading: isLoading ?? this.isLoading,
     error: error,
     searchQuery: searchQuery ?? this.searchQuery,
+    zakatOnly: zakatOnly ?? this.zakatOnly,
     locationStatus: locationStatus ?? this.locationStatus,
     userLat: userLat ?? this.userLat,
     userLng: userLng ?? this.userLng,
@@ -48,14 +52,19 @@ class CharityOrganizationsNotifier extends Notifier<CharityOrganizationsState> {
   @override
   CharityOrganizationsState build() => const CharityOrganizationsState();
 
-  Future<void> fetch({String? search}) async {
+  /// [zakatOnly], when passed, replaces the current filter (e.g. from a
+  /// toggle in the masjid picker) — omit it to refetch with whatever filter
+  /// is already active, same pattern [search] already follows.
+  Future<void> fetch({String? search, bool? zakatOnly}) async {
     final query = search ?? state.searchQuery;
-    state = state.copyWith(isLoading: true, error: null, searchQuery: query);
+    final filterToZakat = zakatOnly ?? state.zakatOnly;
+    state = state.copyWith(isLoading: true, error: null, searchQuery: query, zakatOnly: filterToZakat);
     try {
       final orgs = await ApiService.fetchCharityOrganizations(
         search: query,
         lat: state.userLat,
         lng: state.userLng,
+        zakatOnly: filterToZakat,
       );
       state = state.copyWith(isLoading: false, orgs: orgs);
     } catch (e) {

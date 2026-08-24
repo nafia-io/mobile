@@ -16,6 +16,7 @@ import '../services/api_service.dart';
 import '../widgets/donations/donations_widgets.dart';
 import '../widgets/roundups/allocation_slider.dart';
 import '../widgets/transaction_skeletons.dart';
+import '../widgets/zakat_filter_chip.dart';
 
 const _kPhaseLabels = ['Accounts', 'Funds', 'Payment'];
 const _kMaxFunds = 3;
@@ -755,7 +756,7 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.nc.border), boxShadow: NafiaShadows.card),
@@ -775,6 +776,13 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: ZakatFilterChip(
+            active: state.zakatOnly,
+            onTap: () => ref.read(charityOrganizationsProvider.notifier).fetch(zakatOnly: !state.zakatOnly),
+          ),
+        ),
         Expanded(
           child: state.isLoading && state.orgs.isEmpty
               ? ListView.builder(
@@ -786,7 +794,11 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
-                        child: Text('No masjids found', textAlign: TextAlign.center, style: TextStyle(color: context.nc.textMuted, fontSize: 14)),
+                        child: Text(
+                          state.zakatOnly ? 'No masjids with a zakat fund found' : 'No masjids found',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: context.nc.textMuted, fontSize: 14),
+                        ),
                       ),
                     )
                   : ListView.separated(

@@ -17,6 +17,7 @@ import '../utils/currency_format.dart';
 import '../widgets/donations/donations_widgets.dart';
 import '../widgets/nafia_switch.dart';
 import '../widgets/transaction_skeletons.dart';
+import '../widgets/zakat_filter_chip.dart';
 import 'donation_success_screen.dart';
 
 const _kPhaseLabels = ['Masjid', 'Fund', 'Amount', 'Payment'];
@@ -211,6 +212,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+              ZakatFilterChip(
+                active: state.zakatOnly,
+                onTap: () => ref.read(charityOrganizationsProvider.notifier).fetch(zakatOnly: !state.zakatOnly),
+              ),
               if (state.locationStatus != null && state.locationStatus != LocationPermissionResult.granted) ...[
                 const SizedBox(height: 12),
                 _LocationBanner(
@@ -243,7 +249,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            state.error != null ? 'Something went wrong. Pull to refresh.' : 'No masjids found',
+            state.error != null
+                ? 'Something went wrong. Pull to refresh.'
+                : state.zakatOnly
+                    ? 'No masjids with a zakat fund found'
+                    : 'No masjids found',
             textAlign: TextAlign.center,
             style: TextStyle(color: context.nc.textMuted, fontSize: 14),
           ),
