@@ -94,7 +94,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+                  // ── Upcoming Sadaqah (round-ups) ────────────────────────────
+                  // Above Quick Actions so a scheduled charge is the first
+                  // thing seen under the header, not buried below the action
+                  // row. No SizedBox around this — the banner is invisible
+                  // (zero height, zero margin) until it has something to
+                  // show, so it must own its own bottom spacing or a hidden
+                  // banner would still leave a gap above Quick Actions.
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: UpcomingSadaqahBanner(),
+                  ),
                   // ── Quick Actions ────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -106,15 +117,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           .push('/budget?action=add')
                           .then((_) => ref.invalidate(topBudgetsProvider)),
                     ),
-                  ),
-                  // ── Upcoming Sadaqah (round-ups) ────────────────────────────
-                  // No SizedBox around this — the banner is invisible (zero
-                  // height, zero margin) until it has something to show, so it
-                  // must own its own spacing or a hidden banner would still
-                  // leave a gap between Quick Actions and the section below.
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: UpcomingSadaqahBanner(),
                   ),
                   const SizedBox(height: 24),
                   // ── Islamic Finance Tools ──────────────────────────────────

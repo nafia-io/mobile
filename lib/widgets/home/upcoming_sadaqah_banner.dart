@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
 import '../../providers/roundups_provider.dart';
+import '../animated_banner.dart';
 
 const _kPrefsDismissedChargeAtKey = 'roundups_upcoming_banner_dismissed_charge_at';
 const _kUpcomingWindowDays = 3;
@@ -30,8 +31,10 @@ bool hasUpcomingRoundUpCharge(RoundUpsOverview overview) {
 /// Home-screen banner surfacing an upcoming round-up charge. Fetches
 /// independently of the rest of the home screen (via [roundUpsProvider], the
 /// same source the Round Ups screen uses) so it never delays initial paint —
-/// no skeleton, it simply isn't there until data arrives, then fades and
-/// slides in. Dismissing it (the X) persists locally for that specific
+/// wrapped in the shared [AnimatedBanner], it simply isn't there until data
+/// arrives, then fades and slides in — and dismissing it (the X) or the
+/// underlying condition going false plays the same motion in reverse instead
+/// of vanishing outright. Dismissing persists locally for that specific
 /// charge cycle only: once [RoundUpsOverview.nextChargeAt] moves to the next
 /// month, the stored dismissal no longer matches and the banner can show
 /// again. Tapping anywhere else opens the Round Ups screen, where the user
@@ -43,23 +46,14 @@ class UpcomingSadaqahBanner extends ConsumerStatefulWidget {
   ConsumerState<UpcomingSadaqahBanner> createState() => _UpcomingSadaqahBannerState();
 }
 
-class _UpcomingSadaqahBannerState extends ConsumerState<UpcomingSadaqahBanner> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<Offset> _slide;
-
+class _UpcomingSadaqahBannerState extends ConsumerState<UpcomingSadaqahBanner> {
   bool _dismissedLocally = false;
   bool _dismissalChecked = false;
   int? _dismissedChargeAt;
-  bool _hasStartedEntrance = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _slide = Tween<Offset>(begin: const Offset(0, -0.08), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     _loadDismissedState();
   }
 
@@ -79,43 +73,30 @@ class _UpcomingSadaqahBannerState extends ConsumerState<UpcomingSadaqahBanner> w
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final overview = ref.watch(roundUpsProvider).overview;
+    final shouldShow = _dismissalChecked &&
+        !_dismissedLocally &&
+        overview != null &&
+        hasUpcomingRoundUpCharge(overview) &&
+        _dismissedChargeAt != overview.nextChargeAt;
 
-    if (!_dismissalChecked || _dismissedLocally || overview == null) return const SizedBox.shrink();
-    if (!hasUpcomingRoundUpCharge(overview)) return const SizedBox.shrink();
-    final chargeAt = overview.nextChargeAt!;
-    if (_dismissedChargeAt == chargeAt) return const SizedBox.shrink();
-
-    if (!_hasStartedEntrance) {
-      _hasStartedEntrance = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.forward();
-      });
+    Widget? content;
+    if (shouldShow) {
+      content = _BannerCard(
+        overview: overview,
+        onDismiss: () => _dismiss(overview.nextChargeAt!),
+        onTap: () => context.push('/insights/round-ups'),
+      );
     }
 
-    return Padding(
-      // Only applied when actually rendering — a hidden banner (SizedBox.shrink
-      // above) stays truly zero-height, so it never leaves a gap between the
-      // sections above and below it on the home screen.
-      padding: const EdgeInsets.only(top: 24),
-      child: FadeTransition(
-        opacity: _fade,
-        child: SlideTransition(
-          position: _slide,
-          child: _BannerCard(
-            overview: overview,
-            onDismiss: () => _dismiss(chargeAt),
-            onTap: () => context.push('/insights/round-ups'),
-          ),
-        ),
-      ),
+    return AnimatedBanner(
+      visible: shouldShow,
+      // Only applied while actually rendering — a hidden banner stays truly
+      // zero-height via AnimatedBanner's size collapse, so it never leaves a
+      // gap between the sections above and below it on the home screen.
+      margin: const EdgeInsets.only(bottom: 14),
+      child: content,
     );
   }
 }
@@ -139,11 +120,14 @@ class _BannerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           decoration: BoxDecoration(
-            color: context.nc.surface,
+            // Same blue-gradient-plus-glow treatment as NetWorthCard — this
+            // banner sits above Quick Actions now, so it needs to read as a
+            // high-priority hero card, not another muted surface tile.
+            gradient: NafiaGradients.brand,
             borderRadius: BorderRadius.circular(18),
-            boxShadow: NafiaShadows.card,
+            boxShadow: NafiaShadows.brandGlow(),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,10 +136,10 @@ class _BannerCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD1FAE5),
+                  color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.currency_exchange_rounded, color: Color(0xFF047857), size: 20),
+                child: const Icon(Icons.currency_exchange_rounded, color: Colors.white, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -164,12 +148,12 @@ class _BannerCard extends StatelessWidget {
                   children: [
                     Text(
                       '${overview.accumulatedLabel} in sadaqah scheduled',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Charging on $dateLabel · Tap to manage',
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
                     ),
                   ],
                 ),
@@ -178,7 +162,7 @@ class _BannerCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 child: IconButton(
-                  icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
+                  icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white70),
                   padding: EdgeInsets.zero,
                   onPressed: onDismiss,
                 ),

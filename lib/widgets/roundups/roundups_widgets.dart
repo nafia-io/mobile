@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
+import '../animated_banner.dart';
 import '../date_section_header.dart';
 import '../transaction_skeletons.dart';
 
@@ -374,119 +375,64 @@ class RoundUpsLoadedView extends StatelessWidget {
 }
 
 /// Shown under the hero gradient whenever [visible] — driven by
-/// [RoundUpsOverview.skipNextCharge] — is true. Always mounted by the parent
-/// (never conditionally built) so it can animate both ways: entrance reuses
-/// [UpcomingSadaqahBanner]'s slide+fade (same 420ms duration, same
-/// offset/curve — the app's existing motion for "this status just changed"
-/// banners), and turning [visible] off plays the same motion in reverse
-/// rather than vanishing outright. A [SizeTransition] wraps both so the
-/// vertical space it occupies (including its own top margin) collapses in
-/// step with the fade/slide, instead of leaving a gap or snapping shut once
-/// the animation finishes.
-class _SkippedChargeBanner extends StatefulWidget {
+/// [RoundUpsOverview.skipNextCharge] — is true. Content is static (doesn't
+/// depend on changing data), so this is just the card wrapped in the app's
+/// shared [AnimatedBanner] motion, which handles playing the entrance/exit
+/// both ways and collapsing the space it occupies.
+class _SkippedChargeBanner extends StatelessWidget {
   final bool visible;
 
   const _SkippedChargeBanner({required this.visible});
 
   @override
-  State<_SkippedChargeBanner> createState() => _SkippedChargeBannerState();
-}
-
-class _SkippedChargeBannerState extends State<_SkippedChargeBanner> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<double> _size;
-  late final Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _size = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    _slide = Tween<Offset>(begin: const Offset(0, -0.08), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-    if (widget.visible) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.forward();
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _SkippedChargeBanner oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.visible == oldWidget.visible) return;
-    if (widget.visible) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return SizeTransition(
-      sizeFactor: _size,
-      child: FadeTransition(
-        opacity: _fade,
-        child: SlideTransition(
-          position: _slide,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Container(
-              padding: const EdgeInsets.all(14),
+    return AnimatedBanner(
+      visible: visible,
+      margin: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.nc.brandLight,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: context.nc.brandLight,
-                borderRadius: BorderRadius.circular(16),
+                color: context.nc.surface,
+                borderRadius: BorderRadius.circular(11),
               ),
-              child: Row(
+              child: const Icon(
+                Icons.pause_circle_outline_rounded,
+                color: NafiaColors.brand,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: context.nc.surface,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(
-                      Icons.pause_circle_outline_rounded,
-                      color: NafiaColors.brand,
-                      size: 18,
+                  Text(
+                    'Next Charge Skipped',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Next Charge Skipped',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: context.nc.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          "This month's round-up won't be charged at all — your total is forfeited and next month starts from \$0. Undo anytime from the menu.",
-                          style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    "This month's round-up won't be charged at all — your total is forfeited and next month starts from \$0. Undo anytime from the menu.",
+                    style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
