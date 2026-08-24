@@ -60,6 +60,7 @@ class RoundUpsHistoryEntry {
   final int roundUpAmountCents;
   final int occurredAt;
   final String status; // 'PENDING' | 'COLLECTED'
+  final String? categoryIconUrl;
 
   const RoundUpsHistoryEntry({
     required this.transactionId,
@@ -70,6 +71,7 @@ class RoundUpsHistoryEntry {
     required this.roundUpAmountCents,
     required this.occurredAt,
     required this.status,
+    this.categoryIconUrl,
   });
 
   factory RoundUpsHistoryEntry.fromJson(Map<String, dynamic> json) =>
@@ -82,6 +84,7 @@ class RoundUpsHistoryEntry {
         roundUpAmountCents: (json['roundUpAmountCents'] as num).toInt(),
         occurredAt: (json['occurredAt'] as num).toInt(),
         status: json['status'] as String? ?? 'PENDING',
+        categoryIconUrl: json['categoryIconUrl'] as String?,
       );
 
   DateTime get occurredAtDate =>

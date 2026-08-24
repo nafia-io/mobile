@@ -33,6 +33,8 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
     final action = await showRoundUpsOptionsSheet(context, skipNextCharge: skipNextCharge);
     if (!mounted || action == null) return;
     switch (action) {
+      case RoundUpsMenuAction.editSetup:
+        _openSetup();
       case RoundUpsMenuAction.toggleSkip:
         _skipNextCharge(skipNextCharge);
       case RoundUpsMenuAction.deactivate:
@@ -50,7 +52,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
       context,
       title: 'Skip Next Charge',
       body:
-          "This month's round-up won't be charged. Your accumulated total stays as-is and carries over to the following month.",
+          "This month's round-up won't be charged at all. Your accumulated total is forfeited — next month starts from \$0.",
       confirmLabel: 'Skip It',
     );
     if (confirmed == true) {
@@ -112,9 +114,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
         ],
       ),
       body: state.isLoading && overview == null
-          ? const Center(
-              child: CircularProgressIndicator(color: NafiaColors.brand),
-            )
+          ? const RoundUpsSkeleton()
           : RefreshIndicator(
               color: NafiaColors.brand,
               onRefresh: () =>
@@ -146,10 +146,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
                         ),
                       ],
                     )
-                  : RoundUpsLoadedView(
-                      overview: overview,
-                      onEditSetupTap: _openSetup,
-                    ),
+                  : RoundUpsLoadedView(overview: overview),
             ),
     );
   }

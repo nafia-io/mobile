@@ -9,6 +9,7 @@ import '../../models/transaction_filter.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../date_section_header.dart';
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
@@ -335,16 +336,11 @@ class _GroupedTransactionList extends StatelessWidget {
     required this.onLoadMore,
   });
 
-  static String _dateLabel(DateTime date) {
+  static String _dateLabel(DateTime date) => relativeDayLabel(date, (d) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final d = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(d).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    if (date.year == now.year) return DateFormat('EEEE, MMMM d').format(date);
-    return DateFormat('EEEE, MMMM d, yyyy').format(date);
-  }
+    if (d.year == now.year) return DateFormat('EEEE, MMMM d').format(d);
+    return DateFormat('EEEE, MMMM d, yyyy').format(d);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -392,18 +388,7 @@ class _GroupedTransactionList extends StatelessWidget {
         final item = items[i];
 
         if (item is String) {
-          return Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 4 : 20, bottom: 10),
-            child: Text(
-              item,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textSecondary,
-                letterSpacing: 0.2,
-              ),
-            ),
-          );
+          return DateSectionHeader(label: item, isFirst: i == 0);
         }
 
         if (item is _SkeletonSentinel) {

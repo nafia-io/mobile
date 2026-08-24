@@ -1,9 +1,12 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
+import '../date_section_header.dart';
+import '../transaction_skeletons.dart';
 
-enum RoundUpsMenuAction { toggleSkip, deactivate }
+enum RoundUpsMenuAction { editSetup, toggleSkip, deactivate }
 
 /// The "..." menu on the Round Ups screen — a bottom sheet, not a
 /// PopupMenuButton, matching this app's sheet-driven pattern everywhere else
@@ -60,10 +63,19 @@ class _RoundUpsOptionsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            "Manage this month's charge or turn round-ups off",
+            "Edit your setup, manage this month's charge, or turn round-ups off",
             style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
           ),
           const SizedBox(height: 20),
+          _RoundUpsMenuRow(
+            icon: Icons.tune_rounded,
+            iconBg: context.nc.brandLight,
+            iconColor: NafiaColors.brand,
+            title: 'Edit Setup',
+            subtitle: 'Change accounts, allocation, or payment method',
+            onTap: () => Navigator.of(context).pop(RoundUpsMenuAction.editSetup),
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
           _RoundUpsMenuRow(
             icon: skipNextCharge ? Icons.replay_rounded : Icons.pause_circle_outline_rounded,
             iconBg: context.nc.goldLight,
@@ -71,7 +83,7 @@ class _RoundUpsOptionsSheet extends StatelessWidget {
             title: skipNextCharge ? 'Undo Skip Next Charge' : 'Skip Next Charge',
             subtitle: skipNextCharge
                 ? 'Resume charging on the scheduled date'
-                : "Don't charge this month — total carries over",
+                : "Don't charge this month — total resets to \$0",
             onTap: () => Navigator.of(context).pop(RoundUpsMenuAction.toggleSkip),
           ),
           Divider(height: 1, color: context.nc.borderLight),
@@ -147,14 +159,102 @@ class _RoundUpsMenuRow extends StatelessWidget {
   }
 }
 
+/// First-load skeleton for the Round Ups screen, matching the shape of
+/// [RoundUpsLoadedView] — mirrors how the transactions tab shows
+/// [TransactionSkeletonList] instead of a spinner while its first page
+/// loads. History rows reuse [TransactionSkeleton] directly rather than a
+/// second near-identical row skeleton.
+class RoundUpsSkeleton extends StatelessWidget {
+  const RoundUpsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      children: [
+        const _PulsingBlock(height: 148, borderRadius: 24),
+        const SizedBox(height: 20),
+        const Row(
+          children: [
+            Expanded(child: _PulsingBlock(height: 62, borderRadius: 16)),
+            SizedBox(width: 10),
+            Expanded(child: _PulsingBlock(height: 62, borderRadius: 16)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const _PulsingBlock(height: 62, borderRadius: 16),
+        const SizedBox(height: 24),
+        const _PulsingBlock(height: 110, borderRadius: 16),
+        const SizedBox(height: 24),
+        const _PulsingBlock(height: 18, width: 170, borderRadius: 6),
+        const SizedBox(height: 14),
+        for (var i = 0; i < 4; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: TransactionSkeleton(),
+          ),
+      ],
+    );
+  }
+}
+
+class _PulsingBlock extends StatefulWidget {
+  final double height;
+  final double? width;
+  final double borderRadius;
+
+  const _PulsingBlock({required this.height, this.width, required this.borderRadius});
+
+  @override
+  State<_PulsingBlock> createState() => _PulsingBlockState();
+}
+
+class _PulsingBlockState extends State<_PulsingBlock> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+      ..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (context, _) => Opacity(
+          opacity: _opacity.value,
+          child: Container(
+            height: widget.height,
+            width: widget.width ?? double.infinity,
+            decoration: BoxDecoration(
+              color: context.nc.borderLight,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class RoundUpsLoadedView extends StatelessWidget {
   final RoundUpsOverview overview;
-  final VoidCallback onEditSetupTap;
 
   const RoundUpsLoadedView({
     super.key,
     required this.overview,
-    required this.onEditSetupTap,
   });
 
   String _formatNextCharge(DateTime? date) {
@@ -175,11 +275,7 @@ class RoundUpsLoadedView extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF059669), Color(0xFF0D9488)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: NafiaGradients.brand,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
@@ -211,7 +307,8 @@ class RoundUpsLoadedView extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        _SkippedChargeBanner(visible: overview.skipNextCharge),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
@@ -229,7 +326,7 @@ class RoundUpsLoadedView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _MetricCard(
           label: 'Selected accounts',
           value: selectedCount == 1
@@ -237,29 +334,29 @@ class RoundUpsLoadedView extends StatelessWidget {
               : '$selectedCount linked accounts',
         ),
         if (overview.isBelowMinimum) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _MinimumBanner(overview: overview),
         ],
         if (overview.allocations.isNotEmpty) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           _AllocationsCard(allocations: overview.allocations),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         Text(
-          'History',
+          'Qualifying Purchases',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: context.nc.textPrimary,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (history.isEmpty)
           const _RoundUpsEmptyHistory()
         else
           _GroupedRoundUpsHistoryList(entries: history),
         if (transferHistory.isNotEmpty) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Text(
             'Transfers',
             style: TextStyle(
@@ -268,43 +365,125 @@ class RoundUpsLoadedView extends StatelessWidget {
               color: context.nc.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _TransferHistoryList(entries: transferHistory),
         ],
-        const SizedBox(height: 28),
-        _EditSetupButton(onTap: onEditSetupTap),
       ],
     );
   }
 }
 
-/// The single, explicit entry point for changing accounts/allocation/payment
-/// — replaces the old pattern of tapping a chevron on individual cards, which
-/// buried the "you can edit this" affordance in two different places.
-class _EditSetupButton extends StatelessWidget {
-  final VoidCallback onTap;
+/// Shown under the hero gradient whenever [visible] — driven by
+/// [RoundUpsOverview.skipNextCharge] — is true. Always mounted by the parent
+/// (never conditionally built) so it can animate both ways: entrance reuses
+/// [UpcomingSadaqahBanner]'s slide+fade (same 420ms duration, same
+/// offset/curve — the app's existing motion for "this status just changed"
+/// banners), and turning [visible] off plays the same motion in reverse
+/// rather than vanishing outright. A [SizeTransition] wraps both so the
+/// vertical space it occupies (including its own top margin) collapses in
+/// step with the fade/slide, instead of leaving a gap or snapping shut once
+/// the animation finishes.
+class _SkippedChargeBanner extends StatefulWidget {
+  final bool visible;
 
-  const _EditSetupButton({required this.onTap});
+  const _SkippedChargeBanner({required this.visible});
+
+  @override
+  State<_SkippedChargeBanner> createState() => _SkippedChargeBannerState();
+}
+
+class _SkippedChargeBannerState extends State<_SkippedChargeBanner> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<double> _size;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _size = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _slide = Tween<Offset>(begin: const Offset(0, -0.08), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    if (widget.visible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SkippedChargeBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible == oldWidget.visible) return;
+    if (widget.visible) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: NafiaGradients.brand,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: const Center(
-              child: Text(
-                'Edit Setup',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+    return SizeTransition(
+      sizeFactor: _size,
+      child: FadeTransition(
+        opacity: _fade,
+        child: SlideTransition(
+          position: _slide,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: context.nc.brandLight,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: context.nc.surface,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.pause_circle_outline_rounded,
+                      color: NafiaColors.brand,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Next Charge Skipped',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: context.nc.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "This month's round-up won't be charged at all — your total is forfeited and next month starts from \$0. Undo anytime from the menu.",
+                          style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -523,10 +702,6 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-
     final grouped = <Object>[];
     DateTime? lastDay;
     for (final entry in entries) {
@@ -546,22 +721,8 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = grouped[index];
         if (item is DateTime) {
-          final label = item == today
-              ? 'Today'
-              : item == yesterday
-              ? 'Yesterday'
-              : DateFormat('MMMM d').format(item);
-          return Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 8),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textMuted,
-              ),
-            ),
-          );
+          final label = relativeDayLabel(item, (d) => DateFormat('MMMM d').format(d));
+          return DateSectionHeader(label: label, isFirst: index == 0);
         }
 
         final entry = item as RoundUpsHistoryEntry;
@@ -603,6 +764,7 @@ class _RoundUpHistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconUrl = entry.categoryIconUrl;
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Row(
@@ -611,14 +773,29 @@ class _RoundUpHistoryTile extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFD1FAE5),
+              color: context.nc.brandLight,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(
-              Icons.currency_exchange_rounded,
-              color: Color(0xFF047857),
-              size: 16,
-            ),
+            child: iconUrl != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: CachedNetworkImage(
+                      imageUrl: iconUrl,
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => const Icon(
+                        Icons.currency_exchange_rounded,
+                        color: NafiaColors.brand,
+                        size: 16,
+                      ),
+                    ),
+                  )
+                : const Icon(
+                    Icons.currency_exchange_rounded,
+                    color: NafiaColors.brand,
+                    size: 16,
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -632,6 +809,8 @@ class _RoundUpHistoryTile extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: context.nc.textPrimary,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Row(
@@ -644,21 +823,25 @@ class _RoundUpHistoryTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        entry.accountName,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: context.nc.textMuted,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.nc.muted,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          entry.accountName,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: context.nc.textMuted,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
@@ -667,12 +850,13 @@ class _RoundUpHistoryTile extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             '+${entry.roundUpLabel}',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF047857),
+              color: NafiaColors.brand,
             ),
           ),
         ],
