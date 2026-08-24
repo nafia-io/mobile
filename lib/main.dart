@@ -6,6 +6,7 @@ import 'config/app_config.dart';
 import 'config/theme.dart';
 import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
+import 'services/root_container.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +14,10 @@ Future<void> main() async {
   Stripe.urlScheme = 'nafia';
   await Stripe.instance.applySettings();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const ProviderScope(child: NafiaApp()));
+  // Uses the explicitly-created rootContainer (rather than the implicit one
+  // ProviderScope would create) so SessionExpiryService can read/invalidate
+  // providers from the HTTP layer, outside the widget tree.
+  runApp(UncontrolledProviderScope(container: rootContainer, child: const NafiaApp()));
 }
 
 class NafiaApp extends ConsumerWidget {

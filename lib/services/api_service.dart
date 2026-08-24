@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
@@ -21,6 +22,8 @@ import '../models/transaction_filter.dart';
 import '../models/transactions_dto.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import 'auth_service.dart';
+import 'session_expiry_detection.dart';
+import 'session_expiry_service.dart';
 
 // ── HomeSummary ───────────────────────────────────────────────────────────────
 
@@ -166,6 +169,71 @@ Future<Map<String, String>> _authHeaders({bool json = false}) async {
   };
 }
 
+// ── HTTP wrappers ─────────────────────────────────────────────────────────────
+//
+// Every request in this file goes through these instead of calling
+// package:http's top-level get/post/put/patch/delete directly, so a 401/403
+// on any authenticated call is caught in exactly one place. See
+// isSessionExpiredResponse for what distinguishes "this session's token
+// expired mid-use" from an ordinary auth failure on a public endpoint (e.g.
+// a wrong-password login, which never attaches an Authorization header in
+// the first place and so is left for its own call site to handle).
+void _watchForSessionExpiry(http.Response res, Map<String, String>? headers) {
+  if (isSessionExpiredResponse(res.statusCode, headers)) {
+    unawaited(SessionExpiryService.handleUnauthorized());
+  }
+}
+
+Future<http.Response> _get(Uri url, {Map<String, String>? headers}) async {
+  final res = await http.get(url, headers: headers);
+  _watchForSessionExpiry(res, headers);
+  return res;
+}
+
+Future<http.Response> _post(
+  Uri url, {
+  Map<String, String>? headers,
+  Object? body,
+  Encoding? encoding,
+}) async {
+  final res = await http.post(url, headers: headers, body: body, encoding: encoding);
+  _watchForSessionExpiry(res, headers);
+  return res;
+}
+
+Future<http.Response> _put(
+  Uri url, {
+  Map<String, String>? headers,
+  Object? body,
+  Encoding? encoding,
+}) async {
+  final res = await http.put(url, headers: headers, body: body, encoding: encoding);
+  _watchForSessionExpiry(res, headers);
+  return res;
+}
+
+Future<http.Response> _patch(
+  Uri url, {
+  Map<String, String>? headers,
+  Object? body,
+  Encoding? encoding,
+}) async {
+  final res = await http.patch(url, headers: headers, body: body, encoding: encoding);
+  _watchForSessionExpiry(res, headers);
+  return res;
+}
+
+Future<http.Response> _delete(
+  Uri url, {
+  Map<String, String>? headers,
+  Object? body,
+  Encoding? encoding,
+}) async {
+  final res = await http.delete(url, headers: headers, body: body, encoding: encoding);
+  _watchForSessionExpiry(res, headers);
+  return res;
+}
+
 // ── ApiService ────────────────────────────────────────────────────────────────
 
 class ApiService {
@@ -174,7 +242,7 @@ class ApiService {
 
   /// Logs in with any credentials → returns (token, userId).
   static Future<(String token, String userId)> login(String email, String password) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/auth/login'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
@@ -189,6 +257,17 @@ class ApiService {
   /// The versioned category *list* itself now comes from [fetchCategories]
   /// via ConfigSyncService, driven by the `revisions` map returned here —
   /// see CategoriesNotifier / AuthNotifier.
+  ///
+  /// Deliberately calls the raw `http.get` here, not the `_get` wrapper: this
+  /// endpoint's whole job is finding out whether the token is still valid, so
+  /// a 401/403 here is an expected outcome AuthNotifier._checkSession already
+  /// handles on its own (clearing the token and settling into
+  /// AuthStatus.unauthenticated) — not a surprise mid-session expiry that
+  /// SessionExpiryService should also react to. Routing it through `_get`
+  /// would race AuthNotifier's own in-flight state update against
+  /// SessionExpiryService.handleUnauthorized's, including during the very
+  /// first session check on cold start, where nothing was "expired
+  /// mid-use" at all.
   static Future<(String userId, Map<String, String> categoryNames, Map<String, int> revisions)?> validateSession() async {
     final res = await http
         .get(
@@ -216,7 +295,7 @@ class ApiService {
   /// DETAILED_CODE -> categoryId map. See CategoriesNotifier for how this
   /// feeds the versioned local cache.
   static Future<(int version, List<Category> categories)> fetchCategories() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/categories'),
       headers: await _authHeaders(),
     );
@@ -236,7 +315,7 @@ class ApiService {
     bool treatAsSadaqah = false,
     bool excludeFromSpending = false,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/categories'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -259,7 +338,7 @@ class ApiService {
     bool? treatAsSadaqah,
     bool? excludeFromSpending,
   }) async {
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -275,7 +354,7 @@ class ApiService {
   }
 
   static Future<void> deleteCategory(String id) async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
       headers: await _authHeaders(),
     );
@@ -283,7 +362,7 @@ class ApiService {
   }
 
   static Future<void> reorderCategories(List<String> orderedIds) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/categories/reorder'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'ids': orderedIds}),
@@ -292,7 +371,7 @@ class ApiService {
   }
 
   static Future<List<CategoryMapping>> fetchCategoryMappings() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
       headers: await _authHeaders(),
     );
@@ -304,7 +383,7 @@ class ApiService {
   }
 
   static Future<void> putCategoryMappings(List<CategoryMapping> mappings) async {
-    final res = await http.put(
+    final res = await _put(
       Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'mappings': mappings.map((m) => m.toJson()).toList()}),
@@ -314,7 +393,7 @@ class ApiService {
 
   static Future<void> deleteCategoryMapping(MappingScope scope, String sourceKey) async {
     final scopeSegment = scope == MappingScope.code ? 'CODE' : 'GROUP';
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/category-mappings/$scopeSegment/$sourceKey'),
       headers: await _authHeaders(),
     );
@@ -322,7 +401,7 @@ class ApiService {
   }
 
   static Future<List<Rule>> fetchRules() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
       headers: await _authHeaders(),
     );
@@ -337,7 +416,7 @@ class ApiService {
     required RuleActions actions,
     bool enabled = true,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -355,7 +434,7 @@ class ApiService {
     RuleActions? actions,
     bool? enabled,
   }) async {
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -370,7 +449,7 @@ class ApiService {
   }
 
   static Future<void> deleteRule(String id) async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
       headers: await _authHeaders(),
     );
@@ -378,7 +457,7 @@ class ApiService {
   }
 
   static Future<void> reorderRules(List<String> orderedIds) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/rules/reorder'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'ids': orderedIds}),
@@ -389,7 +468,7 @@ class ApiService {
   /// Always approximate — see RulePreview. Callers should debounce this,
   /// it's called on every condition edit.
   static Future<RulePreview> previewRule(RuleCondition condition) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/rules/preview'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'condition': condition.toJson()}),
@@ -401,7 +480,7 @@ class ApiService {
   /// Match counts for every one of the user's rules at once — for the Rules
   /// list screen. Prefer this over calling [previewRule] per rule card.
   static Future<RuleMatchCounts> fetchRuleMatchCounts() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/rules/match-counts'),
       headers: await _authHeaders(),
     );
@@ -411,7 +490,7 @@ class ApiService {
 
   /// Manually sets one transaction's category ("applyTo: one"). Returns the new categoryId.
   static Future<String> setTransactionCategory(String externalId, String categoryId) async {
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$externalId/category'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'categoryId': categoryId}),
@@ -423,7 +502,7 @@ class ApiService {
 
   /// Polled by categorizationStatusProvider while a re-apply job may be running.
   static Future<CategorizationStatus> fetchCategorizationStatus() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/categorization/status'),
       headers: await _authHeaders(),
     );
@@ -433,7 +512,7 @@ class ApiService {
 
   /// Namespace -> current version, for deciding which cached config to refetch.
   static Future<Map<String, int>> fetchConfigManifest() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/config/manifest'),
       headers: await _authHeaders(),
     );
@@ -443,7 +522,7 @@ class ApiService {
   }
 
   static Future<void> deleteAccount() async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/auth/account'),
       headers: await _authHeaders(),
     );
@@ -453,7 +532,7 @@ class ApiService {
   // ── Finance ────────────────────────────────────────────────────────────────
 
   static Future<String> createLinkToken() async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/finances/create-link-token'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'clientName': 'Nafia App'}),
@@ -463,7 +542,7 @@ class ApiService {
   }
 
   static Future<String> exchangePublicToken(String publicToken) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/finances/exchange-public-token'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'publicToken': publicToken}),
@@ -473,7 +552,7 @@ class ApiService {
   }
 
   static Future<List<LinkedItemDto>> fetchLinkedItems() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/finances/accounts'),
       headers: await _authHeaders(),
     );
@@ -504,7 +583,7 @@ class ApiService {
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
         .replace(queryParameters: params);
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) throw Exception('fetchTransactions: ${res.body}');
     return TransactionsDto.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -512,7 +591,7 @@ class ApiService {
 
   static Future<Transaction> fetchTransaction(String externalId) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded'),
       headers: await _authHeaders(),
     );
@@ -526,7 +605,7 @@ class ApiService {
   /// Marks or unmarks a transaction as sadaqah. Throws on failure.
   static Future<void> setTransactionSadaqah(String externalId, bool isSadaqah) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/sadaqah'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'isSadaqah': isSadaqah}),
@@ -537,7 +616,7 @@ class ApiService {
   /// Links (or unlinks, when [goalId] is null) a transaction to a goal. Throws on failure.
   static Future<void> setTransactionGoalLink(String externalId, String? goalId) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/goal'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'goalId': goalId}),
@@ -548,7 +627,7 @@ class ApiService {
   /// Sets (or clears, when [note] is null/blank) a transaction's note. Throws on failure.
   static Future<void> setTransactionNote(String externalId, String? note) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/notes'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'note': note}),
@@ -559,7 +638,7 @@ class ApiService {
   // ── Spending ───────────────────────────────────────────────────────────────
 
   static Future<List<SpendingCategory>> fetchSpending() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/spending'),
       headers: await _authHeaders(),
     );
@@ -575,14 +654,14 @@ class ApiService {
   }) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/spending')
         .replace(queryParameters: {'year': '$year', 'month': '$month'});
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSpendingBreakdown: ${res.body}');
     return SpendingBreakdown.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<List<Transaction>> fetchCategoryTransactions(String categoryId) async {
     final encoded = Uri.encodeComponent(categoryId);
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/spending/$encoded/transactions'),
       headers: await _authHeaders(),
     );
@@ -602,7 +681,7 @@ class ApiService {
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets')
         .replace(queryParameters: params);
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch budgets'));
     return BudgetOverview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -618,7 +697,7 @@ class ApiService {
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets/top')
         .replace(queryParameters: params);
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch top budgets'));
     return BudgetOverview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -629,7 +708,7 @@ class ApiService {
     int year,
     int month,
   ) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/budgets'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -649,7 +728,7 @@ class ApiService {
     required int year,
     required int month,
   }) async {
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/budgets/$categoryId'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'monthlyLimit': monthlyLimit, 'year': year, 'month': month}),
@@ -665,7 +744,7 @@ class ApiService {
   }) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/budgets/$categoryId')
         .replace(queryParameters: {'year': '$year', 'month': '$month'});
-    final res = await http.delete(uri, headers: await _authHeaders());
+    final res = await _delete(uri, headers: await _authHeaders());
     if (res.statusCode != 204) throw Exception(_apiError(res, 'Failed to delete budget'));
   }
 
@@ -674,7 +753,7 @@ class ApiService {
   static Future<double> fetchSadaqahTotal(String period) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/total')
         .replace(queryParameters: {'period': period});
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahTotal: ${res.body}');
     return ((jsonDecode(res.body) as Map<String, dynamic>)['total'] as num).toDouble();
   }
@@ -688,13 +767,13 @@ class ApiService {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/feed').replace(
       queryParameters: {'period': period, 'page': '$page'},
     );
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahFeed: ${res.body}');
     return SadaqahFeedPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<StripeSetupSession> setupStripePayment() async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/setup'),
       headers: await _authHeaders(json: true),
     );
@@ -703,7 +782,7 @@ class ApiService {
   }
 
   static Future<void> confirmStripeSetup(String setupIntentId) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-setup'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'setupIntentId': setupIntentId}),
@@ -719,7 +798,7 @@ class ApiService {
     int? fundId,
     String? fundLabel,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/donate'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -742,7 +821,7 @@ class ApiService {
     String? fundLabel,
     required bool savePaymentMethod,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-intent'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -758,7 +837,7 @@ class ApiService {
   }
 
   static Future<DonationResponse> confirmPaymentIntent(String paymentIntentId) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/confirm-payment-intent'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'paymentIntentId': paymentIntentId}),
@@ -768,7 +847,7 @@ class ApiService {
   }
 
   static Future<List<SavedPaymentMethod>> fetchPaymentMethods() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-methods'),
       headers: await _authHeaders(),
     );
@@ -779,7 +858,7 @@ class ApiService {
   }
 
   static Future<bool> getPaymentStatus() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-status'),
       headers: await _authHeaders(),
     );
@@ -788,7 +867,7 @@ class ApiService {
   }
 
   static Future<List<DonationResponse>> fetchDonations() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah'),
       headers: await _authHeaders(),
     );
@@ -799,7 +878,7 @@ class ApiService {
   }
 
   static Future<List<RecurringDonation>> fetchRecurringDonations() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
       headers: await _authHeaders(),
     );
@@ -815,7 +894,7 @@ class ApiService {
     required String paymentMethodId, String currency = 'usd',
     int? charityOrganizationId, int? fundId,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -835,7 +914,7 @@ class ApiService {
     final body = <String, dynamic>{};
     if (amount != null) body['amount'] = amount;
     if (paymentMethodId != null) body['paymentMethodId'] = paymentMethodId;
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode(body),
@@ -845,7 +924,7 @@ class ApiService {
   }
 
   static Future<void> cancelRecurringDonation(String id) async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/recurring/$id'),
       headers: await _authHeaders(),
     );
@@ -855,7 +934,7 @@ class ApiService {
   // ── Round Ups ──────────────────────────────────────────────────────────────
 
   static Future<RoundUpsOverview> fetchRoundUpsOverview() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/overview'),
       headers: await _authHeaders(),
     );
@@ -864,7 +943,7 @@ class ApiService {
   }
 
   static Future<List<RoundUpsConnectedAccount>> fetchRoundUpsConnectedAccounts() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/accounts'),
       headers: await _authHeaders(),
     );
@@ -879,7 +958,7 @@ class ApiService {
     required List<({int fundId, double percent})> allocations,
     required String paymentMethodId,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/setup'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -894,7 +973,7 @@ class ApiService {
   }
 
   static Future<void> skipNextRoundUpCharge({bool skip = true}) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/skip-next'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'skip': skip}),
@@ -903,7 +982,7 @@ class ApiService {
   }
 
   static Future<void> deactivateRoundUps() async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/deactivate'),
       headers: await _authHeaders(),
     );
@@ -928,7 +1007,7 @@ class ApiService {
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations')
         .replace(queryParameters: params);
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchCharityOrganizations: ${res.body}');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => CharityOrganization.fromJson(e as Map<String, dynamic>))
@@ -945,7 +1024,7 @@ class ApiService {
         'month': '${month ?? now.month}',
       },
     );
-    final res = await http.get(uri, headers: await _authHeaders());
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchHomeSummary: ${res.body}');
     return HomeSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -953,7 +1032,7 @@ class ApiService {
   // ── Monthly Summary ────────────────────────────────────────────────────────
 
   static Future<MonthlySummary> fetchMonthlySummary(int year, int month) async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/summary?year=$year&month=$month'),
       headers: await _authHeaders(),
     );
@@ -963,7 +1042,7 @@ class ApiService {
 
   static Future<MonthlySnapshot> fetchMonthlySnapshot(
       {required int year, required int month}) async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse(
           '${AppConfig.baseUrl}/api/insights/snapshot?year=$year&month=$month'),
       headers: await _authHeaders(),
@@ -975,7 +1054,7 @@ class ApiService {
   }
 
   static Future<List<MonthlySummary>> fetchCashflowHistory() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/cashflow'),
       headers: await _authHeaders(),
     );
@@ -988,7 +1067,7 @@ class ApiService {
 
   static Future<RecurringFetch<RecurringStreamsDto>>
       fetchRecurringStreams() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/recurring'),
       headers: await _authHeaders(),
     );
@@ -1001,7 +1080,7 @@ class ApiService {
 
   static Future<RecurringFetch<List<UpcomingBill>>>
       fetchUpcomingBills() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/recurring/upcoming'),
       headers: await _authHeaders(),
     );
@@ -1018,7 +1097,7 @@ class ApiService {
   // ── Goals ──────────────────────────────────────────────────────────────────
 
   static Future<List<Goal>> fetchGoals() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
       headers: await _authHeaders(),
     );
@@ -1033,7 +1112,7 @@ class ApiService {
     required double targetAmount, required double allocationPercent,
     required double initialAmount, int? priority,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -1055,7 +1134,7 @@ class ApiService {
     if (allocationPercent != null) body['allocationPercent'] = allocationPercent;
     if (initialAmount != null) body['initialAmount'] = initialAmount;
     if (priority != null) body['priority'] = priority;
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode(body),
@@ -1065,7 +1144,7 @@ class ApiService {
   }
 
   static Future<void> deleteGoal(String id) async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(),
     );
@@ -1077,7 +1156,7 @@ class ApiService {
     int page = 0,
     int pageSize = kGoalHistoryPageSize,
   }) async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$goalId/history?page=$page&pageSize=$pageSize'),
       headers: await _authHeaders(),
     );
@@ -1090,7 +1169,7 @@ class ApiService {
   // ── Amanah ─────────────────────────────────────────────────────────────────
 
   static Future<List<AmanahRecord>> fetchAmanah() async {
-    final res = await http.get(
+    final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/amanah'),
       headers: await _authHeaders(),
     );
@@ -1108,7 +1187,7 @@ class ApiService {
     String? dueDate,
     String? notes,
   }) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -1132,7 +1211,7 @@ class ApiService {
     String? dueDate,
     String? notes,
   }) async {
-    final res = await http.patch(
+    final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
@@ -1148,7 +1227,7 @@ class ApiService {
   }
 
   static Future<AmanahRecord> markAmanahPaid(String id) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/mark-paid'),
       headers: await _authHeaders(),
     );
@@ -1157,7 +1236,7 @@ class ApiService {
   }
 
   static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
-    final res = await http.post(
+    final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/contribute'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({'amount': amount}),
@@ -1167,7 +1246,7 @@ class ApiService {
   }
 
   static Future<void> deleteAmanah(String id) async {
-    final res = await http.delete(
+    final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id'),
       headers: await _authHeaders(),
     );
