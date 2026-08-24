@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
-import '../providers/auth_provider.dart';
+import '../providers/categories_provider.dart';
+import '../utils/transaction_display.dart';
 
 class TransactionListItem extends ConsumerWidget {
   final Transaction transaction;
@@ -66,9 +67,9 @@ class TransactionListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final names = ref.watch(categoryNamesProvider);
+    final categories = ref.watch(categoriesConfigProvider).categories;
     final isIncome = transaction.type == TransactionType.income;
-    final displayCategory = names[transaction.categoryName] ?? transaction.categoryName;
+    final displayCategory = resolveCategoryDisplayName(categories, transaction);
     final color = isIncome
         ? NafiaColors.positive
         : _categoryColor(displayCategory);
@@ -124,10 +125,7 @@ class TransactionListItem extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   displayCategory,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.nc.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                 ),
               ],
             ),

@@ -15,6 +15,7 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/donations/donations_widgets.dart';
+import '../widgets/nafia_switch.dart';
 import '../widgets/transaction_skeletons.dart';
 import 'donation_success_screen.dart';
 
@@ -922,9 +923,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // A disabled Switch fades to near-invisible against light
-                      // backgrounds — show a clear "Required" badge instead of
-                      // a washed-out toggle when recurring forces it on.
+                      // A "Required" badge instead of a disabled switch when
+                      // recurring forces it on — communicates *why* it's
+                      // locked, which a merely-disabled toggle can't.
                       if (_isRecurring)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -939,14 +940,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                           ),
                         )
                       else
-                        Switch(
+                        NafiaSwitch(
                           value: effectiveSave,
                           onChanged: (v) => setSheetState(() => save = v),
-                          activeThumbColor: Colors.white,
-                          activeTrackColor: NafiaColors.brand,
-                          inactiveThumbColor: Colors.white,
-                          inactiveTrackColor: context.nc.border,
-                          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
                         ),
                     ],
                   ),

@@ -31,6 +31,12 @@ class Transaction {
 
   final String? categoryIconUrl;
 
+  /// The resolved category id (see CategoryResolver server-side) — e.g.
+  /// "groceries" or a custom "uc_..." id. Null only for a row fetched before
+  /// this field existed in the API response; falls back to [category] for
+  /// display in that case.
+  final String? categoryId;
+
   final bool pending;
 
   /// ISO 4217 currency code from Plaid (e.g. "CAD", "EUR"). Null means USD.
@@ -48,6 +54,16 @@ class Transaction {
   /// Free-text note the user attached to this transaction, if any.
   final String? notes;
 
+  /// Plaid's merchant name, distinct from [title] (which may include POS/
+  /// location noise). Populated going forward only — null for transactions
+  /// synced before this field existed.
+  final String? merchantName;
+
+  /// Plaid's raw transaction description, distinct from [title]. Populated
+  /// going forward only — null for transactions synced before this field
+  /// existed.
+  final String? description;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -64,11 +80,14 @@ class Transaction {
     this.datetime,
     this.category,
     this.categoryIconUrl,
+    this.categoryId,
     this.pending = false,
     this.isoCurrencyCode,
     this.isSadaqah = false,
     this.goalId,
     this.notes,
+    this.merchantName,
+    this.description,
     this.account = '',
     this.itemId = '',
   });
@@ -96,11 +115,14 @@ class Transaction {
         datetime: datetime,
         category: category,
         categoryIconUrl: categoryIconUrl,
+        categoryId: categoryId,
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: isSadaqah,
         goalId: goalId,
         notes: notes,
+        merchantName: merchantName,
+        description: description,
         account: account,
         itemId: itemId,
       );
@@ -115,11 +137,14 @@ class Transaction {
         datetime: datetime,
         category: category,
         categoryIconUrl: categoryIconUrl,
+        categoryId: categoryId,
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: value,
         goalId: goalId,
         notes: notes,
+        merchantName: merchantName,
+        description: description,
         account: account,
         itemId: itemId,
       );
@@ -134,11 +159,37 @@ class Transaction {
         datetime: datetime,
         category: category,
         categoryIconUrl: categoryIconUrl,
+        categoryId: categoryId,
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: isSadaqah,
         goalId: goalId,
         notes: notes,
+        merchantName: merchantName,
+        description: description,
+        account: account,
+        itemId: itemId,
+      );
+
+  /// Returns a copy with the category changed — used for the detail sheet's
+  /// optimistic update while the manual-override request is in flight.
+  Transaction withCategory(String newCategoryId) => Transaction(
+        id: id,
+        accountExternalId: accountExternalId,
+        title: title,
+        amount: amount,
+        date: date,
+        datetime: datetime,
+        category: category,
+        categoryIconUrl: categoryIconUrl,
+        categoryId: newCategoryId,
+        pending: pending,
+        isoCurrencyCode: isoCurrencyCode,
+        isSadaqah: isSadaqah,
+        goalId: goalId,
+        notes: notes,
+        merchantName: merchantName,
+        description: description,
         account: account,
         itemId: itemId,
       );
@@ -153,11 +204,14 @@ class Transaction {
         datetime: datetime,
         category: category,
         categoryIconUrl: categoryIconUrl,
+        categoryId: categoryId,
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: isSadaqah,
         goalId: goalId,
         notes: (value == null || value.trim().isEmpty) ? null : value.trim(),
+        merchantName: merchantName,
+        description: description,
         account: account,
         itemId: itemId,
       );

@@ -5,6 +5,8 @@ import '../config/theme.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../widgets/app_empty_state.dart';
+import '../widgets/fetch_error.dart';
+import '../widgets/floating_add_button.dart';
 import '../widgets/goals/goals_widgets.dart';
 
 class GoalsScreen extends ConsumerStatefulWidget {
@@ -35,7 +37,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final state = ref.watch(goalsProvider);
     final summary = ref.watch(currentMonthlyApiSummaryProvider);
     final showSkeleton = state.isLoading && state.goals.isEmpty;
-    final showEmptyState = !showSkeleton && state.goals.isEmpty;
+    final showError =
+        !showSkeleton && state.error != null && state.goals.isEmpty;
+    final showEmptyState = !showSkeleton && !showError && state.goals.isEmpty;
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
@@ -97,6 +101,16 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           GoalCardSkeleton(),
                         ],
                       ),
+                    ),
+                  ),
+                )
+              // ── Error state ───────────────────────────────────────────────────
+              else if (showError)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: FetchErrorState(
+                      onRetry: () => ref.read(goalsProvider.notifier).fetch(),
                     ),
                   ),
                 )
@@ -174,7 +188,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
             Positioned(
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               right: 16,
-              child: _FloatingAddGoalButton(
+              child: FloatingAddButton(
                 onTap: () => _showCreateGoalSheet(context, ref),
               ),
             ),
@@ -216,37 +230,6 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         onSaved: (goal) {
           if (context.mounted) context.push('/goals/${goal.id}');
         },
-      ),
-    );
-  }
-}
-
-// ── Floating add button ───────────────────────────────────────────────────────
-
-class _FloatingAddGoalButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _FloatingAddGoalButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: NafiaColors.brand,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: NafiaColors.brand.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
       ),
     );
   }

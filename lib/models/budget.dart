@@ -1,15 +1,3 @@
-class CategoryInfo {
-  final String id;
-  final String name;
-
-  const CategoryInfo({required this.id, required this.name});
-
-  factory CategoryInfo.fromJson(Map<String, dynamic> json) => CategoryInfo(
-    id: json['id'] as String,
-    name: json['name'] as String,
-  );
-}
-
 class Budget {
   final String id;
   final String? userId;

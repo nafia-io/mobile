@@ -5,7 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
-import '../providers/auth_provider.dart';
+import '../providers/categories_provider.dart';
+import '../utils/transaction_display.dart';
 
 /// Transaction card displayed in the wallet-style: each transaction is an
 /// individual floating card with icon, title, subtitle, and amount.
@@ -45,18 +46,25 @@ class WalletTransactionCard extends ConsumerWidget {
 
   static IconData categoryIcon(String category) {
     final l = category.toLowerCase();
-    if (l.contains('food') || l.contains('grocer') || l.contains('restaurant')) {
+    if (l.contains('food') ||
+        l.contains('grocer') ||
+        l.contains('restaurant')) {
       return Icons.shopping_cart_outlined;
     }
     if (l.contains('transport') || l.contains('uber') || l.contains('lyft')) {
       return Icons.directions_car_outlined;
     }
-    if (l.contains('entertain') || l.contains('netflix') || l.contains('spotify')) {
+    if (l.contains('entertain') ||
+        l.contains('netflix') ||
+        l.contains('spotify')) {
       return Icons.play_circle_outline_rounded;
     }
-    if (l.contains('shop') || l.contains('amazon')) return Icons.shopping_bag_outlined;
-    if (l.contains('health') || l.contains('medical')) return Icons.fitness_center_rounded;
-    if (l.contains('charit') || l.contains('donat')) return Icons.volunteer_activism_outlined;
+    if (l.contains('shop') || l.contains('amazon'))
+      return Icons.shopping_bag_outlined;
+    if (l.contains('health') || l.contains('medical'))
+      return Icons.fitness_center_rounded;
+    if (l.contains('charit') || l.contains('donat'))
+      return Icons.volunteer_activism_outlined;
     if (l.contains('income') || l.contains('salary') || l.contains('deposit')) {
       return Icons.credit_card_outlined;
     }
@@ -78,9 +86,9 @@ class WalletTransactionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final names = ref.watch(categoryNamesProvider);
+    final categories = ref.watch(categoriesConfigProvider).categories;
     final isIncome = tx.type == TransactionType.income;
-    final category = names[tx.categoryName] ?? tx.categoryName;
+    final category = resolveCategoryDisplayName(categories, tx);
     final color = isIncome ? NafiaColors.brand : categoryColor(category);
     final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
     final iconUrl = tx.categoryIconUrl;
@@ -102,72 +110,72 @@ class WalletTransactionCard extends ConsumerWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: iconUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: iconUrl,
+                        width: 40,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) =>
+                            Icon(icon, color: color, size: 18),
+                      ),
+                    )
+                  : Icon(icon, color: color, size: 18),
             ),
-            child: iconUrl != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: CachedNetworkImage(
-                      imageUrl: iconUrl,
-                      width: 40,
-                      height: 40,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) =>
-                          Icon(icon, color: color, size: 18),
-                    ),
-                  )
-                : Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx.title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: context.nc.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle,
+                    tx.title,
                     style: TextStyle(
-                      fontSize: 11,
-                      color: context.nc.textMuted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: context.nc.textPrimary,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            amountDisplay,
-            style: _amountStyle.copyWith(
-              color: isIncome ? NafiaColors.brand : context.nc.textPrimary,
+            const SizedBox(width: 12),
+            Text(
+              amountDisplay,
+              style: _amountStyle.copyWith(
+                color: isIncome ? NafiaColors.brand : context.nc.textPrimary,
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

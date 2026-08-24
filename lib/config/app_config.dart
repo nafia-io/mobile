@@ -49,13 +49,6 @@ abstract final class AppConfig {
   static const String stripePublishableKey =
       'pk_test_51TKesS2Z150peviCx7euSNCcUSSNljE1R1kNRXPOAayDZpnmQwwR0zhvXGhDITAh8ICqdwEn7BIVRHgiUp7wclv400sX1GDFN0';
 
-  // ── Feature flags ──────────────────────────────────────────────────────────
-
-  /// Set to `true` to bypass the local categories cache and always fetch fresh
-  /// from `/me` on every session check.  Useful during development when you are
-  /// iterating on the taxonomy without wanting stale data.
-  static const bool disableCategoriesCache = true;
-
   // ── Google Sign-In ─────────────────────────────────────────────────────────
 
   /// Web OAuth 2.0 client ID from Google Cloud Console.

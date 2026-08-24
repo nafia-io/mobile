@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
-import '../../models/budget.dart';
+import '../../models/category.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_filter.dart';
-import '../../providers/auth_provider.dart';
+import '../../providers/categories_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
 import '../wallet_transaction_card.dart';
@@ -49,8 +50,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       enableDrag: false,
-      builder: (_) =>
-          _FilterSheet(initial: current, categories: categories),
+      builder: (_) => _FilterSheet(initial: current, categories: categories),
     );
     if (result != null) notifier.applyFilter(result);
   }
@@ -122,8 +122,9 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                                         .onSearchChanged('');
                                   },
                                   child: Padding(
-                                    padding:
-                                        EdgeInsets.symmetric(horizontal: 10),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                     child: Icon(
                                       Icons.close_rounded,
                                       size: 16,
@@ -194,109 +195,100 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
           child: txState.isLoading && txState.transactions.isEmpty
               ? const TransactionSkeletonList()
               : (txState.error != null || widget.accountsState.error != null) &&
-                      txState.transactions.isEmpty
-                  ? RefreshIndicator(
-                      color: NafiaColors.brand,
-                      onRefresh: widget.onRefresh,
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          NavAwareEmptyState(child: _ErrorPlaceholder()),
-                        ],
+                    txState.transactions.isEmpty
+              ? RefreshIndicator(
+                  color: NafiaColors.brand,
+                  onRefresh: widget.onRefresh,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      NavAwareEmptyState(
+                        child: _ErrorPlaceholder(onRetry: widget.onRefresh),
                       ),
-                    )
-                  : accounts.isEmpty &&
-                          widget.accountsState.lastFetchedAt != null
-                  ? CustomScrollView(
-                      slivers: const [
-                        NavAwareEmptyState(child: _NoAccountsPlaceholder()),
-                      ],
-                    )
-                  : RefreshIndicator(
-                      color: NafiaColors.brand,
-                      onRefresh: widget.onRefresh,
-                      child: txState.transactions.isEmpty
-                          ? CustomScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              slivers: [
-                                NavAwareEmptyState(
-                                  child: txState.syncingItemIds.isNotEmpty
-                                        ? const Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              CircularProgressIndicator(
-                                                  color: NafiaColors.brand),
-                                              SizedBox(height: 16),
-                                              Text(
-                                                'Fetching your transactions…',
-                                                style: TextStyle(
-                                                    color: NafiaColors
-                                                        .textSecondary,
-                                                    fontSize: 14),
-                                              ),
-                                            ],
-                                          )
-                                        : Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 64,
-                                                height: 64,
-                                                decoration: BoxDecoration(
-                                                  color: context.nc.muted,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  Icons.receipt_long_outlined,
-                                                  size: 28,
-                                                  color: context.nc.textMuted,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              Text(
-                                                'No transactions found',
-                                                style:
-                                                    GoogleFonts.plusJakartaSans(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: context.nc.textPrimary,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                'Try adjusting your filters\nor search query',
-                                                textAlign: TextAlign.center,
-                                                style:
-                                                    GoogleFonts.plusJakartaSans(
-                                                  fontSize: 13,
-                                                  color: context.nc.textMuted,
-                                                  height: 1.5,
-                                                ),
-                                              ),
-                                            ],
+                    ],
+                  ),
+                )
+              : accounts.isEmpty && widget.accountsState.lastFetchedAt != null
+              ? CustomScrollView(
+                  slivers: const [
+                    NavAwareEmptyState(child: _NoAccountsPlaceholder()),
+                  ],
+                )
+              : RefreshIndicator(
+                  color: NafiaColors.brand,
+                  onRefresh: widget.onRefresh,
+                  child: txState.transactions.isEmpty
+                      ? CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          slivers: [
+                            NavAwareEmptyState(
+                              child: txState.syncingItemIds.isNotEmpty
+                                  ? const Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        CircularProgressIndicator(
+                                          color: NafiaColors.brand,
+                                        ),
+                                        SizedBox(height: 16),
+                                        Text(
+                                          'Fetching your transactions…',
+                                          style: TextStyle(
+                                            color: NafiaColors.textSecondary,
+                                            fontSize: 14,
                                           ),
-                                ),
-                              ],
-                            )
-                          : NotificationListener<ScrollNotification>(
-                              onNotification: (n) {
-                                if (n is ScrollEndNotification &&
-                                    n.metrics.pixels >=
-                                        n.metrics.maxScrollExtent - 200) {
-                                  ref
-                                      .read(transactionsProvider.notifier)
-                                      .loadMore();
-                                }
-                                return false;
-                              },
-                              child: _GroupedTransactionList(
-                                transactions: txState.transactions,
-                                onRefresh: widget.onRefresh,
-                                isLoadingMore: txState.isLoadingMore,
-                              ),
+                                        ),
+                                      ],
+                                    )
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: BoxDecoration(
+                                            color: context.nc.muted,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.receipt_long_outlined,
+                                            size: 28,
+                                            color: context.nc.textMuted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'No transactions found',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: context.nc.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Try adjusting your filters\nor search query',
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 13,
+                                            color: context.nc.textMuted,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
-                    ),
+                          ],
+                        )
+                      : _GroupedTransactionList(
+                          transactions: txState.transactions,
+                          onRefresh: widget.onRefresh,
+                          isLoadingMore: txState.isLoadingMore,
+                          onLoadMore: () => ref
+                              .read(transactionsProvider.notifier)
+                              .loadMore(),
+                        ),
+                ),
         ),
       ],
     );
@@ -310,15 +302,37 @@ class _SkeletonSentinel {
 
 // ── Grouped transaction list ──────────────────────────────────────────────────
 
+/// How many list items (transactions + date headers, not just transactions)
+/// before the end of the currently-loaded list the next page starts
+/// fetching. Fires while there's still a buffer of real content left to
+/// scroll through, so the skeleton row is already in place (or the next
+/// page has already landed) by the time the user actually reaches it,
+/// instead of visibly loading only once they hit the bottom edge.
+const int kLoadMoreItemThreshold = 5;
+
+/// Whether building the item at [index] (out of [totalItems] currently
+/// loaded, before any trailing loading-skeleton rows) should kick off the
+/// next page fetch. A standalone function so this one off-by-one-prone bit
+/// of arithmetic is unit-testable without a widget/provider harness.
+bool shouldTriggerLoadMore({
+  required int index,
+  required int totalItems,
+  int threshold = kLoadMoreItemThreshold,
+}) {
+  return index == totalItems - threshold;
+}
+
 class _GroupedTransactionList extends StatelessWidget {
   final List<Transaction> transactions;
   final Future<void> Function() onRefresh;
   final bool isLoadingMore;
+  final VoidCallback onLoadMore;
 
   const _GroupedTransactionList({
     required this.transactions,
     required this.onRefresh,
     required this.isLoadingMore,
+    required this.onLoadMore,
   });
 
   static String _dateLabel(DateTime date) {
@@ -344,17 +358,37 @@ class _GroupedTransactionList extends StatelessWidget {
       }
       items.add(tx);
     }
+    final realCount = items.length;
     if (isLoadingMore) {
       for (var i = 0; i < 3; i++) items.add(_SkeletonSentinel(i));
     }
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
+      // Default cacheExtent (~250px) only builds items just past the
+      // viewport edge, which would build the trigger index (and thus fire
+      // the fetch) at essentially the same moment the old "you've hit the
+      // bottom" check did. A wider cache extent means items several rows
+      // ahead are already built -- and their itemBuilder call already
+      // fired the fetch -- well before the user scrolls that far.
+      cacheExtent: 700,
       padding: EdgeInsets.fromLTRB(
-        14, 8, 14, MediaQuery.of(context).padding.bottom + 24,
+        14,
+        8,
+        14,
+        MediaQuery.of(context).padding.bottom + 24,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) {
+        // Scheduled for after this frame rather than called inline --
+        // triggering a provider update mid-build (itemBuilder runs during
+        // the ListView's own build/layout pass) would try to rebuild
+        // dependent widgets before this pass has finished.
+        if (!isLoadingMore &&
+            shouldTriggerLoadMore(index: i, totalItems: realCount)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => onLoadMore());
+        }
+
         final item = items[i];
 
         if (item is String) {
@@ -395,45 +429,15 @@ class _GroupedTransactionList extends StatelessWidget {
 // ── Error placeholder ─────────────────────────────────────────────────────────
 
 class _ErrorPlaceholder extends StatelessWidget {
+  final Future<void> Function() onRetry;
+
+  const _ErrorPlaceholder({required this.onRetry});
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: context.nc.muted,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.cloud_off_rounded,
-            size: 28,
-            color: context.nc.textMuted,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Looks like the server went on Umrah.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Swipe down and try again, inshaAllah.',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            color: context.nc.textMuted,
-            height: 1.5,
-          ),
-        ),
-      ],
+    return FetchErrorState(
+      onRetry: onRetry,
+      subtitle: 'Swipe down or tap Retry, inshaAllah.',
     );
   }
 }
@@ -482,12 +486,11 @@ class _NoAccountsPlaceholder extends StatelessWidget {
   }
 }
 
-
 // ── Filter sheet ──────────────────────────────────────────────────────────────
 
 class _FilterSheet extends StatefulWidget {
   final TransactionFilter initial;
-  final List<CategoryInfo> categories;
+  final List<Category> categories;
 
   const _FilterSheet({required this.initial, required this.categories});
 
@@ -502,8 +505,18 @@ class _FilterSheetState extends State<_FilterSheet> {
   late String? _category;
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   static const _typeOptions = [
@@ -522,17 +535,17 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: context.nc.textSecondary,
-            letterSpacing: 0.4,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: context.nc.textSecondary,
+        letterSpacing: 0.4,
+      ),
+    ),
+  );
 
   Widget _sortButton(String value, String label) {
     final active = _sortBy == value;
@@ -628,35 +641,35 @@ class _FilterSheetState extends State<_FilterSheet> {
                   _sectionTitle('SORT BY'),
                   Row(
                     children: [
-                      Expanded(
-                          child: _sortButton('newest', 'Newest First')),
+                      Expanded(child: _sortButton('newest', 'Newest First')),
                       const SizedBox(width: 10),
-                      Expanded(
-                          child: _sortButton('oldest', 'Oldest First')),
+                      Expanded(child: _sortButton('oldest', 'Oldest First')),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(
-                          child: _sortButton('highest', 'Highest Amount')),
+                      Expanded(child: _sortButton('highest', 'Highest Amount')),
                       const SizedBox(width: 10),
-                      Expanded(
-                          child: _sortButton('lowest', 'Lowest Amount')),
+                      Expanded(child: _sortButton('lowest', 'Lowest Amount')),
                     ],
                   ),
                   const SizedBox(height: 20),
                   _sectionTitle('MONTH'),
                   Wrap(
                     children: [
-                      _pill('All', _month == null,
-                          () => setState(() => _month = null)),
+                      _pill(
+                        'All',
+                        _month == null,
+                        () => setState(() => _month = null),
+                      ),
                       for (var i = 0; i < _months.length; i++)
                         _pill(
                           _months[i],
                           _month == i + 1,
-                          () => setState(() =>
-                              _month = (_month == i + 1) ? null : i + 1),
+                          () => setState(
+                            () => _month = (_month == i + 1) ? null : i + 1,
+                          ),
                         ),
                     ],
                   ),
@@ -672,8 +685,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                           child: GestureDetector(
                             onTap: () => setState(() => _type = o.$1),
                             child: Container(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 9),
+                              padding: const EdgeInsets.symmetric(vertical: 9),
                               decoration: BoxDecoration(
                                 color: active
                                     ? NafiaColors.brand
@@ -702,14 +714,20 @@ class _FilterSheetState extends State<_FilterSheet> {
                     _sectionTitle('CATEGORY'),
                     Wrap(
                       children: [
-                        _pill('All', _category == null,
-                            () => setState(() => _category = null)),
+                        _pill(
+                          'All',
+                          _category == null,
+                          () => setState(() => _category = null),
+                        ),
                         for (final cat in widget.categories)
                           _pill(
                             cat.name,
                             _category == cat.id,
-                            () => setState(() => _category =
-                                (_category == cat.id) ? null : cat.id),
+                            () => setState(
+                              () => _category = (_category == cat.id)
+                                  ? null
+                                  : cat.id,
+                            ),
                           ),
                       ],
                     ),
@@ -721,19 +739,20 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
           Divider(height: 1, color: context.nc.border),
           Padding(
-            padding:
-                EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomPadding),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomPadding),
             child: Row(
               children: [
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.of(context)
-                        .pop(const TransactionFilter()),
+                    onTap: () =>
+                        Navigator.of(context).pop(const TransactionFilter()),
                     child: Container(
                       height: 48,
                       decoration: BoxDecoration(
                         border: Border.all(
-                            color: context.nc.border, width: 1.5),
+                          color: context.nc.border,
+                          width: 1.5,
+                        ),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,

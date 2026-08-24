@@ -15,6 +15,7 @@ import '../../services/amana_about_card_service.dart';
 import '../../services/sadaqah_banner_service.dart';
 import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
+import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
 import '../transaction_skeletons.dart';
@@ -80,6 +81,18 @@ class AmanaTab extends ConsumerWidget {
                   child: _AmanahCardSkeleton(),
                 ),
                 childCount: 3,
+              ),
+            ),
+          )
+        else if (state.error != null && records.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+              child: Center(
+                child: FetchErrorState(
+                  onRetry: () => ref.read(amanahProvider.notifier).fetch(),
+                ),
               ),
             ),
           )
@@ -1755,6 +1768,13 @@ class _SadaqahSummaryTab extends ConsumerWidget {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 120)),
+          ] else if (state.error != null && state.items.isEmpty) ...[
+            // SliverFillRemaining must be the last sliver — no spacer after it.
+            NavAwareEmptyState(
+              child: FetchErrorState(
+                onRetry: () => ref.read(sadaqahProvider.notifier).fetch(),
+              ),
+            ),
           ] else if (state.items.isEmpty) ...[
             // SliverFillRemaining must be the last sliver — no spacer after it.
             const NavAwareEmptyState(child: _SadaqahEmptyList()),

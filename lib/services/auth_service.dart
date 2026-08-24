@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../config/app_config.dart';
-import '../models/budget.dart';
 
-/// Persists the JWT token and category cache in the device's secure keychain.
+/// Persists the JWT token and the category-names cache in the device's
+/// secure keychain. The versioned category *list* itself lives in
+/// [ConfigStore] (see `categories_provider.dart`) — not here — since it's
+/// reconciled against a server version rather than a TTL.
 class AuthService {
   static const _tokenKey = 'jwt_token';
-  static const _categoriesKey = 'categories_v2';
-  static const _categoriesCachedAtKey = 'categories_cached_at_v2';
   static const _categoryNamesKey = 'category_names_v2';
-  static const _cacheTtl = Duration(days: 7);
   static const _storage = FlutterSecureStorage();
+
+  // ── Legacy keys, kept only so the one-time migration in
+  // CategoriesNotifier can read and then delete them. Do not write to these. ──
+  static const _legacyCategoriesKey = 'categories_v2';
+  static const _legacyCategoriesCachedAtKey = 'categories_cached_at_v2';
 
   // ── Token ──────────────────────────────────────────────────────────────────
   static String? _tokenCache;
@@ -36,42 +39,12 @@ class AuthService {
     await _storage.delete(key: _tokenKey);
   }
 
-  // ── Categories cache (1-week TTL) ──────────────────────────────────────────
-
-  static Future<void> saveCategories(List<CategoryInfo> categories) async {
-    await _storage.write(
-      key: _categoriesKey,
-      value: jsonEncode(categories.map((c) => {'id': c.id, 'name': c.name}).toList()),
-    );
-    await _storage.write(
-      key: _categoriesCachedAtKey,
-      value: DateTime.now().millisecondsSinceEpoch.toString(),
-    );
-  }
-
-  /// Returns cached categories if < 7 days old **and** the cache is not
-  /// disabled via [AppConfig.disableCategoriesCache].
-  /// Returns null if the cache is absent, expired, or disabled.
-  static Future<List<CategoryInfo>?> getCachedCategories() async {
-    if (AppConfig.disableCategoriesCache) return null;
-    final raw = await _storage.read(key: _categoriesKey);
-    final tsRaw = await _storage.read(key: _categoriesCachedAtKey);
-    if (raw == null || tsRaw == null) return null;
-    final ts = int.tryParse(tsRaw) ?? 0;
-    final age = DateTime.now().millisecondsSinceEpoch - ts;
-    if (age > _cacheTtl.inMilliseconds) return null;
-    return (jsonDecode(raw) as List)
-        .map((e) => CategoryInfo.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
-  // ── Category names map cache (follows same TTL as categories) ──────────────
+  // ── Category names map cache (DETAILED_CODE -> display name) ───────────────
 
   static Future<void> saveCategoryNames(Map<String, String> names) =>
       _storage.write(key: _categoryNamesKey, value: jsonEncode(names));
 
   static Future<Map<String, String>?> getCachedCategoryNames() async {
-    if (AppConfig.disableCategoriesCache) return null;
     final raw = await _storage.read(key: _categoryNamesKey);
     if (raw == null) return null;
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -79,9 +52,19 @@ class AuthService {
   }
 
   static Future<void> clearCategories() async {
-    await _storage.delete(key: _categoriesKey);
-    await _storage.delete(key: _categoriesCachedAtKey);
     await _storage.delete(key: _categoryNamesKey);
+  }
+
+  // ── Legacy categories-cache migration ───────────────────────────────────────
+
+  /// Raw legacy cache read, for the one-time migration to [ConfigStore] —
+  /// see `CategoriesNotifier._migrateLegacyCacheIfNeeded`. Null if there's
+  /// nothing to migrate (already migrated, or a fresh install).
+  static Future<String?> readLegacyCategoriesCache() => _storage.read(key: _legacyCategoriesKey);
+
+  static Future<void> deleteLegacyCategoriesCache() async {
+    await _storage.delete(key: _legacyCategoriesKey);
+    await _storage.delete(key: _legacyCategoriesCachedAtKey);
   }
 
   /// Wipes every key from secure storage. Call on account deletion so no data

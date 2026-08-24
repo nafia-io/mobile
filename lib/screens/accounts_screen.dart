@@ -7,7 +7,9 @@ import '../providers/accounts_provider.dart';
 import '../providers/sync_poller_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/account_card.dart';
+import '../widgets/account_skeleton.dart';
 import '../widgets/app_empty_state.dart';
+import '../widgets/fetch_error.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
@@ -48,8 +50,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       await PlaidLink.open();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -71,8 +74,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -124,9 +128,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             : const Icon(Icons.add_link_rounded, size: 26),
       ),
       body: accountsState.isLoading && accounts.isEmpty
-          ? const Center(
-              child: CircularProgressIndicator(color: NafiaColors.brand),
-            )
+          ? const AccountSkeletonList()
           : accountsState.error != null && accounts.isEmpty
           ? RefreshIndicator(
               color: NafiaColors.brand,
@@ -136,7 +138,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 children: [
                   SizedBox(
                     height: MediaQuery.of(context).size.height * 0.65,
-                    child: const Center(child: _ErrorPlaceholder()),
+                    child: Center(
+                      child: FetchErrorState(
+                        onRetry: () =>
+                            ref.read(accountsProvider.notifier).fetch(),
+                        subtitle: 'Swipe down or tap Retry, inshaAllah.',
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -146,7 +154,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               child: AppEmptyState(
                 icon: Icons.account_balance_outlined,
                 title: 'No accounts linked',
-                message: 'Connect your bank account to start tracking your finances automatically.',
+                message:
+                    'Connect your bank account to start tracking your finances automatically.',
                 buttonLabel: 'Link Account',
                 onButtonTap: _startPlaidLink,
               ),
@@ -164,52 +173,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 ),
               ),
             ),
-    );
-  }
-}
-
-class _ErrorPlaceholder extends StatelessWidget {
-  const _ErrorPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: context.nc.muted,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.cloud_off_rounded,
-            size: 28,
-            color: context.nc.textMuted,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Looks like the server went on Umrah.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Swipe down and try again, inshaAllah.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            color: context.nc.textMuted,
-            height: 1.5,
-          ),
-        ),
-      ],
     );
   }
 }

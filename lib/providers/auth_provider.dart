@@ -1,18 +1,24 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/budget.dart';
+import 'categories_provider.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/config_store.dart';
+import '../services/config_sync.dart';
 import '../utils/jwt_decode.dart';
 
 enum AuthStatus { unknown, authenticated, unauthenticated, connectionError }
+
+/// Namespaces reconciled via [ConfigSyncService] on every session check —
+/// categories today, more will register here as they gain their own
+/// SyncedConfig-style fetcher (budgets, feature flags, ...).
+const _configNamespaces = [categoriesConfigNamespace];
 
 class AuthState {
   final AuthStatus status;
   final String? userId;
   final String? email;
   final String? displayName;
-  final List<CategoryInfo> categories;
   final Map<String, String> categoryNames;
 
   const AuthState({
@@ -20,7 +26,6 @@ class AuthState {
     this.userId,
     this.email,
     this.displayName,
-    this.categories = const [],
     this.categoryNames = const {},
   });
 
@@ -38,66 +43,84 @@ class AuthState {
   return (claims?['email'] as String?, claims?['name'] as String?);
 }
 
+Future<({int version, Map<String, dynamic> data})> _fetchCategoriesForSync() async {
+  final (version, categories) = await ApiService.fetchCategories();
+  return (version: version, data: encodeCategories(categories));
+}
+
 class AuthNotifier extends AsyncNotifier<AuthState> {
   @override
-  Future<AuthState> build() async => _checkSession();
+  Future<AuthState> build() async => _checkSession(allowCacheFallback: false);
 
-  /// Validates the stored token. On success, caches categories (1-week TTL).
-  /// On network/server error, falls back to cached state rather than logging
-  /// out — but only when there's an actual cached session to fall back to.
-  /// A reachable-but-broken backend (a dead tunnel, a bad deploy) fails the
-  /// same way as no network at all: neither should silently drop the user
-  /// into a blank home screen when there's nothing real to show them.
-  Future<AuthState> _checkSession() async {
+  /// Validates the stored token, then reconciles versioned config (category
+  /// list, and later other namespaces) against the server's manifest — only
+  /// namespaces that are actually stale get refetched. On network/server
+  /// error, falls back to cached state rather than logging out — but only
+  /// when there's an actual cached session to fall back to, and only when
+  /// [allowCacheFallback] is true. The initial cold-start check (splash
+  /// screen) sets this false: a launch that can't reach `/me` must show the
+  /// splash's connection-trouble/retry state, never silently boot into home
+  /// on stale cached data. [onSessionRefresh] (already inside the app) keeps
+  /// the fallback on, so a transient blip mid-session doesn't kick the user
+  /// back out.
+  Future<AuthState> _checkSession({bool allowCacheFallback = true}) async {
     final token = await AuthService.getToken();
     if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
     final (email, displayName) = _identityFromToken(token);
     try {
       final session = await ApiService.validateSession();
       if (session != null) {
-        final (userId, freshCategories, freshNames) = session;
-        final cached = await AuthService.getCachedCategories();
+        final (userId, freshNames, revisions) = session;
         final cachedNames = await AuthService.getCachedCategoryNames();
-        final categories = freshCategories.isNotEmpty
-            ? freshCategories
-            : (cached ?? const []);
-        final categoryNames = freshNames.isNotEmpty
-            ? freshNames
-            : (cachedNames ?? const {});
-        if (freshCategories.isNotEmpty) {
-          await AuthService.saveCategories(freshCategories);
-        }
+        final categoryNames = freshNames.isNotEmpty ? freshNames : (cachedNames ?? const {});
         if (freshNames.isNotEmpty) {
           await AuthService.saveCategoryNames(freshNames);
         }
+
+        // A reconcile failure must not fail the whole session check — worst
+        // case the device just keeps showing whatever it had cached before.
+        try {
+          final updated = await ConfigSyncService.reconcile(
+            revisions,
+            {categoriesConfigNamespace: _fetchCategoriesForSync},
+          );
+          if (updated.contains(categoriesConfigNamespace)) {
+            await ref.read(categoriesConfigProvider.notifier).reloadFromCache();
+          }
+        } catch (_) {
+          // Ignored — see doc comment above.
+        }
+
         return AuthState(
           status: AuthStatus.authenticated,
           userId: userId,
           email: email,
           displayName: displayName,
-          categories: categories,
           categoryNames: categoryNames,
         );
       }
       // session == null means the server explicitly rejected the token (401/403).
       await AuthService.clearToken();
       await AuthService.clearCategories();
+      await ConfigStore.clearAll(_configNamespaces);
       return const AuthState(status: AuthStatus.unauthenticated);
     } on SocketException catch (_) {
-      // Network unreachable — trust the stored token and use cached categories
-      // if we actually have any; otherwise there's nothing to fall back to.
+      // Network unreachable — trust the stored token and use whatever's
+      // cached, if anything; otherwise there's nothing to fall back to.
+      if (!allowCacheFallback) return const AuthState(status: AuthStatus.connectionError);
       return await _buildFromCache(email: email, displayName: displayName);
     } catch (_) {
       // Server reachable but the response was unusable (5xx, a proxy/tunnel
       // error page, malformed JSON) — same: use cache if there is one,
       // otherwise this is a connection problem, not a login problem.
+      if (!allowCacheFallback) return const AuthState(status: AuthStatus.connectionError);
       return await _buildFromCache(email: email, displayName: displayName);
     }
   }
 
   Future<AuthState> _buildFromCache({String? email, String? displayName}) async {
-    final cached = await AuthService.getCachedCategories();
-    if (cached == null) {
+    final cachedCategories = await ConfigStore.read(categoriesConfigNamespace);
+    if (cachedCategories == null) {
       return const AuthState(status: AuthStatus.connectionError);
     }
     final cachedNames = await AuthService.getCachedCategoryNames();
@@ -105,7 +128,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       status: AuthStatus.authenticated,
       email: email,
       displayName: displayName,
-      categories: cached,
       categoryNames: cachedNames ?? const {},
     );
   }
@@ -117,6 +139,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
   Future<void> logout() async {
     await AuthService.clearAll();
+    await ConfigStore.clearAll(_configNamespaces);
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));
   }
 }
@@ -124,16 +147,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(
   () => AuthNotifier(),
 );
-
-/// Derived provider — exposes the structured category list (id + name) for
-/// budget creation pickers and filter sheets.
-final categoriesProvider = Provider<List<CategoryInfo>>((ref) {
-  return ref.watch(authProvider).when(
-    data: (s) => s.categories,
-    loading: () => const [],
-    error: (_, __) => const [],
-  );
-});
 
 /// Derived provider — exposes the DETAILED_CODE → human-readable name map
 /// fetched from the backend on session validation.

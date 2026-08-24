@@ -129,11 +129,36 @@ abstract final class NafiaNumberText {
 }
 
 abstract final class NafiaTheme {
+  /// Material 3's default OFF-state switch track resolves to
+  /// `colorScheme.surfaceContainerHighest`, which both themes deliberately
+  /// alias to their own `muted` color (so filled text fields etc. pick it up
+  /// automatically) — but that means a Switch sitting on a `context.nc.muted`
+  /// container (every `_SwitchRow`-style toggle in this app) renders its OFF
+  /// track the *same color as its own background* and effectively disappears.
+  ///
+  /// This is a safety net for a bare `Switch` slipping in somewhere — prefer
+  /// `NafiaSwitch` (`widgets/nafia_switch.dart`) everywhere, which resolves
+  /// its OFF track from `context.nc.textSecondary` (the actual per-theme
+  /// color, not the static approximation this has to use since ThemeData
+  /// construction has no BuildContext to read from).
+  static SwitchThemeData _switchTheme(Color offTrack) => SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return NafiaColors.brand;
+      return Colors.white;
+    }),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return NafiaColors.brand;
+      return offTrack;
+    }),
+    trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+  );
+
   static ThemeData get light {
     final base = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: NafiaColors.scaffold,
+    switchTheme: _switchTheme(NafiaColors.textSecondary),
     colorScheme: const ColorScheme.light(
       primary: NafiaColors.brand,
       secondary: NafiaColors.gold,
@@ -350,6 +375,7 @@ abstract final class NafiaTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: const Color(0xFF0C1223),
+      switchTheme: _switchTheme(NafiaThemeExt.dark.textSecondary),
       colorScheme: ColorScheme.dark(
         primary: NafiaColors.brand,
         secondary: NafiaColors.gold,

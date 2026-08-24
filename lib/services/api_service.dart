@@ -3,12 +3,14 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/amanah.dart';
 import '../models/budget.dart';
+import '../models/category.dart';
 import '../models/charity_organization.dart';
 import '../models/goal.dart';
 import '../models/goal_monthly_contribution.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
 import '../models/roundups.dart';
+import '../models/rule.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/monthly_snapshot.dart';
@@ -47,6 +49,60 @@ class HomeSummary {
 
   static const zero = HomeSummary(
     netWorth: 0, accountCount: 0, income: 0, expenses: 0, sadaqah: 0,
+  );
+}
+
+// ── CategorizationStatus ─────────────────────────────────────────────────────
+
+/// GET /api/categorization/status — polled by categorizationStatusProvider
+/// while a category/mapping edit's re-apply may still be running in the
+/// background (small edits run inline and never show up here as pending).
+class CategorizationStatus {
+  final String state; // "idle" | "running" | "failed"
+  final int? rowsUpdated;
+  final String? lastError;
+
+  const CategorizationStatus({required this.state, this.rowsUpdated, this.lastError});
+
+  factory CategorizationStatus.fromJson(Map<String, dynamic> j) => CategorizationStatus(
+    state: j['state'] as String,
+    rowsUpdated: j['rowsUpdated'] as int?,
+    lastError: j['lastError'] as String?,
+  );
+
+  bool get isActive => state == 'running';
+}
+
+// ── RulePreview ───────────────────────────────────────────────────────────────
+
+/// POST /api/rules/preview — a bounded, always-approximate scan (see
+/// CategoryConfigService.previewRule server-side). `sample` rows are for the
+/// preview strip only, not for writing anywhere.
+class RulePreview {
+  final int matchCount;
+  final List<Transaction> sample;
+  final bool approximate;
+
+  const RulePreview({required this.matchCount, required this.sample, required this.approximate});
+
+  factory RulePreview.fromJson(Map<String, dynamic> j) => RulePreview(
+    matchCount: j['matchCount'] as int,
+    sample: (j['sample'] as List).map((e) => Transaction.fromJson(e as Map<String, dynamic>)).toList(),
+    approximate: j['approximate'] as bool,
+  );
+}
+
+/// GET /api/rules/match-counts — one bounded scan shared across every one of
+/// the user's rules, rather than each RuleCard triggering its own previewRule.
+class RuleMatchCounts {
+  final Map<String, int> counts; // ruleId -> match count
+  final bool approximate;
+
+  const RuleMatchCounts({required this.counts, required this.approximate});
+
+  factory RuleMatchCounts.fromJson(Map<String, dynamic> j) => RuleMatchCounts(
+    counts: (j['counts'] as Map<String, dynamic>).map((k, v) => MapEntry(k, v as int)),
+    approximate: j['approximate'] as bool,
   );
 }
 
@@ -129,8 +185,11 @@ class ApiService {
   }
 
   /// Validates the stored token with the backend.
-  /// Returns (userId, categories, categoryNames) on success, or null if expired/invalid.
-  static Future<(String userId, List<CategoryInfo> categories, Map<String, String> categoryNames)?> validateSession() async {
+  /// Returns (userId, categoryNames, revisions) on success, or null if expired/invalid.
+  /// The versioned category *list* itself now comes from [fetchCategories]
+  /// via ConfigSyncService, driven by the `revisions` map returned here —
+  /// see CategoriesNotifier / AuthNotifier.
+  static Future<(String userId, Map<String, String> categoryNames, Map<String, int> revisions)?> validateSession() async {
     final res = await http
         .get(
           Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
@@ -141,12 +200,246 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('validateSession: ${res.statusCode}');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final userId = body['userId'] as String;
-    final cats = (body['categories'] as List? ?? [])
-        .map((e) => CategoryInfo.fromJson(e as Map<String, dynamic>))
-        .toList();
     final namesRaw = body['categoryNames'] as Map<String, dynamic>? ?? {};
     final names = namesRaw.map((k, v) => MapEntry(k, v as String));
-    return (userId, cats, names);
+    final revisions = _parseRevisions(body['revisions']);
+    return (userId, names, revisions);
+  }
+
+  static Map<String, int> _parseRevisions(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return {};
+    return raw.map((k, v) => MapEntry(k, v as int));
+  }
+
+  /// The user's effective category list (built-ins with any override
+  /// applied, plus custom categories), its current version, and a
+  /// DETAILED_CODE -> categoryId map. See CategoriesNotifier for how this
+  /// feeds the versioned local cache.
+  static Future<(int version, List<Category> categories)> fetchCategories() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/categories'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchCategories: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    final version = body['version'] as int;
+    final categories = (body['categories'] as List)
+        .map((e) => Category.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return (version, categories);
+  }
+
+  static Future<Category> createCategory({
+    required String name,
+    String? icon,
+    String? color,
+    bool treatAsSadaqah = false,
+    bool excludeFromSpending = false,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/categories'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'name': name,
+        'icon': icon,
+        'color': color,
+        'treatAsSadaqah': treatAsSadaqah,
+        'excludeFromSpending': excludeFromSpending,
+      }),
+    );
+    if (res.statusCode != 201) throw Exception('createCategory: ${res.body}');
+    return Category.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<Category> updateCategory(
+    String id, {
+    String? name,
+    String? icon,
+    String? color,
+    bool? treatAsSadaqah,
+    bool? excludeFromSpending,
+  }) async {
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        if (name != null) 'name': name,
+        if (icon != null) 'icon': icon,
+        if (color != null) 'color': color,
+        if (treatAsSadaqah != null) 'treatAsSadaqah': treatAsSadaqah,
+        if (excludeFromSpending != null) 'excludeFromSpending': excludeFromSpending,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception('updateCategory: ${res.body}');
+    return Category.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteCategory(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deleteCategory: ${res.statusCode}');
+  }
+
+  static Future<void> reorderCategories(List<String> orderedIds) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/categories/reorder'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'ids': orderedIds}),
+    );
+    if (res.statusCode != 204) throw Exception('reorderCategories: ${res.statusCode}');
+  }
+
+  static Future<List<CategoryMapping>> fetchCategoryMappings() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchCategoryMappings: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['mappings'] as List)
+        .map((e) => CategoryMapping.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<void> putCategoryMappings(List<CategoryMapping> mappings) async {
+    final res = await http.put(
+      Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'mappings': mappings.map((m) => m.toJson()).toList()}),
+    );
+    if (res.statusCode != 204) throw Exception('putCategoryMappings: ${res.body}');
+  }
+
+  static Future<void> deleteCategoryMapping(MappingScope scope, String sourceKey) async {
+    final scopeSegment = scope == MappingScope.code ? 'CODE' : 'GROUP';
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/category-mappings/$scopeSegment/$sourceKey'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deleteCategoryMapping: ${res.statusCode}');
+  }
+
+  static Future<List<Rule>> fetchRules() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/rules'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchRules: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['rules'] as List).map((e) => Rule.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  static Future<Rule> createRule({
+    required String name,
+    required RuleCondition condition,
+    required RuleActions actions,
+    bool enabled = true,
+  }) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/rules'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'name': name, 'condition': condition.toJson(), 'actions': actions.toJson(), 'enabled': enabled,
+      }),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createRule failed'));
+    return Rule.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<Rule> updateRule(
+    String id, {
+    String? name,
+    RuleCondition? condition,
+    RuleActions? actions,
+    bool? enabled,
+  }) async {
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        if (name != null) 'name': name,
+        if (condition != null) 'condition': condition.toJson(),
+        if (actions != null) 'actions': actions.toJson(),
+        if (enabled != null) 'enabled': enabled,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'updateRule failed'));
+    return Rule.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteRule(String id) async {
+    final res = await http.delete(
+      Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deleteRule: ${res.statusCode}');
+  }
+
+  static Future<void> reorderRules(List<String> orderedIds) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/rules/reorder'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'ids': orderedIds}),
+    );
+    if (res.statusCode != 204) throw Exception('reorderRules: ${res.statusCode}');
+  }
+
+  /// Always approximate — see RulePreview. Callers should debounce this,
+  /// it's called on every condition edit.
+  static Future<RulePreview> previewRule(RuleCondition condition) async {
+    final res = await http.post(
+      Uri.parse('${AppConfig.baseUrl}/api/rules/preview'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'condition': condition.toJson()}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'previewRule failed'));
+    return RulePreview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Match counts for every one of the user's rules at once — for the Rules
+  /// list screen. Prefer this over calling [previewRule] per rule card.
+  static Future<RuleMatchCounts> fetchRuleMatchCounts() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/rules/match-counts'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchRuleMatchCounts: ${res.statusCode}');
+    return RuleMatchCounts.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Manually sets one transaction's category ("applyTo: one"). Returns the new categoryId.
+  static Future<String> setTransactionCategory(String externalId, String categoryId) async {
+    final res = await http.patch(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$externalId/category'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'categoryId': categoryId}),
+    );
+    if (res.statusCode != 200) throw Exception('setTransactionCategory: ${res.body}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return body['categoryId'] as String;
+  }
+
+  /// Polled by categorizationStatusProvider while a re-apply job may be running.
+  static Future<CategorizationStatus> fetchCategorizationStatus() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/categorization/status'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchCategorizationStatus: ${res.statusCode}');
+    return CategorizationStatus.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Namespace -> current version, for deciding which cached config to refetch.
+  static Future<Map<String, int>> fetchConfigManifest() async {
+    final res = await http.get(
+      Uri.parse('${AppConfig.baseUrl}/api/config/manifest'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchConfigManifest: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return _parseRevisions(body['revisions']);
   }
 
   static Future<void> deleteAccount() async {

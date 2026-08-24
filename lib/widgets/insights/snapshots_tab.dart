@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/insights_provider.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../utils/cashflow_window.dart';
+import '../fetch_error.dart';
 import 'month_picker.dart';
 
 class SnapshotsTab extends ConsumerWidget {
@@ -71,9 +72,13 @@ class SnapshotsTab extends ConsumerWidget {
           const SizedBox(height: 16),
           breakdownAsync.when(
             loading: () => const _BreakdownSkeleton(),
-            error: (_, __) => _BreakdownError(
-              onRetry: () =>
-                  ref.invalidate(spendingBreakdownProvider(selectedMonth)),
+            error: (_, __) => Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: FetchErrorState(
+                title: 'Could not load spending data.',
+                onRetry: () =>
+                    ref.invalidate(spendingBreakdownProvider(selectedMonth)),
+              ),
             ),
             data: (breakdown) => breakdown.hasData
                 ? _BreakdownContent(breakdown: breakdown)
@@ -82,7 +87,13 @@ class SnapshotsTab extends ConsumerWidget {
           const SizedBox(height: 12),
           snapshotAsync.when(
             loading: () => const _SnapshotGridSkeleton(),
-            error: (_, __) => const SizedBox.shrink(),
+            error: (_, __) => Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: FetchErrorState(
+                title: 'Could not load your monthly snapshot.',
+                onRetry: () => ref.invalidate(monthlySnapshotProvider(selectedMonth)),
+              ),
+            ),
             data: (snap) => _MonthlySnapshotCard(snapshot: snap),
           ),
           const SizedBox(height: 16),
@@ -135,41 +146,6 @@ class _NoDataState extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BreakdownError extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _BreakdownError({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 48),
-        child: Column(
-          children: [
-            Icon(Icons.error_outline_rounded,
-                size: 40, color: context.nc.textMuted),
-            const SizedBox(height: 12),
-            Text(
-              'Could not load spending data',
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: context.nc.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: onRetry,
-              child: const Text('Retry',
-                  style: TextStyle(color: NafiaColors.brand)),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -961,15 +937,27 @@ class _CashflowCard extends ConsumerWidget {
               children: [
                 Icon(
                   Icons.bar_chart_rounded,
-                  size: 36,
+                  size: 32,
                   color: context.nc.textMuted,
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   'Cashflow unavailable',
                   style: TextStyle(
                     fontSize: 13,
                     color: context.nc.textMuted,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => ref.invalidate(cashflowHistoryProvider),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Retry',
+                    style: TextStyle(color: NafiaColors.brand, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],

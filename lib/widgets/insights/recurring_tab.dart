@@ -7,6 +7,7 @@ import '../../models/recurring_stream.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/recurring_provider.dart';
 import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
+import '../fetch_error.dart';
 
 class RecurringTab extends ConsumerWidget {
   const RecurringTab({super.key});
@@ -41,14 +42,10 @@ class RecurringTab extends ConsumerWidget {
       loading: () => const _RecurringSkeleton(),
       error: (e, _) => Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'Could not load recurring data.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: context.nc.textMuted,
-            ),
+          padding: const EdgeInsets.all(32),
+          child: FetchErrorState(
+            title: 'Could not load recurring data.',
+            onRetry: () => ref.invalidate(recurringStreamsProvider),
           ),
         ),
       ),

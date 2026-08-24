@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
-import '../providers/auth_provider.dart';
 import '../providers/budgets_provider.dart';
+import '../providers/categories_provider.dart';
 import '../screens/category_detail_screen.dart';
 import '../widgets/budget_card.dart';
+import '../widgets/fetch_error.dart';
+import '../widgets/floating_add_button.dart';
 import '../widgets/insights/month_picker.dart';
 
 class BudgetScreen extends ConsumerStatefulWidget {
@@ -87,6 +89,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       ),
       body: budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
           ? const _BudgetScreenSkeleton()
+          : budgetsState.error != null && budgetsState.overview.budgets.isEmpty
+          ? Center(
+              child: FetchErrorState(
+                onRetry: () => ref
+                    .read(budgetsProvider.notifier)
+                    .fetch(year: selectedMonth.year, month: selectedMonth.month),
+              ),
+            )
           : _BudgetBody(
               selectedMonth: selectedMonth,
               monthLabel: monthLabel,
@@ -446,42 +456,11 @@ class _BudgetBody extends ConsumerWidget {
         Positioned(
           bottom: MediaQuery.paddingOf(context).bottom + 16,
           right: 16,
-          child: _FloatingAddBudgetButton(
+          child: FloatingAddButton(
             onTap: () => _showCategoryPicker(context, ref),
           ),
         ),
       ],
-    );
-  }
-}
-
-// ── Floating add-budget button ────────────────────────────────────────────────
-
-class _FloatingAddBudgetButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _FloatingAddBudgetButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: NafiaColors.brand,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: NafiaColors.brand.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
-      ),
     );
   }
 }

@@ -67,6 +67,24 @@ class SettingsScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    _ProfileCardGroup(
+                      iconColor: NafiaColors.brand,
+                      items: [
+                        _ProfileItemData(
+                          icon: Icons.grid_view_rounded,
+                          label: 'Categories',
+                          subtitle: 'Rename, recolor, or add your own',
+                          onTap: () => context.push('/categories'),
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.bolt_rounded,
+                          label: 'Rules',
+                          subtitle: 'Automate how transactions are sorted',
+                          onTap: () => context.push('/rules'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     const _ProfileCardGroup(
                       iconColor: NafiaColors.gold,
                       items: [

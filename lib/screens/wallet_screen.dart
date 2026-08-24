@@ -29,6 +29,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   int _tabIndex = 0; // 0 = Transactions, 1 = Accounts
   bool _isLinking = false;
   Timer? _syncPollTimer;
+  bool _didInitialFetch = false;
 
   StreamSubscription<LinkEvent>? _streamEvent;
   StreamSubscription<LinkExit>? _streamExit;
@@ -40,6 +41,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     _streamSuccess = PlaidLink.onSuccess.listen(_onPlaidSuccess);
     _streamEvent = PlaidLink.onEvent.listen(_onPlaidEvent);
     _streamExit = PlaidLink.onExit.listen(_onPlaidExit);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // MediaQuery isn't available until after initState completes, so the
+    // page-size-dependent initial fetch has to happen here instead — guarded
+    // to run once, since didChangeDependencies can fire again later (e.g. on
+    // a theme or text-scale change).
+    if (_didInitialFetch) return;
+    _didInitialFetch = true;
     final initialPageSize = transactionPageSizeForScreenHeight(
       MediaQuery.sizeOf(context).height,
     );

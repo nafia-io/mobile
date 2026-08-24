@@ -734,6 +734,11 @@ class _BudgetsBentoTile extends ConsumerWidget {
       label: 'BUDGETS',
       child: showSkeleton
           ? const _BudgetsBentoSkeleton()
+          : state.error != null && overview.budgets.isEmpty
+          ? const _SnapshotEmptyState(
+              icon: Icons.error_outline_rounded,
+              label: 'Could not load budgets.',
+            )
           : overview.budgets.isEmpty
           ? const _SnapshotEmptyState(
               icon: Icons.calculate_outlined,
@@ -999,6 +1004,15 @@ class _GoalsBentoTile extends ConsumerWidget {
       label: 'GOALS',
       child: showSkeleton
           ? const _GoalsBentoSkeleton()
+          : state.error != null && topGoals.isEmpty
+          ? const Expanded(
+              child: Center(
+                child: _SnapshotEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  label: 'Could not load goals.',
+                ),
+              ),
+            )
           : topGoals.isEmpty
           ? const Expanded(
               child: Center(
