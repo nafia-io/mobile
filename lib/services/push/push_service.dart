@@ -66,7 +66,16 @@ class PushService {
         // the launcher's full-color icon renders as a solid white blob on
         // API 26+, which is why this is a dedicated monochrome asset.
         android: AndroidInitializationSettings('@drawable/ic_notification'),
-        iOS: DarwinInitializationSettings(),
+        // All three request flags default to true in this plugin, which
+        // fires the real iOS system permission prompt right here on every
+        // cold start — before the priming sheet (or even login) ever runs.
+        // Permission must only ever be requested via an explicit user
+        // action, through PushService.requestPermission().
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (response) {
         final deeplink = response.payload;
