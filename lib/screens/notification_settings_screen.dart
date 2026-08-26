@@ -15,11 +15,44 @@ import '../widgets/top_toast.dart';
 /// switch, then one switch per topic below a divider. Turning the master
 /// switch off does a real unregister (see `PushSettingsNotifier.disableAll`)
 /// rather than just flipping a stored flag.
-class NotificationSettingsScreen extends ConsumerWidget {
+class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationSettingsScreen> createState() => _NotificationSettingsScreenState();
+}
+
+class _NotificationSettingsScreenState extends ConsumerState<NotificationSettingsScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The OS permission can only change while this screen is backgrounded —
+  // via Settings, reached through the permission-denied banner's "Open
+  // Settings" button — never while the app itself is foregrounded. Re-check
+  // on every resume so coming back from Settings reflects the change
+  // immediately, instead of showing stale "off" until the user leaves and
+  // re-enters this screen. Deliberately `recheckPermission`, not `fetch` —
+  // nothing server-side can have changed just from minimizing the app, so
+  // there's no reason to hit the preferences endpoint on every resume too.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(pushSettingsProvider.notifier).recheckPermission();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(pushSettingsProvider);
     final notifier = ref.read(pushSettingsProvider.notifier);
 
@@ -90,6 +123,7 @@ class _NotificationSettingsBody extends StatelessWidget {
               ? "You'll be asked to allow notifications"
               : 'Turn off to stop all notifications and remove this device',
           value: masterOn,
+          enabled: !_osPermissionDenied && !state.isSaving,
           onChanged: _osPermissionDenied || state.isSaving
               ? (_) {}
               : (enabled) => _toggleMaster(context, enabled),
@@ -110,6 +144,7 @@ class _NotificationSettingsBody extends StatelessWidget {
             title: topic.label,
             subtitle: topic.subtitle,
             value: state.preferences.allows(topic),
+            enabled: masterOn && !state.isSaving,
             onChanged: !masterOn || state.isSaving
                 ? (_) {}
                 : (enabled) => _toggleTopic(context, topic, enabled),

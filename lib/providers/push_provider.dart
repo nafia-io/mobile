@@ -4,34 +4,45 @@ import '../services/api_service.dart';
 import '../services/push/push_service.dart';
 
 class PushSettingsState {
-  final NotificationPreferences preferences;
+  /// The raw, as-stored-server-side preference — NOT what the UI should
+  /// read directly (see [preferences]). Kept separate from the reconciled
+  /// value specifically so a permission re-check (`recheckPermission`) can
+  /// update [permission] alone, with [preferences] re-deriving correctly
+  /// from this untouched value, instead of needing its own endpoint call
+  /// just to recover a "true" flag that reconciliation had previously
+  /// forced off for display.
+  final NotificationPreferences serverPreferences;
   final NotificationPermissionResult permission;
   final bool isLoading;
   final bool isSaving;
   final String? error;
 
   const PushSettingsState({
-    required this.preferences,
+    required this.serverPreferences,
     required this.permission,
     required this.isLoading,
     this.isSaving = false,
     this.error,
   });
 
+  /// What the UI actually reads. Derived, not stored, so it's never
+  /// possible for this and [permission] to drift out of sync.
+  NotificationPreferences get preferences => reconcilePreferences(serverPreferences, permission);
+
   factory PushSettingsState.initial() => const PushSettingsState(
-    preferences: NotificationPreferences(),
+    serverPreferences: NotificationPreferences(),
     permission: NotificationPermissionResult.notDetermined,
     isLoading: true,
   );
 
   PushSettingsState copyWith({
-    NotificationPreferences? preferences,
+    NotificationPreferences? serverPreferences,
     NotificationPermissionResult? permission,
     bool? isLoading,
     bool? isSaving,
     String? error,
   }) => PushSettingsState(
-    preferences: preferences ?? this.preferences,
+    serverPreferences: serverPreferences ?? this.serverPreferences,
     permission: permission ?? this.permission,
     isLoading: isLoading ?? this.isLoading,
     isSaving: isSaving ?? this.isSaving,
@@ -70,12 +81,31 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
       final permission = await PushService.currentStatus();
       final preferences = await ApiService.fetchNotificationPreferences();
       state = state.copyWith(
-        preferences: reconcilePreferences(preferences, permission),
+        serverPreferences: preferences,
         permission: permission,
         isLoading: false,
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+
+  /// Re-checks *only* the OS permission — no preferences endpoint call.
+  /// For the Notification Settings screen's resume handler (coming back
+  /// from a trip to system Settings): the server-side preference can't
+  /// have changed just from minimizing the app, only the OS permission
+  /// can have, so there's nothing a full [fetch] would gain here. Correct
+  /// even when permission newly became granted, because [preferences] is
+  /// derived from [PushSettingsState.serverPreferences] + [permission]
+  /// rather than a value reconciliation had already collapsed.
+  Future<void> recheckPermission() async {
+    try {
+      final permission = await PushService.currentStatus();
+      if (permission == state.permission) return;
+      state = state.copyWith(permission: permission);
+    } catch (_) {
+      // Best-effort background check — a transient platform-channel hiccup
+      // shouldn't disturb whatever's already on screen.
     }
   }
 
@@ -93,15 +123,15 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
   /// has since been popped; only the error toast needs a `mounted` guard,
   /// which the screen already has.
   Future<void> disableAll() async {
-    final previous = state.preferences;
+    final previous = state.serverPreferences;
     final optimistic = previous.copyWith(notificationsEnabled: false);
-    state = state.copyWith(preferences: optimistic, isSaving: true, error: null);
+    state = state.copyWith(serverPreferences: optimistic, isSaving: true, error: null);
     try {
       await PushService.unregisterCurrentDevice();
       await ApiService.updateNotificationPreferences(optimistic);
       state = state.copyWith(isSaving: false);
     } catch (e) {
-      state = state.copyWith(preferences: previous, isSaving: false, error: e.toString());
+      state = state.copyWith(serverPreferences: previous, isSaving: false, error: e.toString());
       rethrow;
     }
   }
@@ -122,9 +152,9 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
   /// one-time prompt if it hasn't been spent yet, matching how the priming
   /// sheet's own Enable button works.
   Future<void> enableAll() async {
-    final previous = state.preferences;
+    final previous = state.serverPreferences;
     state = state.copyWith(
-      preferences: previous.copyWith(notificationsEnabled: true),
+      serverPreferences: previous.copyWith(notificationsEnabled: true),
       isSaving: true,
       error: null,
     );
@@ -141,30 +171,30 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
         // (driven by this same permission value) already explains what to
         // do, and retrying the toggle wouldn't accomplish anything the
         // banner's "Open Settings" doesn't already cover.
-        state = state.copyWith(preferences: previous, permission: permission, isSaving: false);
+        state = state.copyWith(serverPreferences: previous, permission: permission, isSaving: false);
         return;
       }
       final updated = previous.copyWith(notificationsEnabled: true);
       await ApiService.updateNotificationPreferences(updated);
       await PushService.registerIfAlreadyPermitted();
-      state = state.copyWith(preferences: updated, permission: permission, isSaving: false);
+      state = state.copyWith(serverPreferences: updated, permission: permission, isSaving: false);
     } catch (e) {
-      state = state.copyWith(preferences: previous, isSaving: false, error: e.toString());
+      state = state.copyWith(serverPreferences: previous, isSaving: false, error: e.toString());
       rethrow;
     }
   }
 
   Future<void> setTopic(NotificationTopic topic, bool enabled) async {
-    final previous = state.preferences;
+    final previous = state.serverPreferences;
     final updated = previous.withTopic(topic, enabled);
-    state = state.copyWith(preferences: updated, isSaving: true, error: null);
+    state = state.copyWith(serverPreferences: updated, isSaving: true, error: null);
     try {
       await ApiService.updateNotificationPreferences(updated);
       state = state.copyWith(isSaving: false);
     } catch (e) {
       // Roll back the optimistic update so the switch doesn't lie about
       // what's actually saved server-side.
-      state = state.copyWith(preferences: previous, isSaving: false, error: e.toString());
+      state = state.copyWith(serverPreferences: previous, isSaving: false, error: e.toString());
       rethrow;
     }
   }

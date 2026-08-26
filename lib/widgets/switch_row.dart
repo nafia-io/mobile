@@ -6,13 +6,22 @@ import 'nafia_switch.dart';
 /// `NafiaSwitch` on the trailing edge. The whole row is the tap target, not
 /// just the switch: `NafiaSwitch` is wrapped in `IgnorePointer` here so it
 /// never independently handles a tap landing on it (which would otherwise
-/// double-toggle alongside this row's own `InkWell`) while still rendering
-/// fully "enabled" — `onChanged` stays non-null, so it isn't visually dimmed.
+/// double-toggle alongside this row's own `InkWell`).
+///
+/// [enabled] (default `true`) is for a row that's genuinely non-interactive
+/// right now — e.g. a topic switch while the master switch is off, or the
+/// master switch itself while the OS permission is denied. It disables the
+/// row's own tap target *and* passes `onChanged: null` through to
+/// `NafiaSwitch` so it renders visually dimmed, rather than looking fully
+/// interactive while silently doing nothing. Passing a no-op `onChanged`
+/// with `enabled: true` (or omitted) still renders as interactive — callers
+/// that only need the switch inert, not visibly disabled, keep doing that.
 class SwitchRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   const SwitchRow({
     super.key,
@@ -20,6 +29,7 @@ class SwitchRow extends StatelessWidget {
     required this.subtitle,
     required this.value,
     required this.onChanged,
+    this.enabled = true,
   });
 
   @override
@@ -29,7 +39,7 @@ class SwitchRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => onChanged(!value),
+        onTap: enabled ? () => onChanged(!value) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
@@ -52,7 +62,7 @@ class SwitchRow extends StatelessWidget {
                 ),
               ),
               IgnorePointer(
-                child: NafiaSwitch(value: value, onChanged: onChanged),
+                child: NafiaSwitch(value: value, onChanged: enabled ? onChanged : null),
               ),
             ],
           ),
