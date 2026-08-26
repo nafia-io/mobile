@@ -15,6 +15,7 @@ import '../models/rule.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/monthly_snapshot.dart';
+import '../models/notification_preferences.dart';
 import '../models/recurring_stream.dart';
 import '../models/stripe_setup_session.dart';
 import '../models/transaction.dart';
@@ -1251,5 +1252,65 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteAmanah failed'));
+  }
+
+  // ── Notifications ──────────────────────────────────────────────────────────
+
+  static Future<void> registerDevice({
+    required String token,
+    required String platform,
+    required String deviceId,
+    String? appVersion,
+    String? locale,
+  }) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/devices'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'token': token,
+        'platform': platform,
+        'deviceId': deviceId,
+        if (appVersion != null) 'appVersion': appVersion,
+        if (locale != null) 'locale': locale,
+      }),
+    );
+    if (res.statusCode != 204) throw Exception('registerDevice: ${res.statusCode}');
+  }
+
+  static Future<void> unregisterDevice(String deviceId) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/devices/$deviceId'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('unregisterDevice: ${res.statusCode}');
+  }
+
+  static Future<NotificationPreferences> fetchNotificationPreferences() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/preferences'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchNotificationPreferences: ${res.body}');
+    return NotificationPreferences.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> updateNotificationPreferences(NotificationPreferences prefs) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/preferences'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode(prefs.toJson()),
+    );
+    if (res.statusCode != 204) throw Exception('updateNotificationPreferences: ${res.statusCode}');
+  }
+
+  /// Dev-only — see api's NOTIFICATIONS_TEST_ENDPOINT_ENABLED. Sends a test
+  /// push to every device registered to the current user.
+  static Future<int> sendTestNotification() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/test'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('sendTestNotification: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['delivered'] as int;
   }
 }

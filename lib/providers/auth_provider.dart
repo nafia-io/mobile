@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'categories_provider.dart';
+import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
@@ -91,6 +94,13 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           // Ignored — see doc comment above.
         }
 
+        // Fire-and-forget: registers this device only when notification
+        // permission is already granted, so a routine session check can
+        // never trigger the OS prompt. Failure here must not fail the
+        // session check itself — PushService already swallows its own
+        // errors, this just keeps the intent explicit.
+        unawaited(PushService.registerIfAlreadyPermitted());
+
         return AuthState(
           status: AuthStatus.authenticated,
           userId: userId,
@@ -100,6 +110,10 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         );
       }
       // session == null means the server explicitly rejected the token (401/403).
+      // The JWT is already invalid server-side, so a DELETE would just 401 —
+      // drop the token locally instead and let the backend's staleness
+      // prune reclaim the row.
+      unawaited(FirebaseMessaging.instance.deleteToken().catchError((_) {}));
       await AuthService.clearToken();
       await AuthService.clearCategories();
       await ConfigStore.clearAll(_configNamespaces);
@@ -138,6 +152,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Must run before AuthService.clearAll() below — the unregister call is
+    // an authenticated DELETE and needs the JWT that clearAll() wipes.
+    // Never throws (see PushService.unregisterCurrentDevice), so a dead
+    // network can't hang sign-out.
+    await PushService.unregisterCurrentDevice();
     await AuthService.clearAll();
     await ConfigStore.clearAll(_configNamespaces);
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));

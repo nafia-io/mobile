@@ -2,14 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'config/app_config.dart';
 import 'config/theme.dart';
 import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
 import 'services/root_container.dart';
+import 'services/push/push_service.dart';
+import 'firebase_options.dart';
+
+/// Must be a top-level function (not a class method or closure) — FCM
+/// invokes it in a separate background isolate that has no access to any
+/// app state, `main()`'s local variables included. Deliberately empty: v1
+/// has no background *data* processing to do, only foreground/tap display,
+/// which `PushService` handles separately. FCM still requires this handler
+/// to be registered for background/terminated delivery to work at all.
+@pragma('vm:entry-point')
+Future<void> _firebaseBackgroundHandler(RemoteMessage message) async {}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // A Firebase init failure (missing config, no network on first launch)
+  // must never brick app startup — push notifications are additive, not a
+  // hard dependency for the rest of the app to function.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    FirebaseMessaging.onBackgroundMessage(_firebaseBackgroundHandler);
+    await PushService.init();
+  } catch (_) {
+    // Swallowed deliberately — see comment above.
+  }
+
   Stripe.publishableKey = AppConfig.stripePublishableKey;
   Stripe.urlScheme = 'nafia';
   await Stripe.instance.applySettings();

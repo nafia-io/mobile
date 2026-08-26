@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,9 +7,14 @@ import '../config/theme.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/upcoming_bills_provider.dart';
+import '../services/push/notification_priming_service.dart';
+import '../services/push/push_service.dart';
+import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/upcoming_sadaqah_banner.dart';
+import '../widgets/top_toast.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Home Screen
@@ -35,7 +42,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // blocks initial paint. The banner itself stays invisible until this
       // resolves and only then fades/slides in (no skeleton).
       ref.read(roundUpsProvider.notifier).fetchOverview();
+
+      // Fire-and-forget, once per signed-in account (see
+      // NotificationPrimingService) — never blocks or delays the rest of
+      // this screen. Only shows when the OS has never been asked at all,
+      // so it can never re-spend iOS's one-time permission prompt.
+      unawaited(_maybeShowNotificationPriming());
     });
+  }
+
+  Future<void> _maybeShowNotificationPriming() async {
+    final userId = ref.read(authProvider).value?.userId;
+    if (userId == null) return;
+    if (await NotificationPrimingService.hasBeenShown(userId)) return;
+    if (await PushService.currentStatus() != NotificationPermissionResult.notDetermined) {
+      await NotificationPrimingService.markShown(userId);
+      return;
+    }
+    await NotificationPrimingService.markShown(userId);
+    if (!mounted) return;
+    final result = await showNotificationPrimingSheet(context);
+    // Only an explicit "Not now" gets a confirmation — a swipe/backdrop
+    // dismiss wasn't a deliberate choice worth acknowledging back to the
+    // user, and an Enable-then-OS-denied already got the OS's own dialog
+    // as feedback.
+    if (result == NotificationPrimingResult.declined && mounted) {
+      showTopToast(
+        context,
+        message: "We won't ask again — you can turn on notifications anytime in Settings.",
+      );
+    }
   }
 
   @override

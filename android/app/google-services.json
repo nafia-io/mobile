@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "1061980804792",
+    "project_id": "nafia-io",
+    "storage_bucket": "nafia-io.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1061980804792:android:e67663c0d050ed82c6c64d",
+        "android_client_info": {
+          "package_name": "io.nafia"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1061980804792-9lfiivvf2fv9fp8u283c20u1o8rpct1e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD1-XAMQiOBZKSXBSo7h3Mmq2yhosURgas"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1061980804792-9lfiivvf2fv9fp8u283c20u1o8rpct1e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1061980804792-avq3g3d75i8chi25nteiqe27aa49jpj4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "io.nafia"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

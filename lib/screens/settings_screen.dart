@@ -54,10 +54,11 @@ class SettingsScreen extends ConsumerWidget {
                           subtitle: 'Link, view, or remove bank accounts',
                           onTap: () => context.push('/accounts'),
                         ),
-                        const _ProfileItemData(
+                        _ProfileItemData(
                           icon: Icons.notifications_outlined,
                           label: 'Notifications',
                           subtitle: 'Bill reminders, zakat alerts',
+                          onTap: () => context.push('/notification-settings'),
                         ),
                         const _ProfileItemData(
                           icon: Icons.shield_outlined,

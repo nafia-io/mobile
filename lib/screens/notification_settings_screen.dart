@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/theme.dart';
+import '../models/notification_preferences.dart';
+import '../providers/push_provider.dart';
+import '../services/push/push_service.dart';
+import '../widgets/fetch_error.dart';
+import '../widgets/switch_row.dart';
+import '../widgets/top_toast.dart';
+
+/// Settings → Notifications. Reached from the dead row in `settings_screen.dart`.
+///
+/// Structure: a permission-denied banner (when the OS permission isn't
+/// granted) above everything else, then a master "Allow notifications"
+/// switch, then one switch per topic below a divider. Turning the master
+/// switch off does a real unregister (see `PushSettingsNotifier.disableAll`)
+/// rather than just flipping a stored flag.
+class NotificationSettingsScreen extends ConsumerWidget {
+  const NotificationSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(pushSettingsProvider);
+    final notifier = ref.read(pushSettingsProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: context.nc.scaffold,
+      appBar: AppBar(
+        backgroundColor: context.nc.scaffold,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          'Notifications',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: context.nc.textPrimary,
+            letterSpacing: -0.5,
+          ),
+        ),
+        centerTitle: false,
+      ),
+      body: state.isLoading
+          ? const _NotificationSettingsSkeleton()
+          : state.error != null
+          ? Center(child: FetchErrorState(onRetry: () => notifier.fetch()))
+          : _NotificationSettingsBody(state: state, notifier: notifier),
+    );
+  }
+}
+
+class _NotificationSettingsBody extends StatelessWidget {
+  final PushSettingsState state;
+  final PushSettingsNotifier notifier;
+
+  const _NotificationSettingsBody({required this.state, required this.notifier});
+
+  bool get _osPermissionDenied =>
+      state.permission == NotificationPermissionResult.denied;
+
+  bool get _osPermissionNotDetermined =>
+      state.permission == NotificationPermissionResult.notDetermined;
+
+  @override
+  Widget build(BuildContext context) {
+    // Reads straight off the preference — PushSettingsNotifier is
+    // responsible for keeping it truthful: fetch() reconciles it against
+    // real OS permission on load, and enableAll()/disableAll() flip it
+    // optimistically then roll back on failure. Re-deriving it here from
+    // `permission == granted` as well would fight those optimistic
+    // updates — the switch would refuse to show "on" while a permission
+    // request is still in flight, undoing the whole point of flipping
+    // immediately.
+    final masterOn = state.preferences.notificationsEnabled;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      children: [
+        if (_osPermissionDenied) ...[
+          _PermissionDeniedBanner(),
+          const SizedBox(height: 16),
+        ],
+        SwitchRow(
+          title: 'Allow notifications',
+          subtitle: _osPermissionNotDetermined
+              ? "You'll be asked to allow notifications"
+              : 'Turn off to stop all notifications and remove this device',
+          value: masterOn,
+          onChanged: _osPermissionDenied || state.isSaving
+              ? (_) {}
+              : (enabled) => _toggleMaster(context, enabled),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'NOTIFY ME ABOUT',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: context.nc.textMuted,
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final topic in NotificationTopic.values) ...[
+          SwitchRow(
+            title: topic.label,
+            subtitle: topic.subtitle,
+            value: state.preferences.allows(topic),
+            onChanged: !masterOn || state.isSaving
+                ? (_) {}
+                : (enabled) => _toggleTopic(context, topic, enabled),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _toggleMaster(BuildContext context, bool enabled) async {
+    try {
+      if (enabled) {
+        await notifier.enableAll();
+      } else {
+        await notifier.disableAll();
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showTopToast(context, message: "Couldn't update notifications. Please try again.");
+      }
+    }
+  }
+
+  Future<void> _toggleTopic(BuildContext context, NotificationTopic topic, bool enabled) async {
+    try {
+      await notifier.setTopic(topic, enabled);
+    } catch (_) {
+      if (context.mounted) {
+        showTopToast(context, message: "Couldn't save that change. Please try again.");
+      }
+    }
+  }
+}
+
+class _PermissionDeniedBanner extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.notifications_off_outlined, size: 18, color: context.nc.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Notifications are off in system settings',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Turn them on in your device settings to receive alerts from Nafia.',
+            style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: PushService.openSystemSettings,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(64, 44),
+              foregroundColor: NafiaColors.brand,
+              side: const BorderSide(color: NafiaColors.brand),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Open Settings', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotificationSettingsSkeleton extends StatefulWidget {
+  const _NotificationSettingsSkeleton();
+
+  @override
+  State<_NotificationSettingsSkeleton> createState() => _NotificationSettingsSkeletonState();
+}
+
+class _NotificationSettingsSkeletonState extends State<_NotificationSettingsSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final opacity = 0.35 + (_controller.value * 0.4);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+            child: Opacity(
+              opacity: opacity,
+              child: Column(
+                children: List.generate(
+                  6,
+                  (i) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: NafiaColors.borderLight,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
