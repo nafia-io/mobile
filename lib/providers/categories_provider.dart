@@ -49,9 +49,11 @@ Map<String, dynamic> encodeCategories(List<Category> categories) => {
 /// to read; without this, a failed first fetch left the screen showing its
 /// skeleton forever, with no error and no way to retry.
 class CategoriesNotifier extends Notifier<CategoriesState> {
+  Future<void>? _initFuture;
+
   @override
   CategoriesState build() {
-    _init();
+    _initFuture = _init();
     return const CategoriesState(isLoading: true);
   }
 
@@ -157,6 +159,15 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     await ApiService.reorderCategories(orderedIds);
     await refreshFromServer();
   }
+
+  /// For a caller that's about to read [categoriesConfigProvider] and act
+  /// on it immediately (e.g. the budget category picker deciding whether
+  /// any category is left to budget) — awaits the in-flight initial load
+  /// so a read racing app startup doesn't see an empty list and mistake
+  /// "not loaded yet" for "genuinely nothing available". A no-op once
+  /// `build()`'s own load has settled (success or failure), so this is
+  /// safe to call unconditionally rather than gating on `state.isLoading`.
+  Future<void> ensureLoaded() => _initFuture ?? Future.value();
 }
 
 final categoriesConfigProvider = NotifierProvider<CategoriesNotifier, CategoriesState>(

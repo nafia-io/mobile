@@ -643,7 +643,19 @@ void _showBudgetSheet(
   );
 }
 
-void _showCategoryPicker(BuildContext context, WidgetRef ref) {
+Future<void> _showCategoryPicker(BuildContext context, WidgetRef ref) async {
+  // Racing app startup: categoriesConfigProvider's initial load (cache read,
+  // falling back to a network fetch when there's no cache yet) is still
+  // async on the very first tap here, and an empty-because-not-loaded-yet
+  // list looks identical to a genuinely-empty one below — without this,
+  // that read the "every category already has a budget" message when
+  // really nothing has loaded at all. Awaiting is a no-op once the load has
+  // already settled, so this costs nothing on every subsequent open.
+  if (ref.read(categoriesConfigProvider).isLoading) {
+    await ref.read(categoriesConfigProvider.notifier).ensureLoaded();
+    if (!context.mounted) return;
+  }
+
   final allCategories = ref.read(categoriesProvider);
   final budgetedIds = ref
       .read(budgetsProvider)
