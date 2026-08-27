@@ -345,10 +345,14 @@ abstract final class NafiaTheme {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       margin: EdgeInsets.zero,
     ),
+    // Deep brand blue rather than a generic near-black — this is the one
+    // surface in the app that's intentionally the same color in both themes
+    // (see dark's snackBarTheme below), so a toast/snackbar always reads as
+    // distinctly Nafia's rather than a stock Material chip.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: NafiaColors.textPrimary,
+      backgroundColor: NafiaColors.brandDeep,
       contentTextStyle: const TextStyle(color: Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       behavior: SnackBarBehavior.floating,
     ),
     dialogTheme: DialogThemeData(
@@ -562,10 +566,13 @@ abstract final class NafiaTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         margin: EdgeInsets.zero,
       ),
+      // Same deep brand blue as light's snackBarTheme, deliberately not
+      // inverted with the theme — a toast is a fixed "chip" surface, and
+      // matching light exactly keeps its accent (gold) readable in both.
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: NafiaThemeExt.dark.surface,
-        contentTextStyle: TextStyle(color: NafiaThemeExt.dark.textPrimary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: NafiaColors.brandDeep,
+        contentTextStyle: const TextStyle(color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         behavior: SnackBarBehavior.floating,
       ),
       dialogTheme: DialogThemeData(

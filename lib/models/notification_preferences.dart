@@ -1,7 +1,7 @@
 /// Topics the backend's `NotificationTopic` enum defines — kept in lockstep
 /// with `io.nafia.domain.NotificationTopic` since both sides serialize the
 /// same SCREAMING_SNAKE wire values.
-enum NotificationTopic { transactions, budgets, giving, reminders, account }
+enum NotificationTopic { transactions, budgets, giving, reminders, account, goals }
 
 extension NotificationTopicWire on NotificationTopic {
   String get wire => switch (this) {
@@ -10,6 +10,7 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.giving => 'GIVING',
     NotificationTopic.reminders => 'REMINDERS',
     NotificationTopic.account => 'ACCOUNT',
+    NotificationTopic.goals => 'GOALS',
   };
 
   /// Settings-screen label — product vocabulary: "masjid funds", never
@@ -20,6 +21,7 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.giving => 'Giving & masjid funds',
     NotificationTopic.reminders => 'Zakat & reminders',
     NotificationTopic.account => 'Account & security',
+    NotificationTopic.goals => 'Savings goals',
   };
 
   String get subtitle => switch (this) {
@@ -28,6 +30,7 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.giving => 'Sadaqah, round-ups, and masjid fund updates',
     NotificationTopic.reminders => 'Zakat due dates and other deen reminders',
     NotificationTopic.account => 'Sign-ins and bank reconnection alerts',
+    NotificationTopic.goals => 'When a savings goal is fully funded',
   };
 
   static NotificationTopic? fromWire(String wire) => switch (wire) {
@@ -36,6 +39,7 @@ extension NotificationTopicWire on NotificationTopic {
     'GIVING' => NotificationTopic.giving,
     'REMINDERS' => NotificationTopic.reminders,
     'ACCOUNT' => NotificationTopic.account,
+    'GOALS' => NotificationTopic.goals,
     _ => null,
   };
 }

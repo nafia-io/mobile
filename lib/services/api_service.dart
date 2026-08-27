@@ -1126,8 +1126,11 @@ class ApiService {
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  /// Sparse PATCH — omitted fields are left alone. In particular, omitting
+  /// [completed] never reopens a completed goal.
   static Future<Goal> updateGoal(String id, {String? name, String? emoji,
-    double? targetAmount, double? allocationPercent, double? initialAmount, int? priority}) async {
+    double? targetAmount, double? allocationPercent, double? initialAmount, int? priority,
+    bool? completed}) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (emoji != null) body['emoji'] = emoji;
@@ -1135,6 +1138,7 @@ class ApiService {
     if (allocationPercent != null) body['allocationPercent'] = allocationPercent;
     if (initialAmount != null) body['initialAmount'] = initialAmount;
     if (priority != null) body['priority'] = priority;
+    if (completed != null) body['completed'] = completed;
     final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(json: true),
@@ -1166,6 +1170,45 @@ class ApiService {
         .map((e) => GoalMonthlyContribution.fromJson(e as Map<String, dynamic>))
         .toList();
   }
+
+  /// Records money paid toward a goal from outside any linked account.
+  ///
+  /// This only ever moves the goal's *spent* total — never its saved progress, and
+  /// never the transaction ledger, insights, or budgets.
+  static Future<GoalLinkedTransaction> createGoalSpend(
+    String goalId, {
+    required String name,
+    required double amount,
+    required DateTime date,
+  }) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/$goalId/spends'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'name': name,
+        'amount': amount,
+        'date': _isoDate(date),
+      }),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoalSpend'));
+    return GoalLinkedTransaction.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteGoalSpend(String goalId, String spendId) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/$goalId/spends/${Uri.encodeComponent(spendId)}'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoalSpend'));
+  }
+
+  /// `yyyy-MM-dd`, which is what the backend's LocalDate parser expects. Built from
+  /// the local date parts rather than `toIso8601String()` so a late-evening entry
+  /// isn't shifted into the next day by a UTC conversion.
+  static String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   // ── Amanah ─────────────────────────────────────────────────────────────────
 

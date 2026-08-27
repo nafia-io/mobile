@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../config/theme.dart';
+
 /// Shows a brief message that always renders above whatever is currently on
 /// screen — including an already-open modal sheet or dialog — and stacks
 /// with any other currently-showing toast rather than replacing it.
@@ -206,13 +208,32 @@ class _ToastStackState extends State<_ToastStack> {
   }
 }
 
-/// One toast's own enter/exit animation — grows and fades in on mount;
-/// reverses (shrinks, fades out) once [_ToastEntry.dismissing] flips true,
-/// and reverses *back* (grows, fades back in) if it flips false again
-/// before the reverse finished (a same-message renewal arriving while this
-/// toast was mid-exit). Removing it from the stack a moment after it
-/// finishes dismissing causes no visible jump, and any toast still above it
-/// reflows smoothly as this one shrinks rather than snapping into place.
+/// One toast's own enter/exit animation — rises, fades, and grows into view
+/// on mount; reverses (sinks, fades, shrinks back out) once
+/// [_ToastEntry.dismissing] flips true, and reverses *back* if it flips false
+/// again before the reverse finished (a same-message renewal arriving while
+/// this toast was mid-exit — see [showTopToast]'s renewal doc). All three
+/// motions share one [_controller] so they stay in lockstep, but are combined
+/// in a specific order — see [build]:
+///
+/// - [_controller]'s own raw value drives the [SizeTransition] — what makes
+///   the stack *reflow*. It's the space this toast actually occupies, so a
+///   toast still above this one visibly glides into the gap as this one
+///   shrinks, rather than snapping when it's removed.
+/// - [_rise] drives a [Transform.translate] wrapped *around* that
+///   [SizeTransition], not a [SlideTransition] nested inside it. The first
+///   attempt at this nested the slide inside the SizeTransition's clip, and
+///   the motion was barely visible — the clip window itself is small early
+///   in the animation, so a translate happening inside it just moves content
+///   in and out of a space too small to show it. Translating the box the
+///   SizeTransition has already produced keeps the rise visible the whole
+///   time regardless of the current clip size.
+/// - [_fade] is the opacity, innermost of the three.
+///
+/// A dismissed toast stays mounted (still animating) for
+/// [kTopToastExitDuration] after [_dismiss] before [_ToastOverlay] actually
+/// removes it — removing it any earlier would cut the exit motion short and
+/// cause the exact snap this exists to avoid.
 class _ToastItem extends StatefulWidget {
   final _ToastEntry entry;
 
@@ -224,12 +245,36 @@ class _ToastItem extends StatefulWidget {
 
 class _ToastItemState extends State<_ToastItem>
     with SingleTickerProviderStateMixin {
+  /// How far the toast rises on enter (and sinks back on exit), in logical
+  /// pixels. A *fixed pixel* offset applied via [Transform.translate] outside
+  /// the [SizeTransition] in [build] — not a [SlideTransition] nested inside
+  /// it, which was tried first and didn't work: [SizeTransition] clips its
+  /// child to a growing/shrinking window, so a translate happening *inside*
+  /// that clip mostly just moved content in and out of a window too small to
+  /// show it yet, reading as barely-there. Applying the rise to the box the
+  /// SizeTransition has already produced — however tall it currently is —
+  /// keeps the motion visible for the animation's whole length.
+  static const double _riseDistance = 14;
+
   late final AnimationController _controller;
   late final Animation<double> _fade;
+  late final Animation<double> _rise;
+
+  /// This widget's own last-seen copy of [_ToastEntry.dismissing] — deliberately
+  /// *not* compared against `oldWidget.entry.dismissing` in [didUpdateWidget].
+  /// [_ToastEntry] is a mutable object shared by reference: [_dismiss] flips
+  /// `dismissing` on the entry itself and *then* triggers the rebuild, so by the
+  /// time `didUpdateWidget` runs, `oldWidget.entry` and `widget.entry` are the
+  /// same object — `oldWidget.entry.dismissing` already reads the *new* value
+  /// too, and a transition check against it can never fire. [_wasDismissing] is
+  /// this state's own snapshot, taken *before* the mutation is observed here, so
+  /// it actually captures what changed.
+  bool _wasDismissing = false;
 
   @override
   void initState() {
     super.initState();
+    _wasDismissing = widget.entry.dismissing;
     _controller = AnimationController(
       vsync: this,
       duration: kTopToastEnterDuration,
@@ -240,17 +285,24 @@ class _ToastItemState extends State<_ToastItem>
       curve: Curves.easeOut,
       reverseCurve: Curves.easeIn,
     );
+    _rise = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
     _controller.forward();
   }
 
   @override
   void didUpdateWidget(covariant _ToastItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.entry.dismissing && !oldWidget.entry.dismissing) {
+    final isDismissing = widget.entry.dismissing;
+    if (isDismissing && !_wasDismissing) {
       _controller.reverse();
-    } else if (!widget.entry.dismissing && oldWidget.entry.dismissing) {
+    } else if (!isDismissing && _wasDismissing) {
       _controller.forward();
     }
+    _wasDismissing = isDismissing;
   }
 
   @override
@@ -263,12 +315,19 @@ class _ToastItemState extends State<_ToastItem>
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: SizeTransition(
-        sizeFactor: _controller,
-        axisAlignment: -1,
-        child: FadeTransition(
-          opacity: _fade,
-          child: _ToastCard(entry: widget.entry),
+      child: AnimatedBuilder(
+        animation: _rise,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, (1 - _rise.value) * _riseDistance),
+          child: child,
+        ),
+        child: SizeTransition(
+          sizeFactor: _controller,
+          axisAlignment: -1,
+          child: FadeTransition(
+            opacity: _fade,
+            child: _ToastCard(entry: widget.entry),
+          ),
         ),
       ),
     );
@@ -282,9 +341,10 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Mirrors NafiaTheme's own SnackBarThemeData exactly, so this reads as
-    // "the same notification" as every default SnackBar in the app rather
-    // than a visually distinct second notification style.
+    // Background/shape mirror NafiaTheme's own SnackBarThemeData, so this
+    // reads as "the same notification" as every default SnackBar in the app
+    // (brand-blue, not a stock Material chip) rather than a visually
+    // distinct second notification style.
     final snackTheme = Theme.of(context).snackBarTheme;
     final background =
         snackTheme.backgroundColor ??
@@ -293,27 +353,35 @@ class _ToastCard extends StatelessWidget {
         snackTheme.contentTextStyle ?? const TextStyle(color: Colors.white);
     final radius =
         (snackTheme.shape as RoundedRectangleBorder?)?.borderRadius ??
-        BorderRadius.circular(12);
-    final closeColor = (textStyle.color ?? Colors.white).withValues(alpha: 0.7);
+        BorderRadius.circular(14);
+    // Gold rather than a dimmed neutral -- the app's second brand accent
+    // (round-ups, sadaqah, "spent toward" amounts), so the one interactive
+    // control on a toast reads as Nafia's, not a generic close glyph.
+    const accentColor = NafiaColors.gold;
 
     return Material(
       color: Colors.transparent,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
         decoration: BoxDecoration(
           color: background,
           borderRadius: radius,
           boxShadow: const [
             BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 12,
-              offset: Offset(0, 4),
+              color: Color(0x26000000),
+              blurRadius: 8,
+              offset: Offset(0, 3),
             ),
           ],
         ),
         child: Row(
           children: [
-            Expanded(child: Text(entry.message, style: textStyle)),
+            Expanded(
+              child: Text(
+                entry.message,
+                style: textStyle.copyWith(fontSize: 13.5),
+              ),
+            ),
             if (entry.actionLabel != null) ...[
               const SizedBox(width: 12),
               GestureDetector(
@@ -323,19 +391,27 @@ class _ToastCard extends StatelessWidget {
                 },
                 child: Text(
                   entry.actionLabel!,
-                  style: textStyle.copyWith(fontWeight: FontWeight.w700),
+                  style: textStyle.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
                 ),
               ),
             ],
-            const SizedBox(width: 4),
+            const SizedBox(width: 2),
             // Compact by design, not the usual 48dp minimum -- a toast
             // already dismisses itself, so this is a convenience for
             // cutting that short, not the primary way to act on it.
             IconButton(
               onPressed: () => _dismiss(entry.id),
-              icon: Icon(Icons.close_rounded, size: 16, color: closeColor),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 14,
+                color: accentColor.withValues(alpha: 0.85),
+              ),
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               visualDensity: VisualDensity.compact,
               splashRadius: 16,
             ),

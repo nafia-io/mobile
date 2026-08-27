@@ -13,8 +13,8 @@ class Goal {
   final double flowAmount;
 
   /// Same as [currentAmount] but excludes the current in-progress month, so it
-  /// only ever reflects completed, closed-book months. [isCompleted] is based
-  /// on this rather than [currentAmount] so a goal doesn't flip to "achieved"
+  /// only ever reflects completed, closed-book months. [isReached] is based
+  /// on this rather than [currentAmount] so a goal doesn't flip to "reached"
   /// from live, still-changing savings and then flip back if a later expense
   /// this month drags net savings back down.
   final double confirmedAmount;
@@ -24,6 +24,13 @@ class Goal {
   /// [currentAmount]. Never subtracted from currentAmount/confirmedAmount.
   final double totalSpent;
   final int createdAt;
+
+  /// When the user marked this goal complete, or null while it's still active.
+  ///
+  /// Deliberately distinct from [isReached]: that is derived from savings and can
+  /// move back down, while this is a persisted, explicit user action that also
+  /// stops the goal drawing from the monthly savings split server-side.
+  final int? completedAt;
 
   const Goal({
     required this.id,
@@ -39,6 +46,7 @@ class Goal {
     required this.confirmedAmount,
     required this.totalSpent,
     required this.createdAt,
+    this.completedAt,
   });
 
   double get progress =>
@@ -47,7 +55,14 @@ class Goal {
   double get spentProgress =>
       targetAmount > 0 ? (totalSpent / targetAmount).clamp(0.0, 1.0) : 0.0;
 
-  bool get isCompleted => confirmedAmount >= targetAmount;
+  /// The goal's savings have covered its target, based on closed-book months only.
+  ///
+  /// This is *not* the same as [isCompleted] — a goal can be reached without the
+  /// user having finished with it, and marked complete without ever reaching it.
+  bool get isReached => confirmedAmount >= targetAmount;
+
+  /// The user has explicitly marked this goal done. See [completedAt].
+  bool get isCompleted => completedAt != null;
 
   double get remaining =>
       (targetAmount - currentAmount).clamp(0.0, targetAmount);
@@ -66,6 +81,8 @@ class Goal {
     double? confirmedAmount,
     double? totalSpent,
     int? createdAt,
+    int? completedAt,
+    bool clearCompletedAt = false,
   }) => Goal(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -80,6 +97,7 @@ class Goal {
     confirmedAmount: confirmedAmount ?? this.confirmedAmount,
     totalSpent: totalSpent ?? this.totalSpent,
     createdAt: createdAt ?? this.createdAt,
+    completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
   );
 
   factory Goal.fromJson(Map<String, dynamic> json) => Goal(
@@ -96,6 +114,7 @@ class Goal {
     confirmedAmount: (json['confirmedAmount'] as num?)?.toDouble() ?? 0.0,
     totalSpent: (json['totalSpent'] as num?)?.toDouble() ?? 0.0,
     createdAt: json['createdAt'] as int,
+    completedAt: (json['completedAt'] as num?)?.toInt(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -112,5 +131,6 @@ class Goal {
     'confirmedAmount': confirmedAmount,
     'totalSpent': totalSpent,
     'createdAt': createdAt,
+    'completedAt': completedAt,
   };
 }

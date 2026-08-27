@@ -283,8 +283,11 @@ class GoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final isReached = goal.isReached;
     final isCompleted = goal.isCompleted;
-    final accentColor = isCompleted ? NafiaColors.positive : color;
+    // Completed wins over merely reached: the user has said they're done with this
+    // goal, which is a stronger statement than the savings having caught up.
+    final accentColor = (isReached || isCompleted) ? NafiaColors.positive : color;
     final percent = (goal.progress * 100).round();
 
     return Material(
@@ -348,6 +351,36 @@ class GoalCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         if (isCompleted)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.nc.positiveSurface,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 12,
+                                  color: NafiaColors.positive,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Completed',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: NafiaColors.positive,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (isReached)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -1053,30 +1086,40 @@ class GoalFormBodyState extends State<GoalFormBody> {
 
 // ── Goal detail "..." menu ─────────────────────────────────────────────────────
 
-enum GoalMenuAction { edit, delete }
+enum GoalMenuAction { addSpend, toggleComplete, edit, delete }
 
 /// The "..." menu on the goal detail screen — a bottom sheet, not a
 /// PopupMenuButton, matching this app's sheet-driven pattern everywhere else
 /// (showConfirmationSheet, the Round Ups menu) rather than a dated dropdown.
-Future<GoalMenuAction?> showGoalOptionsSheet(BuildContext context) {
+Future<GoalMenuAction?> showGoalOptionsSheet(
+  BuildContext context, {
+  required bool isCompleted,
+}) {
   return showModalBottomSheet<GoalMenuAction>(
     context: context,
     useRootNavigator: true,
+    // Four rows plus a title no longer fit the default 9/16-of-screen cap on a
+    // short device or in landscape, so the sheet sizes to its content and the
+    // content itself scrolls if even that isn't enough.
+    isScrollControlled: true,
     backgroundColor: context.nc.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (sheetCtx) => const _GoalOptionsSheet(),
+    builder: (sheetCtx) => _GoalOptionsSheet(isCompleted: isCompleted),
   );
 }
 
 class _GoalOptionsSheet extends StatelessWidget {
-  const _GoalOptionsSheet();
+  /// Flips the completion row between "mark complete" and "reopen".
+  final bool isCompleted;
+
+  const _GoalOptionsSheet({required this.isCompleted});
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Container(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1104,6 +1147,28 @@ class _GoalOptionsSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          _GoalMenuRow(
+            icon: Icons.payments_outlined,
+            iconBg: NafiaColors.gold.withValues(alpha: 0.12),
+            iconColor: NafiaColors.gold,
+            title: 'Add a Payment',
+            subtitle: 'Record money you spent on this outside your accounts',
+            onTap: () => Navigator.of(context).pop(GoalMenuAction.addSpend),
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
+          _GoalMenuRow(
+            icon: isCompleted
+                ? Icons.replay_rounded
+                : Icons.check_circle_outline_rounded,
+            iconBg: NafiaColors.positiveSurface,
+            iconColor: NafiaColors.positive,
+            title: isCompleted ? 'Reopen Goal' : 'Mark as Complete',
+            subtitle: isCompleted
+                ? 'Start saving toward this again'
+                : 'Mark this done and stop its monthly savings share',
+            onTap: () => Navigator.of(context).pop(GoalMenuAction.toggleComplete),
+          ),
+          Divider(height: 1, color: context.nc.borderLight),
           _GoalMenuRow(
             icon: Icons.edit_outlined,
             iconBg: NafiaColors.brand.withValues(alpha: 0.10),

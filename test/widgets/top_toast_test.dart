@@ -260,4 +260,59 @@ void main() {
     expect(find.text('Gone soon'), findsNothing);
     expect(find.text('Also gone soon'), findsNothing);
   });
+
+  testWidgets('rises into place on enter rather than appearing at rest', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_appWith((context) => const SizedBox()));
+    final context = tester.element(find.byType(SizedBox));
+
+    showTopToast(context, message: 'Rising');
+    await tester.pump();
+    final midY = tester.getTopLeft(find.text('Rising')).dy;
+
+    await tester.pump(kTopToastEnterDuration);
+    final restY = tester.getTopLeft(find.text('Rising')).dy;
+
+    // Early in the enter animation the card sits lower (still offset by the
+    // slide) than once it settles at rest -- confirms the rise is actually
+    // happening, not just present in the widget tree.
+    expect(midY, greaterThan(restY));
+
+    dismissTopToast();
+    await tester.pump(_settleExit);
+  });
+
+  testWidgets(
+    'dismissing actually plays the exit animation, not an instant vanish',
+    (tester) async {
+      await tester.pumpWidget(_appWith((context) => const SizedBox()));
+      final context = tester.element(find.byType(SizedBox));
+
+      showTopToast(context, message: 'Sinking');
+      await tester.pump();
+      await tester.pump(kTopToastEnterDuration); // let it settle at rest
+      final restY = tester.getTopLeft(find.text('Sinking')).dy;
+
+      dismissTopToast();
+      await tester.pump(); // dismiss requested -- the reverse should start now
+      await tester.pump(
+        Duration(milliseconds: kTopToastExitDuration.inMilliseconds ~/ 2),
+      );
+
+      // Still mid-exit, not yet actually removed.
+      expect(find.text('Sinking'), findsOneWidget);
+
+      final midY = tester.getTopLeft(find.text('Sinking')).dy;
+      expect(
+        midY,
+        greaterThan(restY),
+        reason: 'dismissing should sink the toast back down as it exits, '
+            'not hold it at rest until it abruptly vanishes',
+      );
+
+      await tester.pump(_settleExit);
+      expect(find.text('Sinking'), findsNothing);
+    },
+  );
 }

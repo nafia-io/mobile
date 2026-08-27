@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
+import '../date_picker_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1122,7 +1124,7 @@ class _RecordSheetState extends State<_RecordSheet> {
               const SizedBox(height: 16),
               _fieldLabel(context, 'AGREED PAYBACK DATE'),
               const SizedBox(height: 6),
-              _DatePickerField(
+              DatePickerField(
                 date: _dueDate,
                 onChanged: (d) => setState(() => _dueDate = d),
               ),
@@ -1262,61 +1264,6 @@ Widget _fieldLabel(BuildContext context, String label) => Text(
 // ─────────────────────────────────────────────────────────────────────────────
 // Date picker field
 // ─────────────────────────────────────────────────────────────────────────────
-
-class _DatePickerField extends StatelessWidget {
-  final DateTime? date;
-  final ValueChanged<DateTime?> onChanged;
-
-  const _DatePickerField({required this.date, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final label = date != null
-        ? '${date!.year.toString().padLeft(4, '0')}-'
-            '${date!.month.toString().padLeft(2, '0')}-'
-            '${date!.day.toString().padLeft(2, '0')}'
-        : null;
-
-    return GestureDetector(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: date ?? DateTime.now(),
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2100),
-        );
-        if (picked != null) onChanged(picked);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: context.nc.muted,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label ?? 'yyyy-mm-dd',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: label != null ? context.nc.textPrimary : context.nc.textMuted,
-                ),
-              ),
-            ),
-            if (date != null)
-              GestureDetector(
-                onTap: () => onChanged(null),
-                child: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
-              )
-            else
-              Icon(Icons.calendar_month_outlined, size: 16, color: context.nc.textMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Amanah card skeleton

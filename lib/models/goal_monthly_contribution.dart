@@ -1,18 +1,27 @@
 const kGoalHistoryPageSize = 6;
 
-/// One transaction the user has manually linked to a goal, as a record of
-/// money spent toward it.
+/// One record of money spent toward a goal — either a bank transaction the user
+/// linked from the transaction detail sheet, or a spend they entered by hand for
+/// money we never saw (cash, an untracked transfer).
 class GoalLinkedTransaction {
+  /// Whichever identifier applies in its own namespace: the bank transaction's
+  /// external id when [manual] is false, the manual spend's id when it is true.
+  /// Only a manual entry can be deleted by id — a linked bank transaction is
+  /// unlinked through the transaction itself.
   final String externalId;
   final String name;
   final double amount;
   final DateTime date;
+
+  /// True for a hand-entered spend. Only these can be deleted from the goal screen.
+  final bool manual;
 
   const GoalLinkedTransaction({
     required this.externalId,
     required this.name,
     required this.amount,
     required this.date,
+    this.manual = false,
   });
 
   factory GoalLinkedTransaction.fromJson(Map<String, dynamic> json) =>
@@ -21,6 +30,7 @@ class GoalLinkedTransaction {
         name: json['name'] as String,
         amount: (json['amount'] as num).toDouble(),
         date: DateTime.parse(json['date'] as String),
+        manual: json['manual'] as bool? ?? false,
       );
 }
 

@@ -8,7 +8,10 @@ import '../models/transaction.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../services/api_service.dart';
+import '../widgets/goals/goal_spend_sheet.dart';
 import '../widgets/goals/goals_widgets.dart';
+import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 
@@ -130,7 +133,9 @@ class GoalDetailScreen extends ConsumerWidget {
                     }
                     return _MonthRow(
                       entry: historyState.entries[i],
-                      isGoalAchieved: goal.isCompleted,
+                      isGoalAchieved: goal.isReached || goal.isCompleted,
+                      onDeleteManualSpend: (tx) =>
+                          _confirmDeleteSpend(context, ref, goal, tx),
                     );
                   },
                 ),
@@ -143,14 +148,103 @@ class GoalDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _openOptionsSheet(BuildContext context, WidgetRef ref, Goal goal) async {
-    final action = await showGoalOptionsSheet(context);
+    final action = await showGoalOptionsSheet(context, isCompleted: goal.isCompleted);
     if (!context.mounted || action == null) return;
     switch (action) {
+      case GoalMenuAction.addSpend:
+        _showAddSpendSheet(context, ref, goal);
+      case GoalMenuAction.toggleComplete:
+        _toggleComplete(context, ref, goal);
       case GoalMenuAction.edit:
         _showEditGoalSheet(context, ref, goal);
       case GoalMenuAction.delete:
         _confirmDelete(context, ref, goal);
     }
+  }
+
+  Future<void> _showAddSpendSheet(BuildContext context, WidgetRef ref, Goal goal) async {
+    final added = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.nc.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => GoalSpendSheet(
+        goal: goal,
+        onSubmit: (name, amount, date) => ApiService.createGoalSpend(
+          goal.id,
+          name: name,
+          amount: amount,
+          date: date,
+        ),
+      ),
+    );
+    if (added != true) return;
+    // Both: totalSpent lives on the goal, the entry itself on the month's history.
+    ref.invalidate(goalHistoryProvider(goal.id));
+    await ref.read(goalsProvider.notifier).fetch();
+    if (context.mounted) {
+      showTopToast(context, message: 'Payment added.');
+    }
+  }
+
+  Future<void> _confirmDeleteSpend(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+    GoalLinkedTransaction tx,
+  ) async {
+    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Remove this payment?',
+      body: '${fmt.format(tx.amount)} for “${tx.name}” will no longer count '
+          'toward what you’ve spent on this goal.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ApiService.deleteGoalSpend(goal.id, tx.externalId);
+      ref.invalidate(goalHistoryProvider(goal.id));
+      await ref.read(goalsProvider.notifier).fetch();
+    } catch (_) {
+      if (context.mounted) {
+        showTopToast(context, message: "Couldn't remove that payment.");
+      }
+    }
+  }
+
+  Future<void> _toggleComplete(BuildContext context, WidgetRef ref, Goal goal) async {
+    final completing = !goal.isCompleted;
+    if (completing) {
+      final confirmed = await showConfirmationSheet(
+        context,
+        title: 'Mark as complete?',
+        // Said plainly because it is visible: a goal that hasn't reached its target
+        // can see its progress tick down as this month's share moves to its siblings.
+        body: '“${goal.name}” will be marked done and stop taking a share of your '
+            'monthly savings. You can reopen it any time.',
+        confirmLabel: 'Mark complete',
+      );
+      if (confirmed != true || !context.mounted) return;
+    }
+
+    final ok = await ref.read(goalsProvider.notifier).setCompleted(goal.id, completing);
+    if (!context.mounted) return;
+    if (!ok) {
+      showTopToast(context, message: "Couldn't update this goal. Try again, inshaAllah.");
+      return;
+    }
+    ref.invalidate(goalHistoryProvider(goal.id));
+    showTopToast(
+      context,
+      message: completing
+          ? 'Goal completed. Alhamdulillah.'
+          : 'Goal reopened.',
+    );
   }
 
   void _showEditGoalSheet(BuildContext context, WidgetRef ref, Goal goal) {
@@ -212,7 +306,8 @@ class _GoalHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
     final isCompleted = goal.isCompleted;
-    final accentColor = isCompleted ? NafiaColors.positive : NafiaColors.brand;
+    final accentColor =
+        (goal.isReached || isCompleted) ? NafiaColors.positive : NafiaColors.brand;
     final percent = (goal.progress * 100).round();
 
     return Container(
@@ -267,19 +362,47 @@ class _GoalHero extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                '$percent%',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: accentColor,
-                  letterSpacing: -0.3,
+              if (isCompleted)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 28,
+                  color: NafiaColors.positive,
+                )
+              else
+                Text(
+                  '$percent%',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: accentColor,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
           FlatProgressBar(progress: goal.progress, color: accentColor),
+          if (isCompleted) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 14,
+                  color: NafiaColors.positive,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Completed \u00b7 no longer taking a share of monthly savings',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: context.nc.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (goal.initialAmount > 0 || goal.flowAmount > 0) ...[
             const SizedBox(height: 16),
             Row(
@@ -390,7 +513,15 @@ class _MonthRow extends StatelessWidget {
   final GoalMonthlyContribution entry;
   final bool isGoalAchieved;
 
-  const _MonthRow({required this.entry, required this.isGoalAchieved});
+  /// Invoked when a hand-entered spend is tapped. Null leaves manual rows inert,
+  /// which is what a preview or a test without a callback wants.
+  final void Function(GoalLinkedTransaction tx)? onDeleteManualSpend;
+
+  const _MonthRow({
+    required this.entry,
+    required this.isGoalAchieved,
+    this.onDeleteManualSpend,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -483,30 +614,55 @@ class _MonthRow extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => showTransactionDetail(
-                  context,
-                  Transaction(
-                    id: tx.externalId,
-                    accountExternalId: '',
-                    title: tx.name,
-                    amount: tx.amount,
-                    date: tx.date,
-                  ),
-                ),
+                // A manual spend has no bank transaction behind it, so the detail
+                // sheet would have nothing to fetch. Tapping it offers removal
+                // instead — the only way to undo one.
+                onTap: tx.manual
+                    ? () => onDeleteManualSpend?.call(tx)
+                    : () => showTransactionDetail(
+                          context,
+                          Transaction(
+                            id: tx.externalId,
+                            accountExternalId: '',
+                            title: tx.name,
+                            amount: tx.amount,
+                            date: tx.date,
+                          ),
+                        ),
                 child: Row(
                   children: [
-                    Icon(Icons.shopping_bag_outlined, size: 14, color: NafiaColors.gold),
+                    Icon(
+                      tx.manual
+                          ? Icons.edit_note_rounded
+                          : Icons.shopping_bag_outlined,
+                      size: 14,
+                      color: NafiaColors.gold,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        tx.name,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: context.nc.textSecondary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tx.name,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: context.nc.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (tx.manual)
+                            Text(
+                              'Added manually',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: context.nc.textMuted,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     Text(
@@ -518,7 +674,13 @@ class _MonthRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(Icons.chevron_right_rounded, size: 16, color: context.nc.textMuted),
+                    Icon(
+                      tx.manual
+                          ? Icons.close_rounded
+                          : Icons.chevron_right_rounded,
+                      size: 16,
+                      color: context.nc.textMuted,
+                    ),
                   ],
                 ),
               ),

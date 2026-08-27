@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
+import '../models/goal.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../widgets/app_empty_state.dart';
+import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/goals/goals_widgets.dart';
@@ -39,6 +41,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final showSkeleton = state.isLoading && state.goals.isEmpty;
     final showError =
         !showSkeleton && state.error != null && state.goals.isEmpty;
+    final activeGoals = state.goals.where((g) => !g.isCompleted).toList();
+    final completedGoals = state.goals.where((g) => g.isCompleted).toList();
     final showEmptyState = !showSkeleton && !showError && state.goals.isEmpty;
 
     return Scaffold(
@@ -80,6 +84,19 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 sliver: SliverToBoxAdapter(
                   child: CashFlowHero(summary: summary, goals: state.goals),
+                ),
+              ),
+
+              // ── Virtual-goals explainer ──────────────────────────────────────
+              const SliverToBoxAdapter(
+                child: DismissibleInfoBanner(
+                  storageKey: 'goals_virtual_explainer',
+                  title: 'Goals are virtual',
+                  message:
+                      'They\'re just for tracking progress toward a target — creating '
+                      'or funding one never moves money or touches your real account '
+                      'balances.',
+                  margin: EdgeInsets.fromLTRB(20, 12, 20, 4),
                 ),
               ),
 
@@ -131,52 +148,29 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 )
               // ── Goal cards ────────────────────────────────────────────────────
               else ...[
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      'YOUR GOALS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: context.nc.textMuted,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
+                // Completed goals sink to their own section: they no longer draw
+                // from the monthly split, so leaving them mixed in would make the
+                // active list read as busier than it is. Colour index comes from
+                // the goal's position in the *full* list, so a card keeps its
+                // colour when it moves between sections.
+                if (activeGoals.isNotEmpty) ...[
+                  _SectionLabel(
+                    completedGoals.isEmpty ? 'YOUR GOALS' : 'IN PROGRESS',
                   ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: context.nc.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: NafiaShadows.card,
-                      ),
-                      child: Column(
-                        children: [
-                          for (int i = 0; i < state.goals.length; i++) ...[
-                            GoalCard(
-                              goal: state.goals[i],
-                              color: goalColor(i),
-                              onTap: () =>
-                                  context.push('/goals/${state.goals[i].id}'),
-                            ),
-                            if (i < state.goals.length - 1)
-                              Divider(
-                                height: 1,
-                                indent: 68,
-                                endIndent: 16,
-                                color: context.nc.borderLight,
-                              ),
-                          ],
-                        ],
-                      ),
-                    ),
+                  _GoalCardGroup(
+                    goals: activeGoals,
+                    colorIndexOf: (g) => state.goals.indexOf(g),
                   ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
+                if (completedGoals.isNotEmpty) ...[
+                  const _SectionLabel('COMPLETED'),
+                  _GoalCardGroup(
+                    goals: completedGoals,
+                    colorIndexOf: (g) => state.goals.indexOf(g),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
               ],
 
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -233,4 +227,71 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       ),
     );
   }
+}
+
+/// One uppercase section heading in the goals list.
+class _SectionLabel extends StatelessWidget {
+  final String text;
+
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+        sliver: SliverToBoxAdapter(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textMuted,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+      );
+}
+
+/// A group of goal cards rendered as one continuous rounded card with hairline
+/// separators, matching the Settings/Categories grouped-list treatment.
+class _GoalCardGroup extends ConsumerWidget {
+  final List<Goal> goals;
+
+  /// Colour is keyed off the goal's index in the *unsectioned* list, so a card
+  /// doesn't change colour when it moves into the Completed section.
+  final int Function(Goal) colorIndexOf;
+
+  const _GoalCardGroup({required this.goals, required this.colorIndexOf});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        sliver: SliverToBoxAdapter(
+          child: Container(
+            decoration: BoxDecoration(
+              color: context.nc.surface,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: NafiaShadows.card,
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < goals.length; i++) ...[
+                  GoalCard(
+                    goal: goals[i],
+                    color: goalColor(colorIndexOf(goals[i])),
+                    onTap: () => context.push('/goals/${goals[i].id}'),
+                  ),
+                  if (i < goals.length - 1)
+                    Divider(
+                      height: 1,
+                      indent: 68,
+                      endIndent: 16,
+                      color: context.nc.borderLight,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
 }

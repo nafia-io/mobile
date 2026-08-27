@@ -73,6 +73,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
     double? allocationPercent,
     double? initialAmount,
     int? priority,
+    bool? completed,
   }) async {
     try {
       await ApiService.updateGoal(
@@ -83,10 +84,28 @@ class GoalsNotifier extends Notifier<GoalsState> {
         allocationPercent: allocationPercent,
         initialAmount: initialAmount,
         priority: priority,
+        completed: completed,
       );
       await fetch();
     } catch (e) {
       state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Marks a goal done, or reopens it.
+  ///
+  /// Always re-fetches rather than patching state locally: completing a goal takes
+  /// it out of the monthly savings split, so every *sibling* goal's currentAmount
+  /// and allocationPercent can move too. Returns false if the write failed, so the
+  /// caller can surface it.
+  Future<bool> setCompleted(String id, bool completed) async {
+    try {
+      await ApiService.updateGoal(id, completed: completed);
+      await fetch();
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
     }
   }
 
