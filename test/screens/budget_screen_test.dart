@@ -6,10 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/budget.dart';
 import 'package:nafia/models/category.dart';
+import 'package:nafia/models/spending_breakdown.dart';
+import 'package:nafia/models/spending_series.dart';
 import 'package:nafia/providers/budgets_provider.dart';
 import 'package:nafia/providers/categories_provider.dart';
+import 'package:nafia/providers/insights_provider.dart';
 import 'package:nafia/screens/budget_screen.dart';
 import 'package:nafia/widgets/floating_add_button.dart';
+import 'package:nafia/widgets/top_toast.dart';
 
 /// Controls exactly when the categories load "finishes", independent of
 /// [build]'s own initial (possibly-still-loading) state — the seam the
@@ -54,6 +58,7 @@ Widget _wrap({
   required CategoriesState categoriesInitial,
   required List<BudgetWithSpending> budgetedItems,
   required _ControllableCategoriesNotifier categoriesNotifier,
+  List<CategoryBreakdown> breakdownCategories = const [],
 }) {
   final budgetsState = BudgetsState(
     overview: BudgetOverview(
@@ -69,6 +74,22 @@ Widget _wrap({
     overrides: [
       categoriesConfigProvider.overrideWith(() => categoriesNotifier),
       budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
+      spendingBreakdownProvider.overrideWith(
+        (ref, month) async => SpendingBreakdown(
+          year: month.year,
+          month: month.month,
+          totalExpenses: breakdownCategories.fold(0.0, (s, c) => s + c.totalSpent),
+          hasData: breakdownCategories.isNotEmpty,
+          categories: breakdownCategories,
+        ),
+      ),
+      spendingSeriesProvider.overrideWith(
+        (ref, month) async => SpendingSeries(months: const [], categories: const []),
+      ),
+      dailySpendingProvider.overrideWith(
+        (ref, month) async =>
+            DailySpending(year: month.year, month: month.month, days: const []),
+      ),
     ],
     child: MaterialApp(theme: NafiaTheme.light, home: const BudgetScreen()),
   );
@@ -149,6 +170,12 @@ void main() {
 
       expect(find.text('All categories already have a budget.'), findsOneWidget);
       expect(find.text('Choose a category'), findsNothing);
+
+      // showTopToast schedules an auto-dismiss Timer — clear it explicitly
+      // rather than waiting out its real 4s duration, or the test binding
+      // flags a pending Timer after the widget tree is torn down.
+      dismissTopToast();
+      await tester.pump(kTopToastExitDuration + const Duration(milliseconds: 20));
     },
   );
 
@@ -174,4 +201,138 @@ void main() {
       expect(find.text('Choose a category'), findsOneWidget);
     },
   );
+
+  testWidgets('an over-budget category appears under NEEDS ATTENTION', (tester) async {
+    final categoriesNotifier = _ControllableCategoriesNotifier(
+      const CategoriesState(categories: [_dining]),
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        categoriesInitial: const CategoriesState(categories: [_dining]),
+        budgetedItems: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            monthlyLimit: 450,
+            spent: 684,
+          ),
+        ],
+        categoriesNotifier: categoriesNotifier,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('NEEDS ATTENTION'), findsOneWidget);
+    expect(find.textContaining('ON TRACK'), findsNothing);
+    expect(find.text('Dining'), findsOneWidget);
+  });
+
+  testWidgets('an on-track category appears under ON TRACK, not NEEDS ATTENTION', (tester) async {
+    final categoriesNotifier = _ControllableCategoriesNotifier(
+      const CategoriesState(categories: [_groceries]),
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        categoriesInitial: const CategoriesState(categories: [_groceries]),
+        budgetedItems: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'groceries',
+            categoryName: 'Groceries',
+            monthlyLimit: 450,
+            spent: 100,
+          ),
+        ],
+        categoriesNotifier: categoriesNotifier,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ON TRACK'), findsOneWidget);
+    expect(find.textContaining('NEEDS ATTENTION'), findsNothing);
+    expect(find.text('Groceries'), findsOneWidget);
+  });
+
+  testWidgets(
+    'unbudgeted spend surfaces in the "set a budget" picker instead of a screen section',
+    (tester) async {
+      final categoriesNotifier = _ControllableCategoriesNotifier(
+        const CategoriesState(categories: [_dining, _travel, _groceries]),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          categoriesInitial: const CategoriesState(categories: [_dining, _travel, _groceries]),
+          budgetedItems: const [
+            BudgetWithSpending(
+              id: 'b1',
+              categoryId: 'dining',
+              categoryName: 'Dining',
+              monthlyLimit: 450,
+              spent: 100,
+            ),
+          ],
+          categoriesNotifier: categoriesNotifier,
+          breakdownCategories: const [
+            CategoryBreakdown(
+              categoryId: 'dining',
+              categoryName: 'Dining',
+              totalSpent: 100,
+              percentage: 15,
+              transactionCount: 3,
+            ),
+            CategoryBreakdown(
+              categoryId: 'travel',
+              categoryName: 'Travel',
+              totalSpent: 633,
+              percentage: 85,
+              transactionCount: 2,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No dedicated section or summary line for unbudgeted spend anywhere
+      // on the screen itself.
+      expect(find.textContaining('UNBUDGETED'), findsNothing);
+      expect(find.textContaining('not budgeted'), findsNothing);
+
+      await tester.tap(find.byType(FloatingAddButton));
+      await tester.pumpAndSettle();
+
+      // Instead, the category picker (opened via the "+" button) shows it:
+      // Travel (unbudgeted, $633 spent) gets a subtitle; Groceries (never
+      // spent, never budgeted) does not.
+      expect(find.text('Travel'), findsOneWidget);
+      expect(find.text('\$633 spent'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
+
+      final travelTop = tester.getTopLeft(find.text('Travel')).dy;
+      final groceriesTop = tester.getTopLeft(find.text('Groceries')).dy;
+      expect(travelTop, lessThan(groceriesTop));
+    },
+  );
+
+  testWidgets('with no budgets and no unbudgeted spend, shows the empty state', (tester) async {
+    final categoriesNotifier = _ControllableCategoriesNotifier(
+      const CategoriesState(categories: [_dining]),
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        categoriesInitial: const CategoriesState(categories: [_dining]),
+        budgetedItems: const [],
+        categoriesNotifier: categoriesNotifier,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add your first budget'), findsOneWidget);
+    expect(find.textContaining('NEEDS ATTENTION'), findsNothing);
+    expect(find.textContaining('ON TRACK'), findsNothing);
+  });
 }

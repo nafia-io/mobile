@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nafia/config/theme.dart';
+import 'package:nafia/utils/month_pace.dart';
+import 'package:nafia/widgets/budgets/budget_month_header.dart';
+
+Widget _wrap(Widget child) =>
+    MaterialApp(theme: NafiaTheme.light, home: Scaffold(body: child));
+
+void main() {
+  testWidgets('current month shows Left/Per day/Days left tiles', (tester) async {
+    // Day 12 of 31: elapsed ~39%. $150 of $700 stays comfortably under both
+    // the percentage and pace-projection thresholds, i.e. genuinely onTrack.
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 150,
+      pace: pace,
+    )));
+
+    expect(find.text('\$550 left'), findsOneWidget);
+    expect(find.text('Left'), findsOneWidget);
+    expect(find.text('Per day'), findsOneWidget);
+    expect(find.text('Days left'), findsOneWidget);
+    expect(find.text('On track'), findsOneWidget);
+  });
+
+  testWidgets('over budget shows the over amount and "Over budget" pill', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 1333,
+      pace: pace,
+    )));
+
+    expect(find.text('\$633 over'), findsOneWidget);
+    expect(find.text('Over budget'), findsOneWidget);
+    expect(find.text('Over'), findsOneWidget);
+  });
+
+  testWidgets('a past month shows Spent/Budgeted/Under tiles instead', (tester) async {
+    final pastPace = MonthPace.forMonth(DateTime(2026, 5, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 400,
+      pace: pastPace,
+    )));
+
+    expect(find.text('Spent'), findsOneWidget);
+    expect(find.text('Budgeted'), findsOneWidget);
+    expect(find.text('Under'), findsOneWidget);
+    expect(find.text('Per day'), findsNothing);
+    expect(find.text('Days left'), findsNothing);
+  });
+
+  testWidgets('a future month shows only the Budgeted tile', (tester) async {
+    final futurePace = MonthPace.forMonth(DateTime(2026, 12, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 0,
+      pace: futurePace,
+    )));
+
+    expect(find.text('Budgeted'), findsOneWidget);
+    expect(find.text('Spent'), findsNothing);
+    expect(find.text('Left'), findsNothing);
+  });
+
+  testWidgets('renders without throwing when cumulativeSpend is null (chart omitted)', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 400,
+      pace: pace,
+    )));
+
+    expect(tester.takeException(), isNull);
+  });
+}

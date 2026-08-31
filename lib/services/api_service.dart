@@ -14,6 +14,7 @@ import '../models/roundups.dart';
 import '../models/rule.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
+import '../models/spending_series.dart';
 import '../models/monthly_snapshot.dart';
 import '../models/notification_preferences.dart';
 import '../models/recurring_stream.dart';
@@ -671,6 +672,45 @@ class ApiService {
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Dense multi-month per-category spend series ending at ([year], [month]).
+  /// Backs the budgets screen's row trend sparkline and amount suggestions.
+  static Future<SpendingSeries> fetchSpendingSeries({
+    required int year,
+    required int month,
+    int months = 6,
+    String? categoryId,
+  }) async {
+    final params = {
+      'year': '$year',
+      'month': '$month',
+      'months': '$months',
+      if (categoryId != null) 'categoryId': categoryId,
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/spending/series')
+        .replace(queryParameters: params);
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch spending series'));
+    return SpendingSeries.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Per-day spend for one month. Backs the budgets screen's burn-up chart.
+  static Future<DailySpending> fetchDailySpending({
+    required int year,
+    required int month,
+    String? categoryId,
+  }) async {
+    final params = {
+      'year': '$year',
+      'month': '$month',
+      if (categoryId != null) 'categoryId': categoryId,
+    };
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/spending/daily')
+        .replace(queryParameters: params);
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'Failed to fetch daily spending'));
+    return DailySpending.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   // ── Budgets ────────────────────────────────────────────────────────────────

@@ -31,4 +31,6 @@ Future<void> refreshAfterDataChange(Ref ref) async {
   ref.invalidate(spendingBreakdownProvider);
   ref.invalidate(monthlySnapshotProvider);
   ref.invalidate(cashflowHistoryProvider);
+  ref.invalidate(spendingSeriesProvider);
+  ref.invalidate(dailySpendingProvider);
 }

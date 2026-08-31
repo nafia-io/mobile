@@ -9,8 +9,11 @@ import '../../models/goal.dart';
 import '../../providers/budgets_provider.dart';
 import '../../providers/goals_provider.dart';
 import '../../providers/upcoming_bills_provider.dart';
+import '../../utils/budget_status.dart';
+import '../../utils/month_pace.dart';
 import '../../services/api_service.dart';
 import '../../widgets/islamic_header_background.dart';
+import '../progress_ring.dart';
 import '../nafia_mark.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -645,74 +648,7 @@ class _BentoTile extends StatelessWidget {
   }
 }
 
-/// A ring with a centered label — built from two stacked [CircularProgressIndicator]s
-/// (a full-circle muted track, then the actual value arc) rather than a custom
-/// painter, since Flutter's determinate indicator already draws exactly this.
-class _ProgressRing extends StatelessWidget {
-  final double value;
-  final double size;
-  final double strokeWidth;
-  final Color color;
-  final String label;
-  final double labelFontSize;
 
-  const _ProgressRing({
-    required this.value,
-    required this.size,
-    required this.strokeWidth,
-    required this.color,
-    required this.label,
-    this.labelFontSize = 0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: size,
-            height: size,
-            child: CircularProgressIndicator(
-              value: 1,
-              strokeWidth: strokeWidth,
-              backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation(context.nc.muted),
-            ),
-          ),
-          SizedBox(
-            width: size,
-            height: size,
-            child: CircularProgressIndicator(
-              value: value.clamp(0.0, 1.0),
-              strokeWidth: strokeWidth,
-              backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation(color),
-              strokeCap: StrokeCap.round,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: labelFontSize > 0 ? labelFontSize : size * 0.24,
-              fontWeight: FontWeight.w800,
-              color: context.nc.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Color _budgetStatusColor(double pct, bool over) {
-  if (over) return NafiaColors.negative;
-  if (pct >= 0.75) return NafiaColors.warning;
-  return NafiaColors.positive;
-}
 
 // ── Budgets tile ─────────────────────────────────────────────────────────────
 
@@ -759,8 +695,14 @@ class _BudgetsBentoContent extends StatelessWidget {
     final pct = overview.totalBudgeted > 0
         ? (overview.totalSpent / overview.totalBudgeted).clamp(0.0, 1.0)
         : 0.0;
-    final over = overview.totalSpent > overview.totalBudgeted;
-    final ringColor = _budgetStatusColor(pct, over);
+    // Home's budget snapshot is always the current month (fetchTopBudgets
+    // takes no year/month — it defaults server-side to "now"), so pace
+    // projection is always meaningful here.
+    final ringColor = colorForBudgetStatus(budgetStatusFor(
+      spent: overview.totalSpent,
+      limit: overview.totalBudgeted,
+      pace: MonthPace.forMonth(DateTime.now()),
+    ));
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
 
     return Column(
@@ -791,7 +733,7 @@ class _BudgetsBentoContent extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            _ProgressRing(
+            ProgressRing(
               value: pct,
               size: 56,
               strokeWidth: 6,
@@ -828,11 +770,11 @@ class _BudgetCategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pct = budget.monthlyLimit > 0
-        ? (budget.spent / budget.monthlyLimit).clamp(0.0, 1.0)
-        : 0.0;
-    final over = budget.spent > budget.monthlyLimit;
-    final color = _budgetStatusColor(pct, over);
+    final color = colorForBudgetStatus(budgetStatusFor(
+      spent: budget.spent,
+      limit: budget.monthlyLimit,
+      pace: MonthPace.forMonth(DateTime.now()),
+    ));
     final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
 
     return Row(
@@ -1085,7 +1027,7 @@ class _GoalMiniRing extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _ProgressRing(
+        ProgressRing(
           value: goal.progress,
           size: 44,
           strokeWidth: 4,

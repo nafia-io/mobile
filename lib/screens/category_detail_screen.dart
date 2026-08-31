@@ -4,11 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
+import '../models/spending_series.dart';
 import '../models/transaction.dart';
 import '../providers/budgets_provider.dart';
+import '../providers/categories_provider.dart';
 import '../providers/category_transactions_provider.dart';
-import '../widgets/budget_card.dart';
+import '../providers/insights_provider.dart';
+import '../utils/category_color.dart';
+import '../utils/category_icons.dart';
+import '../utils/category_lookup.dart';
+import '../widgets/budgets/budget_amount_sheet.dart';
+import '../widgets/budgets/budget_history_chart.dart';
+import '../widgets/budgets/budget_options_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 import '../widgets/wallet_transaction_card.dart';
@@ -25,179 +34,6 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
-  void _showBudgetSheet(BuildContext context, {Budget? existing}) {
-    final color = budgetCategoryColor(widget.item.categoryId);
-    final icon = budgetCategoryIcon(widget.item.categoryId);
-    final isEdit = existing != null;
-    final controller = TextEditingController(
-      text: isEdit ? existing.monthlyLimit.toStringAsFixed(0) : '',
-    );
-    double amount = existing?.monthlyLimit ?? 0.0;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.nc.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: color, size: 22),
-                    ),
-                    const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isEdit ? 'EDIT BUDGET' : 'SET BUDGET',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textMuted,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          widget.item.categoryName,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: context.nc.textPrimary,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  'Monthly limit',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: context.nc.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textPrimary,
-                    letterSpacing: -0.3,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0',
-                    prefixText: '\$ ',
-                    prefixStyle: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: context.nc.textMuted,
-                    ),
-                    filled: true,
-                    fillColor: context.nc.muted,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: color, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 16,
-                    ),
-                  ),
-                  onChanged: (val) => amount = double.tryParse(val) ?? 0.0,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      amount = double.tryParse(controller.text) ?? amount;
-                      if (amount > 0) {
-                        if (isEdit) {
-                          ref
-                              .read(budgetsProvider.notifier)
-                              .update(existing.categoryId, amount);
-                        } else {
-                          ref
-                              .read(budgetsProvider.notifier)
-                              .create(
-                                widget.item.categoryId,
-                                widget.item.categoryName,
-                                amount,
-                              );
-                        }
-                        Navigator.pop(sheetCtx);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: NafiaColors.brand,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      isEdit ? 'Save Changes' : 'Set Budget',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   static String _dateLabel(DateTime date) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -229,19 +65,23 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final color = budgetCategoryColor(widget.item.categoryId);
-    final icon = budgetCategoryIcon(widget.item.categoryId);
+    final category = resolveBudgetCategory(
+      ref.watch(categoriesProvider),
+      widget.item.categoryId,
+      widget.item.categoryName,
+    );
+    final color = parseCategoryColor(category.color, NafiaColors.brand);
+    final icon = iconForSlug(category.icon);
     final spent = widget.item.totalSpent;
+    final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
     final txState =
         ref.watch(categoryTransactionsProvider(widget.item.categoryId));
+    final selectedMonth = ref.watch(selectedBudgetMonthProvider);
+    final seriesAsync = ref.watch(spendingSeriesProvider(selectedMonth));
 
     ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(next.error!),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade700,
-        ));
+        showTopToast(context, message: next.error!);
       }
     });
 
@@ -258,6 +98,15 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
         : 0.0;
     final overBudget = hasBudget && spent > total;
 
+    final series = seriesAsync.maybeWhen(
+      data: (s) => s.forCategory(widget.item.categoryId),
+      orElse: () => null,
+    );
+    final history = seriesAsync.maybeWhen(
+      data: (s) => s.months,
+      orElse: () => const <MonthKey>[],
+    );
+
     final lightColor = HSLColor.fromColor(color)
         .withLightness(
           (HSLColor.fromColor(color).lightness + 0.1).clamp(0.0, 1.0),
@@ -267,6 +116,47 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     final items = txState.isLoading
         ? <Object>[]
         : _buildItems(txState.transactions, txState.isLoadingMore);
+
+    void openAmountSheet({Budget? existing}) {
+      showBudgetAmountSheet(
+        context,
+        category: category,
+        existing: existing,
+        series: series,
+        onSubmit: (amount) {
+          if (existing != null) {
+            ref.read(budgetsProvider.notifier).update(existing.categoryId, amount);
+          } else {
+            ref
+                .read(budgetsProvider.notifier)
+                .create(widget.item.categoryId, widget.item.categoryName, amount);
+          }
+        },
+        // No onRemove here — this screen's "..." menu (showBudgetOptionsSheet)
+        // already has its own Remove Budget action, so the sheet's built-in
+        // one would just be a second, redundant way to do the same thing.
+      );
+    }
+
+    Future<void> openBudgetOptions(Budget existing) async {
+      final action = await showBudgetOptionsSheet(context);
+      if (!context.mounted || action == null) return;
+      switch (action) {
+        case BudgetMenuAction.edit:
+          openAmountSheet(existing: existing);
+        case BudgetMenuAction.delete:
+          final confirmed = await showConfirmationSheet(
+            context,
+            title: 'Remove Budget',
+            body: 'This will remove the budget from this month onwards.',
+            confirmLabel: 'Remove',
+            destructive: true,
+          );
+          if (confirmed == true) {
+            ref.read(budgetsProvider.notifier).delete(existing.categoryId);
+          }
+      }
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -307,34 +197,18 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                 actions: [
                   if (hasBudget)
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.only(right: 4),
                       child: IconButton(
                         icon: const Icon(
-                          Icons.delete_outline_rounded,
+                          Icons.more_vert_rounded,
                           color: Colors.white,
-                          size: 20,
                         ),
-                        onPressed: () {
-                          showConfirmationSheet(
-                            context,
-                            title: 'Remove Budget',
-                            body:
-                                'This will remove the budget from this month onwards.',
-                            confirmLabel: 'Remove',
-                            destructive: true,
-                          ).then((confirmed) {
-                            if (confirmed == true) {
-                              ref
-                                  .read(budgetsProvider.notifier)
-                                  .delete(currentBudget.categoryId);
-                            }
-                          });
-                        },
+                        onPressed: () => openBudgetOptions(currentBudget),
                       ),
                     ),
                 ],
                 title: Text(
-                  widget.item.categoryName,
+                  category.name,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -371,7 +245,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '\$${spent.toStringAsFixed(0)}',
+                            currFmt.format(spent),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 28,
@@ -407,12 +281,47 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     progress: progress,
                     overBudget: overBudget,
                     color: color,
-                    onSetBudget: () => _showBudgetSheet(context),
-                    onEditBudget: () =>
-                        _showBudgetSheet(context, existing: currentBudget),
+                    onSetBudget: () => openAmountSheet(),
+                    onEditBudget: () => openAmountSheet(existing: currentBudget),
                   ),
                 ),
               ),
+
+              // ── Multi-month history chart ────────────────────────────────
+              if (series != null && series.byMonth.length > 1)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: context.nc.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: NafiaShadows.card,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'SPEND HISTORY',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: context.nc.textMuted,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          BudgetHistoryChart(
+                            byMonth: series.byMonth,
+                            months: history,
+                            limit: total,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
 
               // ── Transactions section header ──────────────────────────────
               SliverToBoxAdapter(

@@ -169,7 +169,13 @@ class _InfoBannerCard extends StatelessWidget {
                 ],
                 Text(
                   message,
-                  style: TextStyle(fontSize: 12, color: context.nc.textMuted, height: 1.4),
+                  // textSecondary, not textMuted — the tinted `surface()`
+                  // backgrounds this sits on (especially `info`'s brandLight,
+                  // a near-white pale blue in light mode) are light enough
+                  // that textMuted's contrast against them reads as barely
+                  // legible; textSecondary is still visually de-emphasized
+                  // relative to the title but stays comfortably readable.
+                  style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
                 ),
               ],
             ),

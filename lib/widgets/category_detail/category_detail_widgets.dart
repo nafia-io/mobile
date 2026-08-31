@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../models/budget.dart';
 import '../../models/transaction.dart';
+import '../stat_chip.dart';
 
 // ── Budget card widget ────────────────────────────────────────────────────────
 
@@ -246,7 +247,7 @@ class BudgetCard extends StatelessWidget {
                 // Stat chips
                 Row(
                   children: [
-                    _StatChip(
+                    StatChip(
                       label: 'Remaining',
                       value: remaining >= 0
                           ? '\$${remaining.toStringAsFixed(0)}'
@@ -256,13 +257,13 @@ class BudgetCard extends StatelessWidget {
                           : NafiaColors.positive,
                     ),
                     const SizedBox(width: 8),
-                    _StatChip(
+                    StatChip(
                       label: 'Budget',
                       value: '\$${total.toStringAsFixed(0)}',
                       valueColor: context.nc.textSecondary,
                     ),
                     const SizedBox(width: 8),
-                    _StatChip(
+                    StatChip(
                       label: 'Used',
                       value: '$pct%',
                       valueColor: overBudget ? NafiaColors.negative : color,
@@ -275,55 +276,6 @@ class BudgetCard extends StatelessWidget {
           ),
 
         ],
-      ),
-    );
-  }
-}
-
-// ── Stat chip ─────────────────────────────────────────────────────────────────
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  const _StatChip({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: context.nc.muted,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: valueColor,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: context.nc.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
