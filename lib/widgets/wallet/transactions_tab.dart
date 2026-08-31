@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../models/account.dart';
 import '../../models/category.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_filter.dart';
@@ -45,13 +46,18 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
     final notifier = ref.read(transactionsProvider.notifier);
     final current = widget.txState.filter;
     final categories = ref.read(categoriesProvider);
+    final accounts = widget.accountsState.accounts;
     final result = await showModalBottomSheet<TransactionFilter>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       enableDrag: false,
-      builder: (_) => _FilterSheet(initial: current, categories: categories),
+      builder: (_) => _FilterSheet(
+        initial: current,
+        categories: categories,
+        accounts: accounts,
+      ),
     );
     if (result != null) notifier.applyFilter(result);
   }
@@ -63,9 +69,16 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
     final filter = txState.filter;
     final activeCount = filter.activeCount;
 
+    // Show the search/filter row unless we've confirmed there are no linked
+    // accounts (fetch completed, list empty). Gating on `accounts.isNotEmpty`
+    // alone hid the row on a cold start until accounts happened to load, even
+    // with a full transaction list on screen.
+    final noAccountsConfirmed =
+        accounts.isEmpty && widget.accountsState.lastFetchedAt != null;
+
     return Column(
       children: [
-        if (accounts.isNotEmpty)
+        if (!noAccountsConfirmed)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Row(
@@ -476,8 +489,13 @@ class _NoAccountsPlaceholder extends StatelessWidget {
 class _FilterSheet extends StatefulWidget {
   final TransactionFilter initial;
   final List<Category> categories;
+  final List<Account> accounts;
 
-  const _FilterSheet({required this.initial, required this.categories});
+  const _FilterSheet({
+    required this.initial,
+    required this.categories,
+    required this.accounts,
+  });
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -488,6 +506,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   late int? _month;
   late String? _type;
   late String? _category;
+  late String? _account;
 
   static const _months = [
     'Jan',
@@ -517,6 +536,12 @@ class _FilterSheetState extends State<_FilterSheet> {
     _month = widget.initial.month;
     _type = widget.initial.type;
     _category = widget.initial.category;
+    // Drop a stale account selection (e.g. the account was unlinked) so it
+    // can't linger invisibly in the applied filter.
+    final initialAccount = widget.initial.accountId;
+    _account = widget.accounts.any((a) => a.id == initialAccount)
+        ? initialAccount
+        : null;
   }
 
   Widget _sectionTitle(String text) => Padding(
@@ -575,6 +600,13 @@ class _FilterSheetState extends State<_FilterSheet> {
         ),
       ),
     );
+  }
+
+  /// "Checking ••1234" — the mask disambiguates two same-named accounts.
+  static String _accountLabel(Account a) {
+    final mask = a.mask;
+    final hasMask = mask.isNotEmpty && mask != '????';
+    return hasMask ? '${a.name} ••$mask' : a.name;
   }
 
   @override
@@ -694,6 +726,31 @@ class _FilterSheetState extends State<_FilterSheet> {
                       );
                     }).toList(),
                   ),
+                  // Only worth filtering by account when there's more than
+                  // one — a single-account filter is identical to "All".
+                  if (widget.accounts.length > 1) ...[
+                    const SizedBox(height: 20),
+                    _sectionTitle('ACCOUNT'),
+                    Wrap(
+                      children: [
+                        _pill(
+                          'All',
+                          _account == null,
+                          () => setState(() => _account = null),
+                        ),
+                        for (final acc in widget.accounts)
+                          _pill(
+                            _accountLabel(acc),
+                            _account == acc.id,
+                            () => setState(
+                              () => _account = (_account == acc.id)
+                                  ? null
+                                  : acc.id,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   if (widget.categories.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     _sectionTitle('CATEGORY'),
@@ -761,6 +818,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         month: _month,
                         type: _type,
                         category: _category,
+                        accountId: _account,
                       ),
                     ),
                     child: Container(

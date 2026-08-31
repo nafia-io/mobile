@@ -68,7 +68,10 @@ class AccountsNotifier extends Notifier<AccountsState> {
         for (final acc in item.accounts) {
           accounts.add(
             Account(
-              id: acc['accountId'] as String? ?? '',
+              // The API serializes FinancialAccount.externalId (Plaid's
+              // account_id) — this must match bank_transactions.account_external_id
+              // so transaction→account enrichment and the account filter work.
+              id: acc['externalId'] as String? ?? '',
               itemId: item.externalId,
               institution:
                   acc['officialName'] as String? ??

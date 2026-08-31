@@ -11,6 +11,7 @@ class TransactionFilter {
   final int? year;
   final int? sinceMonth; // open-ended start month (1-12) for date ranges like "last 3mo"
   final int? sinceYear;
+  final String? accountId; // provider account id (Account.id) — null = all accounts
 
   const TransactionFilter({
     this.search,
@@ -21,6 +22,7 @@ class TransactionFilter {
     this.year,
     this.sinceMonth,
     this.sinceYear,
+    this.accountId,
   });
 
   int get activeCount => [
@@ -28,6 +30,7 @@ class TransactionFilter {
         month != null,
         category != null,
         type != null,
+        accountId != null,
       ].where((b) => b).length;
 
   TransactionFilter copyWith({
@@ -39,10 +42,12 @@ class TransactionFilter {
     int? year,
     int? sinceMonth,
     int? sinceYear,
+    String? accountId,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
     bool clearMonth = false,
+    bool clearAccount = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -52,6 +57,7 @@ class TransactionFilter {
     year: year ?? this.year,
     sinceMonth: sinceMonth ?? this.sinceMonth,
     sinceYear: sinceYear ?? this.sinceYear,
+    accountId: clearAccount ? null : (accountId ?? this.accountId),
   );
 
   static const empty = TransactionFilter();
@@ -68,8 +74,19 @@ class TransactionFilter {
       month == other.month &&
       year == other.year &&
       sinceMonth == other.sinceMonth &&
-      sinceYear == other.sinceYear;
+      sinceYear == other.sinceYear &&
+      accountId == other.accountId;
 
   @override
-  int get hashCode => Object.hash(search, category, type, sortBy, month, year, sinceMonth, sinceYear);
+  int get hashCode => Object.hash(
+        search,
+        category,
+        type,
+        sortBy,
+        month,
+        year,
+        sinceMonth,
+        sinceYear,
+        accountId,
+      );
 }

@@ -9,6 +9,7 @@ import 'config/theme.dart';
 import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
 import 'services/root_container.dart';
+import 'services/startup_prefetch.dart';
 import 'services/push/push_service.dart';
 import 'firebase_options.dart';
 
@@ -51,6 +52,8 @@ class NafiaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
+    // Mounts the warm (non-blocking) startup request lane — see StartupPrefetch.
+    ref.watch(startupPrefetchProvider);
     return MaterialApp.router(
       title: 'Nafia',
       debugShowCheckedModeBanner: false,

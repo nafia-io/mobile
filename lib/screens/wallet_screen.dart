@@ -61,6 +61,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             .read(transactionsProvider.notifier)
             .fetch(pageSize: initialPageSize);
       }
+      // Accounts are normally already warm from StartupPrefetch by the time
+      // Wallet opens; this is the on-mount fallback for when that prefetch
+      // failed or is still in flight (the Transactions tab's search/filter
+      // row and per-account filter both depend on account state).
+      final accts = ref.read(accountsProvider);
+      if (!accts.isLoading && accts.isStale) {
+        ref.read(accountsProvider.notifier).fetch();
+      }
       _syncPollIfNeeded();
     });
   }

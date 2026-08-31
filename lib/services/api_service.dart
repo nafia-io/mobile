@@ -581,6 +581,7 @@ class ApiService {
       if (f.year != null) 'year': '${f.year}',
       if (f.sinceMonth != null) 'since_month': '${f.sinceMonth}',
       if (f.sinceYear != null) 'since_year': '${f.sinceYear}',
+      if (f.accountId != null) 'accountId': f.accountId!,
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
         .replace(queryParameters: params);
