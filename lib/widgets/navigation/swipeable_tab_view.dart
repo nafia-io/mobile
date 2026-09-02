@@ -14,24 +14,37 @@ class SwipeableTabView extends StatefulWidget {
     required this.selectedIndex,
     required this.onChanged,
     required this.children,
+    this.controller,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onChanged;
   final List<Widget> children;
 
+  /// An optional externally-owned [PageController]. Pass one when the parent
+  /// needs the live (fractional) page offset — e.g. to fade pinned chrome as the
+  /// user swipes toward a page it doesn't belong to. The caller owns its
+  /// lifecycle (create in initState, dispose in dispose); when null this widget
+  /// manages its own.
+  final PageController? controller;
+
   @override
   State<SwipeableTabView> createState() => _SwipeableTabViewState();
 }
 
 class _SwipeableTabViewState extends State<SwipeableTabView> {
-  late final PageController _pageController;
+  PageController? _internalController;
   bool _isAnimating = false;
+
+  PageController get _pageController =>
+      widget.controller ?? _internalController!;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: widget.selectedIndex);
+    if (widget.controller == null) {
+      _internalController = PageController(initialPage: widget.selectedIndex);
+    }
   }
 
   @override
@@ -57,7 +70,7 @@ class _SwipeableTabViewState extends State<SwipeableTabView> {
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _internalController?.dispose();
     super.dispose();
   }
 

@@ -1,6 +1,6 @@
 import 'dart:async';
+import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/rule.dart';
 import '../../services/api_service.dart';
@@ -118,7 +118,7 @@ class _SampleChip extends StatelessWidget {
 
   const _SampleChip({required this.title, required this.amount});
 
-  static final _currency = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+  static final _currency = currencyFormatFor(null, decimalDigits: 2);
 
   @override
   Widget build(BuildContext context) {

@@ -72,15 +72,35 @@ class CharityOrganizationsNotifier extends Notifier<CharityOrganizationsState> {
     }
   }
 
+  /// First load of the masjid picker. Resolves location *before* fetching so the very
+  /// first list is already sorted by proximity with distances attached, rather than
+  /// loading an unsorted list and swapping it out a moment later.
+  ///
+  /// This is also the only thing that populates [CharityOrganizationsState.locationStatus],
+  /// which is what makes the "enable location" banner appear at all — without it a denied
+  /// user gets a silently distance-less list and no way to fix it.
+  Future<void> initialize() async {
+    await _resolveLocation();
+    await fetch();
+  }
+
+  /// The banner's explicit retry after a denial. Refetches only when a position was
+  /// actually obtained, since otherwise the list would be identical.
   Future<void> requestLocation() async {
+    if (await _resolveLocation()) await fetch();
+  }
+
+  /// Records the permission result either way — a denial has to reach the UI — and
+  /// returns whether a usable position came back.
+  Future<bool> _resolveLocation() async {
     final result = await LocationService.ensurePermission();
     state = state.copyWith(locationStatus: result);
-    if (result != LocationPermissionResult.granted) return;
+    if (result != LocationPermissionResult.granted) return false;
 
     final position = await LocationService.getCurrentPosition();
-    if (position == null) return;
+    if (position == null) return false;
     state = state.copyWith(userLat: position.latitude, userLng: position.longitude);
-    await fetch();
+    return true;
   }
 }
 

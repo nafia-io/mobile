@@ -1,11 +1,14 @@
+import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../utils/calendar_date.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../models/spending_series.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/category_transactions_provider.dart';
@@ -34,16 +37,11 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
-  static String _dateLabel(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final d = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(d).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    if (date.year == now.year) return DateFormat('EEEE, MMMM d').format(date);
-    return DateFormat('EEEE, MMMM d, yyyy').format(date);
-  }
+  static String _dateLabel(DateTime date) => relativeDayLabel(date, (d) {
+        final pattern =
+            d.year == DateTime.now().year ? 'EEEE, MMMM d' : 'EEEE, MMMM d, yyyy';
+        return DateFormat(pattern).format(d);
+      });
 
   /// Builds the flat list of items (date-header strings + transactions) for the sliver.
   List<Object> _buildItems(List<Transaction> transactions, bool isLoadingMore) {
@@ -73,7 +71,10 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     final color = parseCategoryColor(category.color, NafiaColors.brand);
     final icon = iconForSlug(category.icon);
     final spent = widget.item.totalSpent;
-    final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    // Spend is converted into the reporting currency server-side; the limit is
+    // entered in it — format both with it, not the USD default.
+    final currencyCode = ref.watch(primaryCurrencyProvider);
+    final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
     final txState =
         ref.watch(categoryTransactionsProvider(widget.item.categoryId));
     final selectedMonth = ref.watch(selectedBudgetMonthProvider);
@@ -123,6 +124,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
         category: category,
         existing: existing,
         series: series,
+        currencyCode: currencyCode,
         onSubmit: (amount) {
           if (existing != null) {
             ref.read(budgetsProvider.notifier).update(existing.categoryId, amount);
@@ -281,6 +283,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     progress: progress,
                     overBudget: overBudget,
                     color: color,
+                    currencyCode: currencyCode,
                     onSetBudget: () => openAmountSheet(),
                     onEditBudget: () => openAmountSheet(existing: currentBudget),
                   ),

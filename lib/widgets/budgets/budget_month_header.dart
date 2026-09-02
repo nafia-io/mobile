@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../utils/budget_status.dart';
 import '../../utils/month_pace.dart';
@@ -24,12 +25,22 @@ class BudgetMonthHeader extends StatelessWidget {
   /// of this header from rendering.
   final List<double>? cumulativeSpend;
 
+  /// The user's reporting currency — the API converts spend into it server-side.
+  final String? currencyCode;
+
+  /// True when the server couldn't convert some spend into [currencyCode], so
+  /// [totalSpent] is understated. Spent / left / status / progress all render as
+  /// "—" rather than a wrong number; the budgeted limit still shows (it's known).
+  final bool spentIncomplete;
+
   const BudgetMonthHeader({
     super.key,
     required this.totalBudgeted,
     required this.totalSpent,
     required this.pace,
     this.cumulativeSpend,
+    this.currencyCode,
+    this.spentIncomplete = false,
   });
 
   @override
@@ -38,8 +49,8 @@ class BudgetMonthHeader extends StatelessWidget {
     final color = colorForBudgetStatus(status);
     final remaining = totalBudgeted - totalSpent;
     final over = remaining < 0;
-    final wholeFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
-    final centsFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 2);
+    final wholeFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
+    final centsFmt = currencyFormatFor(currencyCode, decimalDigits: 2);
 
     final statusLabel = switch (status) {
       BudgetStatus.over => 'Over budget',
@@ -73,46 +84,63 @@ class BudgetMonthHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      over
-                          ? '${wholeFmt.format(-remaining)} over'
-                          : '${wholeFmt.format(remaining)} left',
+                      spentIncomplete
+                          ? '—'
+                          : over
+                              ? '${wholeFmt.format(-remaining)} over'
+                              : '${wholeFmt.format(remaining)} left',
                       style: NafiaNumberText.style(
                         fontSize: 32,
                         fontWeight: FontWeight.w700,
-                        color: over ? NafiaColors.negative : context.nc.textPrimary,
+                        color: (!spentIncomplete && over)
+                            ? NafiaColors.negative
+                            : context.nc.textPrimary,
                         letterSpacing: -1.0,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${centsFmt.format(totalSpent)} of ${centsFmt.format(totalBudgeted)} spent',
+                      spentIncomplete
+                          ? '— of ${centsFmt.format(totalBudgeted)} spent'
+                          : '${centsFmt.format(totalSpent)} of ${centsFmt.format(totalBudgeted)} spent',
                       style: GoogleFonts.dmMono(fontSize: 13, color: context.nc.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: statusSurface,
-                  borderRadius: BorderRadius.circular(20),
+              if (!spentIncomplete) ...[
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: statusSurface,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+                  ),
                 ),
-                child: Text(
-                  statusLabel,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
-                ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
-          BudgetProgressBar(
-            spent: totalSpent,
-            limit: totalBudgeted,
-            pace: pace,
-            height: 8,
-          ),
-          if (chart != null && chart.isNotEmpty) ...[
+          if (spentIncomplete)
+            Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: context.nc.muted,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            )
+          else
+            BudgetProgressBar(
+              spent: totalSpent,
+              limit: totalBudgeted,
+              pace: pace,
+              height: 8,
+            ),
+          if (!spentIncomplete && chart != null && chart.isNotEmpty) ...[
             const SizedBox(height: 16),
             BudgetBurnChart(cumulativeSpend: chart, limit: totalBudgeted, pace: pace),
           ],
@@ -133,6 +161,10 @@ class BudgetMonthHeader extends StatelessWidget {
     NumberFormat fmt,
   ) {
     final over = remaining < 0;
+    // Spend-derived figures can't be shown when a conversion failed; the
+    // budgeted limit and the calendar (days left) are still real.
+    final spentValue = spentIncomplete ? '—' : fmt.format(totalSpent);
+    final remainingValue = spentIncomplete ? '—' : fmt.format(remaining.abs());
     final List<Widget> tiles;
 
     if (pace.isFutureMonth) {
@@ -145,29 +177,35 @@ class BudgetMonthHeader extends StatelessWidget {
       ];
     } else if (pace.isPastMonth) {
       tiles = [
-        StatChip(label: 'Spent', value: fmt.format(totalSpent), valueColor: context.nc.textPrimary),
+        StatChip(label: 'Spent', value: spentValue, valueColor: context.nc.textPrimary),
         StatChip(
           label: 'Budgeted',
           value: fmt.format(totalBudgeted),
           valueColor: context.nc.textSecondary,
         ),
         StatChip(
-          label: over ? 'Over' : 'Under',
-          value: fmt.format(remaining.abs()),
-          valueColor: over ? NafiaColors.negative : NafiaColors.positive,
+          label: spentIncomplete ? 'Under' : (over ? 'Over' : 'Under'),
+          value: remainingValue,
+          valueColor: spentIncomplete
+              ? context.nc.textSecondary
+              : (over ? NafiaColors.negative : NafiaColors.positive),
         ),
       ];
     } else {
       final dailyAllowance = pace.dailyAllowance(remaining);
       tiles = [
         StatChip(
-          label: over ? 'Over' : 'Left',
-          value: fmt.format(remaining.abs()),
-          valueColor: over ? NafiaColors.negative : colorForBudgetStatus(status),
+          label: spentIncomplete ? 'Left' : (over ? 'Over' : 'Left'),
+          value: remainingValue,
+          valueColor: spentIncomplete
+              ? context.nc.textSecondary
+              : (over ? NafiaColors.negative : colorForBudgetStatus(status)),
         ),
         StatChip(
           label: 'Per day',
-          value: dailyAllowance == null ? '—' : fmt.format(dailyAllowance.abs()),
+          value: (spentIncomplete || dailyAllowance == null)
+              ? '—'
+              : fmt.format(dailyAllowance.abs()),
           valueColor: context.nc.textSecondary,
         ),
         StatChip(

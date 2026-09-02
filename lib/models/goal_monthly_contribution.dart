@@ -10,7 +10,19 @@ class GoalLinkedTransaction {
   /// unlinked through the transaction itself.
   final String externalId;
   final String name;
-  final double amount;
+
+  /// The spend in its own currency ([isoCurrencyCode]) — shown as-is on the row.
+  final double nativeAmount;
+
+  /// ISO code of [nativeAmount]. Null ⇒ already the reporting currency (every
+  /// manual spend) — the row shows no conversion note.
+  final String? isoCurrencyCode;
+
+  /// [nativeAmount] converted into the reporting currency (what the month total
+  /// sums). Null when the FX source couldn't cover [isoCurrencyCode] — the row
+  /// still shows natively, and the month/goal is flagged incomplete.
+  final double? reportingAmount;
+
   final DateTime date;
 
   /// True for a hand-entered spend. Only these can be deleted from the goal screen.
@@ -19,19 +31,28 @@ class GoalLinkedTransaction {
   const GoalLinkedTransaction({
     required this.externalId,
     required this.name,
-    required this.amount,
+    required this.nativeAmount,
     required this.date,
+    this.isoCurrencyCode,
+    this.reportingAmount,
     this.manual = false,
   });
 
-  factory GoalLinkedTransaction.fromJson(Map<String, dynamic> json) =>
-      GoalLinkedTransaction(
-        externalId: json['externalId'] as String,
-        name: json['name'] as String,
-        amount: (json['amount'] as num).toDouble(),
-        date: DateTime.parse(json['date'] as String),
-        manual: json['manual'] as bool? ?? false,
-      );
+  factory GoalLinkedTransaction.fromJson(Map<String, dynamic> json) {
+    // `amount` is the legacy single-field shape (the converted value): treat it as
+    // both the native and reporting amount so a client that's ahead of the API
+    // still parses the history instead of blanking the whole list.
+    final legacy = (json['amount'] as num?)?.toDouble();
+    return GoalLinkedTransaction(
+      externalId: json['externalId'] as String,
+      name: json['name'] as String,
+      nativeAmount: (json['nativeAmount'] as num?)?.toDouble() ?? legacy ?? 0,
+      isoCurrencyCode: json['isoCurrencyCode'] as String?,
+      reportingAmount: (json['reportingAmount'] as num?)?.toDouble() ?? legacy,
+      date: DateTime.parse(json['date'] as String),
+      manual: json['manual'] as bool? ?? false,
+    );
+  }
 }
 
 /// One month's worth of a goal's history, for the goal detail screen's insight view.
@@ -53,6 +74,12 @@ class GoalMonthlyContribution {
   /// The individual linked transactions behind [spent].
   final List<GoalLinkedTransaction> linkedTransactions;
 
+  /// The server couldn't convert a currency this month's figures depend on into
+  /// the reporting currency (and every later month inherits the shortfall via the
+  /// running total). netFlow / contribution / cumulativeAmount / spent then
+  /// understate reality, so the row shows `—`. Always false for single-currency users.
+  final bool incomplete;
+
   const GoalMonthlyContribution({
     required this.year,
     required this.month,
@@ -63,6 +90,7 @@ class GoalMonthlyContribution {
     required this.isPending,
     required this.spent,
     required this.linkedTransactions,
+    this.incomplete = false,
   });
 
   factory GoalMonthlyContribution.fromJson(Map<String, dynamic> json) =>
@@ -80,5 +108,6 @@ class GoalMonthlyContribution {
                 ?.map((e) => GoalLinkedTransaction.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
+        incomplete: json['incomplete'] as bool? ?? false,
       );
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/goal.dart';
+import '../providers/auth_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../widgets/app_empty_state.dart';
@@ -38,6 +39,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(goalsProvider);
     final summary = ref.watch(currentMonthlyApiSummaryProvider);
+    final currency = ref.watch(primaryCurrencyProvider);
     final showSkeleton = state.isLoading && state.goals.isEmpty;
     final showError =
         !showSkeleton && state.error != null && state.goals.isEmpty;
@@ -83,7 +85,11 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 sliver: SliverToBoxAdapter(
-                  child: CashFlowHero(summary: summary, goals: state.goals),
+                  child: CashFlowHero(
+                    summary: summary,
+                    goals: state.goals,
+                    currency: currency,
+                  ),
                 ),
               ),
 
@@ -203,6 +209,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => GoalFormSheet(
+        currency: ref.read(primaryCurrencyProvider),
         onSubmit:
             ({
               required name,
@@ -264,7 +271,9 @@ class _GoalCardGroup extends ConsumerWidget {
   const _GoalCardGroup({required this.goals, required this.colorIndexOf});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SliverPadding(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(primaryCurrencyProvider);
+    return SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
         sliver: SliverToBoxAdapter(
           child: Container(
@@ -279,6 +288,7 @@ class _GoalCardGroup extends ConsumerWidget {
                   GoalCard(
                     goal: goals[i],
                     color: goalColor(colorIndexOf(goals[i])),
+                    currency: currency,
                     onTap: () => context.push('/goals/${goals[i].id}'),
                   ),
                   if (i < goals.length - 1)
@@ -294,4 +304,5 @@ class _GoalCardGroup extends ConsumerWidget {
           ),
         ),
       );
+  }
 }

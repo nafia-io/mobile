@@ -1,41 +1,40 @@
+import 'package:flutter/foundation.dart' show mapEquals;
+import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../utils/calendar_date.dart';
 import '../../config/theme.dart';
 import '../../models/budget.dart';
 import '../../models/goal.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/budgets_provider.dart';
 import '../../providers/goals_provider.dart';
 import '../../providers/upcoming_bills_provider.dart';
 import '../../utils/budget_status.dart';
 import '../../utils/month_pace.dart';
 import '../../services/api_service.dart';
+import '../../services/home_hero_page_pref.dart';
 import '../../widgets/islamic_header_background.dart';
 import '../progress_ring.dart';
 import '../nafia_mark.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Header skeleton bar (white pulse on dark gradient background)
+// Header skeletons (white pulse on the dark gradient background)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _HeaderSkeletonBar extends StatefulWidget {
-  final double width;
-  final double height;
+/// The animated white pulse itself — fills whatever box it is given.
+class _ShimmerBox extends StatefulWidget {
   final double borderRadius;
-
-  const _HeaderSkeletonBar({
-    required this.width,
-    required this.height,
-    this.borderRadius = 8,
-  });
+  const _ShimmerBox({this.borderRadius = 8});
 
   @override
-  State<_HeaderSkeletonBar> createState() => _HeaderSkeletonBarState();
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
 }
 
-class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
+class _ShimmerBoxState extends State<_ShimmerBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
@@ -47,10 +46,8 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(
-      begin: 0.20,
-      end: 0.45,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _opacity = Tween<double>(begin: 0.20, end: 0.45)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -66,9 +63,7 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
         animation: _opacity,
         builder: (_, _) => Opacity(
           opacity: _opacity.value,
-          child: Container(
-            width: widget.width,
-            height: widget.height,
+          child: DecoratedBox(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -76,6 +71,48 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A shimmer bar that occupies the **exact line box** of the [style] text it
+/// stands in for — an invisible [sample] string reserves the real width and
+/// height, so nothing shifts a pixel when the value loads in. The visible bar
+/// sits centred inside that box at [widthFraction] × [heightFraction] of it.
+class _TextLineSkeleton extends StatelessWidget {
+  final TextStyle style;
+  final String sample;
+  final double widthFraction;
+  final double heightFraction;
+  final double borderRadius;
+
+  const _TextLineSkeleton({
+    required this.style,
+    required this.sample,
+    this.widthFraction = 0.8,
+    this.heightFraction = 0.58,
+    this.borderRadius = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: 0,
+          child: Text(sample, style: style, maxLines: 1),
+        ),
+        Positioned.fill(
+          child: Center(
+            child: FractionallySizedBox(
+              widthFactor: widthFraction,
+              heightFactor: heightFraction,
+              child: _ShimmerBox(borderRadius: borderRadius),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -92,18 +129,34 @@ class _HeaderSkeletonBarState extends State<_HeaderSkeletonBar>
 class HomeCollapsingHeader extends StatelessWidget {
   // Content heights — kept in sync with HomeHeaderSliverDelegate's
   // maxExtent/minExtent so the sliver's forced height never mismatches what
-  // this widget actually renders. heroHeight has headroom above the hero
-  // column's measured natural height (~210px at default text scale) so
-  // larger accessibility text sizes don't overflow it.
+  // this widget actually renders.
   static const double topBarHeight = 64;
+  // The hero renders a single net-worth figure + the "Across N accounts" line —
+  // no on-screen currency disclosure (a failed conversion is surfaced as a
+  // transient toast from HomeScreen instead), so this stays a fixed value.
   static const double heroHeight = 236;
 
   final double netWorth;
+  /// Currency all figures are in (the user's primary currency).
+  final String currency;
+  /// Raw per-currency account totals — non-empty & >1 key means a multi-currency disclosure line.
+  final Map<String, double> netWorthByCurrency;
+  /// Currencies excluded from [netWorth] because no rate was available.
+  final Map<String, double> netWorthUnconvertible;
   final int accountCount;
-  final double income;
-  final double spent;
-  final double sadaqah;
-  final bool isLoading;
+  /// True once any summary response has landed — until then the net-worth
+  /// headline is a skeleton rather than "$0.00".
+  final bool netWorthKnown;
+  /// The three swipeable slides. Null until that slide has been fetched (lazily,
+  /// one per swipe) — a null bucket renders as skeletons.
+  final HomePeriodTotals? month;
+  final HomePeriodTotals? year;
+  final HomePeriodTotals? allTime;
+  /// e.g. "September 2026" and "2026" — the current period in the device's zone.
+  final String monthLabel;
+  final String yearLabel;
+  /// Fired with the slide the user just swiped to, so its figures can be fetched.
+  final ValueChanged<HomePeriod> onPeriodShown;
   final double t;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
@@ -111,20 +164,36 @@ class HomeCollapsingHeader extends StatelessWidget {
   const HomeCollapsingHeader({
     super.key,
     required this.netWorth,
+    this.currency = 'USD',
+    this.netWorthByCurrency = const {},
+    this.netWorthUnconvertible = const {},
     required this.accountCount,
-    required this.income,
-    required this.spent,
-    required this.sadaqah,
-    required this.isLoading,
+    required this.netWorthKnown,
+    required this.month,
+    required this.year,
+    required this.allTime,
+    required this.monthLabel,
+    required this.yearLabel,
+    required this.onPeriodShown,
     required this.t,
     required this.onNotificationTap,
     required this.onProfileTap,
   });
 
+  /// The net worth figure to headline, in the reporting currency the server
+  /// converted it to. If any held currency couldn't be converted the total is
+  /// understated (or, when nothing converted, a meaningless 0), so we show "—"
+  /// rather than a wrong or partial figure — consistent with the income / spent
+  /// / sadaqah chips. HomeScreen raises a toast naming which currencies and why.
+  String _netWorthDisplay(NumberFormat baseFmt) =>
+      netWorthUnconvertible.isNotEmpty ? '—' : baseFmt.format(netWorth);
+
   @override
   Widget build(BuildContext context) {
-    final currencyFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    final currencyFmt = currencyFormatFor(currency, decimalDigits: 2);
     final heroFraction = (1 - t).clamp(0.0, 1.0);
+    final netWorthHeadline =
+        netWorthKnown ? _netWorthDisplay(currencyFmt) : null;
 
     return IslamicHeaderBackground(
       child: SafeArea(
@@ -166,93 +235,16 @@ class HomeCollapsingHeader extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: Opacity(
                     opacity: heroFraction,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                      child: Column(
-                        children: [
-                          Center(
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Total Net Worth',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white.withValues(alpha: 0.6),
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                if (isLoading)
-                                  const _HeaderSkeletonBar(
-                                    width: 180,
-                                    height: 42,
-                                    borderRadius: 12,
-                                  )
-                                else
-                                  Text(
-                                    currencyFmt.format(netWorth),
-                                    style: GoogleFonts.fraunces(
-                                      fontSize: 40,
-                                      fontWeight: FontWeight.w300,
-                                      color: Colors.white,
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                const SizedBox(height: 6),
-                                if (isLoading)
-                                  const _HeaderSkeletonBar(
-                                    width: 150,
-                                    height: 10,
-                                    borderRadius: 5,
-                                  )
-                                else
-                                  Text(
-                                    accountCount == 0
-                                        ? 'No accounts linked yet'
-                                        : 'Across $accountCount account${accountCount == 1 ? '' : 's'} · Updated now',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _StatChip(
-                                  label: 'Income',
-                                  value: currencyFmt.format(income),
-                                  valueColor: const Color(0xFF56C27A),
-                                  isLoading: isLoading,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _StatChip(
-                                  label: 'Spent',
-                                  value: currencyFmt.format(spent),
-                                  valueColor: const Color(0xFFF5C242),
-                                  isLoading: isLoading,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _StatChip(
-                                  label: 'Sadaqah',
-                                  value: currencyFmt.format(sadaqah),
-                                  valueColor: const Color(0xFFFF7070),
-                                  isLoading: isLoading,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    child: _HeroPager(
+                      currency: currency,
+                      netWorthHeadline: netWorthHeadline,
+                      accountCount: accountCount,
+                      month: month,
+                      year: year,
+                      allTime: allTime,
+                      monthLabel: monthLabel,
+                      yearLabel: yearLabel,
+                      onPeriodShown: onPeriodShown,
                     ),
                   ),
                 ),
@@ -276,22 +268,34 @@ class HomeCollapsingHeader extends StatelessWidget {
 class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   final double topPadding;
   final double netWorth;
+  final String currency;
+  final Map<String, double> netWorthByCurrency;
+  final Map<String, double> netWorthUnconvertible;
   final int accountCount;
-  final double income;
-  final double spent;
-  final double sadaqah;
-  final bool isLoading;
+  final bool netWorthKnown;
+  final HomePeriodTotals? month;
+  final HomePeriodTotals? year;
+  final HomePeriodTotals? allTime;
+  final String monthLabel;
+  final String yearLabel;
+  final ValueChanged<HomePeriod> onPeriodShown;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
 
   const HomeHeaderSliverDelegate({
     required this.topPadding,
     required this.netWorth,
+    this.currency = 'USD',
+    this.netWorthByCurrency = const {},
+    this.netWorthUnconvertible = const {},
     required this.accountCount,
-    required this.income,
-    required this.spent,
-    required this.sadaqah,
-    required this.isLoading,
+    required this.netWorthKnown,
+    required this.month,
+    required this.year,
+    required this.allTime,
+    required this.monthLabel,
+    required this.yearLabel,
+    required this.onPeriodShown,
     required this.onNotificationTap,
     required this.onProfileTap,
   });
@@ -314,11 +318,17 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
     final t = (shrinkOffset / HomeCollapsingHeader.heroHeight).clamp(0.0, 1.0);
     return HomeCollapsingHeader(
       netWorth: netWorth,
+      currency: currency,
+      netWorthByCurrency: netWorthByCurrency,
+      netWorthUnconvertible: netWorthUnconvertible,
       accountCount: accountCount,
-      income: income,
-      spent: spent,
-      sadaqah: sadaqah,
-      isLoading: isLoading,
+      netWorthKnown: netWorthKnown,
+      month: month,
+      year: year,
+      allTime: allTime,
+      monthLabel: monthLabel,
+      yearLabel: yearLabel,
+      onPeriodShown: onPeriodShown,
       t: t,
       onNotificationTap: onNotificationTap,
       onProfileTap: onProfileTap,
@@ -329,11 +339,16 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant HomeHeaderSliverDelegate oldDelegate) {
     return topPadding != oldDelegate.topPadding ||
         netWorth != oldDelegate.netWorth ||
+        currency != oldDelegate.currency ||
+        !mapEquals(netWorthByCurrency, oldDelegate.netWorthByCurrency) ||
+        !mapEquals(netWorthUnconvertible, oldDelegate.netWorthUnconvertible) ||
         accountCount != oldDelegate.accountCount ||
-        income != oldDelegate.income ||
-        spent != oldDelegate.spent ||
-        sadaqah != oldDelegate.sadaqah ||
-        isLoading != oldDelegate.isLoading;
+        netWorthKnown != oldDelegate.netWorthKnown ||
+        month != oldDelegate.month ||
+        year != oldDelegate.year ||
+        allTime != oldDelegate.allTime ||
+        monthLabel != oldDelegate.monthLabel ||
+        yearLabel != oldDelegate.yearLabel;
   }
 }
 
@@ -389,6 +404,259 @@ class _HeaderIconButton extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Hero pager — three horizontally swipeable slides sharing one layout:
+//   0  This month   net (income − spent) + the month's income/spent/sadaqah
+//   1  This year     net for the year + the year's totals
+//   2  All time      total net worth + lifetime totals
+// Same styling on every slide; only the values and the label/subtitle change.
+// The slide the user last had open is restored from HomeHeroPagePref; each
+// slide's figures load lazily (a null bucket renders as skeletons) as it is
+// swiped to. A horizontal dot indicator floats over the bottom of the swipe
+// area. Each page is inset so adjacent slides don't butt together mid-swipe.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HeroPager extends StatefulWidget {
+  final String currency;
+  /// Null until the first response — the all-time headline shows a skeleton then.
+  final String? netWorthHeadline;
+  final int accountCount;
+  final HomePeriodTotals? month;
+  final HomePeriodTotals? year;
+  final HomePeriodTotals? allTime;
+  final String monthLabel;
+  final String yearLabel;
+  final ValueChanged<HomePeriod> onPeriodShown;
+
+  const _HeroPager({
+    required this.currency,
+    required this.netWorthHeadline,
+    required this.accountCount,
+    required this.month,
+    required this.year,
+    required this.allTime,
+    required this.monthLabel,
+    required this.yearLabel,
+    required this.onPeriodShown,
+  });
+
+  @override
+  State<_HeroPager> createState() => _HeroPagerState();
+}
+
+class _HeroPagerState extends State<_HeroPager> {
+  late final PageController _controller;
+  late int _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = HomeHeroPagePref.current;
+    _controller = PageController(initialPage: _page);
+    _controller.addListener(_onScroll);
+    // Ask for the restored slide's figures once we're mounted.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onPeriodShown(HomePeriod.forPage(_page));
+    });
+  }
+
+  void _onScroll() {
+    final p = _controller.page?.round() ?? _page;
+    if (p == _page) return;
+    setState(() => _page = p);
+    HomeHeroPagePref.save(p);
+    widget.onPeriodShown(HomePeriod.forPage(p));
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fmt = currencyFormatFor(widget.currency, decimalDigits: 2);
+    final accountsLine = widget.accountCount == 0
+        ? 'No accounts linked yet'
+        : 'Across ${widget.accountCount} account'
+            '${widget.accountCount == 1 ? '' : 's'} · Updated now';
+
+    // "—" when the server couldn't convert every currency into the reporting
+    // currency: the figure would understate reality, so don't show a number.
+    String? net(HomePeriodTotals? t) =>
+        t == null ? null : (t.incomplete ? '—' : fmt.format(t.net));
+
+    final slides = <Widget>[
+      _HeroSlide(
+        label: 'Net this month',
+        headline: net(widget.month),
+        subtitle: widget.monthLabel,
+        totals: widget.month,
+        currencyFmt: fmt,
+      ),
+      _HeroSlide(
+        label: 'Net this year',
+        headline: net(widget.year),
+        subtitle: widget.yearLabel,
+        totals: widget.year,
+        currencyFmt: fmt,
+      ),
+      _HeroSlide(
+        label: 'Total Net Worth',
+        headline: widget.netWorthHeadline,
+        subtitle: accountsLine,
+        totals: widget.allTime,
+        currencyFmt: fmt,
+      ),
+    ];
+
+    return Stack(
+      children: [
+        PageView(
+          controller: _controller,
+          physics: const BouncingScrollPhysics(),
+          children: [
+            for (final slide in slides)
+              Padding(
+                // Inset each page so the slides keep a gutter between them
+                // while dragging instead of sitting edge-to-edge.
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+                child: slide,
+              ),
+          ],
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 14,
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(slides.length, (i) {
+                final active = i == _page;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 16 : 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: active ? 0.9 : 0.32),
+                    borderRadius: BorderRadius.circular(2.5),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroSlide extends StatelessWidget {
+  final String label;
+  /// Null renders a skeleton bar in place of the big figure.
+  final String? headline;
+  final String subtitle;
+  /// Null renders skeleton chips.
+  final HomePeriodTotals? totals;
+  final NumberFormat currencyFmt;
+
+  const _HeroSlide({
+    required this.label,
+    required this.headline,
+    required this.subtitle,
+    required this.totals,
+    required this.currencyFmt,
+  });
+
+  static final TextStyle _headlineStyle = GoogleFonts.fraunces(
+    fontSize: 40,
+    fontWeight: FontWeight.w300,
+    color: Colors.white,
+    letterSpacing: -0.5,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final loadingChips = totals == null;
+    // "—" when a needed currency conversion failed server-side — see net() above.
+    String chip(double v) =>
+        loadingChips ? '' : (totals!.incomplete ? '—' : currencyFmt.format(v));
+    return Column(
+      children: [
+        Center(
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.6),
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (headline == null)
+                _TextLineSkeleton(
+                  style: _headlineStyle,
+                  sample: r'$00,000.00',
+                  widthFraction: 0.68,
+                  heightFraction: 0.5,
+                  borderRadius: 10,
+                )
+              else
+                Text(
+                  headline!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _headlineStyle,
+                ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(child: _StatChip(
+              label: 'Income',
+              value: chip(totals?.income ?? 0),
+              valueColor: const Color(0xFF56C27A),
+              isLoading: loadingChips,
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: _StatChip(
+              label: 'Spent',
+              value: chip(totals?.spent ?? 0),
+              valueColor: const Color(0xFFF5C242),
+              isLoading: loadingChips,
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: _StatChip(
+              label: 'Sadaqah',
+              value: chip(totals?.sadaqah ?? 0),
+              valueColor: const Color(0xFFFF7070),
+              isLoading: loadingChips,
+            )),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+
 class _StatChip extends StatelessWidget {
   final String label;
   final String value;
@@ -404,6 +672,11 @@ class _StatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final valueStyle = GoogleFonts.dmMono(
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      color: valueColor,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
@@ -413,15 +686,17 @@ class _StatChip extends StatelessWidget {
       child: Column(
         children: [
           if (isLoading)
-            const _HeaderSkeletonBar(width: 72, height: 17, borderRadius: 6)
+            _TextLineSkeleton(
+              style: valueStyle,
+              sample: r'$0,000',
+              widthFraction: 0.82,
+              heightFraction: 0.56,
+              borderRadius: 5,
+            )
           else
             Text(
               value,
-              style: GoogleFonts.dmMono(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: valueColor,
-              ),
+              style: valueStyle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -680,15 +955,19 @@ class _BudgetsBentoTile extends ConsumerWidget {
               icon: Icons.calculate_outlined,
               label: 'No budgets set yet — tap to create one.',
             )
-          : _BudgetsBentoContent(overview: overview),
+          : _BudgetsBentoContent(
+              overview: overview,
+              currencyCode: ref.watch(primaryCurrencyProvider),
+            ),
     );
   }
 }
 
 class _BudgetsBentoContent extends StatelessWidget {
   final BudgetOverview overview;
+  final String currencyCode;
 
-  const _BudgetsBentoContent({required this.overview});
+  const _BudgetsBentoContent({required this.overview, required this.currencyCode});
 
   @override
   Widget build(BuildContext context) {
@@ -703,7 +982,7 @@ class _BudgetsBentoContent extends StatelessWidget {
       limit: overview.totalBudgeted,
       pace: MonthPace.forMonth(DateTime.now()),
     ));
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -745,7 +1024,7 @@ class _BudgetsBentoContent extends StatelessWidget {
         const SizedBox(height: 14),
         for (int i = 0; i < overview.budgets.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          _BudgetCategoryRow(budget: overview.budgets[i]),
+          _BudgetCategoryRow(budget: overview.budgets[i], currencyCode: currencyCode),
         ],
         if (overview.totalCount > overview.budgets.length) ...[
           const SizedBox(height: 8),
@@ -765,8 +1044,9 @@ class _BudgetsBentoContent extends StatelessWidget {
 
 class _BudgetCategoryRow extends StatelessWidget {
   final BudgetWithSpending budget;
+  final String currencyCode;
 
-  const _BudgetCategoryRow({required this.budget});
+  const _BudgetCategoryRow({required this.budget, required this.currencyCode});
 
   @override
   Widget build(BuildContext context) {
@@ -775,7 +1055,7 @@ class _BudgetCategoryRow extends StatelessWidget {
       limit: budget.monthlyLimit,
       pace: MonthPace.forMonth(DateTime.now()),
     ));
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
 
     return Row(
       children: [
@@ -967,7 +1247,9 @@ class _GoalsBentoTile extends ConsumerWidget {
           : _GoalsBentoContent(
               goals: topGoals,
               totalSaved: state.totalSaved,
+              totalSavedIncomplete: state.totalSavedIncomplete,
               totalGoalsCount: state.goals.length,
+              currency: ref.watch(primaryCurrencyProvider),
             ),
     );
   }
@@ -976,22 +1258,31 @@ class _GoalsBentoTile extends ConsumerWidget {
 class _GoalsBentoContent extends StatelessWidget {
   final List<Goal> goals;
   final double totalSaved;
+
+  /// A goal's converted total couldn't be fully computed — [totalSaved] then
+  /// understates, so the headline shows `—`.
+  final bool totalSavedIncomplete;
   final int totalGoalsCount;
+
+  /// The user's reporting currency — [totalSaved] is server-converted into it.
+  final String currency;
 
   const _GoalsBentoContent({
     required this.goals,
     required this.totalSaved,
+    required this.totalSavedIncomplete,
     required this.totalGoalsCount,
+    required this.currency,
   });
 
   @override
   Widget build(BuildContext context) {
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(currency, decimalDigits: 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          currFmt.format(totalSaved),
+          totalSavedIncomplete ? '—' : currFmt.format(totalSaved),
           style: GoogleFonts.fraunces(
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -1028,7 +1319,7 @@ class _GoalMiniRing extends StatelessWidget {
     return Column(
       children: [
         ProgressRing(
-          value: goal.progress,
+          value: goal.incomplete ? 0 : goal.progress,
           size: 44,
           strokeWidth: 4,
           color: NafiaColors.brandViolet,
@@ -1205,7 +1496,7 @@ class _BillsBentoContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = bills.fold(0.0, (s, b) => s + b.amount);
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(null, decimalDigits: 0);
     final sorted = bills.toList()
       ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
     final soonest = sorted.take(2).toList();
@@ -1234,11 +1525,7 @@ class _BillsBentoContent extends StatelessWidget {
           if (i > 0) const SizedBox(height: 6),
           _BillRow(
             bill: soonest[i],
-            daysUntil: DateTime(
-              soonest[i].nextDueDate.year,
-              soonest[i].nextDueDate.month,
-              soonest[i].nextDueDate.day,
-            ).difference(today).inDays,
+            daysUntil: calendarDaysBetween(today, soonest[i].nextDueDate),
           ),
         ],
       ],

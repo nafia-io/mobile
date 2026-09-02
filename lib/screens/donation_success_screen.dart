@@ -12,7 +12,12 @@ import '../utils/currency_format.dart';
 class DonationSuccessScreen extends StatefulWidget {
   final String masjidName;
   final String fundLabel;
+  /// What was actually charged — the donation plus any fee the donor chose to cover.
+  /// This is the figure that will appear on their statement, so it is the headline.
   final int amountCents;
+  /// The part of [amountCents] the donor added to cover fees, or 0. When non-zero the
+  /// card breaks the total down, so "$28.57" is never left looking like the donation.
+  final int coveredFeeCents;
   final String currency;
   final bool isRecurring;
   final String? recurringSummary;
@@ -23,6 +28,7 @@ class DonationSuccessScreen extends StatefulWidget {
     required this.masjidName,
     required this.fundLabel,
     required this.amountCents,
+    this.coveredFeeCents = 0,
     this.currency = 'usd',
     required this.isRecurring,
     this.recurringSummary,
@@ -254,6 +260,21 @@ class _DonationSuccessScreenState extends State<DonationSuccessScreen>
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (widget.coveredFeeCents > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${formatMinorUnits(widget.amountCents - widget.coveredFeeCents, widget.currency)} '
+              'to ${widget.masjidName} + '
+              '${formatMinorUnits(widget.coveredFeeCents, widget.currency)} fee you covered',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
             child: Divider(

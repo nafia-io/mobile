@@ -1,7 +1,7 @@
+import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
 
@@ -27,7 +27,7 @@ class _NetWorthCardState extends ConsumerState<NetWorthCard> {
       (s, a) => a.balance < 0 ? s + a.balance.abs() : s,
     );
     final netWorth = assets - liabilities;
-    final fmt = NumberFormat.simpleCurrency();
+    final fmt = currencyFormatFor(null);
     return GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) {

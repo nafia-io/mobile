@@ -1,3 +1,5 @@
+import '../providers/data_refresh.dart';
+import '../widgets/currency_change_sheet.dart';
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
+import '../widgets/top_toast.dart';
+import '../widgets/currency_picker_sheet.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/api_service.dart';
@@ -82,6 +86,70 @@ class SettingsScreen extends ConsumerWidget {
                           label: 'Rules',
                           subtitle: 'Automate how transactions are sorted',
                           onTap: () => context.push('/rules'),
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.currency_exchange_rounded,
+                          label: 'Currency',
+                          subtitle: ref.watch(primaryCurrencySupportedProvider)
+                              ? 'Reporting currency for balances & insights'
+                              : "We can't convert ${ref.watch(primaryCurrencyProvider)} — tap to choose another",
+                          subtitleColor: ref.watch(primaryCurrencySupportedProvider)
+                              ? null
+                              : NafiaColors.negative,
+                          trailingValue: ref.watch(primaryCurrencyProvider),
+                          onTap: () async {
+                            final current = ref.read(primaryCurrencyProvider);
+                            final picked = await showCurrencyPickerSheet(
+                              context,
+                              selected: current,
+                              supported: ref.read(supportedCurrenciesProvider),
+                            );
+                            if (picked == null || picked == current) return;
+                            try {
+                              // Goal targets and budget limits are numbers the user
+                              // typed, so switching currency has to ask what they
+                              // should become rather than silently re-labelling them.
+                              final preview =
+                                  await ApiService.previewPrimaryCurrency(picked);
+
+                              var convert = false;
+                              if (!preview.nothingToConvert) {
+                                if (!context.mounted) return;
+                                final choice = await showCurrencyChangeSheet(
+                                  context,
+                                  preview: preview,
+                                );
+                                // Dismissed — abandon the whole change rather than
+                                // guessing which option they meant.
+                                if (choice == null) return;
+                                convert = choice;
+                              }
+
+                              await ref.read(authProvider.notifier).setPrimaryCurrency(
+                                    picked,
+                                    convert: convert,
+                                    expectedCurrentCurrency: preview.from,
+                                  );
+                              // Every money figure in the app is now denominated
+                              // differently — including Deen/Amanah and round-ups,
+                              // which no sync-driven refresh ever touches.
+                              await ref
+                                  .read(dataRefreshProvider.notifier)
+                                  .refreshForCurrencyChange();
+                            } on CurrencyChangedElsewhereException {
+                              if (context.mounted) {
+                                showTopToast(
+                                  context,
+                                  message:
+                                      'Your currency was changed on another device. Try again.',
+                                );
+                              }
+                            } catch (_) {
+                              if (context.mounted) {
+                                showTopToast(context, message: "Couldn't update your currency. Try again.");
+                              }
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -540,12 +608,18 @@ class _ProfileItemData {
   final String label;
   final String subtitle;
   final VoidCallback? onTap;
+  /// Shown right-aligned before the chevron (e.g. the current value of a setting).
+  final String? trailingValue;
+  /// Overrides the subtitle (and trailing value) colour — e.g. a warning state.
+  final Color? subtitleColor;
 
   const _ProfileItemData({
     required this.icon,
     required this.label,
     required this.subtitle,
     this.onTap,
+    this.trailingValue,
+    this.subtitleColor,
   });
 }
 
@@ -623,12 +697,23 @@ class _ProfileItem extends StatelessWidget {
                       data.subtitle,
                       style: TextStyle(
                         fontSize: 12,
-                        color: context.nc.textSecondary,
+                        color: data.subtitleColor ?? context.nc.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (data.trailingValue != null) ...[
+                Text(
+                  data.trailingValue!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: data.subtitleColor ?? context.nc.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               Icon(
                 Icons.chevron_right_rounded,
                 size: 14,

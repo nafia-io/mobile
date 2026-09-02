@@ -1,7 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../utils/month_pace.dart';
 
@@ -101,7 +101,7 @@ class _BudgetBurnChartState extends State<BudgetBurnChart> {
 
     final maxCandidate = [limit, finalSpend].reduce((a, b) => a > b ? a : b);
     final maxY = maxCandidate <= 0 ? 1.0 : maxCandidate * 1.15;
-    final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(null, decimalDigits: 0);
 
     // Clamp a selection left over from a longer previous month/series so it
     // never points past the current actualSpots range.

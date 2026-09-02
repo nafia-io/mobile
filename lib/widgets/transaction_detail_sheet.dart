@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import '../models/category.dart';
 import '../models/goal.dart';
@@ -162,7 +163,6 @@ class _TransactionDetailContent extends ConsumerWidget {
         : TransactionListItem.categoryIcon(displayCategory);
     final iconUrl = transaction.categoryIconUrl;
 
-    final amountFmt = NumberFormat.currency(symbol: '\$', decimalDigits: 2);
     final dateFmt = DateFormat('EEEE, MMMM d, yyyy');
     final timeFmt = DateFormat('h:mm a');
 
@@ -252,7 +252,7 @@ class _TransactionDetailContent extends ConsumerWidget {
               const SizedBox(height: 8),
 
               Text(
-                '${isIncome ? '+' : '−'}${amountFmt.format(transaction.displayAmount)}',
+                formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.w800,

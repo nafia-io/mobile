@@ -1,13 +1,16 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/goal.dart';
 import '../models/goal_monthly_contribution.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
+import '../utils/currency_format.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/fetch_error.dart';
 import '../services/api_service.dart';
 import '../widgets/goals/goal_spend_sheet.dart';
 import '../widgets/goals/goals_widgets.dart';
@@ -20,6 +23,13 @@ const _monthNames = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+/// A goal's target keeps the currency it was typed in — it is never converted at
+/// read, or it would drift with the daily rate. Falls back to the shared reporting
+/// formatter when they agree, which is the normal case.
+NumberFormat _targetFmt(Goal goal, String? reportingCurrency) =>
+    currencyFormatFor(goal.currency == reportingCurrency ? reportingCurrency : goal.currency,
+        decimalDigits: 0);
+
 class GoalDetailScreen extends ConsumerWidget {
   final String goalId;
 
@@ -30,6 +40,7 @@ class GoalDetailScreen extends ConsumerWidget {
     final goalsState = ref.watch(goalsProvider);
     final goal = goalsState.goals.where((g) => g.id == goalId).firstOrNull;
     final historyState = ref.watch(goalHistoryProvider(goalId));
+    final currency = ref.watch(primaryCurrencyProvider);
 
     if (goal == null) {
       return Scaffold(
@@ -38,6 +49,20 @@ class GoalDetailScreen extends ConsumerWidget {
         body: const Center(child: CircularProgressIndicator(color: NafiaColors.brand, strokeWidth: 2)),
       );
     }
+
+    final isGoalAchieved =
+        (!goal.incomplete && goal.isReached) || goal.isCompleted;
+    // Once a goal is reached/completed, the live current month only ever repeats
+    // "£0 · same total" — drop that empty pending row (but keep it if it carries a
+    // spend, and never drop the only row a goal has).
+    final allEntries = historyState.entries;
+    final historyEntries = (isGoalAchieved && allEntries.length > 1)
+        ? allEntries
+            .where((e) => !(e.isPending &&
+                e.contribution == 0 &&
+                e.linkedTransactions.isEmpty))
+            .toList()
+        : allEntries;
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
@@ -82,7 +107,7 @@ class GoalDetailScreen extends ConsumerWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              sliver: SliverToBoxAdapter(child: _GoalHero(goal: goal)),
+              sliver: SliverToBoxAdapter(child: _GoalHero(goal: goal, currency: currency)),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
@@ -111,7 +136,18 @@ class GoalDetailScreen extends ConsumerWidget {
                   ),
                 ),
               )
-            else if (historyState.entries.isEmpty)
+            else if (historyState.error != null && historyState.entries.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                sliver: SliverToBoxAdapter(
+                  child: FetchErrorState(
+                    title: 'Could not load history',
+                    onRetry: () =>
+                        ref.read(goalHistoryProvider(goalId).notifier).fetch(),
+                  ),
+                ),
+              )
+            else if (historyEntries.isEmpty)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 sliver: SliverToBoxAdapter(
@@ -125,15 +161,16 @@ class GoalDetailScreen extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 sliver: SliverList.separated(
-                  itemCount: historyState.entries.length + (historyState.isLoadingMore ? 2 : 0),
+                  itemCount: historyEntries.length + (historyState.isLoadingMore ? 2 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
-                    if (i >= historyState.entries.length) {
+                    if (i >= historyEntries.length) {
                       return const TransactionSkeleton();
                     }
                     return _MonthRow(
-                      entry: historyState.entries[i],
-                      isGoalAchieved: goal.isReached || goal.isCompleted,
+                      entry: historyEntries[i],
+                      currency: currency,
+                      isGoalAchieved: isGoalAchieved,
                       onDeleteManualSpend: (tx) =>
                           _confirmDeleteSpend(context, ref, goal, tx),
                     );
@@ -173,6 +210,7 @@ class GoalDetailScreen extends ConsumerWidget {
       ),
       builder: (_) => GoalSpendSheet(
         goal: goal,
+        currency: ref.read(primaryCurrencyProvider),
         onSubmit: (name, amount, date) => ApiService.createGoalSpend(
           goal.id,
           name: name,
@@ -196,11 +234,11 @@ class GoalDetailScreen extends ConsumerWidget {
     Goal goal,
     GoalLinkedTransaction tx,
   ) async {
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final fmt = currencyFormatFor(ref.read(primaryCurrencyProvider), decimalDigits: 0);
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Remove this payment?',
-      body: '${fmt.format(tx.amount)} for “${tx.name}” will no longer count '
+      body: '${fmt.format(tx.nativeAmount)} for “${tx.name}” will no longer count '
           'toward what you’ve spent on this goal.',
       confirmLabel: 'Remove',
       destructive: true,
@@ -258,6 +296,7 @@ class GoalDetailScreen extends ConsumerWidget {
       ),
       builder: (ctx) => GoalFormSheet(
         existing: goal,
+        currency: ref.read(primaryCurrencyProvider),
         onSubmit: ({
           required name,
           required emoji,
@@ -299,16 +338,23 @@ class GoalDetailScreen extends ConsumerWidget {
 
 class _GoalHero extends StatelessWidget {
   final Goal goal;
+  final String currency;
 
-  const _GoalHero({required this.goal});
+  const _GoalHero({required this.goal, required this.currency});
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final fmt = currencyFormatFor(currency, decimalDigits: 0);
+    // A currency the server couldn't convert ⇒ every account-derived figure here
+    // (saved, from-savings, spent) understates, so show "—" and a flat bar for
+    // each rather than a wrong number. initialAmount is user-entered, so it stays.
+    final incomplete = goal.incomplete;
     final isCompleted = goal.isCompleted;
+    final isReached = !incomplete && goal.isReached;
     final accentColor =
-        (goal.isReached || isCompleted) ? NafiaColors.positive : NafiaColors.brand;
+        (isReached || isCompleted) ? NafiaColors.positive : NafiaColors.brand;
     final percent = (goal.progress * 100).round();
+    String money(double v) => incomplete ? '—' : fmt.format(v);
 
     return Container(
       width: double.infinity,
@@ -340,7 +386,7 @@ class _GoalHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${fmt.format(goal.currentAmount)} of ${fmt.format(goal.targetAmount)}',
+                      '${money(goal.currentAmount)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -370,18 +416,21 @@ class _GoalHero extends StatelessWidget {
                 )
               else
                 Text(
-                  '$percent%',
+                  incomplete ? '—' : '$percent%',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: accentColor,
+                    color: incomplete ? context.nc.textMuted : accentColor,
                     letterSpacing: -0.3,
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 16),
-          FlatProgressBar(progress: goal.progress, color: accentColor),
+          FlatProgressBar(
+            progress: incomplete ? 0.0 : goal.progress,
+            color: accentColor,
+          ),
           if (isCompleted) ...[
             const SizedBox(height: 12),
             Row(
@@ -403,7 +452,7 @@ class _GoalHero extends StatelessWidget {
               ],
             ),
           ],
-          if (goal.initialAmount > 0 || goal.flowAmount > 0) ...[
+          if (goal.initialAmount > 0 || goal.flowAmount > 0 || incomplete) ...[
             const SizedBox(height: 16),
             Row(
               children: [
@@ -417,7 +466,7 @@ class _GoalHero extends StatelessWidget {
                 ],
                 _AmountBreakdown(
                   label: 'From savings',
-                  value: fmt.format(goal.flowAmount),
+                  value: money(goal.flowAmount),
                   color: accentColor,
                 ),
               ],
@@ -441,7 +490,7 @@ class _GoalHero extends StatelessWidget {
                 ),
               ),
               Text(
-                '${fmt.format(goal.totalSpent)} of ${fmt.format(goal.targetAmount)}',
+                '${money(goal.totalSpent)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -451,7 +500,10 @@ class _GoalHero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          FlatProgressBar(progress: goal.spentProgress, color: NafiaColors.gold),
+          FlatProgressBar(
+            progress: incomplete ? 0.0 : goal.spentProgress,
+            color: NafiaColors.gold,
+          ),
         ],
       ),
     );
@@ -511,6 +563,7 @@ class _AmountBreakdown extends StatelessWidget {
 
 class _MonthRow extends StatelessWidget {
   final GoalMonthlyContribution entry;
+  final String currency;
   final bool isGoalAchieved;
 
   /// Invoked when a hand-entered spend is tapped. Null leaves manual rows inert,
@@ -519,13 +572,18 @@ class _MonthRow extends StatelessWidget {
 
   const _MonthRow({
     required this.entry,
+    required this.currency,
     required this.isGoalAchieved,
     this.onDeleteManualSpend,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final fmt = currencyFormatFor(currency, decimalDigits: 0);
+    // This month (or an earlier one it inherits from) dropped a currency the FX
+    // source couldn't convert — its net flow, contribution and running total all
+    // understate, so show "—" instead.
+    final incomplete = entry.incomplete;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -586,20 +644,22 @@ class _MonthRow extends StatelessWidget {
                       // The percent actually applied that month — carried
                       // forward from whatever the allocation was set to at
                       // the time, so later changes never rewrite this.
-                      'Total: ${fmt.format(entry.cumulativeAmount)} · ${entry.allocationPercentApplied.round()}% applied',
+                      'Total: ${incomplete ? '—' : fmt.format(entry.cumulativeAmount)} · ${entry.allocationPercentApplied.round()}% applied',
                       style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                     ),
                   ],
                 ),
               ),
               Text(
-                entry.contribution > 0
-                    ? '+${fmt.format(entry.contribution)}'
-                    : fmt.format(0),
+                incomplete
+                    ? '—'
+                    : (entry.contribution > 0
+                          ? '+${fmt.format(entry.contribution)}'
+                          : fmt.format(0)),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: entry.contribution > 0
+                  color: !incomplete && entry.contribution > 0
                       ? NafiaColors.positive
                       : context.nc.textMuted,
                 ),
@@ -625,7 +685,7 @@ class _MonthRow extends StatelessWidget {
                             id: tx.externalId,
                             accountExternalId: '',
                             title: tx.name,
-                            amount: tx.amount,
+                            amount: tx.nativeAmount,
                             date: tx.date,
                           ),
                         ),
@@ -665,14 +725,7 @@ class _MonthRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(
-                      fmt.format(tx.amount),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: NafiaColors.gold,
-                      ),
-                    ),
+                    _LinkedTxAmount(tx: tx, reportingCurrency: currency),
                     const SizedBox(width: 4),
                     Icon(
                       tx.manual
@@ -688,6 +741,47 @@ class _MonthRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A goal-linked spend's amount: shown in its **own** currency, with the
+/// reporting-currency equivalent in brackets underneath when the two differ
+/// (`≈ £X`, or "rate unavailable" when the server couldn't convert it).
+class _LinkedTxAmount extends StatelessWidget {
+  final GoalLinkedTransaction tx;
+  final String reportingCurrency;
+
+  const _LinkedTxAmount({required this.tx, required this.reportingCurrency});
+
+  @override
+  Widget build(BuildContext context) {
+    final code = tx.isoCurrencyCode;
+    final foreign = code != null && code != reportingCurrency;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          formatAmount(tx.nativeAmount, code ?? reportingCurrency),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: NafiaColors.gold,
+          ),
+        ),
+        if (foreign)
+          Text(
+            tx.reportingAmount != null
+                ? '≈ ${formatAmount(tx.reportingAmount!, reportingCurrency)}'
+                : 'rate unavailable',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textMuted,
+            ),
+          ),
+      ],
     );
   }
 }

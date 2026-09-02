@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'clock_provider.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
 import 'auth_provider.dart';
@@ -12,6 +13,13 @@ class MonthlySummary {
   final DateTime month;
   final int transactionCount;
 
+  /// The server couldn't convert a currency this month's totals depend on into
+  /// the reporting currency, so income / expenses / netFlow / sadaqah understate
+  /// reality. The UI shows `—` for those figures (and anything derived) rather
+  /// than a wrong number. Always false for single-currency users and for the
+  /// locally-computed fallback.
+  final bool incomplete;
+
   MonthlySummary({
     required this.totalIncome,
     required this.totalExpenses,
@@ -19,6 +27,7 @@ class MonthlySummary {
     this.totalSadaqah = 0,
     required this.month,
     required this.transactionCount,
+    this.incomplete = false,
   });
 
   MonthlySummary copyWith({
@@ -28,6 +37,7 @@ class MonthlySummary {
     double? totalSadaqah,
     DateTime? month,
     int? transactionCount,
+    bool? incomplete,
   }) => MonthlySummary(
     totalIncome: totalIncome ?? this.totalIncome,
     totalExpenses: totalExpenses ?? this.totalExpenses,
@@ -35,6 +45,7 @@ class MonthlySummary {
     totalSadaqah: totalSadaqah ?? this.totalSadaqah,
     month: month ?? this.month,
     transactionCount: transactionCount ?? this.transactionCount,
+    incomplete: incomplete ?? this.incomplete,
   );
 
   factory MonthlySummary.fromJson(Map<String, dynamic> json) => MonthlySummary(
@@ -44,6 +55,7 @@ class MonthlySummary {
     totalSadaqah: (json['sadaqah'] as num?)?.toDouble() ?? 0,
     month: DateTime(json['year'] as int, json['month'] as int),
     transactionCount: json['transactionCount'] as int,
+    incomplete: json['incomplete'] as bool? ?? false,
   );
 }
 
@@ -67,6 +79,18 @@ class CategorySpending {
 class SelectedMonthNotifier extends Notifier<DateTime> {
   @override
   DateTime build() {
+    // Follow the calendar across a month boundary, but only while the user is
+    // still sitting on what was "this month" — a manually-picked past month is
+    // left alone. Without this the picker keeps presenting last month as current
+    // after midnight on the 1st while MonthPace already treats it as past.
+    ref.listen(clockDayProvider, (prev, next) {
+      if (prev == null) return;
+      final wasThisMonth = DateTime(prev.year, prev.month, 1);
+      final nowThisMonth = DateTime(next.year, next.month, 1);
+      if (wasThisMonth != nowThisMonth && state == wasThisMonth) {
+        state = nowThisMonth;
+      }
+    });
     final now = DateTime.now();
     return DateTime(now.year, now.month, 1);
   }

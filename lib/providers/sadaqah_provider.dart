@@ -35,6 +35,12 @@ enum SadaqahPeriod {
 class SadaqahState {
   final SadaqahPeriod period;
   final double? total;
+  /// The currency [total] is expressed in (the user's primary currency).
+  final String currency;
+  /// Raw native per-currency sums behind [total] — for the breakdown sheet.
+  final Map<String, double> byCurrency;
+  /// Buckets with no available exchange rate; excluded from [total].
+  final Map<String, double> unconvertible;
   final bool isLoadingTotal;
   final List<SadaqahFeedItem> items;
   final bool isLoadingItems;
@@ -46,6 +52,9 @@ class SadaqahState {
   const SadaqahState({
     required this.period,
     this.total,
+    this.currency = 'USD',
+    this.byCurrency = const {},
+    this.unconvertible = const {},
     this.isLoadingTotal = true,
     this.items = const [],
     this.isLoadingItems = true,
@@ -61,6 +70,9 @@ class SadaqahState {
   SadaqahState copyWith({
     SadaqahPeriod? period,
     double? total,
+    String? currency,
+    Map<String, double>? byCurrency,
+    Map<String, double>? unconvertible,
     bool? isLoadingTotal,
     List<SadaqahFeedItem>? items,
     bool? isLoadingItems,
@@ -73,6 +85,9 @@ class SadaqahState {
       SadaqahState(
         period: period ?? this.period,
         total: clearTotal ? null : (total ?? this.total),
+        currency: currency ?? this.currency,
+        byCurrency: byCurrency ?? this.byCurrency,
+        unconvertible: unconvertible ?? this.unconvertible,
         isLoadingTotal: isLoadingTotal ?? this.isLoadingTotal,
         items: items ?? this.items,
         isLoadingItems: isLoadingItems ?? this.isLoadingItems,
@@ -110,8 +125,14 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
 
   Future<void> _fetchTotal(SadaqahPeriod period) async {
     try {
-      final total = await ApiService.fetchSadaqahTotal(period.apiKey);
-      state = state.copyWith(total: total, isLoadingTotal: false);
+      final res = await ApiService.fetchSadaqahTotal(period.apiKey);
+      state = state.copyWith(
+        total: res.total,
+        currency: res.currency,
+        byCurrency: res.byCurrency,
+        unconvertible: res.unconvertible,
+        isLoadingTotal: false,
+      );
     } catch (_) {
       state = state.copyWith(isLoadingTotal: false);
     }
@@ -156,7 +177,13 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     final inList = state.items.any(
       (i) => i.source == SadaqahSource.flagged && i.transactionExternalId == tx.id,
     );
-    if (!isSadaqah && inList) {
+    // The optimistic local subtraction only holds when `total` and the
+    // transaction are in the same, single currency — otherwise `tx.amount`
+    // (native) can't be taken off a converted, multi-currency total, so refetch.
+    final sameCurrencyOnly = state.byCurrency.length <= 1 &&
+        (tx.isoCurrencyCode ?? state.currency).toUpperCase() ==
+            state.currency.toUpperCase();
+    if (!isSadaqah && inList && sameCurrencyOnly) {
       state = state.copyWith(
         items: state.items.where((i) => i.transactionExternalId != tx.id).toList(),
         total: state.total == null ? null : state.total! - tx.amount,

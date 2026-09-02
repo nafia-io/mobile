@@ -17,6 +17,9 @@ class AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCredit = account.balance < 0;
     final currencyFormat = NumberFormat.simpleCurrency(name: account.currency);
+    final currencyCode = account.currency.trim().isEmpty
+        ? 'USD'
+        : account.currency.trim().toUpperCase();
 
     return Container(
       decoration: BoxDecoration(
@@ -118,7 +121,7 @@ class AccountCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isCredit ? 'Current Balance' : 'Available Balance',
+                    '${isCredit ? 'Current Balance' : 'Available Balance'} · $currencyCode',
                     style: TextStyle(
                       fontSize: 12,
                       color: context.nc.textMuted,

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/theme.dart';
 import '../../models/goal.dart';
+import '../../utils/currency_format.dart';
 import '../date_picker_field.dart';
 
 /// Sheet for recording money paid toward a goal that we never saw — cash, or a
@@ -15,7 +16,7 @@ import '../date_picker_field.dart';
 /// and genuinely untrackable: "I saved $1,000 and paid $250 of it in cash."
 ///
 /// Returns true when a spend was recorded, so the caller can refresh.
-Future<bool?> showGoalSpendSheet(BuildContext context, Goal goal) {
+Future<bool?> showGoalSpendSheet(BuildContext context, Goal goal, {required String currency}) {
   return showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,
@@ -24,7 +25,7 @@ Future<bool?> showGoalSpendSheet(BuildContext context, Goal goal) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => GoalSpendSheet(goal: goal),
+    builder: (_) => GoalSpendSheet(goal: goal, currency: currency),
   );
 }
 
@@ -35,7 +36,15 @@ class GoalSpendSheet extends StatefulWidget {
   /// Defaults to the real API call at the call site in `goal_detail_screen.dart`.
   final Future<void> Function(String name, double amount, DateTime date)? onSubmit;
 
-  const GoalSpendSheet({super.key, required this.goal, this.onSubmit});
+  /// The user's reporting currency — a manual spend is entered and shown in it.
+  final String currency;
+
+  const GoalSpendSheet({
+    super.key,
+    required this.goal,
+    required this.currency,
+    this.onSubmit,
+  });
 
   @override
   State<GoalSpendSheet> createState() => _GoalSpendSheetState();
@@ -99,7 +108,7 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final fmt = currencyFormatFor(widget.currency, decimalDigits: 0);
     final today = DateTime.now();
 
     return Padding(

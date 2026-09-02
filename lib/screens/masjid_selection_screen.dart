@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 
 import '../config/theme.dart';
+import '../models/donation_quote.dart';
 import '../models/charity_organization.dart';
 import '../providers/charity_organizations_provider.dart';
 import '../providers/donation_provider.dart';
@@ -14,6 +15,8 @@ import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../utils/currency_format.dart';
+import '../widgets/animated_banner.dart';
+import '../widgets/fetch_error.dart';
 import '../widgets/donations/donations_widgets.dart';
 import '../widgets/nafia_switch.dart';
 import '../widgets/transaction_skeletons.dart';
@@ -21,8 +24,6 @@ import '../widgets/zakat_filter_chip.dart';
 import 'donation_success_screen.dart';
 
 const _kPhaseLabels = ['Masjid', 'Fund', 'Amount', 'Payment'];
-const _kFeeRate = 0.035;
-
 class MasjidSelectionScreen extends ConsumerStatefulWidget {
   const MasjidSelectionScreen({super.key});
 
@@ -49,14 +50,69 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   bool _submitting = false;
   bool _coverFee = false;
 
+  /// The server's breakdown for the current fund + amount: what we'll charge in USD,
+  /// the rate behind it, and every cent that doesn't reach the masjid. Refetched when
+  /// either input changes; null while loading or if the fetch failed.
+  DonationQuote? _quote;
+  bool _quoteLoading = false;
+  bool _quoteFailed = false;
+  int _quoteRequestId = 0;
+
+  void _toggleCoverFee() {
+    setState(() => _coverFee = !_coverFee);
+    // The grossed-up charge is the server's to compute — it knows the fund's cut.
+    _fetchQuote();
+  }
+
+  /// Asks the server what this donation actually costs. Every figure in the payment
+  /// summary comes from here rather than being computed client-side: the amount is
+  /// converted to USD at the server's rate, and the processing/platform split is the
+  /// same one the charge will use.
+  Future<void> _fetchQuote() async {
+    final fund = _selectedFund;
+    final amount = _donationCents;
+    if (fund == null || amount <= 0) return;
+    final requestId = ++_quoteRequestId;
+    setState(() {
+      _quoteLoading = true;
+      _quoteFailed = false;
+    });
+    try {
+      final quote = await ApiService.quoteDonation(
+        fundId: fund.id,
+        amountMinorUnits: amount,
+        currency: fund.currency,
+        coverFees: _coverFee,
+      );
+      // A newer request has since been issued (the user went back and edited the
+      // amount) — its answer, not this stale one, is the current truth.
+      if (!mounted || requestId != _quoteRequestId) return;
+      setState(() {
+        _quote = quote;
+        _quoteLoading = false;
+      });
+    } catch (e) {
+      // Swallowing this entirely made a failed quote indistinguishable from a server
+      // that was never called — the reason belongs in the run console at minimum.
+      debugPrint('quoteDonation failed (fund ${fund.id}, $amount): $e');
+      if (!mounted || requestId != _quoteRequestId) return;
+      setState(() {
+        _quote = null;
+        _quoteLoading = false;
+        _quoteFailed = true;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     Future.microtask(() {
-      ref.read(charityOrganizationsProvider.notifier).fetch();
-      ref.read(charityOrganizationsProvider.notifier).requestLocation();
-      // Payment methods are only needed once the user reaches the Payment
-      // step — loaded on demand there (see _goToPhase), not up front.
+      // initialize(), not fetch(): it resolves location first, so the first list comes
+      // back sorted by proximity with distances, and a denial surfaces the banner.
+      ref.read(charityOrganizationsProvider.notifier).initialize();
+      // Payment methods are deliberately not prefetched: they're only needed at the
+      // Payment step — loaded on demand there (see _goToPhase), not up front.
     });
   }
 
@@ -70,9 +126,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
     super.dispose();
   }
 
+  /// Debounced so typing a masjid name doesn't fire a request per keystroke.
   void _onSearchChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
       ref.read(charityOrganizationsProvider.notifier).fetch(search: value);
     });
   }
@@ -90,6 +148,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
     // reopening this flow) doesn't refetch unless a card was just added.
     if (phase == 3) {
       ref.read(donationProvider.notifier).checkPaymentStatus();
+      // Both inputs the quote needs — the fund and the amount — are settled by the
+      // time this step is reached, which is also the first place their cost is shown.
+      _fetchQuote();
     }
   }
 
@@ -705,14 +766,18 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                 ),
                 const SizedBox(height: 22),
                 GestureDetector(
-                  onTap: () => setState(() => _coverFee = !_coverFee),
-                  child: Container(
+                  onTap: _toggleCoverFee,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: _coverFee ? context.nc.brandLight : context.nc.surface,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: NafiaShadows.card,
-                      border: Border.all(color: _coverFee ? NafiaColors.brand : context.nc.border, width: _coverFee ? 1.4 : 1.0),
+                      // Width stays constant: varying it re-lays-out the card's contents
+                      // by a fraction of a pixel on each edge, which reads as a jitter.
+                      border: Border.all(color: _coverFee ? NafiaColors.brand : context.nc.border, width: 1.4),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,7 +800,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                             text: TextSpan(
                               style: TextStyle(fontSize: 13.5, color: context.nc.textSecondary, height: 1.4),
                               children: [
-                                const TextSpan(text: 'Cover the 3.5% transaction fee — so '),
+                                const TextSpan(text: 'Cover the transaction fee — so '),
                                 TextSpan(
                                   text: _selectedOrg?.name ?? 'the masjid',
                                   style: TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary),
@@ -750,16 +815,15 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
-                  child: Column(
-                    children: [
-                      _SummaryRow(label: 'Donation', value: _donationCents, currency: _selectedFund?.currency ?? 'usd'),
-                      Divider(height: 1, color: context.nc.border),
-                      _SummaryRow(label: 'Total', value: _totalCents, currency: _selectedFund?.currency ?? 'usd', emphasized: true),
-                    ],
-                  ),
+                _DonationBreakdown(
+                  quote: _quote,
+                  loading: _quoteLoading,
+                  failed: _quoteFailed,
+                  donationCents: _donationCents,
+                  feeCents: _feeCents,
+                  fallbackCurrency: _fundCurrency,
+                  organizationName: _selectedOrg?.name ?? 'the masjid',
+                  onRetry: _fetchQuote,
                 ),
               ],
             ),
@@ -771,7 +835,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   }
 
   String _formattedDollars(double dollars) =>
-      formatMinorUnits((dollars * 100).round(), _selectedFund?.currency ?? 'usd');
+      formatMinorUnits(toMinorUnits(dollars, _fundCurrency), _fundCurrency);
 
   String _recurringSummary() {
     if (_recurringInterval == 'weekly') {
@@ -822,8 +886,18 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
     );
   }
 
-  int get _donationCents => ((double.tryParse(_amountController.text) ?? 0) * 100).round();
-  int get _feeCents => _coverFee ? (_donationCents * _kFeeRate).round() : 0;
+  /// The currency the amount step collects in — the fund's own, which is also what we
+  /// charge in, so the figure the donor picked is the figure they are charged.
+  String get _fundCurrency => _selectedFund?.currency ?? kDefaultCurrency;
+
+  int get _donationCents =>
+      toMinorUnits(double.tryParse(_amountController.text) ?? 0, _fundCurrency);
+
+  /// Server-computed. Grossing up is a division by `1 - rate`, not a markup by it, and
+  /// only over the deductions that actually reduce the fund's take — arithmetic that
+  /// needs the fund's cut, which the client never sees.
+  int get _feeCents => _quote?.coveredFeeAmount ?? 0;
+
   int get _totalCents => _donationCents + _feeCents;
 
   Future<void> _submitWithSelectedMethod() async {
@@ -1075,8 +1149,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
           child: DonationSuccessScreen(
             masjidName: _selectedOrg?.name ?? 'the masjid',
             fundLabel: _selectedFund?.label ?? 'General Fund',
-            amountCents: _donationCents,
-            currency: _selectedFund?.currency ?? 'usd',
+            // What was charged, matching every submit path above — not _donationCents,
+            // which understates it whenever the donor covered the fee.
+            amountCents: _totalCents,
+            coveredFeeCents: _feeCents,
+            currency: _fundCurrency,
             isRecurring: _isRecurring,
             recurringSummary: _isRecurring ? _recurringSummary() : null,
             onDone: () {
@@ -1161,6 +1238,211 @@ class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with Sin
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── Foreign-currency disclosure ────────────────────────────────────────────
+//
+// A fund settles in its own currency, and the charge is made in that currency
+// (SadaqahService.resolvePaymentRouting) — the card's issuer does the FX. Shown
+// only when that isn't USD, since a same-currency gift needs no explanation.
+// Nafia neither sets nor sees the rate, so the note says so plainly rather than
+// showing a converted estimate we can't stand behind.
+
+/// Every figure a donor is charged, sourced from the server rather than computed here.
+///
+/// Donations are charged in USD whatever the donor holds, so a donor giving in another
+/// currency is shown the converted amount *and the rate behind it* before confirming —
+/// this used to say only that their bank would convert at a rate Nafia couldn't see.
+/// The fee lines are the server's too: the screen previously applied a hardcoded 3.5%,
+/// which had no guarantee of matching what was actually taken.
+class _DonationBreakdown extends StatelessWidget {
+  final DonationQuote? quote;
+  final bool loading;
+  final bool failed;
+  final int donationCents;
+  final int feeCents;
+  final String fallbackCurrency;
+  final String organizationName;
+  final VoidCallback onRetry;
+
+  const _DonationBreakdown({
+    required this.quote,
+    required this.loading,
+    required this.failed,
+    required this.donationCents,
+    required this.feeCents,
+    required this.fallbackCurrency,
+    required this.organizationName,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final q = quote;
+    if (failed && q == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: FetchErrorState(
+          title: "Couldn't work out the total",
+          subtitle: "We couldn't reach the server to check today's rate and fees.",
+          onRetry: onRetry,
+        ),
+      );
+    }
+
+    // Falls back to the fund's currency, which is what the amount step collected in —
+    // never the donor's own, which would relabel the figure they actually picked.
+    final entered = q?.enteredCurrency ?? fallbackCurrency;
+    final total = donationCents + feeCents;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            children: [
+              _SummaryRow(label: 'Donation', value: donationCents, currency: entered),
+              // Mounted unconditionally so AnimatedBanner can play its exit when the
+              // donor unticks the box — an `if` here would unmount it mid-animation.
+              AnimatedBanner(
+                visible: feeCents > 0,
+                child: feeCents > 0
+                    ? Column(
+                        children: [
+                          Divider(height: 1, color: context.nc.border),
+                          _SummaryRow(
+                            label: "Fee you're covering",
+                            value: feeCents,
+                            currency: entered,
+                          ),
+                        ],
+                      )
+                    : null,
+              ),
+              Divider(height: 1, color: context.nc.border),
+              _SummaryRow(label: 'Total', value: total, currency: entered, emphasized: true),
+            ],
+          ),
+        ),
+        if (loading && q == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: _BreakdownSkeleton(),
+          ),
+        if (q != null) ...[
+          const SizedBox(height: 12),
+          _BreakdownNote(
+            icon: Icons.currency_exchange_rounded,
+            // Only worth saying when a conversion actually happened.
+            visible: q.isConverted,
+            child: Text.rich(
+              TextSpan(
+                style: TextStyle(fontSize: 12, height: 1.45, color: context.nc.textMuted),
+                children: [
+                  const TextSpan(text: "You'll be charged "),
+                  TextSpan(
+                    text: q.chargeLabel,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary),
+                  ),
+                  TextSpan(text: ' — an estimate at today\'s rate (${q.rateLabel}). '),
+                  const TextSpan(text: 'Your bank may add its own foreign transaction fee.'),
+                ],
+              ),
+            ),
+          ),
+          _BreakdownNote(
+            icon: null,
+            visible: true,
+            child: Text.rich(
+              TextSpan(
+                style: TextStyle(fontSize: 12, height: 1.45, color: context.nc.textMuted),
+                children: _feeNarrative(context, q),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Spells out every party that touches the money and why, rather than naming only
+  /// Stripe's share. The processing figure is Stripe's published rate applied to the
+  /// charge — the real one lands at settlement — so it is stated as approximate; the
+  /// platform cut is an exact percentage and isn't hedged.
+  List<InlineSpan> _feeNarrative(BuildContext context, DonationQuote q) {
+    final emphasis = TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary);
+    return [
+      TextSpan(
+        text: q.processingFeeCoveredByPlatform
+            ? 'Card processing is about ${q.processingFeeLabel}, and Nafia covers it. '
+            : 'Card processing is about ${q.processingFeeLabel}, taken from your donation. ',
+      ),
+      TextSpan(
+        text: q.platformFeeAmount > 0
+            ? 'Nafia keeps ${q.platformFeeLabel} to build and run the app. '
+            : 'Nafia keeps nothing from your donation. ',
+      ),
+      TextSpan(text: q.fundReceivesLabel, style: emphasis),
+      TextSpan(text: ' of your ${q.chargeLabel} reaches '),
+      TextSpan(text: organizationName, style: emphasis),
+      const TextSpan(text: '.'),
+    ];
+  }
+}
+
+class _BreakdownNote extends StatelessWidget {
+  /// Omitted for a note that reads as a paragraph rather than a flagged aside.
+  final IconData? icon;
+  final bool visible;
+  final Widget child;
+
+  const _BreakdownNote({required this.icon, required this.visible, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!visible) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: context.nc.textMuted),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// Matches the shape of the two note lines it stands in for, per the app's
+/// skeleton-not-spinner rule.
+class _BreakdownSkeleton extends StatelessWidget {
+  const _BreakdownSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final width in const [double.infinity, 180.0])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              height: 11,
+              width: width,
+              decoration: BoxDecoration(
+                color: NafiaColors.borderLight,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -26,6 +26,24 @@ void main() {
     expect(find.text('On track'), findsOneWidget);
   });
 
+  testWidgets('spentIncomplete blanks spent/left/status to "—", keeps the budgeted limit', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 0, // understated — a conversion failed
+      pace: pace,
+      spentIncomplete: true,
+    )));
+
+    // headline + the "Left" and "Per day" tiles all read "—"
+    expect(find.text('—'), findsNWidgets(3));
+    expect(find.text('\$700 left'), findsNothing);
+    expect(find.text('— of \$700.00 spent'), findsOneWidget); // the limit is still known
+    expect(find.text('On track'), findsNothing); // no status read without spend
+    expect(find.text('Days left'), findsOneWidget); // calendar tile unaffected
+  });
+
   testWidgets('over budget shows the over amount and "Over budget" pill', (tester) async {
     final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
 

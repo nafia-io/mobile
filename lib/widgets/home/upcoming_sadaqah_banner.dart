@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
+import '../../utils/calendar_date.dart';
 import '../../providers/roundups_provider.dart';
 import '../animated_banner.dart';
 
@@ -21,10 +22,7 @@ bool hasUpcomingRoundUpCharge(RoundUpsOverview overview) {
   if (overview.accumulatedTotalCents < overview.minimumTransferCents) return false;
   final chargeDate = overview.nextChargeDate?.toLocal();
   if (chargeDate == null) return false;
-  final today = DateTime.now();
-  final todayDate = DateTime(today.year, today.month, today.day);
-  final chargeDateOnly = DateTime(chargeDate.year, chargeDate.month, chargeDate.day);
-  final daysUntil = chargeDateOnly.difference(todayDate).inDays;
+  final daysUntil = calendarDaysBetween(DateTime.now(), chargeDate);
   return daysUntil >= 0 && daysUntil <= _kUpcomingWindowDays;
 }
 

@@ -10,6 +10,9 @@ import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
 import 'services/root_container.dart';
 import 'services/startup_prefetch.dart';
+import 'services/timezone_service.dart';
+import 'services/home_hero_page_pref.dart';
+import 'providers/clock_provider.dart';
 import 'services/push/push_service.dart';
 import 'firebase_options.dart';
 
@@ -36,6 +39,15 @@ Future<void> main() async {
     // Swallowed deliberately — see comment above.
   }
 
+  // Resolve the device timezone before the first request goes out, so every call
+  // carries X-Timezone and the server buckets months on the user's calendar rather
+  // than falling back to UTC. Awaited (it is a fast platform channel) and never
+  // throws — a device that cannot report a zone simply omits the header.
+  await TimeZoneService.refresh();
+
+  // Restore which Home-hero slide the user last had open.
+  await HomeHeroPagePref.prime();
+
   Stripe.publishableKey = AppConfig.stripePublishableKey;
   Stripe.urlScheme = 'nafia';
   await Stripe.instance.applySettings();
@@ -54,6 +66,8 @@ class NafiaApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
     // Mounts the warm (non-blocking) startup request lane — see StartupPrefetch.
     ref.watch(startupPrefetchProvider);
+    // Keeps the shared midnight timer alive so month-scoped screens roll over.
+    ref.watch(clockDayProvider);
     return MaterialApp.router(
       title: 'Nafia',
       debugShowCheckedModeBanner: false,

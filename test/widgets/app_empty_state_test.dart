@@ -48,6 +48,24 @@ void main() {
     expect(size.height, lessThan(500));
   });
 
+  testWidgets('renders no button when the CTA is omitted', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: NafiaTheme.light,
+      home: const Scaffold(
+        body: Center(
+          child: AppEmptyState(
+            icon: Icons.info_outline_rounded,
+            title: 'Nothing here yet',
+            message: 'A short description of the empty state.',
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.text('Nothing here yet'), findsOneWidget);
+  });
+
   testWidgets('tapping the button invokes onButtonTap', (tester) async {
     var tapped = false;
     await tester.pumpWidget(MaterialApp(

@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/spending_series.dart';
 
@@ -58,7 +59,7 @@ class _BudgetHistoryChartState extends State<BudgetHistoryChart> {
     final maxSpend = byMonth.fold(0.0, (m, v) => v > m ? v : m);
     final maxCandidate = [limit, maxSpend].reduce((a, b) => a > b ? a : b);
     final maxY = maxCandidate <= 0 ? 1.0 : maxCandidate * 1.15;
-    final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    final currFmt = currencyFormatFor(null, decimalDigits: 0);
 
     return SizedBox(
       height: 144,

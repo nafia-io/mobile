@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../utils/currency_format.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +95,7 @@ class SnapshotsTab extends ConsumerWidget {
                 onRetry: () => ref.invalidate(monthlySnapshotProvider(selectedMonth)),
               ),
             ),
-            data: (snap) => _MonthlySnapshotCard(snapshot: snap),
+            data: (snap) => MonthlySnapshotCard(snapshot: snap),
           ),
           const SizedBox(height: 16),
           const _CashflowCard(),
@@ -369,8 +370,10 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
     final cats = widget.breakdown.categories;
     final keys = _keysFor(cats.length);
     final categoryNames = ref.watch(categoryNamesProvider);
+    // The server converts every figure into the reporting currency at read time and
+    // tells us which one — `currencyFormatFor(null)` is USD for everyone.
     final currencyFmt =
-        NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+        currencyFormatFor(widget.breakdown.currency, decimalDigits: 0);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -398,7 +401,7 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
               const SizedBox(height: 2),
               Text(
                 '${cats.length} ${cats.length == 1 ? 'category' : 'categories'}'
-                ' · ${currencyFmt.format(widget.breakdown.totalExpenses)} spent',
+                ' · ${widget.breakdown.incomplete ? '—' : currencyFmt.format(widget.breakdown.totalExpenses)} spent',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.nc.textMuted,
@@ -625,7 +628,9 @@ _PieCallout? _buildPieCallout({
     rightSide: rightSide,
     color: _categoryColor(cat.categoryId),
     name: categoryNames[cat.categoryName] ?? cat.categoryName,
-    amount: currencyFmt.format(cat.totalSpent),
+    // A category short a dropped bucket shows "—" rather than an understated slice
+    // value; the slice's own size is already only as good as the data behind it.
+    amount: cat.incomplete ? '—' : currencyFmt.format(cat.totalSpent),
   );
 }
 
@@ -751,16 +756,25 @@ class _LegendItem extends StatelessWidget {
 
 // ── Monthly snapshot cards ────────────────────────────────────────────────────
 
-class _MonthlySnapshotCard extends StatelessWidget {
+/// The four stat tiles (income / spent / net / sadaqah) and their month-over-month
+/// deltas, in the reporting currency the server converted them into.
+///
+/// Public so it can be widget-tested directly — the currency and the "—" blanking
+/// are exactly the kind of thing that regresses silently.
+class MonthlySnapshotCard extends StatelessWidget {
   final MonthlySnapshot snapshot;
 
-  const _MonthlySnapshotCard({required this.snapshot});
+  const MonthlySnapshotCard({required this.snapshot});
 
   @override
   Widget build(BuildContext context) {
     final snap = snapshot;
-    final currencyFmt =
-        NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    final currencyFmt = currencyFormatFor(snapshot.currency, decimalDigits: 0);
+
+    /// A month that dropped a bucket for want of a rate is *short*, not approximate,
+    /// so the figure is blanked rather than understated — and `_pctChange` already
+    /// returns null for such a month, which blanks the delta with it.
+    String money(double v) => snap.current.incomplete ? '—' : currencyFmt.format(v);
 
     return Column(
       children: [
@@ -769,7 +783,7 @@ class _MonthlySnapshotCard extends StatelessWidget {
             Expanded(
               child: _SnapshotTile(
                 label: 'Monthly Income',
-                amount: currencyFmt.format(snap.current.income),
+                amount: money(snap.current.income),
                 changePct: snap.incomeChangePct,
                 positiveIsGood: true,
               ),
@@ -778,7 +792,7 @@ class _MonthlySnapshotCard extends StatelessWidget {
             Expanded(
               child: _SnapshotTile(
                 label: 'Total Spent',
-                amount: currencyFmt.format(snap.current.expenses),
+                amount: money(snap.current.expenses),
                 changePct: snap.expensesChangePct,
                 positiveIsGood: false,
               ),
@@ -791,7 +805,7 @@ class _MonthlySnapshotCard extends StatelessWidget {
             Expanded(
               child: _SnapshotTile(
                 label: 'Net Saved',
-                amount: currencyFmt.format(snap.current.netFlow),
+                amount: money(snap.current.netFlow),
                 changePct: snap.netFlowChangePct,
                 positiveIsGood: true,
               ),
@@ -800,7 +814,7 @@ class _MonthlySnapshotCard extends StatelessWidget {
             Expanded(
               child: _SnapshotTile(
                 label: 'Sadaqah Given',
-                amount: currencyFmt.format(snap.current.sadaqah),
+                amount: money(snap.current.sadaqah),
                 changePct: snap.sadaqahChangePct,
                 positiveIsGood: true,
               ),
@@ -1025,6 +1039,7 @@ class _CashflowCard extends ConsumerWidget {
                 _CashflowMonthRow(
                   monthLabel: _kMonthAbbr[s.month.month],
                   summary: s,
+                  currency: ref.watch(primaryCurrencyProvider),
                   isSelected: s.month.year == selectedMonth.year &&
                       s.month.month == selectedMonth.month,
                   onSelectMonth: () => ref
@@ -1077,11 +1092,17 @@ class _CashflowMonthRow extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onSelectMonth;
 
+  /// The reporting currency. `/insights/cashflow` returns a bare array, so it
+  /// carries no currency of its own — but every figure in it is already converted
+  /// into this one server-side.
+  final String? currency;
+
   const _CashflowMonthRow({
     required this.monthLabel,
     required this.summary,
     required this.isSelected,
     required this.onSelectMonth,
+    required this.currency,
   });
 
   static const _kMinSegmentFlex = 20;
@@ -1163,7 +1184,7 @@ class _CashflowMonthRow extends StatelessWidget {
                                   child: Tooltip(
                                     triggerMode: TooltipTriggerMode.tap,
                                     message: '${seg.label} · '
-                                        '${_amountLabel(seg.amount)} · '
+                                        '${summary.incomplete ? '—' : _amountLabel(seg.amount, currency)} · '
                                         '${(seg.amount / total * 100).round()}%',
                                     textStyle: const TextStyle(
                                       color: Colors.white,
@@ -1199,11 +1220,11 @@ class _CashflowMonthRow extends StatelessWidget {
     );
   }
 
-  static String _amountLabel(double v) => NumberFormat.currency(
-    locale: 'en_US',
-    symbol: r'$',
-    decimalDigits: 0,
-  ).format(v);
+  /// Cashflow is a bare array server-side, so it carries no currency of its own —
+  /// but every figure in it is already converted into the reporting currency, which
+  /// is what [primaryCurrency] is. Passing null here rendered dollars for everyone.
+  static String _amountLabel(double v, String? primaryCurrency) =>
+      formatAmount(v, primaryCurrency, decimalDigits: 0);
 }
 
 class _CashflowSegment {

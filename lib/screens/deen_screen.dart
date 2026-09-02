@@ -10,8 +10,16 @@ import '../widgets/deen/deen_widgets.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Deen Screen
 // ─────────────────────────────────────────────────────────────────────────────
-
-enum _DeenTab { amana, sadaqah, zakat }
+//
+// One flat PageView underlies everything. Its pages are
+//   0: Amana / Debts Owed   1: Amana / Loans Given   2: Sadaqah   3: Zakat
+// so an overscroll past Loans Given flows straight on into Sadaqah with the
+// pager's own physics — no nesting, no hand-off hacks. The header's three tabs
+// (Amana / Sadaqah / Zakat) index by "section": pages 0–1 are both Amana.
+//
+// The "About Amana" banner + Debts/Loans segmented control render once
+// ([AmanaChrome]), pinned above the pager, and collapse/fade out as the live
+// page offset crosses from Loans (1) toward Sadaqah (2).
 
 class DeenScreen extends StatefulWidget {
   const DeenScreen({super.key});
@@ -22,28 +30,40 @@ class DeenScreen extends StatefulWidget {
 
 class _DeenScreenState extends State<DeenScreen>
     with SingleTickerProviderStateMixin {
-  _DeenTab _activeTab = _DeenTab.amana;
-  AmanaSubTab _amanaSubTab = AmanaSubTab.debtsOwed;
+  static const int _kAmanaPages = 2; // pages [0, 1] are Amana sub-tabs
+  static const int _kInitialPage = 2; // Sadaqah
+
+  late final PageController _pageController;
+
+  /// The page the pager has settled on (drives the header, the FAB, and the
+  /// collapsing header's reset). Distinct from the live fractional offset the
+  /// chrome fades against.
+  int _settledPage = _kInitialPage;
+
+  /// Which Amana sub-page to return to when "Amana" is tapped from elsewhere.
+  int _lastAmanaSub = 0;
 
   late final AnimationController _fabColorCtrl;
   late final CurvedAnimation _fabColorCurve;
-  Color _fabFrom = _fabColorFor(AmanaSubTab.debtsOwed);
-  Color _fabTo = _fabColorFor(AmanaSubTab.debtsOwed);
+  Color _fabFrom = NafiaColors.negative;
+  Color _fabTo = NafiaColors.negative;
 
-  static Color _fabColorFor(AmanaSubTab tab) {
-    switch (tab) {
-      case AmanaSubTab.debtsOwed:
-        return NafiaColors.negative;
-      case AmanaSubTab.loansGiven:
-        return NafiaColors.brand;
-      case AmanaSubTab.pledges:
-        return NafiaColors.gold;
-    }
-  }
+  int get _headerIndex =>
+      _settledPage < _kAmanaPages ? 0 : _settledPage - (_kAmanaPages - 1);
+
+  AmanaSubTab get _settledSubTab =>
+      _settledPage == 1 ? AmanaSubTab.loansGiven : AmanaSubTab.debtsOwed;
+
+  AmanahType get _currentAmanahType => amanahTypeFor(_settledSubTab);
+
+  static Color _fabColorFor(AmanaSubTab tab) => tab == AmanaSubTab.loansGiven
+      ? NafiaColors.positive
+      : NafiaColors.negative;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: _kInitialPage);
     _fabColorCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
@@ -56,28 +76,53 @@ class _DeenScreenState extends State<DeenScreen>
 
   @override
   void dispose() {
+    _pageController.dispose();
     _fabColorCtrl.dispose();
     super.dispose();
   }
 
-  void _onSubTabChanged(AmanaSubTab newTab) {
-    // Capture mid-animation color so rapid switches feel smooth
-    final current = Color.lerp(_fabFrom, _fabTo, _fabColorCurve.value)!;
-    _fabFrom = current;
-    _fabTo = _fabColorFor(newTab);
-    _fabColorCtrl.forward(from: 0);
-    setState(() => _amanaSubTab = newTab);
+  void _onPageSettled(int page) {
+    if (page == _settledPage) return;
+    final prevSub = _settledPage < _kAmanaPages ? _settledSubTab : null;
+    setState(() {
+      _settledPage = page;
+      if (page < _kAmanaPages) _lastAmanaSub = page;
+    });
+    final nextSub = page < _kAmanaPages
+        ? (page == 1 ? AmanaSubTab.loansGiven : AmanaSubTab.debtsOwed)
+        : null;
+    if (nextSub != null && nextSub != prevSub) {
+      // Capture the mid-animation colour so rapid switches stay smooth.
+      final current = Color.lerp(_fabFrom, _fabTo, _fabColorCurve.value)!;
+      _fabFrom = current;
+      _fabTo = _fabColorFor(nextSub);
+      _fabColorCtrl.forward(from: 0);
+    }
   }
 
-  AmanahType get _currentAmanahType {
-    switch (_amanaSubTab) {
-      case AmanaSubTab.debtsOwed:
-        return AmanahType.DEBT_OWED;
-      case AmanaSubTab.loansGiven:
-        return AmanahType.LOAN_GIVEN;
-      case AmanaSubTab.pledges:
-        return AmanahType.PLEDGE;
+  void _goToPage(int target) {
+    if (!_pageController.hasClients) {
+      _onPageSettled(target);
+      return;
     }
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _onHeaderTabTapped(int headerIndex) {
+    _goToPage(
+      headerIndex == 0 ? _lastAmanaSub : headerIndex + (_kAmanaPages - 1),
+    );
+  }
+
+  /// Live page position (fractional while dragging); falls back to the initial
+  /// page before the controller is attached / laid out.
+  double get _livePage {
+    if (!_pageController.hasClients) return _kInitialPage.toDouble();
+    return _pageController.page ?? _kInitialPage.toDouble();
   }
 
   @override
@@ -90,34 +135,72 @@ class _DeenScreenState extends State<DeenScreen>
             collapseExtent: 90,
             expandedExtent: PageTabHeader.expandedHeight(context),
             collapsedExtent: PageTabHeader.collapsedHeight(context),
-            resetSignal: _activeTab,
+            // Reset only on a real section change (Amana/Sadaqah/Zakat). A
+            // Debts↔Loans move keeps _headerIndex == 0, so the collapse stays.
+            resetSignal: _headerIndex,
             headerBuilder: (context, t) => PageTabHeader(
               title: 'Deen',
               tabs: const ['Amana', 'Sadaqah', 'Zakat'],
-              selectedIndex: _activeTab.index,
+              selectedIndex: _headerIndex,
               t: t,
-              onChanged: (i) => setState(() => _activeTab = _DeenTab.values[i]),
+              onChanged: _onHeaderTabTapped,
             ),
             child: ColoredBox(
               color: context.nc.scaffold,
-              child: SwipeableTabView(
-                selectedIndex: _activeTab.index,
-                onChanged: (i) =>
-                    setState(() => _activeTab = _DeenTab.values[i]),
+              child: Column(
                 children: [
-                  AmanaTab(
-                    subTab: _amanaSubTab,
-                    onSubTabChanged: _onSubTabChanged,
+                  // Chrome for the Amana pages: full height while the live page
+                  // is at/left of Loans (1), then collapses + fades in lock-step
+                  // with the swipe toward Sadaqah (2).
+                  AnimatedBuilder(
+                    animation: _pageController,
+                    builder: (context, _) {
+                      final amananess = (_kAmanaPages - _livePage).clamp(
+                        0.0,
+                        1.0,
+                      );
+                      if (amananess == 0) return const SizedBox.shrink();
+                      final subIndex = _livePage.round().clamp(
+                        0,
+                        _kAmanaPages - 1,
+                      );
+                      return ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: amananess,
+                          child: Opacity(
+                            opacity: amananess,
+                            child: AmanaChrome(
+                              subTab: subIndex == 1
+                                  ? AmanaSubTab.loansGiven
+                                  : AmanaSubTab.debtsOwed,
+                              onSubTabChanged: (t) => _goToPage(t.index),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  const SadaqahTabContent(),
-                  ZakatTabContent(
-                    onNavigate: () => context.push('/insights/zakat'),
+                  Expanded(
+                    child: SwipeableTabView(
+                      controller: _pageController,
+                      selectedIndex: _settledPage,
+                      onChanged: _onPageSettled,
+                      children: [
+                        const AmanaSubTabBody(subTab: AmanaSubTab.debtsOwed),
+                        const AmanaSubTabBody(subTab: AmanaSubTab.loansGiven),
+                        const SadaqahTabContent(),
+                        ZakatTabContent(
+                          onNavigate: () => context.push('/insights/zakat'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-          if (_activeTab == _DeenTab.amana)
+          if (_headerIndex == 0)
             Positioned(
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               right: 16,
@@ -158,7 +241,7 @@ class _DeenScreenState extends State<DeenScreen>
                 },
               ),
             ),
-          if (_activeTab == _DeenTab.sadaqah)
+          if (_headerIndex == 1)
             Positioned(
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               right: 16,

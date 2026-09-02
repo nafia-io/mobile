@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
+import '../providers/clock_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/upcoming_bills_provider.dart';
 import '../services/push/notification_priming_service.dart';
 import '../services/push/push_service.dart';
+import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/upcoming_sadaqah_banner.dart';
@@ -27,10 +30,12 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
       if (ref.read(homeSummaryProvider).isStale) {
         ref.read(homeSummaryProvider.notifier).fetch();
@@ -49,6 +54,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // so it can never re-spend iOS's one-time permission prompt.
       unawaited(_maybeShowNotificationPriming());
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Coming back from background: the clock (and possibly the calendar
+      // month) may have moved on. isStale already accounts for a month
+      // rollover, so this refreshes the chips when returning after midnight.
+      //
+      // Re-resolve the timezone too — the user may have travelled or crossed a
+      // DST boundary while backgrounded, and every request's X-Timezone header
+      // reads from this cache. Fire-and-forget; it never throws.
+      unawaited(TimeZoneService.refresh());
+      if (ref.read(homeSummaryProvider).isStale) {
+        ref.read(homeSummaryProvider.notifier).fetch();
+      }
+    }
   }
 
   Future<void> _maybeShowNotificationPriming() async {
@@ -76,9 +104,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(clockDayProvider, (_, _) {
+      if (ref.read(homeSummaryProvider).isStale) {
+        ref.read(homeSummaryProvider.notifier).fetch();
+      }
+    });
+    // A failed currency conversion blanks the affected hero figures to "—" (net
+    // worth via HomeCollapsingHeader._netWorthDisplay, the period chips via the
+    // server's `incomplete` flag). This toast is what names the currencies and
+    // says why, since the "—" itself can't.
+    ref.listen(homeSummaryProvider, (prev, next) {
+      if (next.isLoading || next.lastFetchedAt == null) return;
+      final missing = next.summary.netWorthUnconvertible.keys.toList()..sort();
+      if (missing.isEmpty) return;
+      final prevMissing =
+          (prev?.summary.netWorthUnconvertible.keys.toList() ?? <String>[])
+            ..sort();
+      // Only when the unconvertible set first appears or changes — not on every
+      // 60s refetch that returns the same still-unconvertible currencies.
+      if (missing.join(',') == prevMissing.join(',')) return;
+      showTopToast(
+        context,
+        message: "Couldn't convert ${missing.join(', ')} to "
+            "${next.summary.currency} right now — your total may be understated.",
+      );
+    });
     final homeSummary = ref.watch(homeSummaryProvider);
-    final isLoading =
-        homeSummary.isLoading || homeSummary.lastFetchedAt == null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Matches the header gradient's bottom-most color, so the sliver of
     // background that peeks through the rounded card's top corners reads as
@@ -101,11 +152,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             delegate: HomeHeaderSliverDelegate(
               topPadding: MediaQuery.paddingOf(context).top,
               netWorth: homeSummary.summary.netWorth,
+              currency: homeSummary.summary.currency,
+              netWorthByCurrency: homeSummary.summary.netWorthByCurrency,
+              netWorthUnconvertible: homeSummary.summary.netWorthUnconvertible,
               accountCount: homeSummary.summary.accountCount,
-              income: homeSummary.summary.income,
-              spent: homeSummary.summary.expenses,
-              sadaqah: homeSummary.summary.sadaqah,
-              isLoading: isLoading,
+              netWorthKnown: homeSummary.summary.hasNetWorth,
+              month: homeSummary.summary.month,
+              year: homeSummary.summary.year,
+              allTime: homeSummary.summary.allTime,
+              // Device clock -> the period boundaries the user actually sees;
+              // the server buckets the same way from the X-Timezone header.
+              monthLabel: DateFormat('MMMM yyyy').format(DateTime.now()),
+              yearLabel: '${DateTime.now().year}',
+              onPeriodShown: (p) =>
+                  ref.read(homeSummaryProvider.notifier).fetchPeriod(p),
               onNotificationTap: () {},
               onProfileTap: () => context.push('/settings'),
             ),

@@ -1,8 +1,8 @@
+import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
 
@@ -21,7 +21,7 @@ class NetWorthScreen extends ConsumerWidget {
       (s, a) => a.balance < 0 ? s + a.balance.abs() : s,
     );
     final netWorth = assets - liabilities;
-    final fmt = NumberFormat.simpleCurrency();
+    final fmt = currencyFormatFor(null);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Hero(
@@ -201,6 +201,7 @@ class NetWorthScreen extends ConsumerWidget {
                                         name: a.name,
                                         institution: a.institution,
                                         balance: a.balance,
+                                        currency: a.currency,
                                         icon: isCredit
                                             ? Icons.credit_card_outlined
                                             : Icons.account_balance_outlined,
@@ -290,6 +291,7 @@ class _AccountItem extends StatelessWidget {
   final String name;
   final String institution;
   final double balance;
+  final String currency;
   final IconData icon;
   final Color iconColor;
 
@@ -297,6 +299,7 @@ class _AccountItem extends StatelessWidget {
     required this.name,
     required this.institution,
     required this.balance,
+    required this.currency,
     required this.icon,
     required this.iconColor,
   });
@@ -339,7 +342,7 @@ class _AccountItem extends StatelessWidget {
           ),
         ),
         Text(
-          '${isNegative ? '−' : ''}\$${balance.abs().toStringAsFixed(2)}',
+          '${isNegative ? '−' : ''}${formatAmount(balance.abs(), currency)}',
           style: TextStyle(
             color: isNegative
                 ? const Color(0xFFFCA5A5)

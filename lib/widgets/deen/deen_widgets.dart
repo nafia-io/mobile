@@ -1,7 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../utils/currencies.dart';
+import '../../utils/currency_format.dart';
+import '../currency_picker_sheet.dart';
 import '../date_picker_field.dart';
+import '../../utils/calendar_date.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,12 +17,14 @@ import '../../models/sadaqah_feed_item.dart';
 import '../../providers/amanah_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/sadaqah_provider.dart';
-import '../../services/amana_about_card_service.dart';
 import '../../services/sadaqah_banner_service.dart';
 import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
+import '../dismissible_info_banner.dart';
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
+import '../navigation/swipeable_tab_view.dart';
+import '../paginated_sliver_list.dart';
 import '../transaction_detail_sheet.dart';
 import '../transaction_skeletons.dart';
 import '../wallet_transaction_card.dart';
@@ -27,118 +33,176 @@ import '../wallet_transaction_card.dart';
 // Sub-tab enum (still public for deen_screen.dart)
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum AmanaSubTab { debtsOwed, loansGiven, pledges }
+// Pledges were removed — a charitable commitment is better modelled as a Goal.
+// [AmanahType] still carries PLEDGE so any legacy row the API returns keeps
+// parsing; it just has no tab and never renders.
+enum AmanaSubTab { debtsOwed, loansGiven }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Amana Tab (wired to real Riverpod state)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class AmanaTab extends ConsumerWidget {
+AmanahType amanahTypeFor(AmanaSubTab tab) =>
+    tab == AmanaSubTab.debtsOwed ? AmanahType.DEBT_OWED : AmanahType.LOAN_GIVEN;
+
+/// The pinned top of the Amana tab: the one-time "About Amana" banner plus the
+/// Debts / Loans segmented control. Rendered once by [DeenScreen] above the
+/// swipeable bodies (and faded out as the user swipes on toward Sadaqah), so it
+/// never duplicates per sub-page.
+class AmanaChrome extends StatelessWidget {
   final AmanaSubTab subTab;
   final ValueChanged<AmanaSubTab> onSubTabChanged;
 
-  const AmanaTab({super.key, required this.subTab, required this.onSubTabChanged});
+  const AmanaChrome({
+    super.key,
+    required this.subTab,
+    required this.onSubTabChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DismissibleInfoBanner(
+          storageKey: 'amana_about',
+          title: 'About Amana',
+          message:
+              '"Fulfill all trusts." (Quran 4:58) — keep every debt you owe and '
+              'every loan you\'ve given tracked with honesty and clarity.',
+          icon: Icons.handshake_outlined,
+          preset: InfoBannerPreset.gold,
+          margin: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          child: _SubTabBar(
+            tabs: const ['Debts Owed', 'Loans Given'],
+            selectedIndex: subTab.index,
+            onTap: (i) => onSubTabChanged(AmanaSubTab.values[i]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One Amana sub-tab's scrolling content (Debts Owed *or* Loans Given), minus
+/// the chrome above. Mounted as pages 0 and 1 of the Deen [SwipeableTabView].
+class AmanaSubTabBody extends ConsumerWidget {
+  final AmanaSubTab subTab;
+  const AmanaSubTabBody({super.key, required this.subTab});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(amanahProvider);
-    final type = _tabToType(subTab);
-    final records = state.byType(type);
+    final type = amanahTypeFor(subTab);
+    final active = state.byType(type);
+    final settledCount = state.completedByType(type).length;
+    final fallbackCurrency = ref.watch(primaryCurrencyProvider);
 
-    return CustomScrollView(
-      slivers: [
-        const SliverToBoxAdapter(
-          child: _AboutCard(
-            title: 'About Amana',
-            body:
-                '"Fulfill all trusts." (Quran 4:58). Track your debts, loans given, and charitable pledges with honesty and clarity.',
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            child: _SubTabBar(
-              tabs: const ['Debts Owed', 'Loans Given', 'Pledges'],
-              selectedIndex: subTab.index,
-              onTap: (i) => onSubTabChanged(AmanaSubTab.values[i]),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: _SectionHeader(
-              subTab: subTab,
-              onViewCompleted: () => _showCompletedSheet(context, subTab, type),
-            ),
-          ),
-        ),
-        if (state.isLoading)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (_, __) => const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: _AmanahCardSkeleton(),
-                ),
-                childCount: 3,
-              ),
-            ),
-          )
-        else if (state.error != null && records.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-              child: Center(
-                child: FetchErrorState(
-                  onRetry: () => ref.read(amanahProvider.notifier).fetch(),
-                ),
-              ),
-            ),
-          )
-        else if (records.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-              child: Center(child: _EmptyState(subTab: subTab)),
-            ),
-          )
-        else ...[
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (_, i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _AmanahCard(record: records[i]),
-                ),
-                childCount: records.length,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: _TotalRow(subTab: subTab, records: records),
+    final showSkeleton = state.isLoading && state.records.isEmpty;
+    final showError =
+        !showSkeleton && state.error != null && state.records.isEmpty;
+
+    // A load failure gets the standard full-bleed retry state, nothing else.
+    if (showError) {
+      return CustomScrollView(
+        slivers: [
+          NavAwareEmptyState(
+            child: FetchErrorState(
+              onRetry: () => ref.read(amanahProvider.notifier).fetch(),
             ),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 110)),
-      ],
-    );
-  }
-
-  AmanahType _tabToType(AmanaSubTab tab) {
-    switch (tab) {
-      case AmanaSubTab.debtsOwed:   return AmanahType.DEBT_OWED;
-      case AmanaSubTab.loansGiven:  return AmanahType.LOAN_GIVEN;
-      case AmanaSubTab.pledges:     return AmanahType.PLEDGE;
+      );
     }
-  }
 
+    final slivers = <Widget>[];
+
+    // Aggregates: above the lazily-paged list, never appended after it (the
+    // GoalsScreen / HomeScreen overview pattern). Shown whenever there's
+    // anything at all — active rows or settled history.
+    if (!showSkeleton && (active.isNotEmpty || settledCount > 0)) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: _AmanaOverview(
+              subTab: subTab,
+              active: active,
+              settledCount: settledCount,
+              fallbackCurrency: fallbackCurrency,
+              onViewSettled: settledCount == 0
+                  ? null
+                  : () => _showCompletedSheet(context, subTab, type),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Empty: the app's standard AppEmptyState, centred in the visible area. No
+    // CTA button — the floating "+" already records a debt/loan.
+    if (!showSkeleton && active.isEmpty) {
+      final isDebt = subTab == AmanaSubTab.debtsOwed;
+      slivers.add(
+        NavAwareEmptyState(
+          child: AppEmptyState(
+            icon: isDebt
+                ? Icons.receipt_long_rounded
+                : Icons.volunteer_activism_rounded,
+            accentColor: isDebt ? NafiaColors.negative : NafiaColors.positive,
+            title: isDebt ? 'No debts to track' : 'No loans to track',
+            message: isDebt
+                ? 'Tap + to record money or items you owe someone and follow what\'s left to repay.'
+                : 'Tap + to record money or items you\'ve lent out and follow what\'s been paid back.',
+          ),
+        ),
+      );
+      return CustomScrollView(slivers: slivers);
+    }
+
+    if (!showSkeleton && active.isNotEmpty) {
+      slivers.add(
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(22, 24, 22, 10),
+            child: _SectionLabel('OUTSTANDING'),
+          ),
+        ),
+      );
+    }
+
+    slivers.add(
+      PaginatedSliverList<AmanahRecord>(
+        items: active,
+        isInitialLoading: showSkeleton,
+        padding: EdgeInsets.fromLTRB(20, showSkeleton ? 12 : 0, 20, 0),
+        pageSize: 10,
+        initialSkeletonCount: 4,
+        itemBuilder: (context, record, _) => _AmanaCard(record: record),
+        skeletonBuilder: (context) => const _AmanahCardSkeleton(),
+        // Empty is handled above with the full AppEmptyState, so this is
+        // unreachable — items is non-empty whenever we get here.
+        emptyBuilder: (context) => const SizedBox.shrink(),
+      ),
+    );
+
+    // Trailing space that clears the floating +. It doubles as the viewport
+    // filler so a short list (1–2 debts) still overflows enough for the
+    // collapsing Deen header to fully unwind — otherwise its paint translate
+    // keeps the last row clipped. As the fill child (not a separate sliver) it
+    // never stacks into an oversized empty gap.
+    slivers.add(
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 96),
+      ),
+    );
+
+    return CustomScrollView(slivers: slivers);
+  }
 }
 
 void showAmanahRecordSheet(
@@ -155,8 +219,11 @@ void showAmanahRecordSheet(
       builder: (_, ref, __) => _RecordSheet(
         type: type,
         existing: record,
-        onSave: (desc, amount, counterparty, dueDate, notes) async {
+        currency: record?.currency ?? ref.watch(primaryCurrencyProvider),
+        onSave: (desc, amount, counterparty, dueDate, notes, currency) async {
           if (record != null) {
+            // Currency is set once at creation — the server ignores it on
+            // update, so it isn't forwarded here.
             await ref.read(amanahProvider.notifier).update(
               record.id,
               description: desc,
@@ -173,6 +240,7 @@ void showAmanahRecordSheet(
               counterparty: counterparty,
               dueDate: dueDate,
               notes: notes,
+              currency: currency,
             );
           }
         },
@@ -186,11 +254,8 @@ void showAmanahRecordSheet(
 // ─────────────────────────────────────────────────────────────────────────────
 
 void _showCompletedSheet(BuildContext context, AmanaSubTab subTab, AmanahType type) {
-  final titles = {
-    AmanaSubTab.debtsOwed:  'Completed Debts',
-    AmanaSubTab.loansGiven: 'Completed Loans',
-    AmanaSubTab.pledges:    'Completed Pledges',
-  };
+  final title =
+      subTab == AmanaSubTab.debtsOwed ? 'Settled Debts' : 'Settled Loans';
   showModalBottomSheet(
     context: context,
     useRootNavigator: true,
@@ -199,7 +264,7 @@ void _showCompletedSheet(BuildContext context, AmanaSubTab subTab, AmanahType ty
     builder: (_) => Consumer(
       builder: (_, ref, __) {
         final records = ref.watch(amanahProvider).completedByType(type);
-        return _CompletedSheet(title: titles[subTab]!, records: records);
+        return _CompletedSheet(title: title, records: records);
       },
     ),
   );
@@ -294,114 +359,427 @@ class _CompletedSheet extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Section header with Record button
+// Overview card — the aggregate figures, kept above the paged list
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _SectionHeader extends StatelessWidget {
+class _AmanaOverview extends StatelessWidget {
   final AmanaSubTab subTab;
-  final VoidCallback onViewCompleted;
+  final List<AmanahRecord> active;
+  final int settledCount;
+  final String fallbackCurrency;
+  final VoidCallback? onViewSettled;
 
-  const _SectionHeader({
+  const _AmanaOverview({
     required this.subTab,
-    required this.onViewCompleted,
+    required this.active,
+    required this.settledCount,
+    required this.fallbackCurrency,
+    required this.onViewSettled,
   });
 
   @override
   Widget build(BuildContext context) {
-    final labels = {
-      AmanaSubTab.debtsOwed:  ('Debts Owed', 'Money / items you owe to others'),
-      AmanaSubTab.loansGiven: ('Loans Given', 'Money / items others owe you'),
-      AmanaSubTab.pledges:    ('Pledges', "Charitable commitments you've made"),
-    };
-    final (title, subtitle) = labels[subTab]!;
+    final isDebt = subTab == AmanaSubTab.debtsOwed;
+    final accent = isDebt ? NafiaColors.negative : NafiaColors.positive;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    // Totals sum the server's *converted* figures (per-row native, converted
+    // totals). If any active row couldn't be converted the sum would silently
+    // understate, so the headline blanks to "—" — the rule budgets and goals
+    // follow.
+    final incomplete = active.any((r) => r.incomplete);
+    final reportingCurrency =
+        active.isNotEmpty ? active.first.reportingCurrency : fallbackCurrency;
+
+    var outstanding = 0.0;
+    var original = 0.0;
+    var settledAmt = 0.0;
+    for (final r in active) {
+      final amt = r.reportingAmount ?? 0;
+      final paid = r.reportingPaidAmount ?? 0;
+      original += amt;
+      outstanding += (amt - paid).clamp(0.0, double.maxFinite);
+      settledAmt += paid.clamp(0.0, amt);
+    }
+    final cleared = original > 0 ? (settledAmt / original).clamp(0.0, 1.0) : 0.0;
+
+    final headline =
+        incomplete ? '—' : formatAmount(outstanding, reportingCurrency);
+    final label = isDebt ? 'You still owe' : 'Still owed to you';
+    final paidWord = isDebt ? 'repaid' : 'received';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
-              ),
+              _Tag(text: isDebt ? 'DEBTS' : 'LOANS', color: accent),
+              const Spacer(),
+              if (onViewSettled != null)
+                _SettledButton(count: settledCount, onTap: onViewSettled!),
             ],
           ),
-        ),
-        const SizedBox(width: 12),
-        Tooltip(
-          message: 'View completed',
-          child: GestureDetector(
-            onTap: onViewCompleted,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.nc.muted,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.check_rounded, size: 19, color: context.nc.textSecondary),
+          const SizedBox(height: 14),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textSecondary,
             ),
           ),
+          const SizedBox(height: 4),
+          Text(
+            headline,
+            style: NafiaNumberText.style(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textPrimary,
+              letterSpacing: -0.6,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _AmanaProgressTrack(
+            value: incomplete ? 0 : cleared,
+            color: accent,
+            showPercent: !incomplete && active.isNotEmpty,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _caption(incomplete, reportingCurrency, original, settledAmt, paidWord),
+            style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _caption(
+    bool incomplete,
+    String currency,
+    double original,
+    double settledAmt,
+    String paidWord,
+  ) {
+    final count = active.length;
+    if (count == 0) return 'Nothing outstanding';
+    if (incomplete) {
+      return '$count active · some amounts are in a currency we can\'t convert yet';
+    }
+    return '$count active · ${formatAmount(settledAmt, currency)} $paidWord of '
+        '${formatAmount(original, currency)}';
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Tag({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: color,
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _SettledButton extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+  const _SettledButton({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: context.nc.muted,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_rounded,
+                size: 14, color: NafiaColors.positive),
+            const SizedBox(width: 5),
+            Text(
+              '$count settled',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textSecondary,
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                size: 16, color: context.nc.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.8,
+        color: context.nc.textMuted,
+      ),
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Total row
+// Amana card — a debt or loan row. No coloured spine; a tinted leading
+// avatar carries the debt/loan direction instead.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _TotalRow extends StatelessWidget {
-  final AmanaSubTab subTab;
-  final List<AmanahRecord> records;
+class _AmanaCard extends StatelessWidget {
+  final AmanahRecord record;
 
-  const _TotalRow({required this.subTab, required this.records});
+  const _AmanaCard({required this.record});
 
   @override
   Widget build(BuildContext context) {
-    final total = records.fold<double>(0, (s, r) => s + (r.amount - r.paidAmount).clamp(0.0, double.maxFinite));
-    String label;
-    switch (subTab) {
-      case AmanaSubTab.debtsOwed:   label = 'Total owed';
-      case AmanaSubTab.loansGiven:  label = 'Total loaned out';
-      case AmanaSubTab.pledges:     label = 'Total pledged';
-    }
+    final isDebt = record.type == AmanahType.DEBT_OWED;
+    final accent = _cardAccentColor(record.type);
+    final partly = record.paidAmount > 0;
+    final remaining =
+        (record.amount - record.paidAmount).clamp(0.0, record.amount);
+    final due = _dueStatus(record.dueDate);
+    final notes = record.notes?.trim();
 
-    final fmt = '\$${total.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
-    final color = switch (subTab) {
-      AmanaSubTab.debtsOwed  => NafiaColors.negative,
-      AmanaSubTab.loansGiven => NafiaColors.brand,
-      AmanaSubTab.pledges    => NafiaColors.gold,
+    return GestureDetector(
+      onTap: () => _showAmanahActions(context, record),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.nc.surface,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: NafiaShadows.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    isDebt
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded,
+                    size: 18,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        record.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: context.nc.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_counterpartyLabel(record.type)}${record.counterparty}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.nc.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _fmtAmount(remaining, record.currency),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    if (partly)
+                      Text(
+                        'of ${_fmtAmount(record.amount, record.currency)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.nc.textMuted,
+                        ),
+                      ),
+                    // A debt is owed in the currency it was incurred in —
+                    // switching reporting currency doesn't change that you owe
+                    // ₹100. The row stays native; the converted equivalent goes
+                    // underneath so it doesn't look broken beside a converted
+                    // total.
+                    if (record.currency != record.reportingCurrency)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(
+                          record.reportingAmount == null
+                              ? 'rate unavailable'
+                              : '≈ ${_fmtAmount(_reportingRemaining(record), record.reportingCurrency)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.nc.textMuted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            if (partly || due != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (due != null) _DueChip(info: due),
+                  if (due != null) const SizedBox(width: 8),
+                  if (partly)
+                    Expanded(
+                      child: _AmanaProgressTrack(
+                        value: record.progress,
+                        color: accent,
+                        showPercent: true,
+                      ),
+                    )
+                  else
+                    const Spacer(),
+                ],
+              ),
+            ],
+            if (notes != null && notes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '“$notes”',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                  color: context.nc.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+double _reportingRemaining(AmanahRecord r) =>
+    ((r.reportingAmount ?? 0) - (r.reportingPaidAmount ?? 0))
+        .clamp(0.0, double.maxFinite);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Due-date chip
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum _DueTone { overdue, soon, normal }
+
+class _DueInfo {
+  final String label;
+  final _DueTone tone;
+  const _DueInfo(this.label, this.tone);
+}
+
+_DueInfo? _dueStatus(String? iso) {
+  if (iso == null) return null;
+  final d = DateTime.tryParse(iso);
+  if (d == null) return null;
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final due = DateTime(d.year, d.month, d.day);
+  final days = due.difference(today).inDays;
+  final short = friendlyIsoDate(iso, pattern: 'MMM d');
+  if (days < 0) return _DueInfo('Overdue · $short', _DueTone.overdue);
+  if (days == 0) return const _DueInfo('Due today', _DueTone.soon);
+  if (days <= 7) return _DueInfo('Due in ${days}d', _DueTone.soon);
+  return _DueInfo('Due $short', _DueTone.normal);
+}
+
+class _DueChip extends StatelessWidget {
+  final _DueInfo info;
+  const _DueChip({required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color bg, Color fg) = switch (info.tone) {
+      _DueTone.overdue => (context.nc.negativeSurface, NafiaColors.negative),
+      _DueTone.soon => (context.nc.warningSurface, NafiaColors.warning),
+      _DueTone.normal => (context.nc.muted, context.nc.textSecondary),
     };
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: TextStyle(fontSize: 15, color: context.nc.textSecondary)),
+          Icon(Icons.schedule_rounded, size: 12, color: fg),
+          const SizedBox(width: 4),
           Text(
-            fmt,
+            info.label,
             style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: color,
-              letterSpacing: -0.3,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: fg,
             ),
           ),
         ],
@@ -411,170 +789,63 @@ class _TotalRow extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Empty state
+// Progress track — a plain rounded bar, no Material LinearProgressIndicator
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _EmptyState extends StatelessWidget {
-  final AmanaSubTab subTab;
-  const _EmptyState({required this.subTab});
+class _AmanaProgressTrack extends StatelessWidget {
+  final double value;
+  final Color color;
+  final bool showPercent;
+
+  const _AmanaProgressTrack({
+    required this.value,
+    required this.color,
+    this.showPercent = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final label = switch (subTab) {
-      AmanaSubTab.debtsOwed  => 'No debts recorded yet',
-      AmanaSubTab.loansGiven => 'No loans recorded yet',
-      AmanaSubTab.pledges    => 'No pledges recorded yet',
-    };
-    return Text(
-      label,
-      style: TextStyle(fontSize: 15, color: context.nc.textMuted),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Amanah Card (unified for debt/loan/pledge)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _AmanahCard extends StatelessWidget {
-  final AmanahRecord record;
-
-  const _AmanahCard({required this.record});
-
-  @override
-  Widget build(BuildContext context) {
-    final accentColor = _cardAccentColor(record.type);
-    final fmt = _fmtAmount(record.amount);
-
-    return GestureDetector(
-      onTap: () => _showAmanahActions(context, record),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: NafiaShadows.card,
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+    final v = value.clamp(0.0, 1.0);
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 6,
+            child: Stack(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const SizedBox.expand(),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  record.description,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.nc.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                RichText(
-                                  text: TextSpan(
-                                    text: _counterpartyLabel(record.type),
-                                    style: TextStyle(fontSize: 13, color: context.nc.textSecondary),
-                                    children: [
-                                      TextSpan(
-                                        text: record.counterparty,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: context.nc.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (record.dueDate != null || record.notes != null) ...[
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      if (record.dueDate != null)
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.access_time_rounded, size: 13, color: context.nc.textMuted),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'Due: ${record.dueDate}',
-                                              style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-                                            ),
-                                          ],
-                                        ),
-                                      if (record.notes != null)
-                                        Text(
-                                          '"${record.notes}"',
-                                          style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Amount: "remaining / total" when contributions exist, else just total
-                          if (record.paidAmount > 0)
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  _fmtAmount(record.amount - record.paidAmount),
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: accentColor,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                Text(
-                                  '/ $fmt',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: context.nc.textMuted,
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            Text(
-                              fmt,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: accentColor,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      _ProgressBar(progress: record.progress, color: accentColor),
-                    ],
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: v,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+        if (showPercent) ...[
+          const SizedBox(width: 8),
+          Text(
+            '${(v * 100).round()}%',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -646,7 +917,7 @@ class _CompletedAmanahTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              _fmtAmount(record.amount),
+              _fmtAmount(record.amount, record.currency),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -757,8 +1028,9 @@ String _counterpartyLabel(AmanahType type) {
   }
 }
 
-String _fmtAmount(double v) =>
-    '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+/// A single record's own figure, in its own currency — per-row native, the app
+/// convention. Never the reporting currency: this row wasn't converted.
+String _fmtAmount(double v, String currency) => formatAmount(v, currency);
 
 void _showContributionSheet(BuildContext context, AmanahRecord record, AmanahNotifier notifier) {
   showModalBottomSheet(
@@ -855,9 +1127,9 @@ class _ContributionSheetState extends State<_ContributionSheet> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final accentColor = _accentColorFor(widget.record.type);
-    final fmt = _fmtAmount(widget.record.amount);
-    final paidFmt = _fmtAmount(widget.record.paidAmount);
-    final remainFmt = _fmtAmount(_remaining);
+    final fmt = _fmtAmount(widget.record.amount, widget.record.currency);
+    final paidFmt = _fmtAmount(widget.record.paidAmount, widget.record.currency);
+    final remainFmt = _fmtAmount(_remaining, widget.record.currency);
 
     return Container(
       decoration: BoxDecoration(
@@ -894,7 +1166,13 @@ class _ContributionSheetState extends State<_ContributionSheet> {
             const SizedBox(height: 12),
             _ProgressBar(progress: widget.record.progress, color: accentColor),
             const SizedBox(height: 24),
-            _fieldLabel(context, 'CONTRIBUTION AMOUNT (\$)'),
+            // A contribution pays down *this* debt, and the server never restamps the
+            // row's currency — so the figure typed here is in the record's currency,
+            // not whatever the user currently reports in.
+            _fieldLabel(
+              context,
+              'CONTRIBUTION AMOUNT (${currencySymbolFor(widget.record.currency)})',
+            ),
             const SizedBox(height: 6),
             TextFormField(
               controller: _amountCtrl,
@@ -959,8 +1237,7 @@ class _ContributionSheetState extends State<_ContributionSheet> {
     }
   }
 
-  String _fmtAmount(double v) =>
-      '\$${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}';
+  String _fmtAmount(double v, String currency) => formatAmount(v, currency);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -976,9 +1253,20 @@ class _RecordSheet extends StatefulWidget {
     String counterparty,
     String? dueDate,
     String? notes,
+    String currency,
   ) onSave;
 
-  const _RecordSheet({required this.type, this.existing, required this.onSave});
+  /// The currency the amount starts in: the existing row's when editing (an edit
+  /// never re-denominates a debt, so the picker is hidden), the user's reporting
+  /// currency when creating — where the user can change it via the picker.
+  final String currency;
+
+  const _RecordSheet({
+    required this.type,
+    this.existing,
+    required this.currency,
+    required this.onSave,
+  });
 
   @override
   State<_RecordSheet> createState() => _RecordSheetState();
@@ -990,6 +1278,7 @@ class _RecordSheetState extends State<_RecordSheet> {
   final _counterpartyCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   DateTime? _dueDate;
+  late String _currency = widget.currency;
   bool _saving = false;
   bool _isValid = false;
   final _formKey = GlobalKey<FormState>();
@@ -1100,7 +1389,28 @@ class _RecordSheetState extends State<_RecordSheet> {
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 16),
-              _fieldLabel(context, 'AMOUNT (\$)'),
+              if (!isEdit) ...[
+                _fieldLabel(context, 'CURRENCY'),
+                const SizedBox(height: 6),
+                _CurrencyField(
+                  code: _currency,
+                  onTap: () async {
+                    final picked = await showCurrencyPickerSheet(
+                      context,
+                      selected: _currency,
+                      title: 'Debt / loan currency',
+                      subtitle:
+                          'The currency this is owed in. It\'s recorded as-is and '
+                          'shown converted to your reporting currency where possible.',
+                    );
+                    if (picked != null && picked != _currency) {
+                      setState(() => _currency = picked);
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+              _fieldLabel(context, 'AMOUNT (${currencySymbolFor(_currency)})'),
               const SizedBox(height: 6),
               _buildTextField(
                 controller: _amountCtrl,
@@ -1172,11 +1482,7 @@ class _RecordSheetState extends State<_RecordSheet> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    final dueDateStr = _dueDate != null
-        ? '${_dueDate!.year.toString().padLeft(4, '0')}-'
-            '${_dueDate!.month.toString().padLeft(2, '0')}-'
-            '${_dueDate!.day.toString().padLeft(2, '0')}'
-        : null;
+    final dueDateStr = _dueDate != null ? formatIsoDate(_dueDate!) : null;
     try {
       await widget.onSave(
         _descCtrl.text.trim(),
@@ -1184,6 +1490,7 @@ class _RecordSheetState extends State<_RecordSheet> {
         _counterpartyCtrl.text.trim(),
         dueDateStr,
         _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        _currency,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -1261,6 +1568,58 @@ Widget _fieldLabel(BuildContext context, String label) => Text(
   ),
 );
 
+/// A read-only, field-styled row that opens the currency picker on tap — used in
+/// the create-record sheet so a debt/loan can be recorded in a currency other
+/// than the user's reporting one (defaulting to it).
+class _CurrencyField extends StatelessWidget {
+  final String code;
+  final VoidCallback onTap;
+  const _CurrencyField({required this.code, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final up = code.toUpperCase();
+    final name = kCommonCurrencies
+        .firstWhere((c) => c.$1 == up, orElse: () => (up, up))
+        .$2;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: context.nc.muted,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Text(
+              up,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: context.nc.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+              ),
+            ),
+            Icon(Icons.unfold_more_rounded, size: 18, color: context.nc.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Date picker field
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1307,48 +1666,39 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
         builder: (_, __) => Opacity(
           opacity: _opacity.value,
           child: Container(
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: context.nc.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               boxShadow: NafiaShadows.card,
             ),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Container(
-                    width: 4,
-                    decoration: BoxDecoration(
-                      color: context.nc.borderLight,
-                      borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(14)),
-                    ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _bar(height: 14, width: double.infinity),
-                                const SizedBox(height: 8),
-                                _bar(height: 11, width: 120),
-                                const SizedBox(height: 8),
-                                _bar(height: 10, width: 80),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _bar(height: 14, width: 60),
-                        ],
-                      ),
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _bar(height: 14, width: double.infinity),
+                      const SizedBox(height: 8),
+                      _bar(height: 11, width: 120),
+                      const SizedBox(height: 12),
+                      _bar(height: 6, width: double.infinity),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                _bar(height: 14, width: 56),
+              ],
             ),
           ),
         ),
@@ -1443,167 +1793,6 @@ class _SubTabBar extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// About card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _AboutCard extends StatefulWidget {
-  final String title;
-  final String body;
-  const _AboutCard({required this.title, required this.body});
-
-  @override
-  State<_AboutCard> createState() => _AboutCardState();
-}
-
-class _AboutCardState extends State<_AboutCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _dismissController;
-  late final Animation<double> _opacity;
-  late final Animation<Offset> _slide;
-
-  bool _checked = false;
-  bool _dismissed = false;
-  bool _collapsed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _dismissController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    );
-    _opacity = Tween<double>(begin: 1, end: 0).animate(
-      CurvedAnimation(parent: _dismissController, curve: Curves.easeIn),
-    );
-    _slide = Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.12)).animate(
-      CurvedAnimation(parent: _dismissController, curve: Curves.easeIn),
-    );
-    _load();
-  }
-
-  Future<void> _load() async {
-    final dismissed = await AmanaAboutCardService.isDismissed();
-    if (!mounted) return;
-    setState(() {
-      _dismissed = dismissed;
-      _checked = true;
-    });
-  }
-
-  Future<void> _dismiss() async {
-    await _dismissController.forward();
-    if (!mounted) return;
-    // Collapse only after the fade/slide finishes, so the card shrinks away
-    // rather than the content visibly squashing while still visible.
-    setState(() => _collapsed = true);
-    await AmanaAboutCardService.markDismissed();
-  }
-
-  @override
-  void dispose() {
-    _dismissController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_checked || _dismissed) return const SizedBox.shrink();
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      alignment: Alignment.topCenter,
-      child: _collapsed
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-              child: FadeTransition(
-                opacity: _opacity,
-                child: SlideTransition(
-                  position: _slide,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      // warningSurface is a Figma-locked pastel meant for small
-                      // badges that stay bright even in dark mode — fine for a
-                      // pill, but a full-bleed card in that same bright cream
-                      // reads as a UI bug against the dark navy background. Use
-                      // a proper dark-adaptive amber wash here instead.
-                      color: isDark
-                          ? Color.alphaBlend(
-                              const Color(0xFFC4962A).withValues(alpha: 0.14),
-                              context.nc.surface,
-                            )
-                          : context.nc.warningSurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFFC4962A).withValues(alpha: 0.35)
-                            : const Color(0xFFFDE68A),
-                      ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: Color(0xFFD97706),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.title,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFD97706),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                widget.body,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.nc.textSecondary,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: IconButton(
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: 16,
-                              color: Color(0xFFD97706),
-                            ),
-                            padding: EdgeInsets.zero,
-                            onPressed: _dismiss,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────────────────────
-// Sadaqah tab content (redirect)
-// ─────────────────────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Sadaqah tab — full implementation
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1693,6 +1882,9 @@ class _SadaqahSummaryTab extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: _SadaqahTotalCard(
                 total: state.total ?? 0,
+                currency: state.currency,
+                byCurrency: state.byCurrency,
+                unconvertible: state.unconvertible,
                 isLoading: state.isLoadingTotal && state.total == null,
               ),
             ),
@@ -1920,7 +2112,7 @@ class _SadaqahFeedItemCard extends ConsumerWidget {
     // No leading "-" here, unlike WalletTransactionCard's expense rows — a
     // sadaqah entry is framed as good given (khair), not money lost.
     final amountDisplay =
-        NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(item.amount);
+        formatAmount(item.amount, item.currency);
 
     return GestureDetector(
       onTap: onTap,
@@ -2037,7 +2229,7 @@ void showSadaqahDonationDetail(BuildContext context, SadaqahFeedItem item) {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                NumberFormat.currency(symbol: r'$', decimalDigits: 2).format(item.amount),
+                formatAmount(item.amount, item.currency),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -2270,12 +2462,26 @@ class _SadaqahMenuRow extends StatelessWidget {
 
 class _SadaqahTotalCard extends StatefulWidget {
   final double total;
+  final String currency;
+  final Map<String, double> byCurrency;
+  final Map<String, double> unconvertible;
   final bool isLoading;
 
-  const _SadaqahTotalCard({required this.total, required this.isLoading});
+  const _SadaqahTotalCard({
+    required this.total,
+    required this.currency,
+    required this.byCurrency,
+    required this.unconvertible,
+    required this.isLoading,
+  });
 
   static const _hadith =
       '"The best charity is that given when you are in need." — Prophet ﷺ';
+
+  /// Only worth a breakdown when gifts actually span currencies, or one of them
+  /// couldn't be converted into the primary currency.
+  bool get isMultiCurrency =>
+      byCurrency.length > 1 || unconvertible.isNotEmpty;
 
   @override
   State<_SadaqahTotalCard> createState() => _SadaqahTotalCardState();
@@ -2317,9 +2523,10 @@ class _SadaqahTotalCardState extends State<_SadaqahTotalCard>
 
   @override
   Widget build(BuildContext context) {
-    final formatted =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 2).format(widget.total);
-    return Container(
+    final formatted = formatAmount(widget.total, widget.currency);
+    final tappable = widget.isMultiCurrency && !widget.isLoading;
+
+    final card = Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -2329,13 +2536,44 @@ class _SadaqahTotalCardState extends State<_SadaqahTotalCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Your Sadaqah',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.8),
-            ),
+          Row(
+            children: [
+              Text(
+                'Your Sadaqah',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
+              ),
+              if (tappable) ...[
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.pie_chart_outline_rounded,
+                          size: 12, color: Colors.white.withValues(alpha: 0.9)),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Breakdown',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 6),
           if (widget.isLoading)
@@ -2377,7 +2615,131 @@ class _SadaqahTotalCardState extends State<_SadaqahTotalCard>
         ],
       ),
     );
+
+    if (!tappable) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showSadaqahCurrencyBreakdownSheet(
+        context,
+        total: widget.total,
+        currency: widget.currency,
+        byCurrency: widget.byCurrency,
+        unconvertible: widget.unconvertible,
+      ),
+      child: card,
+    );
   }
+}
+
+// ── Currency breakdown sheet ─────────────────────────────────────────────────
+
+/// Opened by tapping the "Your Sadaqah" card when gifts span more than one
+/// currency. Shows the converted headline figure, then every native per-currency
+/// bucket behind it, and finally anything still waiting on an exchange rate.
+void showSadaqahCurrencyBreakdownSheet(
+  BuildContext context, {
+  required double total,
+  required String currency,
+  required Map<String, double> byCurrency,
+  required Map<String, double> unconvertible,
+}) {
+  final buckets = byCurrency.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final stuck = unconvertible.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.nc.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Sadaqah by currency',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Donations are counted in the currency they were made in, then '
+                'converted to ${currency.toUpperCase()} at today\'s exchange '
+                'rates — not necessarily the rate when each donation was made.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: context.nc.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+              _SadaqahDetailRow(
+                label: 'Total in ${currency.toUpperCase()}',
+                value: formatAmount(total, currency),
+              ),
+              const Divider(height: 20),
+              for (final e in buckets)
+                _SadaqahDetailRow(
+                  label: e.key.toUpperCase(),
+                  value: formatAmount(e.value, e.key),
+                ),
+              if (stuck.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Waiting on an exchange rate',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Not in the total above — it stays counted and will convert '
+                  'once a rate is available.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.nc.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final e in stuck)
+                  _SadaqahDetailRow(
+                    label: e.key.toUpperCase(),
+                    value: formatAmount(e.value, e.key),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ── Empty state for donations list ────────────────────────────────────────────

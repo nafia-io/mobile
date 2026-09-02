@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/category.dart';
 import '../../models/spending_series.dart';
@@ -33,6 +33,19 @@ class BudgetRow extends StatelessWidget {
   /// navigation through the detail screen.
   final VoidCallback? onLongPress;
 
+  /// The user's reporting currency — spent is converted into it server-side, and
+  /// the limit is denominated in it.
+  ///
+  /// One code for both is safe because changing the reporting currency rewrites
+  /// every budget row's limit in the same transaction that moves the currency, so
+  /// they cannot drift apart (see CurrencyMigrationService). That is also what makes
+  /// `limit - spent` meaningful — subtracting across currencies would not be.
+  final String? currencyCode;
+
+  /// True when [spent] is missing an amount the server couldn't convert — the
+  /// row shows "—" for spent / remaining and a neutral (unfilled) progress bar.
+  final bool spentIncomplete;
+
   const BudgetRow({
     super.key,
     required this.category,
@@ -43,14 +56,17 @@ class BudgetRow extends StatelessWidget {
     this.series,
     required this.onTap,
     this.onLongPress,
+    this.currencyCode,
+    this.spentIncomplete = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final remaining = limit - spent;
     final over = remaining < 0;
-    final color = colorForBudgetStatus(status);
-    final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    final color = spentIncomplete ? context.nc.textSecondary : colorForBudgetStatus(status);
+    final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
+    final sym = currencySymbolFor(currencyCode);
     const avatarIndent = 52.0; // 40px avatar + 12px gap, so bars line up under the name.
 
     return Material(
@@ -83,9 +99,11 @@ class BudgetRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        over
-                            ? '${currFmt.format(-remaining)} over'
-                            : '${currFmt.format(remaining)} left',
+                        spentIncomplete
+                            ? '$sym— left'
+                            : over
+                                ? '${currFmt.format(-remaining)} over'
+                                : '${currFmt.format(remaining)} left',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -94,7 +112,9 @@ class BudgetRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${currFmt.format(spent)} / ${currFmt.format(limit)}',
+                        spentIncomplete
+                            ? '$sym— / ${currFmt.format(limit)}'
+                            : '${currFmt.format(spent)} / ${currFmt.format(limit)}',
                         style: GoogleFonts.dmMono(
                           fontSize: 11,
                           color: context.nc.textMuted,
@@ -113,12 +133,20 @@ class BudgetRow extends StatelessWidget {
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.only(left: avatarIndent),
-                child: BudgetProgressBar(
-                  spent: spent,
-                  limit: limit,
-                  pace: pace,
-                  height: 6,
-                ),
+                child: spentIncomplete
+                    ? Container(
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: context.nc.muted,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      )
+                    : BudgetProgressBar(
+                        spent: spent,
+                        limit: limit,
+                        pace: pace,
+                        height: 6,
+                      ),
               ),
               if (series != null && series!.byMonth.length > 1) ...[
                 const SizedBox(height: 10),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../config/theme.dart';
+// formatIsoDate moved to utils/calendar_date.dart; re-exported for existing import sites.
+export '../utils/calendar_date.dart' show formatIsoDate;
 
 /// A tappable, muted-background date field that opens the platform date picker.
 ///
@@ -31,7 +34,7 @@ class DatePickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = date != null ? formatIsoDate(date!) : null;
+    final label = date != null ? DateFormat('MMM d, yyyy').format(date!) : null;
 
     return GestureDetector(
       onTap: () async {
@@ -83,10 +86,3 @@ class DatePickerField extends StatelessWidget {
     );
   }
 }
-
-/// `yyyy-MM-dd` from a date's local parts — never via `toIso8601String()`, which
-/// would shift a late-evening date into the next day through UTC.
-String formatIsoDate(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';

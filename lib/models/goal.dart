@@ -23,6 +23,13 @@ class Goal {
   /// actually put toward the purchase, tracked as its own dimension alongside
   /// [currentAmount]. Never subtracted from currentAmount/confirmedAmount.
   final double totalSpent;
+  /// The currency [targetAmount] / [initialAmount] are stamped in.
+  ///
+  /// Normally the reporting currency — a currency change rewrites the target and
+  /// moves `primaryCurrency` in one transaction — so this exists to label the
+  /// target honestly rather than assume. Everything *derived* ([currentAmount],
+  /// [confirmedAmount], [flowAmount], [totalSpent]) is in the reporting currency.
+  final String currency;
   final int createdAt;
 
   /// When the user marked this goal complete, or null while it's still active.
@@ -31,6 +38,14 @@ class Goal {
   /// move back down, while this is a persisted, explicit user action that also
   /// stops the goal drawing from the monthly savings split server-side.
   final int? completedAt;
+
+  /// The server couldn't convert a currency this goal's figures depend on (a
+  /// month's net flow, or a linked bank spend) into the reporting currency.
+  /// [currentAmount] / [confirmedAmount] / [flowAmount] / [totalSpent] then
+  /// understate reality, so the UI shows `—` for the figure and everything
+  /// derived from it (progress %, bar, "reached"/"completed" state) rather than
+  /// a wrong number. Always false for single-currency users.
+  final bool incomplete;
 
   const Goal({
     required this.id,
@@ -45,8 +60,10 @@ class Goal {
     required this.flowAmount,
     required this.confirmedAmount,
     required this.totalSpent,
+    this.currency = 'USD',
     required this.createdAt,
     this.completedAt,
+    this.incomplete = false,
   });
 
   double get progress =>
@@ -80,9 +97,11 @@ class Goal {
     double? flowAmount,
     double? confirmedAmount,
     double? totalSpent,
+    String? currency,
     int? createdAt,
     int? completedAt,
     bool clearCompletedAt = false,
+    bool? incomplete,
   }) => Goal(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -96,8 +115,10 @@ class Goal {
     flowAmount: flowAmount ?? this.flowAmount,
     confirmedAmount: confirmedAmount ?? this.confirmedAmount,
     totalSpent: totalSpent ?? this.totalSpent,
+    currency: currency ?? this.currency,
     createdAt: createdAt ?? this.createdAt,
     completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
+    incomplete: incomplete ?? this.incomplete,
   );
 
   factory Goal.fromJson(Map<String, dynamic> json) => Goal(
@@ -113,8 +134,10 @@ class Goal {
     flowAmount: (json['flowAmount'] as num?)?.toDouble() ?? 0.0,
     confirmedAmount: (json['confirmedAmount'] as num?)?.toDouble() ?? 0.0,
     totalSpent: (json['totalSpent'] as num?)?.toDouble() ?? 0.0,
+    currency: json['currency'] as String? ?? 'USD',
     createdAt: json['createdAt'] as int,
     completedAt: (json['completedAt'] as num?)?.toInt(),
+    incomplete: json['incomplete'] as bool? ?? false,
   );
 
   Map<String, dynamic> toJson() => {
@@ -130,7 +153,9 @@ class Goal {
     'flowAmount': flowAmount,
     'confirmedAmount': confirmedAmount,
     'totalSpent': totalSpent,
+    'currency': currency,
     'createdAt': createdAt,
     'completedAt': completedAt,
+    'incomplete': incomplete,
   };
 }

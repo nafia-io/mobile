@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
+import '../../utils/calendar_date.dart';
 import '../animated_banner.dart';
 import '../date_section_header.dart';
 import '../transaction_skeletons.dart';
+import 'roundup_breakdown_sheet.dart';
 
 enum RoundUpsMenuAction { editSetup, toggleSkip, deactivate }
 
@@ -258,11 +260,6 @@ class RoundUpsLoadedView extends StatelessWidget {
     required this.overview,
   });
 
-  String _formatNextCharge(DateTime? date) {
-    if (date == null) return 'Not scheduled';
-    return DateFormat('MMM d').format(date);
-  }
-
   @override
   Widget build(BuildContext context) {
     final selectedCount = overview.selectedAccounts.length;
@@ -310,23 +307,7 @@ class RoundUpsLoadedView extends StatelessWidget {
         ),
         _SkippedChargeBanner(visible: overview.skipNextCharge),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _MetricCard(
-                label: 'Accumulated',
-                value: overview.accumulatedLabel,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _MetricCard(
-                label: 'Next charge',
-                value: _formatNextCharge(overview.nextChargeDate),
-              ),
-            ),
-          ],
-        ),
+        _AccrualSummaryCard(overview: overview),
         const SizedBox(height: 8),
         _MetricCard(
           label: 'Selected accounts',
@@ -466,6 +447,12 @@ class _MinimumBanner extends StatelessWidget {
   }
 }
 
+/// Explains a single charge figure that was assembled from more than one currency.
+///
+/// Round-ups accrue in whatever currency each purchase was made in, but the charge
+/// is always in one currency, converted on charge day. Shown only when there is
+/// actually something to explain — a mix of currencies, or money we can't convert
+/// yet — so the ordinary single-currency user never sees it.
 class _AllocationsCard extends StatelessWidget {
   final List<RoundUpsAllocation> allocations;
 
@@ -474,12 +461,12 @@ class _AllocationsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Allocation', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.nc.textSecondary)),
+          const _CardLabel('Allocation'),
           const SizedBox(height: 10),
           for (final alloc in allocations)
             Padding(
@@ -490,15 +477,15 @@ class _AllocationsCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(alloc.fundLabel, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                        Text(
+                          alloc.fundLabel,
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+                        ),
                         Text(alloc.organizationName, style: TextStyle(fontSize: 12, color: context.nc.textMuted)),
                       ],
                     ),
                   ),
-                  Text(
-                    '${alloc.percent.round()}%',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
-                  ),
+                  _CardValue('${alloc.percent.round()}%'),
                 ],
               ),
             ),
@@ -551,7 +538,7 @@ class _TransferHistoryTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.attemptedOn, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                Text(friendlyIsoDate(entry.attemptedOn), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
                 Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -577,6 +564,147 @@ class _TransferHistoryTile extends StatelessWidget {
 /// states ([RoundUpsEmptyState], [_RoundUpsEmptyHistory]) use a bordered,
 /// shadowless card instead, matching that distinction elsewhere in the app
 /// (e.g. ZakatScreen's placeholder history cards).
+/// Accumulated and Next charge as one card rather than two floating tiles, with a
+/// divider between them and quieter value type.
+///
+/// The accumulated figure is the amount that will actually be **charged**, in the
+/// currency the allocations settle in — not the user's reporting currency. When the
+/// two differ the reporting equivalent sits underneath as an approximation, so the
+/// prominent number stays the one that gets debited.
+///
+/// Tapping opens the per-account breakdown. The chevron only appears when there is
+/// something to break down; a single-account, single-currency user gets a plain card.
+/// The card typography every round-ups card shares. Defined once rather than
+/// repeated per card — three copies of a TextStyle is how they drifted to 12/18,
+/// 10.5/15 and 12/14 in the first place.
+class _CardLabel extends StatelessWidget {
+  const _CardLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10.5,
+          letterSpacing: 0.6,
+          fontWeight: FontWeight.w700,
+          color: context.nc.textMuted,
+        ),
+      );
+}
+
+class _CardValue extends StatelessWidget {
+  const _CardValue(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: context.nc.textPrimary,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+}
+
+String _formatNextCharge(DateTime? date) {
+  if (date == null) return 'Not scheduled';
+  return DateFormat('MMM d').format(date);
+}
+
+class _AccrualSummaryCard extends StatelessWidget {
+  final RoundUpsOverview overview;
+
+  const _AccrualSummaryCard({required this.overview});
+
+  bool get _hasBreakdown => overview.accrualByAccount.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final reporting = overview.accumulatedReportingLabel;
+    final card = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: context.nc.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.card,
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _CardLabel('Accumulated'),
+                  const SizedBox(height: 4),
+                  // The approximation sits *beside* the figure rather than under
+                  // it: on its own line it made the card taller than the ones it
+                  // sits with, for a secondary number.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(child: _CardValue(overview.accumulatedLabel)),
+                      if (reporting != null) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            reporting,
+                            style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 1,
+              color: context.nc.border,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _CardLabel('Next charge'),
+                  const SizedBox(height: 4),
+                  _CardValue(_formatNextCharge(overview.nextChargeDate)),
+                ],
+              ),
+            ),
+            // One affordance for the whole card, not tucked against the figure.
+            if (_hasBreakdown) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 20, color: context.nc.textMuted),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (!_hasBreakdown) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showRoundUpBreakdownSheet(context, overview: overview),
+      child: card,
+    );
+  }
+
+}
+
 class _MetricCard extends StatelessWidget {
   final String label;
   final String value;
@@ -586,7 +714,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: context.nc.surface,
         borderRadius: BorderRadius.circular(16),
@@ -595,31 +723,14 @@ class _MetricCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: context.nc.textMuted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          _CardLabel(label),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: context.nc.textPrimary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          _CardValue(value),
         ],
       ),
     );
   }
 }
-
 
 class _RoundUpsEmptyHistory extends StatelessWidget {
   const _RoundUpsEmptyHistory();

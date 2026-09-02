@@ -29,7 +29,7 @@ Future<void> _pump(
     MaterialApp(
       theme: NafiaTheme.light,
       home: Scaffold(
-        body: GoalSpendSheet(goal: goal, onSubmit: onSubmit),
+        body: GoalSpendSheet(goal: goal, currency: 'USD', onSubmit: onSubmit),
       ),
     ),
   );

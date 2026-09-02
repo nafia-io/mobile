@@ -51,14 +51,24 @@ class BudgetWithSpending {
   final String categoryId;
   final String categoryName;
   final double monthlyLimit;
+  /// The currency [monthlyLimit] was typed in. `spent` is always in the reporting
+  /// currency — per-row native, converted totals.
+  final String currency;
   final double spent;
+
+  /// True when [spent] is missing an amount the server couldn't convert into the
+  /// reporting currency — the UI shows "—" for spent / remaining rather than an
+  /// understated figure.
+  final bool spentIncomplete;
 
   const BudgetWithSpending({
     required this.id,
     required this.categoryId,
     required this.categoryName,
     required this.monthlyLimit,
+    this.currency = 'USD',
     required this.spent,
+    this.spentIncomplete = false,
   });
 
   factory BudgetWithSpending.fromJson(Map<String, dynamic> json) =>
@@ -67,7 +77,9 @@ class BudgetWithSpending {
         categoryId: json['categoryId'] as String,
         categoryName: json['categoryName'] as String,
         monthlyLimit: (json['monthlyLimit'] as num).toDouble(),
+        currency: json['currency'] as String? ?? 'USD',
         spent: (json['spent'] as num).toDouble(),
+        spentIncomplete: json['spentIncomplete'] as bool? ?? false,
       );
 
   Budget toBudget() => Budget(
@@ -87,11 +99,17 @@ class BudgetOverview {
   /// [budgets] was truncated to (e.g. the home screen's top-N snapshot).
   final int totalCount;
 
+  /// True when any budget's spend couldn't be fully converted into the reporting
+  /// currency — [totalSpent] and the derived "left" / "over" figures are
+  /// understated, so the summary card shows "—" for them.
+  final bool incomplete;
+
   const BudgetOverview({
     required this.totalBudgeted,
     required this.totalSpent,
     required this.budgets,
     required this.totalCount,
+    this.incomplete = false,
   });
 
   factory BudgetOverview.fromJson(Map<String, dynamic> json) => BudgetOverview(
@@ -101,6 +119,7 @@ class BudgetOverview {
         .map((e) => BudgetWithSpending.fromJson(e as Map<String, dynamic>))
         .toList(),
     totalCount: json['totalCount'] as int,
+    incomplete: json['incomplete'] as bool? ?? false,
   );
 
   static BudgetOverview empty() => const BudgetOverview(
@@ -116,10 +135,15 @@ class SpendingCategory {
   final String categoryName;
   final double totalSpent;
 
+  /// True when [totalSpent] is missing an amount the server couldn't convert
+  /// into the reporting currency.
+  final bool incomplete;
+
   const SpendingCategory({
     required this.categoryId,
     required this.categoryName,
     required this.totalSpent,
+    this.incomplete = false,
   });
 
   factory SpendingCategory.fromJson(Map<String, dynamic> json) =>
@@ -127,6 +151,7 @@ class SpendingCategory {
         categoryId: json['categoryId'] as String,
         categoryName: json['categoryName'] as String,
         totalSpent: (json['totalSpent'] as num).toDouble(),
+        incomplete: json['incomplete'] as bool? ?? false,
       );
 }
 

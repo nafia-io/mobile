@@ -18,6 +18,10 @@ class GoalsState {
 
   double get totalSaved => goals.fold(0.0, (sum, g) => sum + g.currentAmount);
   double get totalTarget => goals.fold(0.0, (sum, g) => sum + g.targetAmount);
+
+  /// Any goal whose converted figures are understated (a currency the FX source
+  /// couldn't cover) — [totalSaved] then understates too, so callers show `—`.
+  bool get totalSavedIncomplete => goals.any((g) => g.incomplete);
   double get overallProgress =>
       totalTarget > 0 ? (totalSaved / totalTarget).clamp(0.0, 1.0) : 0.0;
 }

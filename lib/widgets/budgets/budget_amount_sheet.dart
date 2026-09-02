@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/budget.dart';
 import '../../models/category.dart';
@@ -25,6 +25,7 @@ Future<void> showBudgetAmountSheet(
   CategorySeries? series,
   required ValueChanged<double> onSubmit,
   VoidCallback? onRemove,
+  String? currencyCode,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -40,6 +41,7 @@ Future<void> showBudgetAmountSheet(
       series: series,
       onSubmit: onSubmit,
       onRemove: onRemove,
+      currencyCode: currencyCode,
     ),
   );
 }
@@ -50,6 +52,7 @@ class _BudgetAmountSheetContent extends StatefulWidget {
   final CategorySeries? series;
   final ValueChanged<double> onSubmit;
   final VoidCallback? onRemove;
+  final String? currencyCode;
 
   const _BudgetAmountSheetContent({
     required this.category,
@@ -57,6 +60,7 @@ class _BudgetAmountSheetContent extends StatefulWidget {
     this.series,
     required this.onSubmit,
     this.onRemove,
+    this.currencyCode,
   });
 
   @override
@@ -101,7 +105,7 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
   List<(String, double)> get _suggestions {
     final series = widget.series;
     final out = <(String, double)>[];
-    final fmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+    final fmt = currencyFormatFor(widget.currencyCode, decimalDigits: 0);
 
     final lastMonth = series?.previousMonthSpend ?? 0.0;
     if (lastMonth > 0) {
@@ -211,7 +215,7 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                 ),
                 decoration: InputDecoration(
                   hintText: '0',
-                  prefixText: '\$ ',
+                  prefixText: '${currencySymbolFor(widget.currencyCode)} ',
                   prefixStyle: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,

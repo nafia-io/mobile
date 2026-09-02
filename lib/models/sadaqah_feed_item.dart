@@ -80,7 +80,9 @@ class SadaqahFeedItem {
         subtitle: json['subtitle'] as String?,
         amount: (json['amount'] as num).toDouble(),
         currency: json['currency'] as String,
-        date: DateTime.fromMillisecondsSinceEpoch(json['date'] as int),
+        // ISO yyyy-MM-dd calendar date. Parse it naively (local midnight) — it is a
+        // date, not an instant; treating it as one shifted the feed a day west of UTC.
+        date: DateTime.parse(json['date'] as String),
         status: json['status'] as String?,
         transactionExternalId: json['transactionExternalId'] as String?,
         category: json['category'] as String?,

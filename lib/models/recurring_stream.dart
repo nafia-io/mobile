@@ -6,6 +6,11 @@ class RecurringStream {
   final String frequency;
   final double lastAmount;
   final double averageAmount;
+
+  /// Currency of [lastAmount] / [averageAmount] (Plaid). Null on a stream cached
+  /// before this was captured — rows render it natively, so fall back to the
+  /// reporting currency's symbol at the call site.
+  final String? isoCurrencyCode;
   final bool isActive;
   final String status;
   final DateTime lastDate;
@@ -20,6 +25,7 @@ class RecurringStream {
     required this.frequency,
     required this.lastAmount,
     required this.averageAmount,
+    this.isoCurrencyCode,
     required this.isActive,
     required this.status,
     required this.lastDate,
@@ -41,17 +47,23 @@ class RecurringStream {
   }
 
   DateTime get nextExpectedDate {
+    // Calendar-part construction, never lastDate.add(Duration(days: n)): a Duration is
+    // absolute-time arithmetic, so across a DST boundary "+7 days" lands on 23:00 or
+    // 01:00 of an adjacent day rather than the same wall-clock date. lastDate is a
+    // naive local-midnight parse of a server LocalDate, and this value is only ever
+    // shown as a date, so day-count stepping through the constructor is what's meant.
+    final d = lastDate;
     switch (frequency) {
       case 'WEEKLY':
-        return lastDate.add(const Duration(days: 7));
+        return DateTime(d.year, d.month, d.day + 7);
       case 'BIWEEKLY':
-        return lastDate.add(const Duration(days: 14));
+        return DateTime(d.year, d.month, d.day + 14);
       case 'SEMI_MONTHLY':
-        return lastDate.add(const Duration(days: 15));
+        return DateTime(d.year, d.month, d.day + 15);
       case 'MONTHLY':
-        return DateTime(lastDate.year, lastDate.month + 1, lastDate.day);
+        return DateTime(d.year, d.month + 1, d.day);
       default:
-        return lastDate.add(const Duration(days: 30));
+        return DateTime(d.year, d.month, d.day + 30);
     }
   }
 
@@ -79,6 +91,7 @@ class RecurringStream {
       frequency: json['frequency'] as String,
       lastAmount: (json['lastAmount'] as num).toDouble(),
       averageAmount: (json['averageAmount'] as num).toDouble(),
+      isoCurrencyCode: json['isoCurrencyCode'] as String?,
       isActive: json['isActive'] as bool,
       status: json['status'] as String,
       lastDate: DateTime.parse(json['lastDate'] as String),
@@ -91,12 +104,24 @@ class RecurringStream {
 class RecurringStreamsDto {
   final List<RecurringStream> outflowStreams;
   final List<RecurringStream> inflowStreams;
+
+  /// Active-subscription monthly total, converted server-side into [currency]
+  /// (the user's reporting currency).
   final double totalMonthlyOutflow;
+
+  /// The reporting currency [totalMonthlyOutflow] is in; null on an older server.
+  final String? currency;
+
+  /// True when a subscription's currency couldn't be converted, so
+  /// [totalMonthlyOutflow] is understated — the screen shows "—" for it.
+  final bool totalOutflowIncomplete;
 
   const RecurringStreamsDto({
     required this.outflowStreams,
     required this.inflowStreams,
     required this.totalMonthlyOutflow,
+    this.currency,
+    this.totalOutflowIncomplete = false,
   });
 
   factory RecurringStreamsDto.fromJson(Map<String, dynamic> json) {
@@ -108,6 +133,8 @@ class RecurringStreamsDto {
           .map((e) => RecurringStream.fromJson(e as Map<String, dynamic>))
           .toList(),
       totalMonthlyOutflow: (json['totalMonthlyOutflow'] as num).toDouble(),
+      currency: json['currency'] as String?,
+      totalOutflowIncomplete: json['totalOutflowIncomplete'] as bool? ?? false,
     );
   }
 }

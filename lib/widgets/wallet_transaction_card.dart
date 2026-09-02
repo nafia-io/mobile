@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
 import '../providers/categories_provider.dart';
@@ -74,10 +75,6 @@ class WalletTransactionCard extends ConsumerWidget {
   /// Hoisted out of [build]: this widget is rebuilt for every row scrolling
   /// into view, and constructing an intl formatter (pattern parse + symbol
   /// table) or resolving a Google font per row is pure per-frame waste.
-  static final NumberFormat _currency = NumberFormat.currency(
-    symbol: r'$',
-    decimalDigits: 2,
-  );
   static final DateFormat _time = DateFormat.jm();
   static final TextStyle _amountStyle = GoogleFonts.dmMono(
     fontSize: 13,
@@ -92,8 +89,11 @@ class WalletTransactionCard extends ConsumerWidget {
     final color = isIncome ? NafiaColors.brand : categoryColor(category);
     final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
     final iconUrl = tx.categoryIconUrl;
-    final hasTime = tx.datetime != null;
-    final timeStr = hasTime ? _time.format(tx.datetime!) : null;
+    // .toLocal(): tx.datetime is parsed as a UTC instant (_instantFromJsonNullable),
+    // so formatting it directly printed the wrong wall-clock time for any non-UTC
+    // user — the transaction detail sheet already localizes the same field.
+    final localDatetime = tx.datetime?.toLocal();
+    final timeStr = localDatetime != null ? _time.format(localDatetime) : null;
 
     final String? subtitle;
     if (subtitleOverride != null) {
@@ -105,7 +105,7 @@ class WalletTransactionCard extends ConsumerWidget {
     }
 
     final amountDisplay =
-        '${isIncome ? '+' : '-'}${_currency.format(tx.displayAmount)}';
+        formatSignedAmount(isIncome ? tx.displayAmount : -tx.displayAmount, tx.isoCurrencyCode);
 
     return GestureDetector(
       onTap: onTap,

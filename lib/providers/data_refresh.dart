@@ -1,4 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'amanah_provider.dart';
+import 'goal_history_provider.dart';
+import 'roundups_provider.dart';
+import 'sadaqah_provider.dart';
+import 'accounts_provider.dart';
+import 'upcoming_bills_provider.dart';
+import 'home_summary_provider.dart';
 import 'auth_provider.dart';
 import 'budgets_provider.dart';
 import 'goals_provider.dart';
@@ -34,3 +41,62 @@ Future<void> refreshAfterDataChange(Ref ref) async {
   ref.invalidate(spendingSeriesProvider);
   ref.invalidate(dailySpendingProvider);
 }
+
+/// The refresh after the user's **reporting currency** changes.
+///
+/// Strictly wider than [refreshAfterDataChange], which means "this user's
+/// transaction data changed server-side". A currency change instead re-denominates
+/// *every money figure in the app*, including screens no sync ever touches.
+///
+/// Amanah is the one that made this necessary: its records are historical facts
+/// shown in their own currency with a converted total, so a stale payload leaves
+/// old native amounts sitting under a total still labelled with the *previous*
+/// reporting currency — which reads as a converted figure when it is just the old
+/// raw sum.
+///
+/// **Invalidate vs. refetch is not a style choice here.** A provider whose `build()`
+/// kicks off its own fetch repopulates itself after `invalidate`. A *demand-driven*
+/// one — `build()` returns empty and a screen calls `fetch()` from `initState` —
+/// does not: invalidating it wipes the data and nothing asks for it again, because
+/// the screens live in a `StatefulShellRoute` branch whose `initState` already ran
+/// and won't run again until the app restarts. Invalidating those left the Home
+/// round-up banner permanently blank after a currency change (its condition needs a
+/// non-null overview), which is strictly worse than the stale data this was fixing.
+/// So the demand-driven ones are refetched, exactly as [refreshAfterDataChange]
+/// already does for transactions/spending/budgets/goals.
+Future<void> refreshAfterCurrencyChange(Ref ref) async {
+  await refreshAfterDataChange(ref);
+
+  // Auto-fetching in build() — invalidate is enough, they repopulate themselves.
+  ref.invalidate(amanahProvider);
+  ref.invalidate(goalHistoryProvider);
+  ref.invalidate(sadaqahProvider);
+
+  // Demand-driven: these MUST be refetched, never invalidated. See above.
+  await Future.wait([
+    ref.read(roundUpsProvider.notifier).fetchOverview(),
+    ref.read(accountsProvider.notifier).fetch(),
+    ref.read(upcomingBillsProvider.notifier).fetch(),
+    ref.read(homeSummaryProvider.notifier).fetch(),
+  ]);
+}
+
+/// Hosts [refreshAfterDataChange] so a *screen* can trigger the same cascade.
+///
+/// Riverpod gives `Ref` and `WidgetRef` no common supertype, and the existing
+/// callers are Notifiers while Settings' currency change is a widget — routing the
+/// widget through here keeps one copy of the provider list rather than a second
+/// that would drift out of sync with it.
+class DataRefreshNotifier extends Notifier<void> {
+  @override
+  void build() {}
+
+  Future<void> refresh() => refreshAfterDataChange(ref);
+
+  /// The wider sweep for a reporting-currency change — see
+  /// [refreshAfterCurrencyChange].
+  Future<void> refreshForCurrencyChange() => refreshAfterCurrencyChange(ref);
+}
+
+final dataRefreshProvider =
+    NotifierProvider<DataRefreshNotifier, void>(DataRefreshNotifier.new);

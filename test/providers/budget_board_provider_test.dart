@@ -9,6 +9,7 @@ import 'package:nafia/providers/budgets_provider.dart';
 import 'package:nafia/providers/categories_provider.dart';
 import 'package:nafia/providers/insights_provider.dart';
 import 'package:nafia/utils/budget_status.dart';
+import 'package:nafia/providers/monthly_summary_provider.dart';
 
 class _FixedBudgetsNotifier extends BudgetsNotifier {
   final BudgetsState fixed;
@@ -30,6 +31,13 @@ class _FixedCategoriesNotifier extends CategoriesNotifier {
 
   @override
   Future<void> ensureLoaded() async {}
+}
+
+/// A completed past month so MonthPace.forMonth reports pace = 1.0 — the assumption the
+/// spent-vs-limit fixtures below are written for, independent of today's date.
+class _FixedMonthNotifier extends SelectedMonthNotifier {
+  @override
+  DateTime build() => DateTime(2026, 1, 1);
 }
 
 const _dining = Category(id: 'dining', name: 'Dining');
@@ -56,6 +64,7 @@ void main() {
     return ProviderContainer(
       overrides: [
         budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
+        selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
         categoriesConfigProvider.overrideWith(
           () => _FixedCategoriesNotifier(CategoriesState(categories: categories)),
         ),

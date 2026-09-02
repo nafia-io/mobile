@@ -17,6 +17,11 @@ class BudgetBoardEntry {
   final double limit;
   final BudgetStatus status;
 
+  /// True when [spent] is missing an amount the server couldn't convert into the
+  /// reporting currency — [BudgetRow] shows "—" for spent / remaining, and
+  /// [status] is not meaningful (the entry is bucketed as on-track, not over).
+  final bool spentIncomplete;
+
   /// This category's multi-month trend, when the series fetch has resolved.
   final CategorySeries? series;
 
@@ -26,6 +31,7 @@ class BudgetBoardEntry {
     required this.spent,
     required this.limit,
     required this.status,
+    this.spentIncomplete = false,
     this.series,
   });
 }
@@ -67,6 +73,10 @@ class BudgetBoard {
 
   final MonthPace pace;
 
+  /// True when any budget's spend couldn't be fully converted into the reporting
+  /// currency — the header card shows "—" for spent / left / status.
+  final bool incomplete;
+
   /// Every category's series data, keyed by categoryId — including
   /// categories that aren't budgeted at all yet. Lets the "set a budget"
   /// flow show suggestion chips (last month / 3-mo avg) even for a category
@@ -80,6 +90,7 @@ class BudgetBoard {
     required this.onTrack,
     required this.unbudgeted,
     required this.pace,
+    this.incomplete = false,
     this.seriesByCategory = const {},
   });
 
@@ -115,7 +126,12 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
       budgetId: b.id,
       spent: b.spent,
       limit: b.monthlyLimit,
-      status: budgetStatusFor(spent: b.spent, limit: b.monthlyLimit, pace: pace),
+      // An unconvertible spend gives no real status read — bucket it as on-track
+      // rather than let a wrong (understated) `spent` classify it as over/at-risk.
+      status: b.spentIncomplete
+          ? BudgetStatus.onTrack
+          : budgetStatusFor(spent: b.spent, limit: b.monthlyLimit, pace: pace),
+      spentIncomplete: b.spentIncomplete,
       series: seriesByCategory[b.categoryId],
     );
   }).toList();
@@ -150,6 +166,7 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
     onTrack: onTrack,
     unbudgeted: unbudgeted,
     pace: pace,
+    incomplete: overview.incomplete,
     seriesByCategory: seriesByCategory,
   );
 });

@@ -13,6 +13,11 @@ import '../providers/auth_provider.dart';
 import '../services/auth_service.dart';
 import '../widgets/nafia_mark.dart';
 
+/// The device locale as a BCP-47 tag (e.g. `en-US`). The backend maps it to a base
+/// currency at registration (Currency.getInstance(Locale)); harmless on login.
+String _deviceLanguageTag() =>
+    WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -94,7 +99,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final response = await http.post(
         Uri.parse('$_authBaseUrl/register'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept-Language': _deviceLanguageTag(),
+        },
         body: jsonEncode({
           'email': email,
           'password': password,
@@ -140,7 +148,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
       final response = await http.post(
         Uri.parse('$_authBaseUrl/google'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept-Language': _deviceLanguageTag(),
+        },
         body: jsonEncode({'idToken': idToken}),
       );
       if (response.statusCode == 200) {

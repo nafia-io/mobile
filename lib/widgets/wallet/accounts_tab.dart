@@ -1,8 +1,9 @@
+import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/account.dart';
 import '../../providers/accounts_provider.dart';
+import '../dismissible_info_banner.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 
 class AccountsTab extends StatelessWidget {
@@ -24,8 +25,7 @@ class AccountsTab extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
         children: const [
-          _SecurityInfoCard(),
-          SizedBox(height: 16),
+          _SecurityInfoBanner(),
           _AccountCardSkeleton(),
           SizedBox(height: 12),
           _AccountCardSkeleton(),
@@ -67,8 +67,7 @@ class AccountsTab extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
         children: [
-          const _SecurityInfoCard(),
-          const SizedBox(height: 16),
+          const _SecurityInfoBanner(),
           ...accounts.map(
             (a) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -329,7 +328,9 @@ class _WalletAccountCard extends StatelessWidget {
     final color = _accountColor(account.type);
     final icon = _accountIcon(account.type);
     final typeLabel = _accountTypeLabel(account.type);
-    final currFmt = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    final currencyCode = account.currency.trim().isEmpty
+        ? kDefaultCurrency
+        : account.currency.trim().toUpperCase();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -404,7 +405,7 @@ class _WalletAccountCard extends StatelessWidget {
                 )
               else
                 Text(
-                  '${isCredit ? '-' : ''}${currFmt.format(account.balance.abs())}',
+                  '${isCredit ? '−' : ''}${formatAmount(account.balance.abs(), account.currency)}',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -414,7 +415,7 @@ class _WalletAccountCard extends StatelessWidget {
                 ),
               const SizedBox(height: 3),
               Text(
-                typeLabel,
+                '$currencyCode · $typeLabel',
                 style: TextStyle(fontSize: 12, color: context.nc.textMuted),
               ),
             ],
@@ -425,53 +426,25 @@ class _WalletAccountCard extends StatelessWidget {
   }
 }
 
-// ── Security info card ────────────────────────────────────────────────────────
+// ── Security info banner ──────────────────────────────────────────────────────
 
-class _SecurityInfoCard extends StatelessWidget {
-  const _SecurityInfoCard();
+/// The Plaid "bank-level security" explainer. Uses the app's shared
+/// dismiss-forever banner — once the user taps the X it stays hidden on this
+/// device. The enclosing `ListView` already applies 20px horizontal padding,
+/// so only a bottom margin is set here (matching the old fixed gap below the
+/// card) to avoid compounding gutters.
+class _SecurityInfoBanner extends StatelessWidget {
+  const _SecurityInfoBanner();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: NafiaColors.brand.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: NafiaColors.brand.withValues(alpha: 0.14),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.shield_outlined, color: NafiaColors.brand, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Bank-level security',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: NafiaColors.brand,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'We use Plaid to securely connect your accounts. Your credentials are never stored.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.nc.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return const DismissibleInfoBanner(
+      storageKey: 'accounts_plaid_security',
+      title: 'Bank-level security',
+      message:
+          'We use Plaid to securely connect your accounts. Your credentials are never stored.',
+      icon: Icons.shield_outlined,
+      margin: EdgeInsets.only(bottom: 16),
     );
   }
 }

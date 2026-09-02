@@ -1,9 +1,11 @@
+import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
+import '../providers/auth_provider.dart';
 import '../providers/budget_board_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
@@ -134,6 +136,10 @@ class _BudgetBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Every money figure on this screen is reported by the API in the user's
+    // reporting currency (spend is converted server-side; the limit is entered
+    // in it) — format with that, not the USD default.
+    final currencyCode = ref.watch(primaryCurrencyProvider);
     final dailyAsync = ref.watch(dailySpendingProvider(selectedMonth));
     final cumulativeSpend = dailyAsync.maybeWhen(
       data: (d) => d.cumulativeByDay(board.pace.daysInMonth),
@@ -195,6 +201,8 @@ class _BudgetBody extends ConsumerWidget {
                 totalSpent: board.totalSpent,
                 pace: board.pace,
                 cumulativeSpend: cumulativeSpend,
+                currencyCode: currencyCode,
+                spentIncomplete: board.incomplete,
               ),
               const SizedBox(height: 16),
               const DismissibleInfoBanner(
@@ -222,6 +230,8 @@ class _BudgetBody extends ConsumerWidget {
                         status: entry.status,
                         pace: board.pace,
                         series: entry.series,
+                        currencyCode: currencyCode,
+                        spentIncomplete: entry.spentIncomplete,
                         onTap: () => _openDetail(context, entry),
                         onLongPress: () => _openEditSheet(context, ref, entry),
                       ),
@@ -242,6 +252,8 @@ class _BudgetBody extends ConsumerWidget {
                         status: entry.status,
                         pace: board.pace,
                         series: entry.series,
+                        currencyCode: currencyCode,
+                        spentIncomplete: entry.spentIncomplete,
                         onTap: () => _openDetail(context, entry),
                         onLongPress: () => _openEditSheet(context, ref, entry),
                       ),
@@ -295,6 +307,7 @@ class _BudgetBody extends ConsumerWidget {
         monthlyLimit: entry.limit,
       ),
       series: series,
+      currencyCode: ref.read(primaryCurrencyProvider),
       onSubmit: (amount) =>
           ref.read(budgetsProvider.notifier).update(entry.category.id, amount),
       onRemove: () => ref.read(budgetsProvider.notifier).delete(entry.category.id),
@@ -428,7 +441,8 @@ Future<void> _showCategoryPicker(BuildContext context, WidgetRef ref) async {
   // used to show. Surfacing it here instead means the one place you'd act
   // on it (setting a budget) is also the one place you see it.
   final spentById = {for (final e in board.unbudgeted) e.category.id: e.spent};
-  final currFmt = NumberFormat.currency(locale: 'en_US', symbol: r'$', decimalDigits: 0);
+  final currFmt =
+      currencyFormatFor(ref.read(primaryCurrencyProvider), decimalDigits: 0);
   final available =
       allCategories.where((c) => !budgetedIds.contains(c.id)).toList()..sort((a, b) {
         final bySpend = (spentById[b.id] ?? 0).compareTo(spentById[a.id] ?? 0);
@@ -498,6 +512,7 @@ Future<void> _showCategoryPicker(BuildContext context, WidgetRef ref) async {
                       context,
                       category: cat,
                       series: board.seriesByCategory[cat.id],
+                      currencyCode: ref.read(primaryCurrencyProvider),
                       onSubmit: (amount) => ref
                           .read(budgetsProvider.notifier)
                           .create(cat.id, cat.name, amount),

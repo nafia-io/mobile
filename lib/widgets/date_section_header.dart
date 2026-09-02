@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+// relativeDayLabel moved to utils/calendar_date.dart; re-exported so the files that
+// import it from here keep working.
+export '../utils/calendar_date.dart' show relativeDayLabel;
+
 /// Day-group header shown above a run of items from the same calendar day —
 /// shared by every feed grouped that way (Wallet transactions, Round Ups
 /// history) so they read as one consistent pattern rather than each having
@@ -26,16 +30,4 @@ class DateSectionHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "Today"/"Yesterday" for a calendar day, falling back to [format] for
-/// anything older.
-String relativeDayLabel(DateTime day, String Function(DateTime day) format) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final yesterday = today.subtract(const Duration(days: 1));
-  final d = DateTime(day.year, day.month, day.day);
-  if (d == today) return 'Today';
-  if (d == yesterday) return 'Yesterday';
-  return format(d);
 }

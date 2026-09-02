@@ -9,6 +9,7 @@ Goal _goal({
   double current = 0,
   double confirmed = 0,
   int? completedAt,
+  bool incomplete = false,
 }) =>
     Goal(
       id: 'g1',
@@ -25,6 +26,7 @@ Goal _goal({
       totalSpent: 0,
       createdAt: 0,
       completedAt: completedAt,
+      incomplete: incomplete,
     );
 
 Future<void> _pumpCard(WidgetTester tester, Goal goal) async {
@@ -32,7 +34,7 @@ Future<void> _pumpCard(WidgetTester tester, Goal goal) async {
     MaterialApp(
       theme: NafiaTheme.light,
       home: Scaffold(
-        body: GoalCard(goal: goal, color: NafiaColors.brand, onTap: () {}),
+        body: GoalCard(goal: goal, color: NafiaColors.brand, currency: 'USD', onTap: () {}),
       ),
     ),
   );
@@ -67,6 +69,29 @@ void main() {
       );
       expect(find.text('Completed'), findsOneWidget);
       expect(find.text('Reached'), findsNothing);
+    });
+
+    testWidgets('an incomplete goal blanks the saved figure, % and Reached badge',
+        (tester) async {
+      // currentAmount/confirmedAmount understate (a currency the server could not
+      // convert), so the card must not present them as real numbers.
+      await _pumpCard(
+        tester,
+        _goal(current: 1000, confirmed: 1000, incomplete: true),
+      );
+      expect(find.text('Reached'), findsNothing);
+      expect(find.text('100%'), findsNothing);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('— of \$1,000'), findsOneWidget);
+    });
+
+    testWidgets('an incomplete but completed goal still shows Completed',
+        (tester) async {
+      await _pumpCard(
+        tester,
+        _goal(current: 400, confirmed: 400, completedAt: 1, incomplete: true),
+      );
+      expect(find.text('Completed'), findsOneWidget);
     });
   });
 

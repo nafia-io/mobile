@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/budget.dart';
 import '../../models/transaction.dart';
@@ -17,6 +18,10 @@ class BudgetCard extends StatelessWidget {
   final VoidCallback onSetBudget;
   final VoidCallback onEditBudget;
 
+  /// The user's reporting currency — spent/total are already in it (spend is
+  /// converted server-side, the limit is entered in it).
+  final String? currencyCode;
+
   const BudgetCard({
     super.key,
     required this.hasBudget,
@@ -28,6 +33,7 @@ class BudgetCard extends StatelessWidget {
     required this.color,
     required this.onSetBudget,
     required this.onEditBudget,
+    this.currencyCode,
   });
 
   @override
@@ -123,42 +129,16 @@ class BudgetCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header row
-                Row(
-                  children: [
-                    Text(
-                      'MONTHLY BUDGET',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: context.nc.textMuted,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: overBudget
-                            ? context.nc.negativeSurface
-                            : context.nc.muted,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        overBudget ? 'Over budget' : '$pct% used',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: overBudget
-                              ? NafiaColors.negative
-                              : context.nc.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+                // Header — the "% used" / "Over budget" state is already shown
+                // in the stat chips below, so no pill here.
+                Text(
+                  'MONTHLY BUDGET',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textMuted,
+                    letterSpacing: 1.0,
+                  ),
                 ),
                 const SizedBox(height: 18),
 
@@ -168,7 +148,7 @@ class BudgetCard extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      '\$${spent.toStringAsFixed(0)}',
+                      formatAmount(spent, currencyCode, decimalDigits: 0),
                       style: TextStyle(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
@@ -179,7 +159,7 @@ class BudgetCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      ' / \$${total.toStringAsFixed(0)}',
+                      ' / ${formatAmount(total, currencyCode, decimalDigits: 0)}',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w500,
@@ -250,8 +230,8 @@ class BudgetCard extends StatelessWidget {
                     StatChip(
                       label: 'Remaining',
                       value: remaining >= 0
-                          ? '\$${remaining.toStringAsFixed(0)}'
-                          : '-\$${(-remaining).toStringAsFixed(0)}',
+                          ? formatAmount(remaining, currencyCode, decimalDigits: 0)
+                          : '−${formatAmount(-remaining, currencyCode, decimalDigits: 0)}',
                       valueColor: overBudget
                           ? NafiaColors.negative
                           : NafiaColors.positive,
@@ -259,7 +239,7 @@ class BudgetCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     StatChip(
                       label: 'Budget',
-                      value: '\$${total.toStringAsFixed(0)}',
+                      value: formatAmount(total, currencyCode, decimalDigits: 0),
                       valueColor: context.nc.textSecondary,
                     ),
                     const SizedBox(width: 8),
@@ -364,7 +344,7 @@ class CategoryTransactionRow extends StatelessWidget {
 
           // Amount
           Text(
-            '\$${tx.amount.toStringAsFixed(2)}',
+            formatAmount(tx.amount, tx.isoCurrencyCode),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

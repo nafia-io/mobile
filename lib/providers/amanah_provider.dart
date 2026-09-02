@@ -53,6 +53,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     required String counterparty,
     String? dueDate,
     String? notes,
+    String? currency,
   }) async {
     try {
       final record = await ApiService.createAmanah(
@@ -62,6 +63,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
         counterparty: counterparty,
         dueDate: dueDate,
         notes: notes,
+        currency: currency,
       );
       state = state.copyWith(
         records: _sortedInsert(state.records, record),

@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
 import '../providers/categories_provider.dart';
@@ -57,13 +57,6 @@ class TransactionListItem extends ConsumerWidget {
     }
     return Icons.receipt_outlined;
   }
-
-  /// `NumberFormat` construction parses a pattern and builds a symbol table —
-  /// far too expensive to redo for every row that scrolls into view.
-  static final NumberFormat _currency = NumberFormat.currency(
-    symbol: r'$',
-    decimalDigits: 2,
-  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,7 +126,7 @@ class TransactionListItem extends ConsumerWidget {
 
           // Amount
           Text(
-            '${isIncome ? '+' : '−'}${_currency.format(transaction.displayAmount)}',
+            formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

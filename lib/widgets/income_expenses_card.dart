@@ -1,8 +1,9 @@
+import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../config/theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 
 class IncomeExpensesCard extends ConsumerStatefulWidget {
@@ -18,7 +19,10 @@ class _IncomeExpensesCardState extends ConsumerState<IncomeExpensesCard> {
   @override
   Widget build(BuildContext context) {
     final summary = ref.watch(currentMonthlyApiSummaryProvider);
-    final fmt = NumberFormat.simpleCurrency();
+    // Totals are server-converted into the reporting currency; format with it, and
+    // show "—" when a conversion the month needed failed (understated figure).
+    final fmt = currencyFormatFor(ref.watch(primaryCurrencyProvider));
+    String money(double v) => summary.incomplete ? '—' : fmt.format(v);
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
@@ -107,7 +111,7 @@ class _IncomeExpensesCardState extends ConsumerState<IncomeExpensesCard> {
 
                         // Net flow
                         Text(
-                          fmt.format(summary.netFlow),
+                          money(summary.netFlow),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 38,
@@ -129,13 +133,13 @@ class _IncomeExpensesCardState extends ConsumerState<IncomeExpensesCard> {
                           children: [
                             _IncomeExpenseStat(
                               label: 'Income',
-                              amount: fmt.format(summary.totalIncome),
+                              amount: money(summary.totalIncome),
                               dotColor: const Color(0xFF6EE7B7),
                             ),
                             const SizedBox(width: 32),
                             _IncomeExpenseStat(
                               label: 'Expenses',
-                              amount: fmt.format(summary.totalExpenses),
+                              amount: money(summary.totalExpenses),
                               dotColor: const Color(0xFFFCA5A5),
                             ),
                           ],

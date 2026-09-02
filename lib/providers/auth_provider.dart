@@ -23,6 +23,17 @@ class AuthState {
   final String? email;
   final String? displayName;
   final Map<String, String> categoryNames;
+  /// The currency all cross-currency figures are reported in (from /auth/me).
+  final String primaryCurrency;
+
+  /// Reporting currencies the picker may offer — the set the backend's FX stack
+  /// can convert into (from /auth/me). Empty until /auth/me resolves, or on an
+  /// older server; an empty list means "don't filter" (show the full curated list).
+  final List<String> supportedCurrencies;
+
+  /// False when [primaryCurrency] isn't in [supportedCurrencies] — Settings then
+  /// prompts the user to switch to one we can actually convert.
+  final bool primaryCurrencySupported;
 
   const AuthState({
     required this.status,
@@ -30,7 +41,31 @@ class AuthState {
     this.email,
     this.displayName,
     this.categoryNames = const {},
+    this.primaryCurrency = 'USD',
+    this.supportedCurrencies = const [],
+    this.primaryCurrencySupported = true,
   });
+
+  AuthState copyWith({
+    AuthStatus? status,
+    String? userId,
+    String? email,
+    String? displayName,
+    Map<String, String>? categoryNames,
+    String? primaryCurrency,
+    List<String>? supportedCurrencies,
+    bool? primaryCurrencySupported,
+  }) =>
+      AuthState(
+        status: status ?? this.status,
+        userId: userId ?? this.userId,
+        email: email ?? this.email,
+        displayName: displayName ?? this.displayName,
+        categoryNames: categoryNames ?? this.categoryNames,
+        primaryCurrency: primaryCurrency ?? this.primaryCurrency,
+        supportedCurrencies: supportedCurrencies ?? this.supportedCurrencies,
+        primaryCurrencySupported: primaryCurrencySupported ?? this.primaryCurrencySupported,
+      );
 
   static AuthState initial() => const AuthState(status: AuthStatus.unknown);
   bool get isAuthenticated => status == AuthStatus.authenticated;
@@ -73,7 +108,14 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     try {
       final session = await ApiService.validateSession();
       if (session != null) {
-        final (userId, freshNames, revisions) = session;
+        final (
+          userId,
+          freshNames,
+          revisions,
+          primaryCurrency,
+          supportedCurrencies,
+          primaryCurrencySupported,
+        ) = session;
         final cachedNames = await AuthService.getCachedCategoryNames();
         final categoryNames = freshNames.isNotEmpty ? freshNames : (cachedNames ?? const {});
         if (freshNames.isNotEmpty) {
@@ -107,6 +149,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           email: email,
           displayName: displayName,
           categoryNames: categoryNames,
+          primaryCurrency: primaryCurrency,
+          supportedCurrencies: supportedCurrencies,
+          primaryCurrencySupported: primaryCurrencySupported,
         );
       }
       // session == null means the server explicitly rejected the token (401/403).
@@ -151,6 +196,33 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     state = await AsyncValue.guard(() => _checkSession());
   }
 
+  /// Changes the reporting currency server-side, then patches it into state so
+  /// currency-formatted screens update without a full session re-check.
+  ///
+  /// [convert] rewrites the user's typed goal targets and budget limits at today's
+  /// rate; false keeps the digits and re-labels them. Callers should confirm that
+  /// choice with the user first — see `showCurrencyChangeSheet`.
+  Future<void> setPrimaryCurrency(
+    String code, {
+    bool convert = false,
+    String? expectedCurrentCurrency,
+  }) async {
+    final normalised = await ApiService.setPrimaryCurrency(
+      code,
+      convert: convert,
+      expectedCurrentCurrency: expectedCurrentCurrency,
+    );
+    final current = state.value;
+    if (current != null) {
+      state = AsyncValue.data(current.copyWith(
+        primaryCurrency: normalised,
+        // The picker only offers supported codes, so a successful change is
+        // always to a supported one.
+        primaryCurrencySupported: true,
+      ));
+    }
+  }
+
   Future<void> logout() async {
     // Must run before AuthService.clearAll() below — the unregister call is
     // an authenticated DELETE and needs the JWT that clearAll() wipes.
@@ -169,6 +241,32 @@ final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(
 
 /// Derived provider — exposes the DETAILED_CODE → human-readable name map
 /// fetched from the backend on session validation.
+/// The user's reporting currency; 'USD' until /auth/me resolves.
+final primaryCurrencyProvider = Provider<String>((ref) {
+  return ref.watch(authProvider).maybeWhen(
+        data: (s) => s.primaryCurrency,
+        orElse: () => 'USD',
+      );
+});
+
+/// Reporting currencies the picker may offer (from /auth/me). Empty ⇒ don't
+/// filter — an older server or a not-yet-resolved session.
+final supportedCurrenciesProvider = Provider<List<String>>((ref) {
+  return ref.watch(authProvider).maybeWhen(
+        data: (s) => s.supportedCurrencies,
+        orElse: () => const [],
+      );
+});
+
+/// False when the user's current reporting currency can't be converted by the
+/// backend — Settings surfaces a prompt to switch.
+final primaryCurrencySupportedProvider = Provider<bool>((ref) {
+  return ref.watch(authProvider).maybeWhen(
+        data: (s) => s.primaryCurrencySupported,
+        orElse: () => true,
+      );
+});
+
 final categoryNamesProvider = Provider<Map<String, String>>((ref) {
   return ref.watch(authProvider).when(
     data: (s) => s.categoryNames,

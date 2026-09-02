@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/goal.dart';
 import '../../providers/monthly_summary_provider.dart';
+import '../../utils/currency_format.dart';
 
 // ── Palette for goal segments ─────────────────────────────────────────────────
 const goalColors = [
@@ -23,15 +23,29 @@ Color goalColor(int index) => goalColors[index % goalColors.length];
 class CashFlowHero extends StatelessWidget {
   final MonthlySummary summary;
   final List<Goal> goals;
+  final String currency;
 
-  const CashFlowHero({super.key, required this.summary, required this.goals});
+  const CashFlowHero({
+    super.key,
+    required this.summary,
+    required this.goals,
+    required this.currency,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+    // Two decimals, matching Home's "this month" income/expenses/net figures —
+    // this hero shows the same monthly total from the same endpoint, so it must
+    // read the same way. (Goal targets stay whole-number — a different figure.)
+    final fmt = currencyFormatFor(currency, decimalDigits: 2);
+    // The server couldn't convert every currency this month into the reporting
+    // currency: income/expenses/net all understate, so show "—" and drop the
+    // allocation split rather than a wrong number — same rule as the goal cards.
+    final incomplete = summary.incomplete;
     final net = summary.netFlow;
-    final hasPositiveNet = net > 0;
+    final hasPositiveNet = !incomplete && net > 0;
     final contributions = _thisMonthContributions();
+    String money(double v) => incomplete ? '—' : fmt.format(v);
 
     return Container(
       width: double.infinity,
@@ -84,13 +98,15 @@ class CashFlowHero extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    hasPositiveNet
-                        ? fmt.format(net)
-                        : (net == 0
-                              ? fmt.format(0)
-                              : '−${fmt.format(net.abs())}'),
+                    incomplete
+                        ? '—'
+                        : (hasPositiveNet
+                              ? fmt.format(net)
+                              : (net == 0
+                                    ? fmt.format(0)
+                                    : '−${fmt.format(net.abs())}')),
                     style: TextStyle(
-                      color: hasPositiveNet
+                      color: (hasPositiveNet || incomplete)
                           ? Colors.white
                           : const Color(0xFFFCA5A5),
                       fontSize: 38,
@@ -103,7 +119,7 @@ class CashFlowHero extends StatelessWidget {
                     children: [
                       _FlowStat(
                         label: 'Income',
-                        value: fmt.format(summary.totalIncome),
+                        value: money(summary.totalIncome),
                         icon: Icons.arrow_downward_rounded,
                         color: const Color(0xFF6EE7B7),
                       ),
@@ -116,7 +132,7 @@ class CashFlowHero extends StatelessWidget {
                       const SizedBox(width: 6),
                       _FlowStat(
                         label: 'Expenses',
-                        value: fmt.format(summary.totalExpenses),
+                        value: money(summary.totalExpenses),
                         icon: Icons.arrow_upward_rounded,
                         color: const Color(0xFFFCA5A5),
                       ),
@@ -143,7 +159,7 @@ class CashFlowHero extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            _allocationSummary(net, goals, contributions),
+                            _allocationSummary(net, goals, contributions, currency),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Colors.white.withValues(alpha: 0.75),
@@ -190,8 +206,8 @@ class CashFlowHero extends StatelessWidget {
 /// allocation percentages or a near-complete goal are in play — so this
 /// names what's actually happening instead: which goal(s) got money this
 /// month, and how much of the month's savings has nowhere to go yet.
-String _allocationSummary(double net, List<Goal> goals, Map<String, double> contributions) {
-  final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
+String _allocationSummary(double net, List<Goal> goals, Map<String, double> contributions, String currency) {
+  final fmt = currencyFormatFor(currency, decimalDigits: 2);
   final totalAllocated = contributions.values.fold(0.0, (s, v) => s + v);
   final unallocated = (net - totalAllocated).clamp(0.0, net);
   final active = goals.where((g) => (contributions[g.id] ?? 0) >= 1).toList()
@@ -272,23 +288,40 @@ class GoalCard extends StatelessWidget {
   final Goal goal;
   final Color color;
   final VoidCallback onTap;
+  final String currency;
 
   const GoalCard({
     super.key,
     required this.goal,
     required this.color,
     required this.onTap,
+    required this.currency,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.simpleCurrency(decimalDigits: 0);
-    final isReached = goal.isReached;
+    final fmt = currencyFormatFor(currency, decimalDigits: 0);
+    // A currency the server couldn't convert ⇒ currentAmount/confirmedAmount
+    // understate, so the saved figure, the %, the progress bar and the derived
+    // "reached" badge all show "—" rather than a wrong number. "Completed" is an
+    // explicit user action, not a converted figure, so it still shows.
+    final incomplete = goal.incomplete;
     final isCompleted = goal.isCompleted;
+    final isReached = !incomplete && goal.isReached;
     // Completed wins over merely reached: the user has said they're done with this
     // goal, which is a stronger statement than the savings having caught up.
     final accentColor = (isReached || isCompleted) ? NafiaColors.positive : color;
     final percent = (goal.progress * 100).round();
+    // The target is the number the user typed, still in the currency it was typed
+    // in — it is never converted at read (that would make it drift daily), so it is
+    // formatted with the goal's own code. Normally identical to the reporting
+    // currency; they differ only for a row that briefly disagrees.
+    final targetFmt = goal.currency == currency
+        ? fmt
+        : currencyFormatFor(goal.currency, decimalDigits: 0);
+    final savedLabel = incomplete
+        ? '— of ${targetFmt.format(goal.targetAmount)}'
+        : '${fmt.format(goal.currentAmount)} of ${targetFmt.format(goal.targetAmount)}';
 
     return Material(
       color: Colors.transparent,
@@ -337,7 +370,7 @@ class GoalCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '${fmt.format(goal.currentAmount)} of ${fmt.format(goal.targetAmount)}',
+                                savedLabel,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: context.nc.textMuted,
@@ -401,11 +434,13 @@ class GoalCard extends StatelessWidget {
                           )
                         else
                           Text(
-                            '$percent%',
+                            incomplete ? '—' : '$percent%',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: NafiaColors.brand,
+                              color: incomplete
+                                  ? context.nc.textMuted
+                                  : NafiaColors.brand,
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -415,7 +450,10 @@ class GoalCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              FlatProgressBar(progress: goal.progress, color: accentColor),
+              FlatProgressBar(
+                progress: incomplete ? 0.0 : goal.progress,
+                color: accentColor,
+              ),
             ],
           ),
         ),
@@ -586,10 +624,15 @@ class GoalFormSheet extends StatelessWidget {
   final GoalFormCallback onSubmit;
   final ValueChanged<Goal>? onSaved;
 
+  /// The user's reporting currency — goal targets are entered and stored in it,
+  /// so the amount fields show its symbol, not a hardcoded `$`.
+  final String currency;
+
   const GoalFormSheet({
     super.key,
     this.existing,
     required this.onSubmit,
+    required this.currency,
     this.onSaved,
   });
 
@@ -621,6 +664,7 @@ class GoalFormSheet extends StatelessWidget {
               GoalFormBody(
                 existing: existing,
                 onSubmit: onSubmit,
+                currency: currency,
                 onSaved: (goal) {
                   Navigator.of(context).pop();
                   onSaved?.call(goal);
@@ -643,11 +687,15 @@ class GoalFormBody extends StatefulWidget {
   /// Called with the saved goal once [onSubmit] completes successfully.
   final ValueChanged<Goal> onSaved;
 
+  /// The user's reporting currency — drives the amount fields' currency symbol.
+  final String currency;
+
   const GoalFormBody({
     super.key,
     this.existing,
     required this.onSubmit,
     required this.onSaved,
+    required this.currency,
   });
 
   @override
@@ -720,6 +768,7 @@ class GoalFormBodyState extends State<GoalFormBody> {
 
   @override
   Widget build(BuildContext context) {
+    final currencyPrefix = '${currencySymbolFor(widget.currency)} ';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -833,7 +882,7 @@ class GoalFormBodyState extends State<GoalFormBody> {
           ),
           decoration: InputDecoration(
             hintText: '0',
-            prefixText: '\$ ',
+            prefixText: currencyPrefix,
             prefixStyle: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -881,7 +930,7 @@ class GoalFormBodyState extends State<GoalFormBody> {
           ),
           decoration: InputDecoration(
             hintText: '0',
-            prefixText: '\$ ',
+            prefixText: currencyPrefix,
             prefixStyle: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,

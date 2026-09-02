@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nafia/config/theme.dart';
+import 'package:nafia/services/api_service.dart';
+import 'package:nafia/services/home_hero_page_pref.dart';
+import 'package:nafia/widgets/home/home_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Widget _wrap(Widget child) => ProviderScope(
+      child: MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(body: SingleChildScrollView(child: child)),
+      ),
+    );
+
+const _month = HomePeriodTotals(income: 3000, spent: 1200, sadaqah: 50);
+const _year = HomePeriodTotals(income: 24000, spent: 15000, sadaqah: 600);
+const _all = HomePeriodTotals(income: 90000, spent: 61000, sadaqah: 2400);
+
+HomeCollapsingHeader _header({
+  double netWorth = 1000,
+  bool netWorthKnown = true,
+  String currency = 'USD',
+  Map<String, double> byCurrency = const {},
+  Map<String, double> unconvertible = const {},
+  int accountCount = 1,
+  HomePeriodTotals? month = _month,
+  HomePeriodTotals? year = _year,
+  HomePeriodTotals? allTime = _all,
+  ValueChanged<HomePeriod>? onPeriodShown,
+}) =>
+    HomeCollapsingHeader(
+      netWorth: netWorth,
+      currency: currency,
+      netWorthByCurrency: byCurrency,
+      netWorthUnconvertible: unconvertible,
+      accountCount: accountCount,
+      netWorthKnown: netWorthKnown,
+      month: month,
+      year: year,
+      allTime: allTime,
+      monthLabel: 'September 2026',
+      yearLabel: '2026',
+      onPeriodShown: onPeriodShown ?? (_) {},
+      t: 0,
+      onNotificationTap: () {},
+      onProfileTap: () {},
+    );
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    HomeHeroPagePref.debugReset();
+  });
+
+  testWidgets('opens on the "this year" slide', (tester) async {
+    await tester.pumpWidget(_wrap(_header()));
+
+    expect(find.text('Net this year'), findsOneWidget);
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('\$9,000.00'), findsOneWidget); // 24000 - 15000
+    expect(find.byType(PageView), findsOneWidget);
+  });
+
+  testWidgets('swiping right reveals "this month" with the same layout',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_header()));
+    await tester.fling(find.byType(PageView), const Offset(600, 0), 1200);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Net this month'), findsOneWidget);
+    expect(find.text('September 2026'), findsOneWidget);
+    expect(find.text('\$1,800.00'), findsOneWidget);
+    expect(find.text('Income'), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
+    expect(find.text('Sadaqah'), findsOneWidget);
+  });
+
+  testWidgets('swiping left reveals the all-time net worth slide',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_header(netWorth: 42000, accountCount: 2)));
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Total Net Worth'), findsOneWidget);
+    expect(find.text('\$42,000.00'), findsOneWidget);
+    expect(find.text('Across 2 accounts · Updated now'), findsOneWidget);
+  });
+
+  testWidgets('the SEPTEMBER · SO FAR caption is gone', (tester) async {
+    await tester.pumpWidget(_wrap(_header()));
+    expect(find.textContaining('SO FAR'), findsNothing);
+  });
+
+  testWidgets('an unloaded slide renders skeletons, no amounts', (tester) async {
+    // year loaded (initial slide), month not yet
+    await tester.pumpWidget(_wrap(_header(month: null)));
+    await tester.fling(find.byType(PageView), const Offset(600, 0), 1200);
+    // Skeletons animate forever, so settle the page transition manually.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Net this month'), findsOneWidget); // label still shows
+    // Skeleton sizers stand in for the figures; no real formatted values yet.
+    expect(find.text(r'$00,000.00'), findsOneWidget); // headline line-box sizer
+    expect(find.text(r'$0,000'), findsNWidgets(3)); // three chip sizers
+    expect(find.text(r'$1,800.00'), findsNothing); // the real month net
+  });
+
+  testWidgets('onPeriodShown fires for the initial slide and again on swipe',
+      (tester) async {
+    final shown = <HomePeriod>[];
+    await tester.pumpWidget(_wrap(_header(onPeriodShown: shown.add)));
+    await tester.pump(); // let the post-frame callback run
+
+    expect(shown, contains(HomePeriod.year));
+
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(shown, contains(HomePeriod.all));
+  });
+
+  testWidgets('the last-open slide is restored from HomeHeroPagePref',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'home_hero_page': 0}); // this month
+    HomeHeroPagePref.debugReset();
+    await HomeHeroPagePref.prime();
+
+    await tester.pumpWidget(_wrap(_header()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Net this month'), findsOneWidget);
+  });
+
+  testWidgets(
+      'FX unavailable on the all-time slide: net worth shows "—", never a wrong-currency figure',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_header(
+      netWorth: 0,
+      currency: 'EUR',
+      byCurrency: {'USD': 500},
+      unconvertible: {'USD': 500},
+      // FX down ⇒ the server also flags the period totals incomplete.
+      month: const HomePeriodTotals(incomplete: true),
+      year: const HomePeriodTotals(incomplete: true),
+      allTime: const HomePeriodTotals(incomplete: true),
+    )));
+    await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Total Net Worth'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(4)); // net worth headline + 3 chips
+    expect(find.text('\$500.00'), findsNothing); // never the unconverted USD sum
+    expect(find.text('€0.00'), findsNothing);
+  });
+
+  testWidgets(
+      'an incomplete period shows "—" for the net headline and every chip, not 0',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_header(
+      year: const HomePeriodTotals(income: 0, spent: 0, sadaqah: 0, incomplete: true),
+    )));
+
+    // Opens on the "this year" slide.
+    expect(find.text('Net this year'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(4)); // net headline + 3 chips
+    expect(find.text('\$0.00'), findsNothing); // never a misleading zero
+  });
+}

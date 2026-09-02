@@ -1,5 +1,7 @@
+import '../models/currency_change_preview.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/amanah.dart';
@@ -10,6 +12,7 @@ import '../models/goal.dart';
 import '../models/goal_monthly_contribution.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
+import '../models/donation_quote.dart';
 import '../models/roundups.dart';
 import '../models/rule.dart';
 import '../models/sadaqah_feed_item.dart';
@@ -26,35 +29,155 @@ import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import 'auth_service.dart';
 import 'session_expiry_detection.dart';
 import 'session_expiry_service.dart';
+import 'timezone_service.dart';
+import '../utils/calendar_date.dart';
 
 // ── HomeSummary ───────────────────────────────────────────────────────────────
 
+/// One swipeable Home-hero slide. The client requests exactly one per view so the
+/// server never computes all three at once.
+enum HomePeriod {
+  month,
+  year,
+  all;
+
+  String get wire => name; // 'month' | 'year' | 'all'
+
+  static HomePeriod fromWire(String? s) => switch (s) {
+        'year' => HomePeriod.year,
+        'all' => HomePeriod.all,
+        _ => HomePeriod.month,
+      };
+
+  /// Slide order in the pager: month (left), year (centre), all (right).
+  int get page => switch (this) {
+        HomePeriod.month => 0,
+        HomePeriod.year => 1,
+        HomePeriod.all => 2,
+      };
+
+  static HomePeriod forPage(int i) => switch (i) {
+        1 => HomePeriod.year,
+        2 => HomePeriod.all,
+        _ => HomePeriod.month,
+      };
+}
+
 class HomeSummary {
+  /// The currency every figure here is in (the user's primary currency).
+  final String currency;
   final double netWorth;
+  /// Raw per-currency account totals, before conversion — for the disclosure line.
+  final Map<String, double> netWorthByCurrency;
+  /// Currencies the rate source can't convert; excluded from [netWorth], shown separately.
+  final Map<String, double> netWorthUnconvertible;
   final int accountCount;
-  final double income;
-  final double expenses;
-  final double sadaqah;
+
+  /// True once at least one response has come back — until then [netWorth] is a
+  /// placeholder 0 and the hero shows a skeleton rather than "$0.00".
+  final bool hasNetWorth;
+
+  /// income / spent / sadaqah per hero slide. Null until that slide is fetched
+  /// (the client loads them lazily, one per swipe), which is what the hero
+  /// renders skeletons for.
+  final HomePeriodTotals? month;
+  final HomePeriodTotals? year;
+  final HomePeriodTotals? allTime;
 
   const HomeSummary({
+    this.currency = 'USD',
     required this.netWorth,
+    this.netWorthByCurrency = const {},
+    this.netWorthUnconvertible = const {},
     required this.accountCount,
-    required this.income,
-    required this.expenses,
-    required this.sadaqah,
+    this.hasNetWorth = false,
+    this.month,
+    this.year,
+    this.allTime,
   });
 
-  factory HomeSummary.fromJson(Map<String, dynamic> j) => HomeSummary(
-    netWorth:     (j['netWorth']     as num).toDouble(),
-    accountCount: (j['accountCount'] as num).toInt(),
-    income:       (j['income']       as num).toDouble(),
-    expenses:     (j['expenses']     as num).toDouble(),
-    sadaqah:      (j['sadaqah']      as num).toDouble(),
+  HomePeriodTotals? totalsFor(HomePeriod p) => switch (p) {
+        HomePeriod.month => month,
+        HomePeriod.year => year,
+        HomePeriod.all => allTime,
+      };
+
+  /// True when balances span more than one currency (or one that couldn't be converted).
+  bool get isMultiCurrency =>
+      netWorthByCurrency.length > 1 || netWorthUnconvertible.isNotEmpty;
+
+  static Map<String, double> _rateMap(Object? v) => (v as Map<String, dynamic>? ?? const {})
+      .map((k, val) => MapEntry(k, (val as num).toDouble()));
+
+  /// Parses one `GET /home/summary?period=…` response, which carries the net-worth
+  /// block plus exactly one period's [totals].
+  factory HomeSummary.fromJson(Map<String, dynamic> j) {
+    final period = HomePeriod.fromWire(j['period'] as String?);
+    final t = j['totals'] is Map
+        ? HomePeriodTotals.fromJson(j['totals'] as Map<String, dynamic>)
+        // Back-compat: an older server sent flat income/expenses/sadaqah.
+        : HomePeriodTotals.fromJson({
+            'income': j['income'], 'expenses': j['expenses'], 'sadaqah': j['sadaqah'],
+          });
+    return HomeSummary(
+      currency:     j['currency'] as String? ?? 'USD',
+      netWorth:     (j['netWorth'] as num).toDouble(),
+      netWorthByCurrency:    _rateMap(j['netWorthByCurrency']),
+      netWorthUnconvertible: _rateMap(j['netWorthUnconvertible']),
+      accountCount: (j['accountCount'] as num).toInt(),
+      hasNetWorth:  true,
+      month:   period == HomePeriod.month ? t : null,
+      year:    period == HomePeriod.year ? t : null,
+      allTime: period == HomePeriod.all ? t : null,
+    );
+  }
+
+  /// Folds a freshly-fetched single-period [fresh] into this one: the net-worth
+  /// block is replaced, and whichever bucket [fresh] carries overwrites ours
+  /// while the other two are kept.
+  HomeSummary mergedWith(HomeSummary fresh) => HomeSummary(
+        currency: fresh.currency,
+        netWorth: fresh.netWorth,
+        netWorthByCurrency: fresh.netWorthByCurrency,
+        netWorthUnconvertible: fresh.netWorthUnconvertible,
+        accountCount: fresh.accountCount,
+        hasNetWorth: true,
+        month: fresh.month ?? month,
+        year: fresh.year ?? year,
+        allTime: fresh.allTime ?? allTime,
+      );
+
+  static const zero = HomeSummary(netWorth: 0, accountCount: 0);
+}
+
+/// income / spent / sadaqah for one time span, all in the summary's currency.
+class HomePeriodTotals {
+  final double income;
+  final double spent;
+  final double sadaqah;
+
+  /// The server couldn't convert one or more currencies into the reporting
+  /// currency (rate source down, or a currency it doesn't cover), so the figures
+  /// understate reality — the hero shows "—" rather than a misleading number.
+  final bool incomplete;
+
+  const HomePeriodTotals({
+    this.income = 0,
+    this.spent = 0,
+    this.sadaqah = 0,
+    this.incomplete = false,
+  });
+
+  double get net => income - spent;
+
+  factory HomePeriodTotals.fromJson(Map<String, dynamic> j) => HomePeriodTotals(
+    income:  (j['income']   as num?)?.toDouble() ?? 0,
+    spent:   (j['expenses'] as num?)?.toDouble() ?? 0,
+    sadaqah: (j['sadaqah']  as num?)?.toDouble() ?? 0,
+    incomplete: j['incomplete'] as bool? ?? false,
   );
 
-  static const zero = HomeSummary(
-    netWorth: 0, accountCount: 0, income: 0, expenses: 0, sadaqah: 0,
-  );
+  static const zero = HomePeriodTotals();
 }
 
 // ── CategorizationStatus ─────────────────────────────────────────────────────
@@ -152,6 +275,48 @@ class UpcomingBill {
   );
 }
 
+// ── SadaqahTotal ─────────────────────────────────────────────────────────────
+
+/// `GET /api/sadaqah/total` — the Sadaqah tab's headline figure, currency-resolved.
+///
+/// Gifts span currencies (donations in each fund's currency, flagged transactions
+/// in each bank account's), so the server converts every bucket into the user's
+/// primary [currency] and sums what it can. [byCurrency] is the raw native
+/// breakdown behind [total]; [unconvertible] holds anything with no available
+/// rate — accrued, shown separately, never folded into [total].
+class SadaqahTotal {
+  final double total;
+  final String currency;
+  final Map<String, double> byCurrency;
+  final Map<String, double> unconvertible;
+
+  const SadaqahTotal({
+    required this.total,
+    this.currency = 'USD',
+    this.byCurrency = const {},
+    this.unconvertible = const {},
+  });
+
+  /// True when gifts span more than one currency, or one couldn't be converted —
+  /// the only case where the breakdown sheet is worth offering.
+  bool get isMultiCurrency => byCurrency.length > 1 || unconvertible.isNotEmpty;
+
+  static Map<String, double> _map(Object? v) =>
+      (v as Map<String, dynamic>? ?? const {})
+          .map((k, val) => MapEntry(k, (val as num).toDouble()));
+
+  /// Tolerates an older server that returned only `{"total": n}`: [currency]
+  /// falls back to USD and the maps to empty.
+  factory SadaqahTotal.fromJson(Map<String, dynamic> j) => SadaqahTotal(
+        total: (j['total'] as num?)?.toDouble() ?? 0,
+        currency: j['currency'] as String? ?? 'USD',
+        byCurrency: _map(j['byCurrency']),
+        unconvertible: _map(j['unconvertible']),
+      );
+
+  static const zero = SadaqahTotal(total: 0);
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 /// Extracts the `error` field from a backend JSON error body, falling back to [fallback].
@@ -165,9 +330,15 @@ String _apiError(http.Response res, String fallback) {
 
 Future<Map<String, String>> _authHeaders({bool json = false}) async {
   final token = await AuthService.getToken();
+  // X-Timezone is attached here, the one choke point every request already passes
+  // through, so no call site has to remember it. The server decides month/day
+  // boundaries in this zone; omitting it falls back to the last zone this user
+  // declared, then UTC. Served from an in-memory cache — never a channel round-trip.
+  final timeZone = TimeZoneService.current;
   return {
     if (json) 'Content-Type': 'application/json',
     if (token != null) 'Authorization': 'Bearer $token',
+    if (timeZone != null) 'X-Timezone': timeZone,
   };
 }
 
@@ -186,6 +357,22 @@ void _watchForSessionExpiry(http.Response res, Map<String, String>? headers) {
   }
 }
 
+/// Every body this class sends is `jsonEncode`d, but `_authHeaders` only sets
+/// `Content-Type` when asked (`json: true`). Forgetting it makes the `http` package
+/// default to `text/plain`, which Ktor's ContentNegotiation rejects with **415** — a
+/// failure that reads like a missing route rather than a malformed request. Filling it
+/// in here means a call site can't get it wrong.
+@visibleForTesting
+Map<String, String>? withJsonContentTypeForTest(Map<String, String>? headers, Object? body) =>
+    _withJsonContentType(headers, body);
+
+Map<String, String>? _withJsonContentType(Map<String, String>? headers, Object? body) {
+  if (body == null) return headers;
+  final merged = {...?headers};
+  merged.putIfAbsent('Content-Type', () => 'application/json');
+  return merged;
+}
+
 Future<http.Response> _get(Uri url, {Map<String, String>? headers}) async {
   final res = await http.get(url, headers: headers);
   _watchForSessionExpiry(res, headers);
@@ -198,7 +385,7 @@ Future<http.Response> _post(
   Object? body,
   Encoding? encoding,
 }) async {
-  final res = await http.post(url, headers: headers, body: body, encoding: encoding);
+  final res = await http.post(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
   return res;
 }
@@ -209,7 +396,7 @@ Future<http.Response> _put(
   Object? body,
   Encoding? encoding,
 }) async {
-  final res = await http.put(url, headers: headers, body: body, encoding: encoding);
+  final res = await http.put(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
   return res;
 }
@@ -220,7 +407,7 @@ Future<http.Response> _patch(
   Object? body,
   Encoding? encoding,
 }) async {
-  final res = await http.patch(url, headers: headers, body: body, encoding: encoding);
+  final res = await http.patch(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
   return res;
 }
@@ -270,7 +457,15 @@ class ApiService {
   /// SessionExpiryService.handleUnauthorized's, including during the very
   /// first session check on cold start, where nothing was "expired
   /// mid-use" at all.
-  static Future<(String userId, Map<String, String> categoryNames, Map<String, int> revisions)?> validateSession() async {
+  static Future<
+      (
+        String userId,
+        Map<String, String> categoryNames,
+        Map<String, int> revisions,
+        String primaryCurrency,
+        List<String> supportedCurrencies,
+        bool primaryCurrencySupported,
+      )?> validateSession() async {
     final res = await http
         .get(
           Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
@@ -284,7 +479,54 @@ class ApiService {
     final namesRaw = body['categoryNames'] as Map<String, dynamic>? ?? {};
     final names = namesRaw.map((k, v) => MapEntry(k, v as String));
     final revisions = _parseRevisions(body['revisions']);
-    return (userId, names, revisions);
+    final primaryCurrency = body['primaryCurrency'] as String? ?? 'USD';
+    final supported = (body['supportedCurrencies'] as List<dynamic>? ?? const [])
+        .map((e) => e as String)
+        .toList();
+    // Absent on an older server ⇒ assume supported (don't nag existing users).
+    final primaryCurrencySupported = body['primaryCurrencySupported'] as bool? ?? true;
+    return (userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported);
+  }
+
+  /// GET /api/auth/me/primary-currency/preview — what changing to [code] would do
+  /// to the user's typed goal targets and budget limits, so they can confirm before
+  /// anything moves. A pure read; nothing is written.
+  static Future<CurrencyChangePreview> previewPrimaryCurrency(String code) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/me/primary-currency/preview?to=$code'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'previewPrimaryCurrency'));
+    return CurrencyChangePreview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// PATCH /api/auth/me/primary-currency — changes the user's reporting currency.
+  /// Returns the server-normalised code (uppercase).
+  ///
+  /// [convert] rewrites the user's goal targets and budget limits at today's rate;
+  /// false keeps the digits and simply re-labels them. Historical rows (manual goal
+  /// spends, amanah) are untouched either way.
+  ///
+  /// [expectedCurrentCurrency] is the currency the preview was computed against —
+  /// the server rejects the change with 409 if another device moved it since, rather
+  /// than applying that preview's rate to a base the user never saw.
+  static Future<String> setPrimaryCurrency(
+    String code, {
+    bool convert = false,
+    String? expectedCurrentCurrency,
+  }) async {
+    final res = await _patch(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/me/primary-currency'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'primaryCurrency': code,
+        'typedAmounts': convert ? 'CONVERT' : 'KEEP',
+        if (expectedCurrentCurrency != null) 'expectedCurrentCurrency': expectedCurrentCurrency,
+      }),
+    );
+    if (res.statusCode == 409) throw CurrencyChangedElsewhereException();
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setPrimaryCurrency'));
+    return (jsonDecode(res.body) as Map<String, dynamic>)['primaryCurrency'] as String;
   }
 
   static Map<String, int> _parseRevisions(dynamic raw) {
@@ -792,12 +1034,12 @@ class ApiService {
 
   // ── Sadaqah ────────────────────────────────────────────────────────────────
 
-  static Future<double> fetchSadaqahTotal(String period) async {
+  static Future<SadaqahTotal> fetchSadaqahTotal(String period) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/total')
         .replace(queryParameters: {'period': period});
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahTotal: ${res.body}');
-    return ((jsonDecode(res.body) as Map<String, dynamic>)['total'] as num).toDouble();
+    return SadaqahTotal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   /// The unified Sadaqah tab feed: Stripe donations (manual/recurring/round-up)
@@ -975,6 +1217,32 @@ class ApiService {
 
   // ── Round Ups ──────────────────────────────────────────────────────────────
 
+  /// What a donation will cost and where every cent goes, before the donor confirms.
+  ///
+  /// [amountMinorUnits] is in [currency] — the donor's own money. Omit [currency] to
+  /// let the server use their `primary_currency`.
+  static Future<DonationQuote> quoteDonation({
+    required int fundId,
+    required int amountMinorUnits,
+    String? currency,
+    /// When true, [amountMinorUnits] is what the masjid should *receive*, and the
+    /// server grosses the charge up so the fees come out of the donor's pocket.
+    bool coverFees = false,
+  }) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/quote'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'fundId': fundId,
+        'amount': amountMinorUnits,
+        'currency': ?currency,
+        'coverFees': coverFees,
+      }),
+    );
+    if (res.statusCode != 200) throw Exception('quoteDonation: ${res.body}');
+    return DonationQuote.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
   static Future<RoundUpsOverview> fetchRoundUpsOverview() async {
     final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/roundups/overview'),
@@ -1058,12 +1326,17 @@ class ApiService {
 
   // ── Home Summary ───────────────────────────────────────────────────────────
 
-  static Future<HomeSummary> fetchHomeSummary({int? year, int? month}) async {
+  static Future<HomeSummary> fetchHomeSummary({
+    int? year,
+    int? month,
+    HomePeriod period = HomePeriod.month,
+  }) async {
     final now = DateTime.now();
     final uri = Uri.parse('${AppConfig.baseUrl}/api/home/summary').replace(
       queryParameters: {
-        'year':  '${year  ?? now.year}',
-        'month': '${month ?? now.month}',
+        'year':   '${year  ?? now.year}',
+        'month':  '${month ?? now.month}',
+        'period': period.wire,
       },
     );
     final res = await _get(uri, headers: await _authHeaders());
@@ -1228,7 +1501,7 @@ class ApiService {
       body: jsonEncode({
         'name': name,
         'amount': amount,
-        'date': _isoDate(date),
+        'date': formatIsoDate(date),
       }),
     );
     if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoalSpend'));
@@ -1242,14 +1515,6 @@ class ApiService {
     );
     if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoalSpend'));
   }
-
-  /// `yyyy-MM-dd`, which is what the backend's LocalDate parser expects. Built from
-  /// the local date parts rather than `toIso8601String()` so a late-evening entry
-  /// isn't shifted into the next day by a UTC conversion.
-  static String _isoDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 
   // ── Amanah ─────────────────────────────────────────────────────────────────
 
@@ -1271,6 +1536,7 @@ class ApiService {
     required String counterparty,
     String? dueDate,
     String? notes,
+    String? currency,
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah'),
@@ -1282,6 +1548,7 @@ class ApiService {
         'counterparty': counterparty,
         if (dueDate != null) 'dueDate': dueDate,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (currency != null && currency.isNotEmpty) 'currency': currency,
       }),
     );
     if (res.statusCode != 201) throw Exception(_apiError(res, 'createAmanah failed'));
@@ -1397,4 +1664,12 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('sendTestNotification: ${res.body}');
     return (jsonDecode(res.body) as Map<String, dynamic>)['delivered'] as int;
   }
+}
+
+
+/// The reporting currency was changed on another device between the preview and the
+/// confirmation, so the rate the user saw no longer applies to the amounts on record.
+class CurrencyChangedElsewhereException implements Exception {
+  @override
+  String toString() => 'CurrencyChangedElsewhereException';
 }

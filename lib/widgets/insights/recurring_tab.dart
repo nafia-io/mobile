@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/recurring_stream.dart';
 import '../../providers/auth_provider.dart';
@@ -64,7 +65,11 @@ class RecurringTab extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
-            _SummaryCard(totalMonthlyOutflow: dto.totalMonthlyOutflow),
+            _SummaryCard(
+              totalMonthlyOutflow: dto.totalMonthlyOutflow,
+              currencyCode: dto.currency,
+              incomplete: dto.totalOutflowIncomplete,
+            ),
             const SizedBox(height: 20),
             if (active.isEmpty)
               _EmptySubscriptions()
@@ -224,14 +229,23 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
 // ── Summary card ──────────────────────────────────────────────────────────────
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.totalMonthlyOutflow});
+  const _SummaryCard({
+    required this.totalMonthlyOutflow,
+    this.currencyCode,
+    this.incomplete = false,
+  });
 
   final double totalMonthlyOutflow;
 
+  /// The reporting currency the server converted the total into.
+  final String? currencyCode;
+
+  /// A subscription's currency couldn't be converted — show "—" for the total.
+  final bool incomplete;
+
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.currency(
-        locale: 'en_US', symbol: r'$', decimalDigits: 2);
+    final fmt = currencyFormatFor(currencyCode, decimalDigits: 2);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -257,7 +271,9 @@ class _SummaryCard extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: fmt.format(totalMonthlyOutflow),
+                        text: incomplete
+                            ? '${currencySymbolFor(currencyCode)}—'
+                            : fmt.format(totalMonthlyOutflow),
                         style: GoogleFonts.dmMono(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
@@ -327,8 +343,9 @@ class _SubscriptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amtFmt = NumberFormat.currency(
-        locale: 'en_US', symbol: r'$', decimalDigits: 2);
+    // The row shows the charge in its own currency (Plaid), like every other
+    // per-row amount in the app — only the summary total is converted.
+    final amtFmt = currencyFormatFor(stream.isoCurrencyCode, decimalDigits: 2);
     final nextDate = DateFormat('MMM d').format(stream.nextExpectedDate);
 
     return Container(

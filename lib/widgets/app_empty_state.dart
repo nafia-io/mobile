@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
 /// The app-wide "nothing here yet" pattern: an icon in a soft tinted badge,
-/// a title, a short description, and one outlined call-to-action button.
+/// a title, a short description, and (optionally) one outlined call-to-action
+/// button. Omit [buttonLabel] / [onButtonTap] when the screen already surfaces
+/// the action elsewhere (e.g. a floating "+"), so the empty state doesn't
+/// double up on it.
 ///
 /// Use this instead of building a bespoke empty state per screen. Two rules
 /// this widget deliberately follows, so don't reintroduce what it removed:
@@ -29,8 +32,11 @@ class AppEmptyState extends StatelessWidget {
   final Color accentColor;
   final String title;
   final String message;
-  final String buttonLabel;
-  final VoidCallback onButtonTap;
+
+  /// The CTA. Both must be set for the button to render; leave both null when
+  /// the action lives elsewhere on the screen.
+  final String? buttonLabel;
+  final VoidCallback? onButtonTap;
 
   const AppEmptyState({
     super.key,
@@ -38,9 +44,12 @@ class AppEmptyState extends StatelessWidget {
     this.accentColor = NafiaColors.brand,
     required this.title,
     required this.message,
-    required this.buttonLabel,
-    required this.onButtonTap,
-  });
+    this.buttonLabel,
+    this.onButtonTap,
+  }) : assert(
+         (buttonLabel == null) == (onButtonTap == null),
+         'provide both buttonLabel and onButtonTap, or neither',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -75,31 +84,33 @@ class AppEmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, color: context.nc.textSecondary, height: 1.5),
           ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: Material(
-              color: accentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
+          if (buttonLabel != null) ...[
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: Material(
+                color: accentColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(14),
-                onTap: onButtonTap,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.4),
-                  ),
-                  child: Center(
-                    child: Text(
-                      buttonLabel,
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: accentColor),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: onButtonTap,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.4),
+                    ),
+                    child: Center(
+                      child: Text(
+                        buttonLabel!,
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: accentColor),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

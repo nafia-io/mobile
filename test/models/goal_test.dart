@@ -65,13 +65,30 @@ void main() {
       expect(Goal.fromJson(base(1700000000000)).completedAt, 1700000000000);
       expect(Goal.fromJson(base(null)).isCompleted, isFalse);
     });
+
+    test('incomplete defaults to false and is read when present', () {
+      Map<String, dynamic> base(Object? incomplete) => {
+            'id': 'g1',
+            'userId': 'u1',
+            'name': 'Car',
+            'emoji': '🚗',
+            'targetAmount': 1000,
+            'allocationPercent': 0,
+            'priority': 0,
+            'createdAt': 0,
+            if (incomplete != null) 'incomplete': incomplete,
+          };
+
+      expect(Goal.fromJson(base(null)).incomplete, isFalse);
+      expect(Goal.fromJson(base(true)).incomplete, isTrue);
+    });
   });
 
   group('GoalLinkedTransaction.fromJson', () {
     Map<String, dynamic> row(Map<String, dynamic> extra) => {
           'externalId': 'x1',
           'name': 'Cash deposit',
-          'amount': 250.0,
+          'nativeAmount': 250.0,
           'date': '2024-01-12',
           ...extra,
         };
@@ -82,6 +99,32 @@ void main() {
 
     test('manual is read when present', () {
       expect(GoalLinkedTransaction.fromJson(row({'manual': true})).manual, isTrue);
+    });
+
+    test('a same-currency spend has no iso code and its own reporting amount', () {
+      final tx = GoalLinkedTransaction.fromJson(
+        row({'reportingAmount': 250.0}),
+      );
+      expect(tx.nativeAmount, 250.0);
+      expect(tx.isoCurrencyCode, isNull);
+      expect(tx.reportingAmount, 250.0);
+    });
+
+    test('a foreign spend keeps its native currency and the converted figure', () {
+      final tx = GoalLinkedTransaction.fromJson(
+        row({'nativeAmount': 150.0, 'isoCurrencyCode': 'USD', 'reportingAmount': 120.0}),
+      );
+      expect(tx.nativeAmount, 150.0);
+      expect(tx.isoCurrencyCode, 'USD');
+      expect(tx.reportingAmount, 120.0);
+    });
+
+    test('an unconvertible foreign spend has a null reporting amount', () {
+      final tx = GoalLinkedTransaction.fromJson(
+        row({'nativeAmount': 90000.0, 'isoCurrencyCode': 'PKR'}),
+      );
+      expect(tx.isoCurrencyCode, 'PKR');
+      expect(tx.reportingAmount, isNull);
     });
   });
 }

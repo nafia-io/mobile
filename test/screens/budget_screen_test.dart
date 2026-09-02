@@ -9,6 +9,7 @@ import 'package:nafia/models/category.dart';
 import 'package:nafia/models/spending_breakdown.dart';
 import 'package:nafia/models/spending_series.dart';
 import 'package:nafia/providers/budgets_provider.dart';
+import 'package:nafia/providers/monthly_summary_provider.dart';
 import 'package:nafia/providers/categories_provider.dart';
 import 'package:nafia/providers/insights_provider.dart';
 import 'package:nafia/screens/budget_screen.dart';
@@ -50,6 +51,13 @@ class _FixedBudgetsNotifier extends BudgetsNotifier {
   Future<void> fetch({int? year, int? month}) async {}
 }
 
+/// A completed past month → MonthPace pace = 1.0, so the spent-vs-limit fixtures below
+/// classify deterministically regardless of today's date.
+class _FixedMonthNotifier extends SelectedMonthNotifier {
+  @override
+  DateTime build() => DateTime(2026, 1, 1);
+}
+
 const _dining = Category(id: 'dining', name: 'Dining');
 const _groceries = Category(id: 'groceries', name: 'Groceries');
 const _travel = Category(id: 'travel', name: 'Travel');
@@ -74,6 +82,7 @@ Widget _wrap({
     overrides: [
       categoriesConfigProvider.overrideWith(() => categoriesNotifier),
       budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
+      selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
       spendingBreakdownProvider.overrideWith(
         (ref, month) async => SpendingBreakdown(
           year: month.year,
