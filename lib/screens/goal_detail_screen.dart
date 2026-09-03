@@ -8,6 +8,7 @@ import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
+import '../utils/calendar_date.dart';
 import '../utils/currency_format.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
@@ -303,6 +304,8 @@ class GoalDetailScreen extends ConsumerWidget {
           required targetAmount,
           required allocationPercent,
           required initialAmount,
+          targetDate,
+          clearTargetDate = false,
         }) async {
           await ref.read(goalsProvider.notifier).update(
             goal.id,
@@ -311,6 +314,8 @@ class GoalDetailScreen extends ConsumerWidget {
             targetAmount: targetAmount,
             allocationPercent: allocationPercent,
             initialAmount: initialAmount,
+            targetDate: targetDate,
+            clearTargetDate: clearTargetDate,
           );
           ref.invalidate(goalHistoryProvider(goal.id));
           return goal;
@@ -452,6 +457,10 @@ class _GoalHero extends StatelessWidget {
               ],
             ),
           ],
+          if (goal.targetDate case final due?) ...[
+            const SizedBox(height: 12),
+            _TargetDateRow(goal: goal, due: due),
+          ],
           if (goal.initialAmount > 0 || goal.flowAmount > 0 || incomplete) ...[
             const SizedBox(height: 16),
             Row(
@@ -552,6 +561,61 @@ class _AmountBreakdown extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: context.nc.textPrimary,
             letterSpacing: -0.2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The goal's target date plus a relative hint, on the hero card. Only mounted
+/// when [Goal.targetDate] is set.
+class _TargetDateRow extends StatelessWidget {
+  final Goal goal;
+  final DateTime due;
+
+  const _TargetDateRow({required this.goal, required this.due});
+
+  @override
+  Widget build(BuildContext context) {
+    final dateStr = DateFormat('MMM d, yyyy').format(due);
+    final reachedAhead = goal.isReached && !goal.incomplete && !goal.isCompleted;
+    final days = calendarDaysBetween(DateTime.now(), due);
+
+    final String hint;
+    final Color color;
+    if (goal.isCompleted) {
+      hint = '';
+      color = context.nc.textMuted;
+    } else if (reachedAhead) {
+      hint = ' · reached ahead of it';
+      color = NafiaColors.positive;
+    } else if (days < 0) {
+      hint = ' · past due';
+      color = NafiaColors.negative;
+    } else if (days == 0) {
+      hint = ' · due today';
+      color = NafiaColors.negative;
+    } else if (days < 45) {
+      hint = ' · ${days == 1 ? '1 day' : '$days days'} left';
+      color = context.nc.textMuted;
+    } else {
+      hint = '';
+      color = context.nc.textMuted;
+    }
+
+    return Row(
+      children: [
+        Icon(Icons.flag_outlined, size: 14, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'Target date $dateStr$hint',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ),
       ],
@@ -722,6 +786,33 @@ class _MonthRow extends StatelessWidget {
                                 color: context.nc.textMuted,
                               ),
                             ),
+                          if (tx.notes != null) ...[
+                            const SizedBox(height: 2),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.sticky_note_2_outlined,
+                                  size: 11,
+                                  color: context.nc.textMuted,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    tx.notes!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      height: 1.3,
+                                      fontStyle: FontStyle.italic,
+                                      color: context.nc.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

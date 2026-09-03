@@ -2,18 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
-import '../models/category.dart';
 import '../models/rule.dart';
+import '../providers/tags_provider.dart';
+import '../utils/rule_summary.dart';
+import '../widgets/tags/tag_chip.dart';
+import '../widgets/tags/tag_picker_sheet.dart';
 import '../providers/categories_provider.dart';
 import '../providers/rules_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
+import '../widgets/grouped_card.dart';
 import '../widgets/categories/category_picker_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/rules/apply_rule_scope_sheet.dart';
 import '../widgets/rules/condition_row.dart';
-import '../widgets/rules/rule_preview_bar.dart';
 import '../widgets/save_bar.dart';
-import '../widgets/switch_row.dart';
+import '../widgets/top_toast.dart';
+
+const _kMotion = Duration(milliseconds: 260);
+
+ConditionLeaf _blankLeaf() =>
+    const ConditionLeaf(field: RuleField.text, op: RuleOp.contains);
 
 class RuleEditorScreen extends ConsumerStatefulWidget {
   /// Null when creating a new rule.
@@ -27,12 +36,18 @@ class RuleEditorScreen extends ConsumerStatefulWidget {
 
 class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   late final TextEditingController _nameController;
-  List<ConditionLeaf> _conditions = [
-    const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains),
-  ];
+  late List<ConditionLeaf> _conditions;
+  late List<Key> _conditionKeys;
+  final Set<int> _removing = {};
+
+  /// Keys of rows the user added interactively — only these play the entry
+  /// animation, so opening the editor on an existing multi-condition rule
+  /// doesn't cascade every row in.
+  final Set<Key> _animateInKeys = {};
   RuleMatchType _match = RuleMatchType.all;
   String? _categoryId;
   bool? _setSadaqah;
+  List<String> _addTags = const [];
   bool _saving = false;
   bool _initialized = false;
 
@@ -41,10 +56,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   Rule? get _existing {
     if (widget.ruleId == null) return null;
     try {
-      return ref
-          .read(rulesProvider)
-          .rules
-          .firstWhere((r) => r.id == widget.ruleId);
+      return ref.read(rulesProvider).rules.firstWhere((r) => r.id == widget.ruleId);
     } catch (_) {
       return null;
     }
@@ -54,6 +66,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController();
+    _conditions = [_blankLeaf()];
+    _conditionKeys = [UniqueKey()];
   }
 
   void _initializeFromExisting(Rule r) {
@@ -61,9 +75,15 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _initialized = true;
     _nameController.text = r.name;
     _conditions = [...r.condition.conditions];
+    _conditionKeys = [for (final _ in _conditions) UniqueKey()];
+    if (_conditions.isEmpty) {
+      _conditions = [_blankLeaf()];
+      _conditionKeys = [UniqueKey()];
+    }
     _match = r.condition.match;
     _categoryId = r.actions.setCategory;
     _setSadaqah = r.actions.setSadaqah;
+    _addTags = r.actions.addTags;
   }
 
   @override
@@ -73,7 +93,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 
   RuleCondition get _condition =>
-      RuleCondition(match: _match, conditions: _conditions);
+      RuleCondition(v: 2, match: _match, conditions: _conditions);
 
   String? get _validationError {
     if (_nameController.text.trim().isEmpty) return 'Give this rule a name';
@@ -81,8 +101,73 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     for (final c in _conditions) {
       if (!c.isComplete) return 'Finish filling in every condition';
     }
-    if (_categoryId == null) return 'Choose a category';
+    // An explicit Always OR Never both count as "the rule does something".
+    if (_categoryId == null && _setSadaqah == null && _addTags.isEmpty) {
+      return 'Set a category, add a tag, or mark as sadaqah';
+    }
     return null;
+  }
+
+  bool get _actionsChanged {
+    final e = _existing;
+    if (e == null) return true;
+    return e.actions.setCategory != _categoryId ||
+        e.actions.setSadaqah != _setSadaqah ||
+        !_listEquals(e.actions.addTags, _addTags);
+  }
+
+  bool get _conditionChanged {
+    final e = _existing;
+    if (e == null) return true;
+    if (e.condition.match != _match) return true;
+    if (e.condition.conditions.length != _conditions.length) return true;
+    for (var i = 0; i < _conditions.length; i++) {
+      final a = e.condition.conditions[i];
+      final b = _conditions[i];
+      if (a.field != b.field || a.op != b.op || (a.value ?? '') != (b.value ?? '')) return true;
+    }
+    return false;
+  }
+
+  bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void _addCondition() {
+    if (_conditions.length >= 10) return;
+    final key = UniqueKey();
+    setState(() {
+      _conditions = [..._conditions, _blankLeaf()];
+      _conditionKeys = [..._conditionKeys, key];
+      _animateInKeys.add(key);
+    });
+  }
+
+  void _startRemove(int index) {
+    if (_conditions.length <= 1) return;
+    setState(() => _removing.add(index));
+  }
+
+  void _finalizeRemove(int index) {
+    if (!_removing.contains(index)) return;
+    setState(() {
+      _conditions = [
+        for (var i = 0; i < _conditions.length; i++) if (i != index) _conditions[i],
+      ];
+      _conditionKeys = [
+        for (var i = 0; i < _conditionKeys.length; i++) if (i != index) _conditionKeys[i],
+      ];
+      _removing.clear();
+    });
+  }
+
+  Future<void> _pickTags() async {
+    final chosen = await showTagPickerSheet(context, selected: _addTags.toSet());
+    if (chosen != null && mounted) setState(() => _addTags = chosen.toList());
   }
 
   Future<void> _pickCategory() async {
@@ -97,39 +182,51 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 
   Future<void> _save() async {
-    final error = _validationError;
-    if (error != null) return;
+    if (_validationError != null) return;
+
+    // Skip the scope prompt on a pure rename — nothing about matching changed,
+    // so "upcoming only" is the only sensible reading anyway.
+    var reapplyAll = false;
+    if (_isNew || _conditionChanged || _actionsChanged) {
+      final scope = await showApplyRuleScopeSheet(context);
+      if (scope == null || !mounted) return; // dismissed → abandon the save
+      reapplyAll = scope == RuleApplyScope.allHistory;
+    }
+
     setState(() => _saving = true);
     final name = _nameController.text.trim();
     final actions = RuleActions(
-      setCategory: _categoryId!,
+      setCategory: _categoryId,
       setSadaqah: _setSadaqah,
+      addTags: _addTags,
     );
     final ok = _isNew
-        ? (await ref
-                  .read(rulesProvider.notifier)
-                  .create(
-                    name: name,
-                    condition: _condition,
-                    actions: actions,
-                  )) !=
-              null
-        : await ref
-              .read(rulesProvider.notifier)
-              .update(
-                widget.ruleId!,
-                name: name,
-                condition: _condition,
-                actions: actions,
-              );
+        ? (await ref.read(rulesProvider.notifier).create(
+              name: name,
+              condition: _condition,
+              actions: actions,
+              reapplyAll: reapplyAll,
+            )) !=
+            null
+        : await ref.read(rulesProvider.notifier).update(
+              widget.ruleId!,
+              name: name,
+              condition: _condition,
+              actions: actions,
+              reapplyAll: reapplyAll,
+            );
     if (!mounted) return;
     if (ok) {
+      if (reapplyAll) {
+        showTopToast(
+          context,
+          message: 'Applying to past transactions — this may take a moment.',
+        );
+      }
       context.pop();
     } else {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save this rule.')),
-      );
+      showTopToast(context, message: 'Could not save this rule.');
     }
   }
 
@@ -157,6 +254,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         ? null
         : categories.where((c) => c.id == _categoryId).firstOrNull;
     final error = _validationError;
+    final showMatchToggle = _conditions.length > 1;
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
@@ -164,22 +262,22 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         backgroundColor: context.nc.scaffold,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        centerTitle: false,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-            color: context.nc.textPrimary,
-          ),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
           onPressed: () => context.pop(),
         ),
         title: Text(
           _isNew ? 'New rule' : 'Edit rule',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-          ),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
         ),
+        actions: [
+          if (!_isNew)
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
+              onPressed: _saving ? null : _delete,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -205,18 +303,18 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'e.g. Starbucks',
+                      counterText: '',
                       filled: true,
                       fillColor: context.nc.muted,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
                     ),
                   ),
+                  const SizedBox(height: 20),
+                  _RuleSentence(condition: _condition),
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -230,40 +328,40 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         ),
                       ),
                       const Spacer(),
-                      if (_conditions.length > 1)
-                        _MatchToggle(
-                          match: _match,
-                          onChanged: (m) => setState(() => _match = m),
-                        ),
+                      AnimatedSize(
+                        duration: _kMotion,
+                        curve: Curves.easeOutCubic,
+                        child: showMatchToggle
+                            ? _SegmentedPill<RuleMatchType>(
+                                value: _match,
+                                segments: const [
+                                  _Segment(RuleMatchType.all, 'Match all'),
+                                  _Segment(RuleMatchType.any, 'Match any'),
+                                ],
+                                onChanged: (m) => setState(() => _match = m),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   for (var i = 0; i < _conditions.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                    _AnimatedConditionSlot(
+                      key: _conditionKeys[i],
+                      animateIn: _animateInKeys.contains(_conditionKeys[i]),
+                      removing: _removing.contains(i),
+                      onRemoved: () => _finalizeRemove(i),
                       child: ConditionRow(
                         leadWord: i == 0
                             ? 'WHEN'
                             : (_match == RuleMatchType.all ? 'AND' : 'OR'),
                         leaf: _conditions[i],
-                        onChanged: (leaf) =>
-                            setState(() => _conditions[i] = leaf),
-                        onRemove: _conditions.length == 1
-                            ? () {}
-                            : () => setState(() => _conditions.removeAt(i)),
+                        onChanged: (leaf) => setState(() => _conditions[i] = leaf),
+                        onRemove: _conditions.length == 1 ? () {} : () => _startRemove(i),
                       ),
                     ),
                   TextButton.icon(
-                    onPressed: _conditions.length >= 10
-                        ? null
-                        : () => setState(
-                            () => _conditions.add(
-                              const ConditionLeaf(
-                                field: RuleField.merchant,
-                                op: RuleOp.contains,
-                              ),
-                            ),
-                          ),
+                    onPressed: _conditions.length >= 10 ? null : _addCondition,
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text('Add condition'),
                   ),
@@ -278,83 +376,57 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _pickCategory,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.nc.muted,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
+                  GroupedCard(
+                    children: [
+                      GroupedActionRow(
+                        icon: targetCategory != null
+                            ? iconForSlug(targetCategory.icon)
+                            : Icons.category_outlined,
+                        iconColor: targetCategory != null
+                            ? parseCategoryColor(targetCategory.color, NafiaColors.brand)
+                            : context.nc.textMuted,
+                        title: 'Category',
+                        onTap: _pickCategory,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Set category to',
+                              targetCategory?.name ?? 'None',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: context.nc.textSecondary,
+                                fontWeight: FontWeight.w600,
+                                color: targetCategory != null
+                                    ? context.nc.textPrimary
+                                    : context.nc.textSecondary,
                               ),
                             ),
-                            const Spacer(),
-                            if (targetCategory != null)
-                              _CompactCategoryTag(category: targetCategory)
-                            else
-                              Text(
-                                'Choose…',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.nc.textMuted,
-                                ),
-                              ),
                             const SizedBox(width: 4),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: context.nc.textMuted,
-                            ),
+                            Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchRow(
-                    title: 'Also mark as sadaqah',
-                    subtitle:
-                        'Transactions this rule matches will also count toward your sadaqah total',
-                    value: _setSadaqah ?? false,
-                    onChanged: (v) =>
-                        setState(() => _setSadaqah = v ? true : null),
-                  ),
-                  if (!_isNew) ...[
-                    const SizedBox(height: 28),
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: NafiaColors.negative,
-                      ),
-                      label: const Text(
-                        'Delete rule',
-                        style: TextStyle(
-                          color: NafiaColors.negative,
-                          fontWeight: FontWeight.w600,
+                      _TagsGroupedRow(tagIds: _addTags, onTap: _pickTags),
+                      GroupedActionRow(
+                        icon: Icons.volunteer_activism_outlined,
+                        iconColor: switch (_setSadaqah) {
+                          true => NafiaColors.gold,
+                          false => NafiaColors.negative,
+                          null => context.nc.textMuted,
+                        },
+                        title: 'Sadaqah',
+                        subtitle: 'Counts as sadaqah',
+                        trailing: _SegmentedPill<bool?>(
+                          value: _setSadaqah,
+                          segments: const [
+                            _Segment<bool?>(null, 'Default'),
+                            _Segment<bool?>(true, 'Always'),
+                            _Segment<bool?>(false, 'Never'),
+                          ],
+                          onChanged: (v) => setState(() => _setSadaqah = v),
                         ),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: NafiaColors.negative),
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                   if (error != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -369,14 +441,11 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                 ],
               ),
             ),
-            RulePreviewBar(condition: _condition),
             SaveBar(
               label: 'Save',
               loading: _saving,
               enabled: error == null,
               onPressed: _save,
-              backgroundColor: context.nc.muted,
-              topBorder: false,
             ),
           ],
         ),
@@ -385,68 +454,242 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 }
 
-class _CompactCategoryTag extends StatelessWidget {
-  final Category category;
-  const _CompactCategoryTag({required this.category});
+/// Wraps a condition row so it slides + fades in on insert and collapses out on
+/// remove. The bottom gap lives inside the transform so it shrinks with the row.
+class _AnimatedConditionSlot extends StatefulWidget {
+  final Widget child;
+  final bool removing;
+  final bool animateIn;
+  final VoidCallback onRemoved;
+
+  const _AnimatedConditionSlot({
+    super.key,
+    required this.child,
+    required this.removing,
+    required this.onRemoved,
+    this.animateIn = true,
+  });
+
+  @override
+  State<_AnimatedConditionSlot> createState() => _AnimatedConditionSlotState();
+}
+
+class _AnimatedConditionSlotState extends State<_AnimatedConditionSlot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  late final Animation<double> _curve;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: _kMotion,
+      value: widget.animateIn ? 0 : 1,
+    );
+    _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    if (widget.animateIn) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedConditionSlot old) {
+    super.didUpdateWidget(old);
+    if (widget.removing && !old.removing) {
+      _c.reverse().whenCompleteOrCancel(() {
+        if (mounted) widget.onRemoved();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final color = parseCategoryColor(category.color, NafiaColors.brand);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(iconForSlug(category.icon), size: 16, color: color),
-        const SizedBox(width: 6),
-        Text(
-          category.name,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textPrimary,
+    return SizeTransition(
+      sizeFactor: _curve,
+      axisAlignment: -1,
+      child: FadeTransition(
+        opacity: _curve,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, -0.06), end: Offset.zero).animate(_curve),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: widget.child,
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _MatchToggle extends StatelessWidget {
-  final RuleMatchType match;
-  final ValueChanged<RuleMatchType> onChanged;
+class _Segment<T> {
+  final T value;
+  final String label;
+  const _Segment(this.value, this.label);
+}
 
-  const _MatchToggle({required this.match, required this.onChanged});
+/// A compact segmented control with a single sliding indicator behind the
+/// selected segment. Used for Match all/any and the 3-way sadaqah select.
+class _SegmentedPill<T> extends StatelessWidget {
+  final T value;
+  final List<_Segment<T>> segments;
+  final ValueChanged<T> onChanged;
+
+  const _SegmentedPill({
+    required this.value,
+    required this.segments,
+    required this.onChanged,
+  });
+
+  static const double _segWidth = 50;
 
   @override
   Widget build(BuildContext context) {
+    final selectedIndex = segments.indexWhere((s) => s.value == value);
     return Container(
+      width: _segWidth * segments.length,
+      height: 30,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: context.nc.muted,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: RuleMatchType.values.map((m) {
-          final selected = m == match;
-          return GestureDetector(
-            onTap: () => onChanged(m),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected ? context.nc.surface : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                m == RuleMatchType.all ? 'Match all' : 'Match any',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? NafiaColors.brand : context.nc.textMuted,
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: _kMotion,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(
+              segments.length == 1 ? 0 : (selectedIndex / (segments.length - 1)) * 2 - 1,
+              0,
+            ),
+            child: FractionallySizedBox(
+              widthFactor: 1 / segments.length,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.nc.surface,
+                  borderRadius: BorderRadius.circular(7),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black12, blurRadius: 3, offset: Offset(0, 1)),
+                  ],
                 ),
               ),
             ),
-          );
-        }).toList(),
+          ),
+          Row(
+            children: [
+              for (var i = 0; i < segments.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(segments[i].value),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: _kMotion,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: i == selectedIndex ? NafiaColors.brand : context.nc.textMuted,
+                        ),
+                        child: Text(segments[i].label),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The rule's tag action, as a row inside the shared "Then" [GroupedCard].
+class _TagsGroupedRow extends ConsumerWidget {
+  final List<String> tagIds;
+  final VoidCallback onTap;
+
+  const _TagsGroupedRow({required this.tagIds, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resolved = ref.watch(tagsProvider).resolve(tagIds);
+
+    return GroupedActionRow(
+      icon: Icons.sell_outlined,
+      iconColor: NafiaColors.brand,
+      title: 'Tags',
+      onTap: onTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (resolved.isEmpty)
+            Text('None', style: TextStyle(fontSize: 14, color: context.nc.textSecondary))
+          else
+            Flexible(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final t in resolved) TagChip(tag: t)],
+              ),
+            ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+        ],
+      ),
+    );
+  }
+}
+
+/// The rule read back as a sentence, live, above the controls that build it.
+class _RuleSentence extends StatelessWidget {
+  final RuleCondition condition;
+
+  const _RuleSentence({required this.condition});
+
+  @override
+  Widget build(BuildContext context) {
+    final incomplete = condition.conditions.any((c) => !c.isComplete);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: NafiaColors.brand.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: NafiaColors.brand.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'THIS RULE SAYS',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: context.nc.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            incomplete
+                ? 'Fill in the blanks below to finish this rule.'
+                : ruleSummary(condition),
+            style: TextStyle(
+              fontSize: 14.5,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: incomplete ? context.nc.textSecondary : context.nc.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }

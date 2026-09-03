@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/goal.dart';
 import '../../providers/monthly_summary_provider.dart';
+import '../../utils/calendar_date.dart';
 import '../../utils/currency_format.dart';
+import '../date_picker_field.dart';
 
 // ── Palette for goal segments ─────────────────────────────────────────────────
 const goalColors = [
@@ -284,6 +287,21 @@ class _FlowStat extends StatelessWidget {
 
 // ── Single Goal Card ──────────────────────────────────────────────────────────
 
+/// Short human label for a goal's target date, or null when there's nothing
+/// worth showing (no date, or the goal is already reached/completed so its badge
+/// says enough). Pair with [Goal.isPastDue] for red styling.
+String? goalDeadlineLabel(Goal goal) {
+  final due = goal.targetDate;
+  if (due == null) return null;
+  if (goal.isCompleted || (goal.isReached && !goal.incomplete)) return null;
+  final days = calendarDaysBetween(DateTime.now(), due);
+  if (days < 0) return 'Past due';
+  if (days == 0) return 'Due today';
+  if (days == 1) return '1 day left';
+  if (days < 30) return '$days days left';
+  return 'by ${DateFormat('MMM d, yyyy').format(due)}';
+}
+
 class GoalCard extends StatelessWidget {
   final Goal goal;
   final Color color;
@@ -379,6 +397,21 @@ class GoalCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              if (goalDeadlineLabel(goal) case final label?) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: goal.isPastDue
+                                        ? NafiaColors.negative
+                                        : context.nc.textMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -613,6 +646,8 @@ typedef GoalFormCallback =
       required double targetAmount,
       required double allocationPercent,
       required double initialAmount,
+      DateTime? targetDate,
+      bool clearTargetDate,
     });
 
 /// Bottom-sheet wrapper around [GoalFormBody] — used for both creating and
@@ -708,6 +743,7 @@ class GoalFormBodyState extends State<GoalFormBody> {
   late final TextEditingController _initialAmountController;
   late String _emoji;
   late double _allocationPercent; // 0 = auto
+  DateTime? _targetDate;
   bool _submitting = false;
 
   static const _defaultEmojis = [
@@ -754,6 +790,7 @@ class GoalFormBodyState extends State<GoalFormBody> {
     );
     _emoji = e?.emoji ?? '🎯';
     _allocationPercent = e?.allocationPercent ?? 0.0;
+    _targetDate = e?.targetDate;
   }
 
   @override
@@ -959,6 +996,37 @@ class GoalFormBodyState extends State<GoalFormBody> {
         ),
         const SizedBox(height: 16),
 
+        // Target date (optional)
+        Text(
+          'Target date (optional)',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        DatePickerField(
+          date: _targetDate,
+          placeholder: 'No deadline',
+          // Server rejects a past date on create; allow an existing past date to
+          // stay pickable when editing.
+          firstDate: () {
+            final today = DateTime.now();
+            final floor = DateTime(today.year, today.month, today.day);
+            final existing = widget.existing?.targetDate;
+            return (existing != null && existing.isBefore(floor)) ? existing : floor;
+          }(),
+          lastDate: DateTime(DateTime.now().year + 30),
+          onChanged: (d) => setState(() => _targetDate = d),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          "We'll remind you when this date arrives.",
+          style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+        ),
+        const SizedBox(height: 16),
+
         // Allocation
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1119,6 +1187,9 @@ class GoalFormBodyState extends State<GoalFormBody> {
     final initialAmount = double.tryParse(_initialAmountController.text) ?? 0.0;
     if (name.isEmpty || amount <= 0) return;
 
+    // On edit, a previously-set date that's now empty is an explicit clear.
+    final hadTargetDate = widget.existing?.targetDate != null;
+
     setState(() => _submitting = true);
     final saved = await widget.onSubmit(
       name: name,
@@ -1126,6 +1197,8 @@ class GoalFormBodyState extends State<GoalFormBody> {
       targetAmount: amount,
       allocationPercent: _allocationPercent,
       initialAmount: initialAmount,
+      targetDate: _targetDate,
+      clearTargetDate: hadTargetDate && _targetDate == null,
     );
     if (!mounted) return;
     setState(() => _submitting = false);

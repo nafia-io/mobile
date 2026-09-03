@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/categories_provider.dart';
 import '../providers/rules_provider.dart';
+import '../providers/tags_provider.dart';
 import '../widgets/categorization_banner.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
@@ -11,11 +12,15 @@ import '../widgets/floating_add_button.dart';
 import '../widgets/rules/rule_card.dart';
 import '../widgets/rules/rule_skeleton.dart';
 
-class RulesScreen extends ConsumerWidget {
+class RulesScreen extends ConsumerStatefulWidget {
   const RulesScreen({super.key});
 
+  @override
+  ConsumerState<RulesScreen> createState() => _RulesScreenState();
+}
+
+class _RulesScreenState extends ConsumerState<RulesScreen> {
   Future<void> _reorder(
-    WidgetRef ref,
     List<String> orderedRuleIds,
     int oldIndex,
     int newIndex,
@@ -28,9 +33,11 @@ class RulesScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final rulesState = ref.watch(rulesProvider);
-    final categories = ref.watch(categoriesConfigProvider).categories;
+    final categoriesConfig = ref.watch(categoriesConfigProvider);
+    final categories = categoriesConfig.categories;
+    final tags = ref.watch(tagsProvider);
     final rules = rulesState.rules.toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
     final isLoading = rulesState.isLoading && rules.isEmpty;
@@ -93,17 +100,37 @@ class RulesScreen extends ConsumerWidget {
                     ),
                   )
                 : rules.isEmpty
-                ? _EmptyState(onCreate: () => context.push('/rules/new'))
+                ? _EmptyState(onCreate: () => _createRule(context))
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
                     buildDefaultDragHandles: false,
                     itemCount: rules.length,
                     onReorder: (oldIndex, newIndex) => _reorder(
-                      ref,
                       rules.map((r) => r.id).toList(),
                       oldIndex,
                       newIndex,
                     ),
+                    // Lift the dragged card onto a surface-colored, shadowed
+                    // proxy instead of the default bare white Material flash.
+                    proxyDecorator: (child, index, animation) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        child: child,
+                        builder: (context, c) {
+                          final t = Curves.easeOut.transform(animation.value);
+                          return Transform.scale(
+                            scale: 1 + 0.02 * t,
+                            child: Material(
+                              color: context.nc.surface,
+                              elevation: 6 * t,
+                              shadowColor: Colors.black26,
+                              borderRadius: BorderRadius.circular(16),
+                              child: c,
+                            ),
+                          );
+                        },
+                      );
+                    },
                     itemBuilder: (context, i) {
                       final rule = rules[i];
                       final target = categories
@@ -112,49 +139,57 @@ class RulesScreen extends ConsumerWidget {
                       return Padding(
                         key: ValueKey(rule.id),
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: ReorderableDragStartListener(
-                          index: i,
-                          child: Dismissible(
-                            key: ValueKey('dismiss_${rule.id}'),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                              ),
-                              decoration: BoxDecoration(
-                                color: NafiaColors.negative,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Icon(
-                                Icons.delete_outline_rounded,
-                                color: Colors.white,
-                              ),
+                        child: Dismissible(
+                          key: ValueKey('dismiss_${rule.id}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            decoration: BoxDecoration(
+                              color: NafiaColors.negative,
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                            confirmDismiss: (_) async {
-                              final confirmed = await showConfirmationSheet(
-                                context,
-                                title: 'Delete this rule?',
-                                body:
-                                    'Transactions it already categorized keep their category — only future matching stops. This cannot be undone.',
-                                confirmLabel: 'Delete',
-                                destructive: true,
-                              );
-                              return confirmed == true;
-                            },
-                            onDismissed: (_) => ref
+                            child: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                          confirmDismiss: (_) async {
+                            final confirmed = await showConfirmationSheet(
+                              context,
+                              title: 'Delete this rule?',
+                              body:
+                                  'Transactions it already categorized keep their category — only future matching stops. This cannot be undone.',
+                              confirmLabel: 'Delete',
+                              destructive: true,
+                            );
+                            return confirmed == true;
+                          },
+                          onDismissed: (_) =>
+                              ref.read(rulesProvider.notifier).delete(rule.id),
+                          child: RuleCard(
+                            rule: rule,
+                            targetCategory: target,
+                            tags: tags.resolve(rule.actions.addTags),
+                            onToggle: (v) => ref
                                 .read(rulesProvider.notifier)
-                                .delete(rule.id),
-                            child: RuleCard(
-                              rule: rule,
-                              targetCategory: target,
-                              matchCount: rulesState.matchCounts[rule.id],
-                              matchCountApproximate:
-                                  rulesState.matchCountsApproximate,
-                              onToggle: (v) => ref
-                                  .read(rulesProvider.notifier)
-                                  .setEnabled(rule.id, v),
-                              onTap: () => context.push('/rules/${rule.id}'),
+                                .setEnabled(rule.id, v),
+                            onTap: () => context.push('/rules/${rule.id}'),
+                            // Explicit handle — a long-press anywhere on the card
+                            // used to start a drag and fight the tap-to-edit.
+                            dragHandle: ReorderableDragStartListener(
+                              index: i,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 8,
+                                ),
+                                child: Icon(
+                                  Icons.drag_handle_rounded,
+                                  size: 20,
+                                  color: context.nc.textMuted,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -165,7 +200,7 @@ class RulesScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingAddButton(
-        onTap: () => context.push('/rules/new'),
+        onTap: () => _createRule(context),
       ),
     );
   }
@@ -195,7 +230,7 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Automate categorization by matching a vendor, amount, or original category.',
+              'Automate categorization by matching a merchant name.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -215,3 +250,7 @@ class _EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// The editor opens directly on one blank "Merchant contains" row — with the
+/// DSL reduced to a single condition kind there's nothing to choose up front.
+void _createRule(BuildContext context) => context.push('/rules/new');

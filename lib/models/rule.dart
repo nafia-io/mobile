@@ -1,113 +1,80 @@
 // A categorization rule as the user sees it — mirrors the backend's
 // RuleDto (GET/POST/PATCH /api/rules). Rules run in `priority` order
 // (ascending); the first enabled rule whose condition matches wins.
-// See CategoryResolver.matchRule / service/rules/RuleDsl.kt server-side.
+// See CategoryResolver.matchRules / service/rules/RuleDsl.kt server-side.
+//
+// The DSL was reduced to a single kind of condition: match the merchant name
+// or description against a substring. Everything else (amount, category,
+// account, currency, the other string ops) was removed backend and frontend.
 
-enum RuleField { merchant, description, amount, currency, plaidCode, plaidGroup }
+/// The only field a condition can look at. Kept as an enum (rather than dropped
+/// entirely) so the wire mapping and the sentence-builder plumbing stay
+/// structurally the same.
+enum RuleField { text }
 
 extension RuleFieldWire on RuleField {
-  String get wire => switch (this) {
-    RuleField.merchant => 'MERCHANT',
-    RuleField.description => 'DESCRIPTION',
-    RuleField.amount => 'AMOUNT',
-    RuleField.currency => 'CURRENCY',
-    RuleField.plaidCode => 'PLAID_CODE',
-    RuleField.plaidGroup => 'PLAID_GROUP',
-  };
+  String get wire => 'TEXT';
 
-  /// A user-facing label for pickers and the plain-English rule summary.
-  String get label => switch (this) {
-    RuleField.merchant => 'Merchant',
-    RuleField.description => 'Description',
-    RuleField.amount => 'Amount',
-    RuleField.currency => 'Currency',
-    RuleField.plaidCode => 'Original category (code)',
-    RuleField.plaidGroup => 'Original category (group)',
-  };
+  /// User-facing label for the picker and the plain-English rule summary.
+  String get label => 'Merchant';
 
-  bool get isNumeric => this == RuleField.amount;
-
-  static RuleField fromWire(String wire) => switch (wire) {
-    'MERCHANT' => RuleField.merchant,
-    'DESCRIPTION' => RuleField.description,
-    'AMOUNT' => RuleField.amount,
-    'CURRENCY' => RuleField.currency,
-    'PLAID_CODE' => RuleField.plaidCode,
-    'PLAID_GROUP' => RuleField.plaidGroup,
-    _ => throw ArgumentError('Unknown RuleField wire value: $wire'),
-  };
+  /// Anything unrecognized folds to [RuleField.text] rather than throwing — a
+  /// stale payload (an older server that hasn't migrated a stored rule yet)
+  /// must never crash the Rules screen. The server normalises on read.
+  static RuleField fromWire(String wire) => RuleField.text;
 }
 
-enum RuleOp {
-  equals, notEquals, contains, notContains, startsWith, endsWith, isIn, notIn, gt, gte, lt, lte, between,
-}
+enum RuleOp { contains, notContains }
 
 extension RuleOpWire on RuleOp {
   String get wire => switch (this) {
-    RuleOp.equals => 'EQUALS',
-    RuleOp.notEquals => 'NOT_EQUALS',
     RuleOp.contains => 'CONTAINS',
     RuleOp.notContains => 'NOT_CONTAINS',
-    RuleOp.startsWith => 'STARTS_WITH',
-    RuleOp.endsWith => 'ENDS_WITH',
-    RuleOp.isIn => 'IN',
-    RuleOp.notIn => 'NOT_IN',
-    RuleOp.gt => 'GT',
-    RuleOp.gte => 'GTE',
-    RuleOp.lt => 'LT',
-    RuleOp.lte => 'LTE',
-    RuleOp.between => 'BETWEEN',
   };
 
   String get label => switch (this) {
-    RuleOp.equals => 'is',
-    RuleOp.notEquals => 'is not',
     RuleOp.contains => 'contains',
     RuleOp.notContains => 'does not contain',
-    RuleOp.startsWith => 'starts with',
-    RuleOp.endsWith => 'ends with',
-    RuleOp.isIn => 'is one of',
-    RuleOp.notIn => 'is not one of',
-    RuleOp.gt => 'is more than',
-    RuleOp.gte => 'is at least',
-    RuleOp.lt => 'is less than',
-    RuleOp.lte => 'is at most',
-    RuleOp.between => 'is between',
   };
 
-  /// AMOUNT accepts only the numeric ops; every other field accepts only
-  /// the string ops. Mirrors RuleValidator's field/op compatibility check.
-  bool get isNumeric => this == RuleOp.gt || this == RuleOp.gte || this == RuleOp.lt || this == RuleOp.lte || this == RuleOp.between;
+  static RuleOp fromWire(String wire) => wire == 'NOT_CONTAINS' ? RuleOp.notContains : RuleOp.contains;
+}
 
-  bool get needsSingleValue => !isNumeric && this != RuleOp.isIn && this != RuleOp.notIn;
-  bool get needsValueList => this == RuleOp.isIn || this == RuleOp.notIn;
-  bool get needsMinMax => isNumeric;
-  bool get isRangeOnly => this == RuleOp.between;
+/// One human phrase that fixes **both** the field and the operator. With the
+/// DSL reduced there are only two, but the type is kept so the editor's picker
+/// and `conditionTypeOf` fallback stay unchanged.
+class ConditionType {
+  final RuleField field;
+  final RuleOp op;
 
-  static RuleOp fromWire(String wire) => switch (wire) {
-    'EQUALS' => RuleOp.equals,
-    'NOT_EQUALS' => RuleOp.notEquals,
-    'CONTAINS' => RuleOp.contains,
-    'NOT_CONTAINS' => RuleOp.notContains,
-    'STARTS_WITH' => RuleOp.startsWith,
-    'ENDS_WITH' => RuleOp.endsWith,
-    'IN' => RuleOp.isIn,
-    'NOT_IN' => RuleOp.notIn,
-    'GT' => RuleOp.gt,
-    'GTE' => RuleOp.gte,
-    'LT' => RuleOp.lt,
-    'LTE' => RuleOp.lte,
-    'BETWEEN' => RuleOp.between,
-    _ => throw ArgumentError('Unknown RuleOp wire value: $wire'),
-  };
+  /// Reads as the opening of a sentence: "Merchant contains …".
+  final String label;
 
-  /// The ops offered for a given field in the sentence-builder pickers.
-  static List<RuleOp> forField(RuleField field) => field.isNumeric
-      ? const [RuleOp.gt, RuleOp.gte, RuleOp.lt, RuleOp.lte, RuleOp.between]
-      : const [
-          RuleOp.equals, RuleOp.notEquals, RuleOp.contains, RuleOp.notContains,
-          RuleOp.startsWith, RuleOp.endsWith, RuleOp.isIn, RuleOp.notIn,
-        ];
+  const ConditionType({required this.field, required this.op, required this.label});
+
+  bool matches(ConditionLeaf leaf) => leaf.field == field && leaf.op == op;
+
+  ConditionLeaf toLeaf() => ConditionLeaf(field: field, op: op);
+}
+
+/// Every condition the editor offers.
+const kConditionTypes = <ConditionType>[
+  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Merchant contains'),
+  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Merchant does not contain'),
+];
+
+/// The type describing [leaf]. Falls back to a synthesised phrase for a leaf
+/// not in [kConditionTypes] — a rule authored through the API with an op the
+/// editor no longer shows still opens and displays honestly.
+ConditionType conditionTypeOf(ConditionLeaf leaf) {
+  for (final t in kConditionTypes) {
+    if (t.matches(leaf)) return t;
+  }
+  return ConditionType(
+    field: leaf.field,
+    op: leaf.op,
+    label: '${leaf.field.label} ${leaf.op.label}',
+  );
 }
 
 enum RuleMatchType { all, any }
@@ -122,6 +89,9 @@ class ConditionLeaf {
   final RuleField field;
   final RuleOp op;
   final String? value;
+
+  /// Retained only so a leaf serialized by an older client/server round-trips
+  /// without losing keys. Nothing in the reduced DSL reads them.
   final List<String>? values;
   final double? min;
   final double? max;
@@ -129,16 +99,16 @@ class ConditionLeaf {
   const ConditionLeaf({required this.field, required this.op, this.value, this.values, this.min, this.max});
 
   ConditionLeaf copyWith({
-    RuleField? field, RuleOp? op,
-    String? Function()? value, List<String>? Function()? values,
-    double? Function()? min, double? Function()? max,
+    RuleField? field,
+    RuleOp? op,
+    String? Function()? value,
   }) => ConditionLeaf(
     field: field ?? this.field,
     op: op ?? this.op,
     value: value != null ? value() : this.value,
-    values: values != null ? values() : this.values,
-    min: min != null ? min() : this.min,
-    max: max != null ? max() : this.max,
+    values: values,
+    min: min,
+    max: max,
   );
 
   factory ConditionLeaf.fromJson(Map<String, dynamic> json) => ConditionLeaf(
@@ -159,14 +129,8 @@ class ConditionLeaf {
     if (max != null) 'max': max,
   };
 
-  /// True once this leaf has whatever the op requires (a value, a list, or
-  /// a min/max pair) — used to gate the editor's Save button.
-  bool get isComplete {
-    if (op.needsValueList) return values != null && values!.isNotEmpty;
-    if (op.isRangeOnly) return min != null && max != null && min! <= max!;
-    if (op.needsMinMax) return min != null;
-    return value != null && value!.trim().isNotEmpty;
-  }
+  /// True once the leaf has a non-blank value — used to gate the editor's Save.
+  bool get isComplete => value != null && value!.trim().isNotEmpty;
 }
 
 class RuleCondition {
@@ -189,21 +153,51 @@ class RuleCondition {
   };
 }
 
+/// Every action is optional and each resolves independently server-side: the
+/// category comes from the first matching rule that sets one, the sadaqah flag
+/// from the first that sets one. So a rule that only marks sadaqah no longer
+/// blocks a lower-priority rule from choosing the category.
+///
+/// [setSadaqah] is three-state: null = leave it to the category's own default,
+/// true = always count, false = never count (overrides a sadaqah-eligible
+/// category). At least one action must be set — [isEmpty] is what the editor
+/// gates Save on.
 class RuleActions {
-  final String setCategory;
+  final String? setCategory;
   final bool? setSadaqah;
 
-  const RuleActions({required this.setCategory, this.setSadaqah});
+  /// Tags this rule applies. Unlike the scalar actions, **every** matching rule
+  /// contributes — the result is the union, so two rules both tagging a
+  /// transaction is agreement rather than a conflict to arbitrate.
+  final List<String> addTags;
+
+  const RuleActions({this.setCategory, this.setSadaqah, this.addTags = const []});
+
+  bool get isEmpty => setCategory == null && setSadaqah == null && addTags.isEmpty;
 
   factory RuleActions.fromJson(Map<String, dynamic> json) => RuleActions(
-    setCategory: json['setCategory'] as String,
+    setCategory: json['setCategory'] as String?,
     setSadaqah: json['setSadaqah'] as bool?,
+    addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
   );
 
   Map<String, dynamic> toJson() => {
-    'setCategory': setCategory,
+    if (setCategory != null) 'setCategory': setCategory,
     if (setSadaqah != null) 'setSadaqah': setSadaqah,
+    if (addTags.isNotEmpty) 'addTags': addTags,
   };
+
+  RuleActions copyWith({
+    String? setCategory,
+    bool? setSadaqah,
+    List<String>? addTags,
+    bool clearCategory = false,
+    bool clearSadaqah = false,
+  }) => RuleActions(
+    setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
+    setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
+    addTags: addTags ?? this.addTags,
+  );
 }
 
 class Rule {

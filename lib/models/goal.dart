@@ -1,3 +1,5 @@
+import '../utils/calendar_date.dart';
+
 class Goal {
   final String id;
   final String userId;
@@ -32,6 +34,12 @@ class Goal {
   final String currency;
   final int createdAt;
 
+  /// Optional date the user wants this goal met by (date-only; time is midnight
+  /// local and not meaningful). Advisory — it never changes progress; the server
+  /// sends one "target date is here" notification when it arrives. Null = no
+  /// deadline.
+  final DateTime? targetDate;
+
   /// When the user marked this goal complete, or null while it's still active.
   ///
   /// Deliberately distinct from [isReached]: that is derived from savings and can
@@ -62,6 +70,7 @@ class Goal {
     required this.totalSpent,
     this.currency = 'USD',
     required this.createdAt,
+    this.targetDate,
     this.completedAt,
     this.incomplete = false,
   });
@@ -84,6 +93,17 @@ class Goal {
   double get remaining =>
       (targetAmount - currentAmount).clamp(0.0, targetAmount);
 
+  /// A target date is set, it's in the past, and the goal isn't finished with —
+  /// neither reached (closed-book) nor explicitly completed. `incomplete` goals
+  /// can't be judged reached, so an unconvertible goal is treated as past due.
+  bool get isPastDue {
+    final d = targetDate;
+    if (d == null || isCompleted || (isReached && !incomplete)) return false;
+    final today = DateTime.now();
+    final due = DateTime(d.year, d.month, d.day);
+    return due.isBefore(DateTime(today.year, today.month, today.day));
+  }
+
   Goal copyWith({
     String? id,
     String? userId,
@@ -99,6 +119,8 @@ class Goal {
     double? totalSpent,
     String? currency,
     int? createdAt,
+    DateTime? targetDate,
+    bool clearTargetDate = false,
     int? completedAt,
     bool clearCompletedAt = false,
     bool? incomplete,
@@ -117,6 +139,7 @@ class Goal {
     totalSpent: totalSpent ?? this.totalSpent,
     currency: currency ?? this.currency,
     createdAt: createdAt ?? this.createdAt,
+    targetDate: clearTargetDate ? null : (targetDate ?? this.targetDate),
     completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
     incomplete: incomplete ?? this.incomplete,
   );
@@ -136,6 +159,9 @@ class Goal {
     totalSpent: (json['totalSpent'] as num?)?.toDouble() ?? 0.0,
     currency: json['currency'] as String? ?? 'USD',
     createdAt: json['createdAt'] as int,
+    targetDate: json['targetDate'] == null
+        ? null
+        : DateTime.tryParse(json['targetDate'] as String),
     completedAt: (json['completedAt'] as num?)?.toInt(),
     incomplete: json['incomplete'] as bool? ?? false,
   );
@@ -155,6 +181,7 @@ class Goal {
     'totalSpent': totalSpent,
     'currency': currency,
     'createdAt': createdAt,
+    'targetDate': targetDate == null ? null : formatIsoDate(targetDate!),
     'completedAt': completedAt,
     'incomplete': incomplete,
   };

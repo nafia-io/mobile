@@ -83,7 +83,8 @@ class AuthState {
 
 Future<({int version, Map<String, dynamic> data})> _fetchCategoriesForSync() async {
   final (version, categories) = await ApiService.fetchCategories();
-  return (version: version, data: encodeCategories(categories));
+  final (_, subcategories) = await ApiService.fetchSubcategories();
+  return (version: version, data: encodeCategories(categories, subcategories));
 }
 
 class AuthNotifier extends AsyncNotifier<AuthState> {
@@ -106,7 +107,13 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
     final (email, displayName) = _identityFromToken(token);
     try {
-      final session = await ApiService.validateSession();
+      // Tell the server what this device already holds. Null means "nothing" —
+      // a reinstall or a first sign-in here — and the server then inlines the
+      // account's own config rather than leaving us on the shipped defaults.
+      final cachedConfig = await ConfigStore.read(categoriesConfigNamespace);
+      final session = await ApiService.validateSession(
+        knownCategoriesVersion: cachedConfig?.version,
+      );
       if (session != null) {
         final (
           userId,
@@ -115,6 +122,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           primaryCurrency,
           supportedCurrencies,
           primaryCurrencySupported,
+          inlinedConfig,
         ) = session;
         final cachedNames = await AuthService.getCachedCategoryNames();
         final categoryNames = freshNames.isNotEmpty ? freshNames : (cachedNames ?? const {});
@@ -125,12 +133,27 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         // A reconcile failure must not fail the whole session check — worst
         // case the device just keeps showing whatever it had cached before.
         try {
-          final updated = await ConfigSyncService.reconcile(
-            revisions,
-            {categoriesConfigNamespace: _fetchCategoriesForSync},
-          );
-          if (updated.contains(categoriesConfigNamespace)) {
+          if (inlinedConfig != null) {
+            // The server already sent everything, because we were stale or held
+            // nothing — no follow-up request.
+            await ConfigStore.write(
+              categoriesConfigNamespace,
+              inlinedConfig.version,
+              encodeCategories(inlinedConfig.categories, inlinedConfig.subcategories),
+            );
             await ref.read(categoriesConfigProvider.notifier).reloadFromCache();
+          } else {
+            // Older server that doesn't inline: fall back to comparing versions
+            // and fetching what's stale. A current server sends null here only
+            // when this device is already up to date, in which case reconcile
+            // correctly does nothing.
+            final updated = await ConfigSyncService.reconcile(
+              revisions,
+              {categoriesConfigNamespace: _fetchCategoriesForSync},
+            );
+            if (updated.contains(categoriesConfigNamespace)) {
+              await ref.read(categoriesConfigProvider.notifier).reloadFromCache();
+            }
           }
         } catch (_) {
           // Ignored — see doc comment above.

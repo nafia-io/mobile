@@ -8,29 +8,21 @@ class RulesState {
   final List<Rule> rules;
   final bool isLoading;
   final String? error;
-  final Map<String, int> matchCounts; // ruleId -> count, from one batched fetch
-  final bool matchCountsApproximate;
 
   const RulesState({
     required this.rules,
     required this.isLoading,
     this.error,
-    this.matchCounts = const {},
-    this.matchCountsApproximate = true,
   });
 
   RulesState copyWith({
     List<Rule>? rules,
     bool? isLoading,
     String? error,
-    Map<String, int>? matchCounts,
-    bool? matchCountsApproximate,
   }) => RulesState(
     rules: rules ?? this.rules,
     isLoading: isLoading ?? this.isLoading,
     error: error,
-    matchCounts: matchCounts ?? this.matchCounts,
-    matchCountsApproximate: matchCountsApproximate ?? this.matchCountsApproximate,
   );
 
   /// Priority-ordered — the same order rules are evaluated in server-side,
@@ -39,9 +31,14 @@ class RulesState {
 }
 
 /// Rules are fetched on demand rather than through ConfigStore/ConfigSyncService
-/// — editing rules always requires connectivity (the preview call does too),
-/// so there's no offline-cache case worth the extra namespace plumbing.
-/// Auto-fetches on first watch, matching goalsProvider/budgetsProvider.
+/// — editing rules always requires connectivity, so there's no offline-cache
+/// case worth the extra namespace plumbing. Auto-fetches on first watch,
+/// matching goalsProvider/budgetsProvider.
+///
+/// Deliberately carries no per-rule match count: that meant a bounded scan of
+/// this user's transactions on every visit to this screen just to paint a
+/// number nobody acts on. A rule's actual effect is visible in the
+/// transactions it has already categorized.
 class RulesNotifier extends Notifier<RulesState> {
   @override
   RulesState build() {
@@ -56,20 +53,6 @@ class RulesNotifier extends Notifier<RulesState> {
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
-      return;
-    }
-    unawaited(_fetchMatchCounts());
-  }
-
-  /// One batched fetch shared across every rule card, instead of each card
-  /// triggering its own preview scan. Failure is non-fatal — a card just
-  /// omits its count, same as before this existed.
-  Future<void> _fetchMatchCounts() async {
-    try {
-      final result = await ApiService.fetchRuleMatchCounts();
-      state = state.copyWith(matchCounts: result.counts, matchCountsApproximate: result.approximate);
-    } catch (_) {
-      // Omit counts rather than surfacing an error for a cosmetic fetch.
     }
   }
 
@@ -78,9 +61,12 @@ class RulesNotifier extends Notifier<RulesState> {
     required RuleCondition condition,
     required RuleActions actions,
     bool enabled = true,
+    bool reapplyAll = false,
   }) async {
     try {
-      final rule = await ApiService.createRule(name: name, condition: condition, actions: actions, enabled: enabled);
+      final rule = await ApiService.createRule(
+        name: name, condition: condition, actions: actions, enabled: enabled, reapplyAll: reapplyAll,
+      );
       await fetch();
       ref.read(categorizationStatusProvider.notifier).checkNow();
       return rule;
@@ -96,9 +82,12 @@ class RulesNotifier extends Notifier<RulesState> {
     RuleCondition? condition,
     RuleActions? actions,
     bool? enabled,
+    bool reapplyAll = false,
   }) async {
     try {
-      await ApiService.updateRule(id, name: name, condition: condition, actions: actions, enabled: enabled);
+      await ApiService.updateRule(
+        id, name: name, condition: condition, actions: actions, enabled: enabled, reapplyAll: reapplyAll,
+      );
       await fetch();
       ref.read(categorizationStatusProvider.notifier).checkNow();
       return true;

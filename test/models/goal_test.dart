@@ -7,6 +7,8 @@ Goal _goal({
   double current = 0,
   double confirmed = 0,
   int? completedAt,
+  DateTime? targetDate,
+  bool incomplete = false,
 }) =>
     Goal(
       id: 'g1',
@@ -23,6 +25,8 @@ Goal _goal({
       totalSpent: 0,
       createdAt: 0,
       completedAt: completedAt,
+      targetDate: targetDate,
+      incomplete: incomplete,
     );
 
 void main() {
@@ -46,6 +50,25 @@ void main() {
       expect(completed.copyWith(name: 'Van').isCompleted, isTrue);
       expect(completed.copyWith(clearCompletedAt: true).isCompleted, isFalse);
     });
+
+    test('copyWith can clear the target date, which a plain null cannot', () {
+      final dated = _goal(targetDate: DateTime(2035, 1, 1));
+      expect(dated.copyWith(name: 'Van').targetDate, DateTime(2035, 1, 1));
+      expect(dated.copyWith(clearTargetDate: true).targetDate, isNull);
+    });
+
+    test('isPastDue only when the date has passed and the goal is unfinished', () {
+      final past = DateTime.now().subtract(const Duration(days: 3));
+      final future = DateTime.now().add(const Duration(days: 30));
+      expect(_goal(targetDate: past).isPastDue, isTrue);
+      expect(_goal(targetDate: future).isPastDue, isFalse);
+      expect(_goal(targetDate: null).isPastDue, isFalse);
+      expect(_goal(targetDate: past, completedAt: 1).isPastDue, isFalse);
+      expect(_goal(targetDate: past, target: 100, confirmed: 100).isPastDue, isFalse,
+          reason: 'a reached goal is not "past due"');
+      expect(_goal(targetDate: past, target: 100, confirmed: 100, incomplete: true).isPastDue, isTrue,
+          reason: 'an unconvertible goal can\'t be judged reached, so treat it as past due');
+    });
   });
 
   group('Goal.fromJson', () {
@@ -64,6 +87,29 @@ void main() {
 
       expect(Goal.fromJson(base(1700000000000)).completedAt, 1700000000000);
       expect(Goal.fromJson(base(null)).isCompleted, isFalse);
+    });
+
+    test('targetDate parses an ISO date, and is absent when null or missing', () {
+      Map<String, dynamic> base(Object? targetDate) => {
+            'id': 'g1',
+            'userId': 'u1',
+            'name': 'Car',
+            'emoji': '🚗',
+            'targetAmount': 1000,
+            'allocationPercent': 0,
+            'priority': 0,
+            'createdAt': 0,
+            if (targetDate != null) 'targetDate': targetDate,
+          };
+
+      expect(Goal.fromJson(base(null)).targetDate, isNull);
+      expect(Goal.fromJson(base('2035-06-15')).targetDate, DateTime(2035, 6, 15));
+    });
+
+    test('targetDate survives a toJson round-trip as YYYY-MM-DD', () {
+      final g = _goal(targetDate: DateTime(2035, 6, 15));
+      expect(g.toJson()['targetDate'], '2035-06-15');
+      expect(Goal.fromJson(g.toJson()).targetDate, DateTime(2035, 6, 15));
     });
 
     test('incomplete defaults to false and is read when present', () {

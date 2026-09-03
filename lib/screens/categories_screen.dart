@@ -99,6 +99,14 @@ class CategoriesScreen extends ConsumerWidget {
                           ),
                         ),
                       const SizedBox(height: 20),
+                      // The flat browse-and-search list. Finding "Fuel"
+                      // shouldn't require remembering it is filed under
+                      // Transportation.
+                      _BrowseSubcategoriesRow(
+                        count: categoriesState.subcategories.length,
+                        onTap: () => context.push('/categories/subcategories'),
+                      ),
+                      const SizedBox(height: 20),
                       _SectionHeader('Built-in'),
                       _GroupCard(
                         child: Column(
@@ -220,6 +228,59 @@ class _EmptyCustomHint extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Entry point to the seam: every subcategory and where it currently lands.
+class _BrowseSubcategoriesRow extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const _BrowseSubcategoriesRow({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    // Nothing to browse before the config has loaded — showing "0
+    // subcategories" would read as "you have none" rather than "not yet known".
+    if (count == 0) return const SizedBox.shrink();
+    return Material(
+      color: context.nc.muted,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.account_tree_outlined, size: 20, color: context.nc.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'All subcategories',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Move any of the $count into a different category',
+                      style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: context.nc.textSecondary),
             ],
           ),
         ),

@@ -2,33 +2,40 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../models/category.dart';
 import '../../models/rule.dart';
+import '../../models/tag.dart';
+import '../../utils/category_color.dart';
+import '../../utils/category_icons.dart';
 import '../../utils/rule_summary.dart';
 import '../nafia_switch.dart';
+import '../tags/tag_chip.dart';
 
 /// A rule row for the Rules screen list — name, plain-English summary, the
-/// target category, a match count, and an enable/disable switch that
+/// target category, any tags it applies, and an enable/disable switch that
 /// mutates immediately. Swipe-to-delete is wired by the caller via Dismissible.
 ///
-/// [matchCount] comes from one batched fetch shared across every card on the
-/// list (`rulesProvider`'s `matchCounts`) rather than each card scanning for
-/// its own — null while that batch hasn't resolved yet, in which case the
-/// count is simply omitted rather than shown as a spinner.
+/// Deliberately shows no match count: that would mean a bounded scan of this
+/// user's transactions per card, per screen visit, for a number nobody acts
+/// on — see `RulesNotifier`. What a rule *does* is legible from the sentence
+/// and the destination chip alone.
 class RuleCard extends StatelessWidget {
   final Rule rule;
   final Category? targetCategory;
-  final int? matchCount;
-  final bool matchCountApproximate;
+  final List<Tag> tags;
   final ValueChanged<bool> onToggle;
   final VoidCallback? onTap;
+
+  /// A drag handle wired by the caller (a `ReorderableDragStartListener`), shown
+  /// at the row's right edge. Null on surfaces that don't reorder.
+  final Widget? dragHandle;
 
   const RuleCard({
     super.key,
     required this.rule,
     required this.targetCategory,
-    this.matchCount,
-    this.matchCountApproximate = true,
+    this.tags = const [],
     required this.onToggle,
     this.onTap,
+    this.dragHandle,
   });
 
   @override
@@ -59,43 +66,78 @@ class RuleCard extends StatelessWidget {
                       ),
                     ),
                     NafiaSwitch(value: rule.enabled, onChanged: onToggle),
+                    if (dragHandle != null) ...[
+                      const SizedBox(width: 4),
+                      dragHandle!,
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   ruleSummary(rule.condition),
                   style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: context.nc.textMuted),
-                    const SizedBox(width: 6),
-                    if (targetCategory != null)
-                      Flexible(
-                        child: Row(
+                if (targetCategory != null || tags.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // The arrow rides with the destination chip specifically
+                      // — "leads to" — so it never gets confused with a tag,
+                      // which merely "also applies".
+                      if (targetCategory != null)
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              targetCategory!.name,
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            Icon(Icons.arrow_forward_rounded, size: 13, color: context.nc.textMuted),
+                            const SizedBox(width: 5),
+                            _DestinationChip(category: targetCategory!),
                           ],
                         ),
-                      ),
-                    const Spacer(),
-                    if (matchCount != null)
-                      Text(
-                        '${matchCountApproximate ? '~' : ''}$matchCount match${matchCount == 1 ? '' : 'es'}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textMuted),
-                      ),
-                  ],
-                ),
+                      for (final t in tags) TagChip(tag: t),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The category a matching transaction lands in — an icon-and-name chip, the
+/// same visual weight `CategoryChip` gives a category everywhere else in the
+/// app, so a rule card reads consistently with the Categories screen.
+class _DestinationChip extends StatelessWidget {
+  final Category category;
+  const _DestinationChip({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = parseCategoryColor(category.color, NafiaColors.brand);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: tintFor(color, isDark: isDark),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(iconForSlug(category.icon), size: 12, color: color),
+          const SizedBox(width: 5),
+          Text(
+            category.name,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+          ),
+        ],
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/category.dart';
 import '../providers/categories_provider.dart';
+import '../widgets/categories/subcategory_picker_sheet.dart';
 import '../utils/category_color.dart';
 import '../widgets/categories/category_chip.dart';
 import '../widgets/categories/category_icon_grid.dart';
@@ -44,6 +45,10 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
   bool _treatAsSadaqah = false;
   bool _excludeFromSpending = false;
   bool _saving = false;
+
+  /// Only used when creating: subcategories to move in with the same write, so
+  /// there is never a window where the new category exists but is empty.
+  final List<String> _subcategoryIds = [];
   bool _initialized = false;
 
   bool get _isNew => widget.categoryId == null;
@@ -106,6 +111,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
               color: _color,
               treatAsSadaqah: _treatAsSadaqah,
               excludeFromSpending: _excludeFromSpending,
+              subcategoryIds: _subcategoryIds,
             );
       } else {
         await ref
@@ -128,6 +134,22 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _pickSubcategories() async {
+    final picked = await showSubcategoryPickerSheet(
+      context,
+      subcategories: ref.read(categoriesConfigProvider).subcategories,
+      categories: ref.read(categoriesConfigProvider).visible,
+      initiallySelected: _subcategoryIds.toSet(),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _subcategoryIds
+          ..clear()
+          ..addAll(picked);
+      });
     }
   }
 
@@ -170,6 +192,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
         backgroundColor: context.nc.scaffold,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        centerTitle: false,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
@@ -213,6 +236,9 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'e.g. Halal Groceries',
+                      // The 64-char cap is generous enough that nobody needs
+                      // to watch a countdown while naming a category.
+                      counterText: '',
                       filled: true,
                       fillColor: context.nc.muted,
                       contentPadding: const EdgeInsets.symmetric(
@@ -285,6 +311,13 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 24),
+                  _SubcategorySection(
+                    isNew: _isNew,
+                    categoryId: widget.categoryId,
+                    chosen: _subcategoryIds,
+                    onPick: _pickSubcategories,
+                  ),
+                  const SizedBox(height: 24),
                   SwitchRow(
                     title: 'Treat as sadaqah',
                     subtitle: 'Spending here counts toward your sadaqah total',
@@ -329,6 +362,75 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
               onPressed: _save,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Create: pick subcategories to move in with the same write.
+/// Edit: a row through to what currently lands here.
+///
+/// Deliberately not a picker when editing — moving subcategories *out* of a
+/// category is the same interaction as moving them in, and it lives on one
+/// screen rather than being half-duplicated inside this form.
+class _SubcategorySection extends ConsumerWidget {
+  final bool isNew;
+  final String? categoryId;
+  final List<String> chosen;
+  final VoidCallback onPick;
+
+  const _SubcategorySection({
+    required this.isNew,
+    required this.categoryId,
+    required this.chosen,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = isNew
+        ? chosen.length
+        : ref.watch(categoriesConfigProvider).subcategoriesIn(categoryId ?? '').length;
+    final subtitle = isNew
+        ? (count == 0 ? 'Optional — you can move things in later' : '$count selected')
+        : '$count ${count == 1 ? 'subcategory' : 'subcategories'} land here';
+
+    return Material(
+      color: context.nc.muted,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: isNew
+            ? onPick
+            : () => context.push('/categories/$categoryId/subcategories'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isNew ? 'Add subcategories' : "What's in this category",
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: context.nc.textSecondary),
+            ],
+          ),
         ),
       ),
     );

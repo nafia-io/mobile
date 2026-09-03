@@ -7,6 +7,7 @@ import '../../models/account.dart';
 import '../../models/category.dart';
 import '../../models/transaction.dart';
 import '../../models/transaction_filter.dart';
+import '../../providers/tags_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
@@ -486,7 +487,7 @@ class _NoAccountsPlaceholder extends StatelessWidget {
 
 // ── Filter sheet ──────────────────────────────────────────────────────────────
 
-class _FilterSheet extends StatefulWidget {
+class _FilterSheet extends ConsumerStatefulWidget {
   final TransactionFilter initial;
   final List<Category> categories;
   final List<Account> accounts;
@@ -498,15 +499,16 @@ class _FilterSheet extends StatefulWidget {
   });
 
   @override
-  State<_FilterSheet> createState() => _FilterSheetState();
+  ConsumerState<_FilterSheet> createState() => _FilterSheetState();
 }
 
-class _FilterSheetState extends State<_FilterSheet> {
+class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late String _sortBy;
   late int? _month;
   late String? _type;
   late String? _category;
   late String? _account;
+  late Set<String> _tagIds;
 
   static const _months = [
     'Jan',
@@ -542,6 +544,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     _account = widget.accounts.any((a) => a.id == initialAccount)
         ? initialAccount
         : null;
+    _tagIds = {...widget.initial.tagIds};
   }
 
   Widget _sectionTitle(String text) => Padding(
@@ -611,6 +614,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final allTags = ref.watch(tagsProvider).tags;
     final screenHeight = MediaQuery.of(context).size.height;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -774,6 +778,40 @@ class _FilterSheetState extends State<_FilterSheet> {
                       ],
                     ),
                   ],
+                  // Tags are multi-select and narrow with ALL semantics: each
+                  // one you add removes rows rather than adding them, which is
+                  // why they read as a stack rather than a single choice.
+                  if (allTags.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    _sectionTitle('TAGS'),
+                    Wrap(
+                      children: [
+                        _pill(
+                          'Any',
+                          _tagIds.isEmpty,
+                          () => setState(_tagIds.clear),
+                        ),
+                        for (final tag in allTags)
+                          _pill(
+                            tag.name,
+                            _tagIds.contains(tag.id),
+                            () => setState(() {
+                              _tagIds.contains(tag.id)
+                                  ? _tagIds.remove(tag.id)
+                                  : _tagIds.add(tag.id);
+                            }),
+                          ),
+                      ],
+                    ),
+                    if (_tagIds.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Showing transactions with all ${_tagIds.length} tags',
+                          style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 24),
                 ],
               ),
@@ -819,6 +857,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         type: _type,
                         category: _category,
                         accountId: _account,
+                        tagIds: _tagIds.toList(),
                       ),
                     ),
                     child: Container(

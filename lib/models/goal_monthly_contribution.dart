@@ -28,6 +28,11 @@ class GoalLinkedTransaction {
   /// True for a hand-entered spend. Only these can be deleted from the goal screen.
   final bool manual;
 
+  /// The free-text note the user attached to the underlying bank transaction,
+  /// shown beneath the row's name. Always null for a manual spend and for any
+  /// bank spend the user never annotated.
+  final String? notes;
+
   const GoalLinkedTransaction({
     required this.externalId,
     required this.name,
@@ -36,6 +41,7 @@ class GoalLinkedTransaction {
     this.isoCurrencyCode,
     this.reportingAmount,
     this.manual = false,
+    this.notes,
   });
 
   factory GoalLinkedTransaction.fromJson(Map<String, dynamic> json) {
@@ -51,6 +57,9 @@ class GoalLinkedTransaction {
       reportingAmount: (json['reportingAmount'] as num?)?.toDouble() ?? legacy,
       date: DateTime.parse(json['date'] as String),
       manual: json['manual'] as bool? ?? false,
+      notes: (json['notes'] as String?)?.trim().isNotEmpty == true
+          ? (json['notes'] as String).trim()
+          : null,
     );
   }
 }

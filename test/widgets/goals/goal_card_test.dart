@@ -10,6 +10,7 @@ Goal _goal({
   double confirmed = 0,
   int? completedAt,
   bool incomplete = false,
+  DateTime? targetDate,
 }) =>
     Goal(
       id: 'g1',
@@ -27,6 +28,7 @@ Goal _goal({
       createdAt: 0,
       completedAt: completedAt,
       incomplete: incomplete,
+      targetDate: targetDate,
     );
 
 Future<void> _pumpCard(WidgetTester tester, Goal goal) async {
@@ -92,6 +94,47 @@ void main() {
         _goal(current: 400, confirmed: 400, completedAt: 1, incomplete: true),
       );
       expect(find.text('Completed'), findsOneWidget);
+    });
+  });
+
+  group('GoalCard target date', () {
+    testWidgets('no date line when there is no target date', (tester) async {
+      await _pumpCard(tester, _goal(current: 400, confirmed: 400));
+      expect(find.textContaining('left'), findsNothing);
+      expect(find.text('Past due'), findsNothing);
+    });
+
+    testWidgets('a future date shows a "by <date>" line', (tester) async {
+      await _pumpCard(
+        tester,
+        _goal(current: 400, confirmed: 400, targetDate: DateTime(2035, 3, 15)),
+      );
+      expect(find.text('by Mar 15, 2035'), findsOneWidget);
+    });
+
+    testWidgets('an overdue, unreached goal shows Past due', (tester) async {
+      await _pumpCard(
+        tester,
+        _goal(
+          current: 400,
+          confirmed: 400,
+          targetDate: DateTime.now().subtract(const Duration(days: 5)),
+        ),
+      );
+      expect(find.text('Past due'), findsOneWidget);
+    });
+
+    testWidgets('a reached goal past its date shows no date line', (tester) async {
+      await _pumpCard(
+        tester,
+        _goal(
+          current: 1000,
+          confirmed: 1000,
+          targetDate: DateTime.now().subtract(const Duration(days: 5)),
+        ),
+      );
+      expect(find.text('Past due'), findsNothing);
+      expect(find.text('Reached'), findsOneWidget);
     });
   });
 

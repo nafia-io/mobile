@@ -1,20 +1,21 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
-import '../models/category.dart';
 import '../models/goal.dart';
-import '../models/rule.dart';
+import '../models/tag.dart';
+import '../providers/tags_provider.dart';
+import 'tags/tag_chip.dart';
+import 'tags/tag_picker_sheet.dart';
 import '../models/transaction.dart';
 import '../providers/categories_provider.dart';
 import '../providers/categorization_status_provider.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/home_summary_provider.dart';
-import '../providers/rules_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../utils/category_color.dart';
@@ -222,31 +223,51 @@ class _TransactionDetailContent extends ConsumerWidget {
               // Merchant name — description renders beneath only when it adds
               // information beyond the merchant (e.g. "SQ *STARBUCKS 4412
               // LONDON" under "Starbucks"), never duplicated when they're
-              // effectively the same.
-              Text(
-                displayMerchant,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              // effectively the same. Each carries a copy button.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      displayMerchant,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.5,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _CopyIconButton(value: displayMerchant),
+                ],
               ),
               if (showDescription) ...[
                 const SizedBox(height: 2),
-                Text(
-                  description!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: context.nc.textMuted,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        description!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: context.nc.textMuted,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    _CopyIconButton(value: description),
+                  ],
                 ),
               ],
               const SizedBox(height: 8),
@@ -304,6 +325,7 @@ class _TransactionDetailContent extends ConsumerWidget {
         const SizedBox(height: 8),
         _RowCard(
           children: [
+            _TagsRow(transaction: transaction),
             _SadaqahToggleRow(transaction: transaction),
             // Linking only makes sense for money leaving the account —
             // the backend rejects linking an income transaction to a goal.
@@ -529,11 +551,9 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
       _categoryId = chosen.id;
       _busy = true;
     });
-    var succeeded = false;
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
       ref.read(categorizationStatusProvider.notifier).checkNow();
-      succeeded = true;
     } catch (_) {
       if (mounted) {
         setState(() => _categoryId = previous);
@@ -541,73 +561,6 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-    if (succeeded && mounted) {
-      await _promptAlwaysCategorize(chosen);
-    }
-  }
-
-  /// The single most important interaction in the categorization feature —
-  /// most users never open the Rules screen, so this is how a one-off
-  /// override turns into a standing rule for that merchant. Only offered
-  /// when the manual pick already succeeded; declining ("Just this one")
-  /// leaves the override exactly as applied above.
-  Future<void> _promptAlwaysCategorize(Category chosen) async {
-    final title = widget.transaction.title;
-    final condition = RuleCondition(
-      conditions: [
-        ConditionLeaf(
-          field: RuleField.merchant,
-          op: RuleOp.contains,
-          value: title,
-        ),
-      ],
-    );
-
-    // Fire the preview immediately; if it hasn't answered within 400ms, show
-    // the sheet without the "N past transactions" sub-line rather than delay it.
-    RulePreview? preview;
-    try {
-      preview = await ApiService.previewRule(
-        condition,
-      ).timeout(const Duration(milliseconds: 400));
-    } catch (_) {
-      preview = null;
-    }
-    if (!mounted) return;
-
-    final always = await showModalBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => _AlwaysCategorizeSheet(
-        merchantTitle: title,
-        categoryName: chosen.name,
-        preview: preview,
-      ),
-    );
-    if (always != true || !mounted) return;
-
-    final rule = await ref
-        .read(rulesProvider.notifier)
-        .create(
-          name: title,
-          condition: condition,
-          actions: RuleActions(setCategory: chosen.id),
-        );
-    if (!mounted) return;
-    if (rule != null) {
-      showTopToast(
-        context,
-        message: 'Always categorizing "$title" as ${chosen.name}',
-        actionLabel: 'View rule',
-        onAction: () => context.push('/rules/${rule.id}'),
-      );
-    } else {
-      showTopToast(context, message: 'Could not create the rule.');
     }
   }
 
@@ -647,111 +600,6 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
       ),
       onTap: _pick,
       busy: _busy,
-    );
-  }
-}
-
-/// The follow-up sheet after picking a category from [_CategoryRow]:
-/// "Always categorise X as Y?" with [ Just this one ] / [ Always ]. Declining
-/// leaves the manual override (already applied) as a one-off.
-class _AlwaysCategorizeSheet extends StatelessWidget {
-  final String merchantTitle;
-  final String categoryName;
-  final RulePreview? preview;
-
-  const _AlwaysCategorizeSheet({
-    required this.merchantTitle,
-    required this.categoryName,
-    required this.preview,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final matchCount = preview?.matchCount ?? 0;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.nc.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text.rich(
-              TextSpan(
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-                children: [
-                  const TextSpan(text: 'Always categorize '),
-                  TextSpan(
-                    text: merchantTitle,
-                    style: const TextStyle(color: NafiaColors.brand),
-                  ),
-                  TextSpan(text: ' as $categoryName?'),
-                ],
-              ),
-            ),
-            if (preview != null && matchCount > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                'This will also update ${preview!.approximate ? '~' : ''}$matchCount past transaction${matchCount == 1 ? '' : 's'}.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: context.nc.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-            ],
-            const SizedBox(height: 28),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: NafiaColors.brand,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Always',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              style: TextButton.styleFrom(
-                backgroundColor: context.nc.muted,
-                foregroundColor: context.nc.textSecondary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Just this one',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1039,6 +887,11 @@ Future<String?> _showGoalPicker(
 
 // ── Note ──────────────────────────────────────────────────────────────────────
 
+/// Hard cap on a transaction note, kept in lock-step with the backend
+/// (`FinanceService.setNote`) and the `bank_transactions.notes VARCHAR(500)`
+/// column. Enforced here at the input (`maxLength`) and again before submit.
+const int kTransactionNoteMaxLength = 500;
+
 class _NoteRow extends ConsumerStatefulWidget {
   final Transaction transaction;
 
@@ -1074,7 +927,10 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
   Future<void> _openEditor() async {
     final result = await _showNoteEditorSheet(context, initial: _note);
     if (result == null) return; // cancelled
-    final trimmed = result.trim();
+    var trimmed = result.trim();
+    if (trimmed.length > kTransactionNoteMaxLength) {
+      trimmed = trimmed.substring(0, kTransactionNoteMaxLength);
+    }
     await _setNote(trimmed.isEmpty ? null : trimmed);
   }
 
@@ -1169,7 +1025,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
           TextField(
             controller: _controller,
             autofocus: true,
-            maxLength: 500,
+            maxLength: kTransactionNoteMaxLength,
             maxLines: 4,
             minLines: 3,
             textCapitalization: TextCapitalization.sentences,
@@ -1179,7 +1035,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               hintStyle: TextStyle(color: context.nc.textMuted),
               filled: true,
               fillColor: context.nc.muted,
-              counterText: '',
+              counterStyle: TextStyle(fontSize: 11, color: context.nc.textMuted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -1210,7 +1066,14 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.of(context).pop(_controller.text),
+                  onTap: () {
+                    final text = _controller.text;
+                    Navigator.of(context).pop(
+                      text.length > kTransactionNoteMaxLength
+                          ? text.substring(0, kTransactionNoteMaxLength)
+                          : text,
+                    );
+                  },
                   child: const Center(
                     child: Text(
                       'Save',
@@ -1227,6 +1090,30 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Copy button ──────────────────────────────────────────────────────────────
+
+/// A compact copy-to-clipboard affordance next to the merchant / description.
+class _CopyIconButton extends StatelessWidget {
+  final String value;
+  const _CopyIconButton({required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(Icons.copy_rounded, size: 14, color: context.nc.textMuted),
+      tooltip: 'Copy',
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      onPressed: () {
+        Clipboard.setData(ClipboardData(text: value));
+        HapticFeedback.selectionClick();
+        showTopToast(context, message: 'Copied');
+      },
     );
   }
 }
@@ -1397,6 +1284,92 @@ class _TransactionDetailSkeletonState extends State<_TransactionDetailSkeleton>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Tags on this transaction — many, unlike the single Category row above it.
+///
+/// Editing here only ever writes the user's **manual** tags; anything a rule
+/// applied stays server-side and is not removable from this row, which is why
+/// the chips are read-only and the whole row opens the picker instead.
+class _TagsRow extends ConsumerStatefulWidget {
+  final Transaction transaction;
+
+  const _TagsRow({required this.transaction});
+
+  @override
+  ConsumerState<_TagsRow> createState() => _TagsRowState();
+}
+
+class _TagsRowState extends ConsumerState<_TagsRow> {
+  List<String>? _tagIds;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final ids = await ApiService.fetchTransactionTags(widget.transaction.id);
+      if (mounted) setState(() { _tagIds = ids; _loading = false; });
+    } catch (_) {
+      // A tag row that failed to load shows as empty rather than blocking the
+      // sheet — every other row here is independently useful.
+      if (mounted) setState(() { _tagIds = const []; _loading = false; });
+    }
+  }
+
+  Future<void> _edit() async {
+    final chosen = await showTagPickerSheet(context, selected: (_tagIds ?? const []).toSet());
+    if (chosen == null || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      final saved = await ApiService.setTransactionTags(widget.transaction.id, chosen.toList());
+      if (!mounted) return;
+      setState(() { _tagIds = saved; _saving = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      // Fired from inside this sheet, so a plain SnackBar would be hidden.
+      showTopToast(context, message: 'Could not save tags: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = ref.watch(tagsProvider);
+    final resolved = _tagIds == null ? const <Tag>[] : all.resolve(_tagIds!);
+
+    return _ActionRow(
+      icon: Icons.sell_outlined,
+      iconColor: NafiaColors.brand,
+      title: 'Tags',
+      onTap: _saving ? null : _edit,
+      trailing: _loading || _saving
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : resolved.isEmpty
+          ? Text(
+              'Add',
+              style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+            )
+          : Flexible(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final t in resolved) TagChip(tag: t)],
+              ),
+            ),
     );
   }
 }

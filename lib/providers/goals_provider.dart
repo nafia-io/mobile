@@ -50,6 +50,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
     required double allocationPercent,
     required double initialAmount,
     int? priority,
+    DateTime? targetDate,
   }) async {
     try {
       final goal = await ApiService.createGoal(
@@ -59,6 +60,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
         allocationPercent: allocationPercent,
         initialAmount: initialAmount,
         priority: priority,
+        targetDate: targetDate,
       );
       // Re-fetch so currentAmount reflects the recomputed allocations
       await fetch();
@@ -78,6 +80,8 @@ class GoalsNotifier extends Notifier<GoalsState> {
     double? initialAmount,
     int? priority,
     bool? completed,
+    DateTime? targetDate,
+    bool clearTargetDate = false,
   }) async {
     try {
       await ApiService.updateGoal(
@@ -89,6 +93,8 @@ class GoalsNotifier extends Notifier<GoalsState> {
         initialAmount: initialAmount,
         priority: priority,
         completed: completed,
+        targetDate: targetDate,
+        clearTargetDate: clearTargetDate,
       );
       await fetch();
     } catch (e) {

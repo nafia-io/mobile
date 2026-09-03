@@ -3,8 +3,8 @@ import '../../config/theme.dart';
 import '../../models/rule.dart';
 import 'option_picker_sheet.dart';
 
-/// One "WHEN [field] [op] [value]" (or "AND ...") row in the sentence-builder
-/// rule editor. [leadWord] is "WHEN" for the first row, "AND" for the rest.
+/// One `WHEN Merchant contains …` (or `AND …`) row in the sentence-builder
+/// rule editor. [leadWord] is "WHEN" for the first row, "AND"/"OR" for the rest.
 class ConditionRow extends StatelessWidget {
   final String leadWord;
   final ConditionLeaf leaf;
@@ -19,31 +19,24 @@ class ConditionRow extends StatelessWidget {
     required this.onRemove,
   });
 
-  Future<void> _pickField(BuildContext context) async {
-    final chosen = await showOptionPickerSheet<RuleField>(
+  /// One picker for the whole phrase — "Merchant contains" or "Merchant does
+  /// not contain". The value carries across (both share the same TEXT input).
+  Future<void> _pickType(BuildContext context) async {
+    final current = conditionTypeOf(leaf);
+    final chosen = await showOptionPickerSheet<ConditionType>(
       context,
-      title: 'Field',
-      options: RuleField.values,
-      labelOf: (f) => f.label,
-      selected: leaf.field,
+      title: 'When',
+      // A legacy phrase (an op the editor no longer offers) is prepended so the
+      // row can still show what it currently is.
+      options: [
+        if (!kConditionTypes.any((t) => t.matches(leaf))) current,
+        ...kConditionTypes,
+      ],
+      labelOf: (t) => t.label,
+      selected: current,
     );
-    if (chosen == null || chosen == leaf.field) return;
-    // Changing field can invalidate the current op (numeric <-> string ops
-    // don't mix) — reset to that field's first available op and clear value.
-    final ops = RuleOpWire.forField(chosen);
-    onChanged(ConditionLeaf(field: chosen, op: ops.first));
-  }
-
-  Future<void> _pickOp(BuildContext context) async {
-    final chosen = await showOptionPickerSheet<RuleOp>(
-      context,
-      title: 'Condition',
-      options: RuleOpWire.forField(leaf.field),
-      labelOf: (o) => o.label,
-      selected: leaf.op,
-    );
-    if (chosen == null || chosen == leaf.op) return;
-    onChanged(leaf.copyWith(op: chosen, value: () => null, values: () => null, min: () => null, max: () => null));
+    if (chosen == null || chosen.matches(leaf)) return;
+    onChanged(leaf.copyWith(field: chosen.field, op: chosen.op));
   }
 
   @override
@@ -63,9 +56,12 @@ class ConditionRow extends StatelessWidget {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.nc.textMuted, letterSpacing: 0.5),
                 ),
               ),
-              Expanded(child: _PickerChip(label: leaf.field.label, onTap: () => _pickField(context))),
-              const SizedBox(width: 8),
-              Expanded(child: _PickerChip(label: leaf.op.label, onTap: () => _pickOp(context))),
+              Expanded(
+                child: _PickerChip(
+                  label: conditionTypeOf(leaf).label,
+                  onTap: () => _pickType(context),
+                ),
+              ),
               IconButton(
                 icon: Icon(Icons.remove_circle_outline_rounded, color: context.nc.textMuted, size: 22),
                 onPressed: onRemove,
@@ -86,7 +82,7 @@ class ConditionRow extends StatelessWidget {
 
 class _PickerChip extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _PickerChip({required this.label, required this.onTap});
 
@@ -134,101 +130,44 @@ class _ValueInput extends StatefulWidget {
 }
 
 class _ValueInputState extends State<_ValueInput> {
-  late TextEditingController _valueCtrl;
-  late TextEditingController _listCtrl;
-  late TextEditingController _minCtrl;
-  late TextEditingController _maxCtrl;
+  late TextEditingController _ctrl;
 
   @override
   void initState() {
     super.initState();
-    _valueCtrl = TextEditingController(text: widget.leaf.value ?? '');
-    _listCtrl = TextEditingController(text: (widget.leaf.values ?? const []).join(', '));
-    _minCtrl = TextEditingController(text: widget.leaf.min?.toString() ?? '');
-    _maxCtrl = TextEditingController(text: widget.leaf.max?.toString() ?? '');
+    _ctrl = TextEditingController(text: widget.leaf.value ?? '');
   }
 
   @override
   void didUpdateWidget(covariant _ValueInput old) {
     super.didUpdateWidget(old);
-    if (old.leaf.field != widget.leaf.field || old.leaf.op != widget.leaf.op) {
-      _valueCtrl.text = widget.leaf.value ?? '';
-      _listCtrl.text = (widget.leaf.values ?? const []).join(', ');
-      _minCtrl.text = widget.leaf.min?.toString() ?? '';
-      _maxCtrl.text = widget.leaf.max?.toString() ?? '';
+    // Both offered phrases share the TEXT input, so only resync when the value
+    // itself was changed elsewhere (e.g. cleared on a legacy-phrase swap).
+    if (old.leaf.value != widget.leaf.value && widget.leaf.value != _ctrl.text) {
+      _ctrl.text = widget.leaf.value ?? '';
     }
   }
 
   @override
   void dispose() {
-    _valueCtrl.dispose();
-    _listCtrl.dispose();
-    _minCtrl.dispose();
-    _maxCtrl.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
-  InputDecoration _decoration(BuildContext context, String hint) => InputDecoration(
-    hintText: hint,
-    isDense: true,
-    filled: true,
-    fillColor: context.nc.surface,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final leaf = widget.leaf;
-
-    if (leaf.op.isRangeOnly) {
-      return Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _minCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: _decoration(context, 'Min'),
-              onChanged: (v) => widget.onChanged(leaf.copyWith(min: () => double.tryParse(v))),
-            ),
-          ),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('–')),
-          Expanded(
-            child: TextField(
-              controller: _maxCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: _decoration(context, 'Max'),
-              onChanged: (v) => widget.onChanged(leaf.copyWith(max: () => double.tryParse(v))),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (leaf.op.needsMinMax) {
-      return TextField(
-        controller: _minCtrl,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: _decoration(context, 'Amount'),
-        onChanged: (v) => widget.onChanged(leaf.copyWith(min: () => double.tryParse(v))),
-      );
-    }
-
-    if (leaf.op.needsValueList) {
-      return TextField(
-        controller: _listCtrl,
-        decoration: _decoration(context, 'Comma-separated, e.g. GBP, USD'),
-        onChanged: (v) => widget.onChanged(leaf.copyWith(
-          values: () => v.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
-        )),
-      );
-    }
-
     return TextField(
-      controller: _valueCtrl,
-      decoration: _decoration(context, leaf.field == RuleField.merchant ? 'e.g. starbucks' : 'Value'),
-      onChanged: (v) => widget.onChanged(leaf.copyWith(value: () => v)),
+      controller: _ctrl,
+      decoration: InputDecoration(
+        hintText: 'e.g. starbucks',
+        isDense: true,
+        filled: true,
+        fillColor: context.nc.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
+      ),
+      onChanged: (v) => widget.onChanged(widget.leaf.copyWith(value: () => v)),
     );
   }
 }

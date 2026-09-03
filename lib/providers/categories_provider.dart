@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'categorization_status_provider.dart';
 import '../models/category.dart';
+import '../models/subcategory.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
@@ -12,10 +13,24 @@ const categoriesConfigNamespace = 'categories';
 
 class CategoriesState {
   final List<Category> categories;
+
+  /// Cached in the same namespace as [categories] and always read together —
+  /// they share one version, so splitting them would mean two fetches that can
+  /// disagree about which config they describe.
+  final List<Subcategory> subcategories;
   final bool isLoading;
   final String? error;
 
-  const CategoriesState({this.categories = const [], this.isLoading = false, this.error});
+  const CategoriesState({
+    this.categories = const [],
+    this.subcategories = const [],
+    this.isLoading = false,
+    this.error,
+  });
+
+  /// The subcategories currently resolving into [categoryId], in taxonomy order.
+  List<Subcategory> subcategoriesIn(String categoryId) =>
+      subcategories.where((s) => s.categoryId == categoryId).toList();
 
   /// In-display-order list, sorted the same way the server's
   /// effectiveCategories() does.
@@ -34,8 +49,21 @@ List<Category> decodeCategories(Map<String, dynamic> data) {
   return raw.map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
 }
 
-Map<String, dynamic> encodeCategories(List<Category> categories) => {
+/// Subcategories share the `categories` namespace rather than getting one of
+/// their own: they are versioned by the same counter, always change together
+/// with the category list, and are always read together — a second namespace
+/// would mean two fetches that can disagree with each other.
+List<Subcategory> decodeSubcategories(Map<String, dynamic> data) {
+  final raw = data['subcategories'] as List? ?? const [];
+  return raw.map((e) => Subcategory.fromJson(e as Map<String, dynamic>)).toList();
+}
+
+Map<String, dynamic> encodeCategories(
+  List<Category> categories, [
+  List<Subcategory> subcategories = const [],
+]) => {
   'categories': categories.map((c) => c.toJson()).toList(),
+  'subcategories': subcategories.map((s) => s.toJson()).toList(),
 };
 
 /// Backed by [ConfigStore] rather than fetching directly — the actual
@@ -84,7 +112,10 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   Future<void> _loadFromCache() async {
     final cached = await ConfigStore.read(categoriesConfigNamespace);
     if (cached == null) return;
-    state = CategoriesState(categories: decodeCategories(cached.data));
+    state = CategoriesState(
+      categories: decodeCategories(cached.data),
+      subcategories: decodeSubcategories(cached.data),
+    );
   }
 
   /// Call after ConfigSyncService.reconcile reports the "categories"
@@ -94,10 +125,34 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   /// Call right after a category/mapping mutation this device just made —
   /// the mutating call already bumped the server version, so there's no
   /// point waiting for the next reconcile to notice; fetch and cache now.
+  /// Fetches both halves of the namespace. Refetching only categories would
+  /// write a cache entry with an empty `subcategories` list under a version
+  /// that claims to describe both, so the next reader would see none.
   Future<void> refreshFromServer() async {
     final (version, categories) = await ApiService.fetchCategories();
-    await ConfigStore.write(categoriesConfigNamespace, version, encodeCategories(categories));
-    state = CategoriesState(categories: categories);
+    final (_, subcategories) = await ApiService.fetchSubcategories();
+    await ConfigStore.write(
+      categoriesConfigNamespace,
+      version,
+      encodeCategories(categories, subcategories),
+    );
+    state = CategoriesState(categories: categories, subcategories: subcategories);
+  }
+
+  /// Bulk re-parent. A null value clears that subcategory back to its shipped
+  /// default. The response already carries the new list, so this writes the
+  /// cache from it rather than refetching.
+  Future<void> assignSubcategories(Map<String, String?> assignments) async {
+    final (version, subcategories) = await ApiService.putSubcategoryAssignments(assignments);
+    await ConfigStore.write(
+      categoriesConfigNamespace,
+      version,
+      encodeCategories(state.categories, subcategories),
+    );
+    state = CategoriesState(categories: state.categories, subcategories: subcategories);
+    // Moving a subcategory re-buckets already-synced transactions, so every
+    // spending figure downstream is now stale.
+    ref.read(categorizationStatusProvider.notifier).checkNow();
   }
 
   /// The Categories screen's own Retry action, and `_init`'s fallback when
@@ -115,17 +170,26 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     }
   }
 
+  /// [subcategoryIds] moves those subcategories in with the same write — one
+  /// request, one version bump, no window where the category exists empty.
   Future<Category> createCategory({
     required String name,
     String? icon,
     String? color,
     bool treatAsSadaqah = false,
     bool excludeFromSpending = false,
+    List<String> subcategoryIds = const [],
   }) async {
     final created = await ApiService.createCategory(
-      name: name, icon: icon, color: color, treatAsSadaqah: treatAsSadaqah, excludeFromSpending: excludeFromSpending,
+      name: name, icon: icon, color: color, treatAsSadaqah: treatAsSadaqah,
+      excludeFromSpending: excludeFromSpending, subcategoryIds: subcategoryIds,
     );
     await refreshFromServer();
+    // Creating an empty category can't change how anything already resolves;
+    // creating one with subcategories in it re-buckets their transactions.
+    if (subcategoryIds.isNotEmpty) {
+      ref.read(categorizationStatusProvider.notifier).checkNow();
+    }
     return created;
   }
 
@@ -179,4 +243,9 @@ final categoriesConfigProvider = NotifierProvider<CategoriesNotifier, Categories
 /// now sourced from the versioned cache instead of authProvider's 7-day TTL.
 final categoriesProvider = Provider<List<Category>>((ref) {
   return ref.watch(categoriesConfigProvider).visible;
+});
+
+/// Every shipped subcategory with its effective parent, from the same cache.
+final subcategoriesProvider = Provider<List<Subcategory>>((ref) {
+  return ref.watch(categoriesConfigProvider).subcategories;
 });

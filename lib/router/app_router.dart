@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
 import '../screens/categories_screen.dart';
+import '../screens/subcategories_screen.dart';
 import '../screens/category_editor_screen.dart';
 import '../screens/deen_screen.dart';
 import '../screens/insights_screen.dart';
@@ -194,11 +195,25 @@ final goRouter = GoRouter(
           parentNavigatorKey: _rootNavigatorKey,
           builder: (context, state) => const CategoryEditorScreen(),
         ),
+        // Before ':id' — otherwise 'subcategories' is captured as a category id.
+        GoRoute(
+          path: 'subcategories',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) => const SubcategoriesScreen(),
+        ),
         GoRoute(
           path: ':id',
           parentNavigatorKey: _rootNavigatorKey,
           builder: (context, state) =>
               CategoryEditorScreen(categoryId: state.pathParameters['id']!),
+          routes: [
+            GoRoute(
+              path: 'subcategories',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) =>
+                  SubcategoriesScreen(categoryId: state.pathParameters['id']!),
+            ),
+          ],
         ),
       ],
     ),

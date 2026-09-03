@@ -13,6 +13,11 @@ class TransactionFilter {
   final int? sinceYear;
   final String? accountId; // provider account id (Account.id) — null = all accounts
 
+  /// Tag ids to narrow by. Matching is **all** of them, not any: a tag is a
+  /// label the user applied on purpose, so stacking two is how you narrow, and
+  /// an OR would widen the results as you added filters — which reads as broken.
+  final List<String> tagIds;
+
   const TransactionFilter({
     this.search,
     this.category,
@@ -23,6 +28,7 @@ class TransactionFilter {
     this.sinceMonth,
     this.sinceYear,
     this.accountId,
+    this.tagIds = const [],
   });
 
   int get activeCount => [
@@ -31,6 +37,7 @@ class TransactionFilter {
         category != null,
         type != null,
         accountId != null,
+        tagIds.isNotEmpty,
       ].where((b) => b).length;
 
   TransactionFilter copyWith({
@@ -43,11 +50,13 @@ class TransactionFilter {
     int? sinceMonth,
     int? sinceYear,
     String? accountId,
+    List<String>? tagIds,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
     bool clearMonth = false,
     bool clearAccount = false,
+    bool clearTags = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -58,6 +67,7 @@ class TransactionFilter {
     sinceMonth: sinceMonth ?? this.sinceMonth,
     sinceYear: sinceYear ?? this.sinceYear,
     accountId: clearAccount ? null : (accountId ?? this.accountId),
+    tagIds: clearTags ? const [] : (tagIds ?? this.tagIds),
   );
 
   static const empty = TransactionFilter();
@@ -75,7 +85,11 @@ class TransactionFilter {
       year == other.year &&
       sinceMonth == other.sinceMonth &&
       sinceYear == other.sinceYear &&
-      accountId == other.accountId;
+      accountId == other.accountId &&
+      _sameTags(other.tagIds);
+
+  bool _sameTags(List<String> other) =>
+      tagIds.length == other.length && tagIds.every(other.contains);
 
   @override
   int get hashCode => Object.hash(
@@ -88,5 +102,6 @@ class TransactionFilter {
         sinceMonth,
         sinceYear,
         accountId,
+        Object.hashAllUnordered(tagIds),
       );
 }

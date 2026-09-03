@@ -15,6 +15,8 @@ import '../models/linked_item_dto.dart';
 import '../models/donation_quote.dart';
 import '../models/roundups.dart';
 import '../models/rule.dart';
+import '../models/tag.dart';
+import '../models/subcategory.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/spending_series.dart';
@@ -26,6 +28,7 @@ import '../models/transaction.dart';
 import '../models/transaction_filter.dart';
 import '../models/transactions_dto.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
+import '../utils/calendar_date.dart' show formatIsoDate;
 import 'auth_service.dart';
 import 'session_expiry_detection.dart';
 import 'session_expiry_service.dart';
@@ -199,39 +202,6 @@ class CategorizationStatus {
   );
 
   bool get isActive => state == 'running';
-}
-
-// ── RulePreview ───────────────────────────────────────────────────────────────
-
-/// POST /api/rules/preview — a bounded, always-approximate scan (see
-/// CategoryConfigService.previewRule server-side). `sample` rows are for the
-/// preview strip only, not for writing anywhere.
-class RulePreview {
-  final int matchCount;
-  final List<Transaction> sample;
-  final bool approximate;
-
-  const RulePreview({required this.matchCount, required this.sample, required this.approximate});
-
-  factory RulePreview.fromJson(Map<String, dynamic> j) => RulePreview(
-    matchCount: j['matchCount'] as int,
-    sample: (j['sample'] as List).map((e) => Transaction.fromJson(e as Map<String, dynamic>)).toList(),
-    approximate: j['approximate'] as bool,
-  );
-}
-
-/// GET /api/rules/match-counts — one bounded scan shared across every one of
-/// the user's rules, rather than each RuleCard triggering its own previewRule.
-class RuleMatchCounts {
-  final Map<String, int> counts; // ruleId -> match count
-  final bool approximate;
-
-  const RuleMatchCounts({required this.counts, required this.approximate});
-
-  factory RuleMatchCounts.fromJson(Map<String, dynamic> j) => RuleMatchCounts(
-    counts: (j['counts'] as Map<String, dynamic>).map((k, v) => MapEntry(k, v as int)),
-    approximate: j['approximate'] as bool,
-  );
 }
 
 // ── RecurringFetch ───────────────────────────────────────────────────────────
@@ -425,6 +395,45 @@ Future<http.Response> _delete(
 
 // ── ApiService ────────────────────────────────────────────────────────────────
 
+/// The whole category config, as the server inlines it on `/auth/me` and on
+/// every sign-in response.
+///
+/// Present when this device's cached version is stale **or absent** — absent
+/// meaning a reinstall or a first sign-in, where the account may already carry
+/// a customised config this device has never seen. Null means "what you hold is
+/// current"; keep the cache and make no follow-up request.
+class CategoryConfigPayload {
+  final int version;
+  final List<Category> categories;
+  final List<Subcategory> subcategories;
+  final Map<String, String> codeMap;
+
+  const CategoryConfigPayload({
+    required this.version,
+    required this.categories,
+    required this.subcategories,
+    required this.codeMap,
+  });
+
+  /// Null for both an absent key and an explicit null — an older server that
+  /// never inlines and a current server saying "you are up to date" are handled
+  /// identically by the caller, which keeps its cache either way.
+  static CategoryConfigPayload? tryFrom(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    return CategoryConfigPayload(
+      version: raw['version'] as int,
+      categories: (raw['categories'] as List? ?? const [])
+          .map((e) => Category.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      subcategories: (raw['subcategories'] as List? ?? const [])
+          .map((e) => Subcategory.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      codeMap: (raw['codeMap'] as Map<String, dynamic>? ?? const {})
+          .map((k, v) => MapEntry(k, v as String)),
+    );
+  }
+}
+
 class ApiService {
 
   // ── Auth ───────────────────────────────────────────────────────────────────
@@ -457,6 +466,13 @@ class ApiService {
   /// SessionExpiryService.handleUnauthorized's, including during the very
   /// first session check on cold start, where nothing was "expired
   /// mid-use" at all.
+  ///
+  /// [knownCategoriesVersion] is whatever this device currently has cached.
+  /// The server inlines the whole category config when that version is stale
+  /// **or absent**, so a reinstall or a first sign-in on a new device is handed
+  /// the user's own customised config immediately rather than sitting on the
+  /// shipped defaults — and a stale splash costs one round trip instead of two.
+  /// Passing null means "I hold nothing", which is exactly that case.
   static Future<
       (
         String userId,
@@ -465,10 +481,12 @@ class ApiService {
         String primaryCurrency,
         List<String> supportedCurrencies,
         bool primaryCurrencySupported,
-      )?> validateSession() async {
+        CategoryConfigPayload? categoryConfig,
+      )?> validateSession({int? knownCategoriesVersion}) async {
+    final query = knownCategoriesVersion == null ? '' : '?categoriesVersion=$knownCategoriesVersion';
     final res = await http
         .get(
-          Uri.parse('${AppConfig.baseUrl}/api/auth/me'),
+          Uri.parse('${AppConfig.baseUrl}/api/auth/me$query'),
           headers: await _authHeaders(),
         )
         .timeout(const Duration(seconds: 10));
@@ -485,7 +503,10 @@ class ApiService {
         .toList();
     // Absent on an older server ⇒ assume supported (don't nag existing users).
     final primaryCurrencySupported = body['primaryCurrencySupported'] as bool? ?? true;
-    return (userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported);
+    // Absent on an older server, and absent by design when this device is
+    // already current — both mean "keep what you have".
+    final config = CategoryConfigPayload.tryFrom(body['categoryConfig']);
+    return (userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported, config);
   }
 
   /// GET /api/auth/me/primary-currency/preview — what changing to [code] would do
@@ -552,12 +573,16 @@ class ApiService {
     return (version, categories);
   }
 
+  /// [subcategoryIds] moves those subcategories into the new category in the
+  /// same write — one request, one version bump, no window where an empty
+  /// category exists.
   static Future<Category> createCategory({
     required String name,
     String? icon,
     String? color,
     bool treatAsSadaqah = false,
     bool excludeFromSpending = false,
+    List<String> subcategoryIds = const [],
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/categories'),
@@ -568,11 +593,52 @@ class ApiService {
         'color': color,
         'treatAsSadaqah': treatAsSadaqah,
         'excludeFromSpending': excludeFromSpending,
+        'subcategoryIds': subcategoryIds,
       }),
     );
     if (res.statusCode != 201) throw Exception('createCategory: ${res.body}');
     return Category.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
+
+  /// GET /api/subcategories — every shipped subcategory with its *effective*
+  /// parent for this user. One fetch backs all three surfaces: the category
+  /// detail list, the create-category picker, and the flat browse screen.
+  static Future<(int version, List<Subcategory> subcategories)> fetchSubcategories() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/subcategories'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchSubcategories: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['version'] as int, _decodeSubcategories(body['subcategories']));
+  }
+
+  /// PUT /api/subcategories/assignments — bulk re-parent.
+  ///
+  /// A null value in [assignments] clears that subcategory back to its shipped
+  /// default. Bulk on purpose: re-homing several subcategories is one user
+  /// action and should cost one request, not one per row.
+  static Future<(int version, List<Subcategory> subcategories)> putSubcategoryAssignments(
+    Map<String, String?> assignments,
+  ) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/subcategories/assignments'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'assignments': assignments.entries
+            .map((e) => {'subcategoryId': e.key, 'categoryId': e.value})
+            .toList(),
+      }),
+    );
+    if (res.statusCode != 200) throw Exception('putSubcategoryAssignments: ${res.body}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['version'] as int, _decodeSubcategories(body['subcategories']));
+  }
+
+  static List<Subcategory> _decodeSubcategories(dynamic raw) =>
+      (raw as List? ?? const [])
+          .map((e) => Subcategory.fromJson(e as Map<String, dynamic>))
+          .toList();
 
   static Future<Category> updateCategory(
     String id, {
@@ -644,6 +710,71 @@ class ApiService {
     if (res.statusCode != 204) throw Exception('deleteCategoryMapping: ${res.statusCode}');
   }
 
+  // ── Tags ───────────────────────────────────────────────────────────────
+  // Filter-only, never on the money path — see models/tag.dart.
+
+  static Future<List<Tag>> fetchTags() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/tags'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchTags: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['tags'] as List).map((e) => Tag.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  static Future<Tag> createTag({required String name, String? color}) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/tags'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'name': name, if (color != null) 'color': color}),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createTag failed'));
+    return Tag.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<Tag> updateTag(String id, {String? name, String? color}) async {
+    final res = await _patch(
+      Uri.parse('${AppConfig.baseUrl}/api/tags/$id'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({if (name != null) 'name': name, if (color != null) 'color': color}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'updateTag failed'));
+    return Tag.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteTag(String id) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/tags/$id'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception('deleteTag: ${res.statusCode}');
+  }
+
+  /// A full replace of the transaction's **manual** tags — the client holds the
+  /// whole chip row, so sending the end state is one request that cannot drift
+  /// from what the user is looking at. Rule-applied tags are untouched.
+  static Future<List<String>> setTransactionTags(String externalId, List<String> tagIds) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/transactions/$externalId/tags'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'tagIds': tagIds}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionTags failed'));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['tagIds'] as List).cast<String>();
+  }
+
+  static Future<List<String>> fetchTransactionTags(String externalId) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/transactions/$externalId/tags'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchTransactionTags: ${res.statusCode}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['tagIds'] as List).cast<String>();
+  }
+
   static Future<List<Rule>> fetchRules() async {
     final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
@@ -659,12 +790,16 @@ class ApiService {
     required RuleCondition condition,
     required RuleActions actions,
     bool enabled = true,
+    /// true → re-resolve the user's whole history (async); false → only
+    /// categorize matching transactions from here on.
+    bool reapplyAll = false,
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
         'name': name, 'condition': condition.toJson(), 'actions': actions.toJson(), 'enabled': enabled,
+        'reapply': reapplyAll ? 'ALL_HISTORY' : 'UPCOMING_ONLY',
       }),
     );
     if (res.statusCode != 201) throw Exception(_apiError(res, 'createRule failed'));
@@ -677,6 +812,7 @@ class ApiService {
     RuleCondition? condition,
     RuleActions? actions,
     bool? enabled,
+    bool reapplyAll = false,
   }) async {
     final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
@@ -686,6 +822,7 @@ class ApiService {
         if (condition != null) 'condition': condition.toJson(),
         if (actions != null) 'actions': actions.toJson(),
         if (enabled != null) 'enabled': enabled,
+        'reapply': reapplyAll ? 'ALL_HISTORY' : 'UPCOMING_ONLY',
       }),
     );
     if (res.statusCode != 200) throw Exception(_apiError(res, 'updateRule failed'));
@@ -707,29 +844,6 @@ class ApiService {
       body: jsonEncode({'ids': orderedIds}),
     );
     if (res.statusCode != 204) throw Exception('reorderRules: ${res.statusCode}');
-  }
-
-  /// Always approximate — see RulePreview. Callers should debounce this,
-  /// it's called on every condition edit.
-  static Future<RulePreview> previewRule(RuleCondition condition) async {
-    final res = await _post(
-      Uri.parse('${AppConfig.baseUrl}/api/rules/preview'),
-      headers: await _authHeaders(json: true),
-      body: jsonEncode({'condition': condition.toJson()}),
-    );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'previewRule failed'));
-    return RulePreview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-  }
-
-  /// Match counts for every one of the user's rules at once — for the Rules
-  /// list screen. Prefer this over calling [previewRule] per rule card.
-  static Future<RuleMatchCounts> fetchRuleMatchCounts() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/rules/match-counts'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchRuleMatchCounts: ${res.statusCode}');
-    return RuleMatchCounts.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   /// Manually sets one transaction's category ("applyTo: one"). Returns the new categoryId.
@@ -825,6 +939,7 @@ class ApiService {
       if (f.sinceMonth != null) 'since_month': '${f.sinceMonth}',
       if (f.sinceYear != null) 'since_year': '${f.sinceYear}',
       if (f.accountId != null) 'accountId': f.accountId!,
+      if (f.tagIds.isNotEmpty) 'tagIds': f.tagIds.join(','),
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
         .replace(queryParameters: params);
@@ -1425,7 +1540,7 @@ class ApiService {
   static Future<Goal> createGoal({
     required String name, required String emoji,
     required double targetAmount, required double allocationPercent,
-    required double initialAmount, int? priority,
+    required double initialAmount, int? priority, DateTime? targetDate,
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
@@ -1434,6 +1549,7 @@ class ApiService {
         'name': name, 'emoji': emoji, 'targetAmount': targetAmount,
         'allocationPercent': allocationPercent, 'initialAmount': initialAmount,
         if (priority != null) 'priority': priority,
+        if (targetDate != null) 'targetDate': formatIsoDate(targetDate),
       }),
     );
     if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoal'));
@@ -1444,7 +1560,7 @@ class ApiService {
   /// [completed] never reopens a completed goal.
   static Future<Goal> updateGoal(String id, {String? name, String? emoji,
     double? targetAmount, double? allocationPercent, double? initialAmount, int? priority,
-    bool? completed}) async {
+    bool? completed, DateTime? targetDate, bool clearTargetDate = false}) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (emoji != null) body['emoji'] = emoji;
@@ -1453,6 +1569,8 @@ class ApiService {
     if (initialAmount != null) body['initialAmount'] = initialAmount;
     if (priority != null) body['priority'] = priority;
     if (completed != null) body['completed'] = completed;
+    if (targetDate != null) body['targetDate'] = formatIsoDate(targetDate);
+    if (clearTargetDate) body['clearTargetDate'] = true;
     final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(json: true),

@@ -217,6 +217,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               required targetAmount,
               required allocationPercent,
               required initialAmount,
+              targetDate,
+              clearTargetDate = false,
             }) {
               return ref
                   .read(goalsProvider.notifier)
@@ -226,6 +228,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                     targetAmount: targetAmount,
                     allocationPercent: allocationPercent,
                     initialAmount: initialAmount,
+                    targetDate: targetDate,
                   );
             },
         onSaved: (goal) {
