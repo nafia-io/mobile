@@ -5,6 +5,10 @@ import '../../models/tag.dart';
 import '../../providers/tags_provider.dart';
 import 'tag_chip.dart';
 
+/// How many tags a user may put on one transaction. Mirrors the backend's
+/// `CategoryConfigValidator.MAX_TAGS_PER_TRANSACTION`.
+const kMaxTagsPerTransaction = 5;
+
 /// Multi-select tag picker, with inline creation.
 ///
 /// Returns the chosen ids, or null if dismissed — dismissing abandons the
@@ -17,6 +21,7 @@ import 'tag_chip.dart';
 Future<Set<String>?> showTagPickerSheet(
   BuildContext context, {
   required Set<String> selected,
+  int maxSelection = kMaxTagsPerTransaction,
 }) {
   return showModalBottomSheet<Set<String>>(
     context: context,
@@ -26,14 +31,18 @@ Future<Set<String>?> showTagPickerSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) => _TagPickerSheet(initiallySelected: selected),
+    builder: (context) => _TagPickerSheet(
+      initiallySelected: selected,
+      maxSelection: maxSelection,
+    ),
   );
 }
 
 class _TagPickerSheet extends ConsumerStatefulWidget {
   final Set<String> initiallySelected;
+  final int maxSelection;
 
-  const _TagPickerSheet({required this.initiallySelected});
+  const _TagPickerSheet({required this.initiallySelected, required this.maxSelection});
 
   @override
   ConsumerState<_TagPickerSheet> createState() => _TagPickerSheetState();
@@ -51,13 +60,26 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
     super.dispose();
   }
 
+  bool get _atLimit => _selected.length >= widget.maxSelection;
+
+  void _toggle(String id) {
+    setState(() {
+      if (_selected.contains(id)) {
+        _selected.remove(id);
+      } else if (!_atLimit) {
+        _selected.add(id);
+      }
+    });
+  }
+
   Future<void> _create(String name) async {
+    if (_atLimit) return;
     setState(() => _creating = true);
     try {
       final created = await ref.read(tagsProvider.notifier).create(name: name.trim());
       if (!mounted) return;
       setState(() {
-        _selected.add(created.id);
+        if (!_atLimit) _selected.add(created.id);
         _controller.clear();
         _query = '';
       });
@@ -97,17 +119,25 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Tags',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: context.nc.textPrimary,
-                      ),
+                  Text(
+                    'Tags',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: context.nc.textPrimary,
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_selected.length}/${widget.maxSelection}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _atLimit ? NafiaColors.brand : context.nc.textSecondary,
+                    ),
+                  ),
+                  const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(_selected),
                     child: const Text(
@@ -148,10 +178,21 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: _creating ? null : () => _create(q),
+                    onPressed: (_creating || _atLimit) ? null : () => _create(q),
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text('Create "$q"'),
                     style: TextButton.styleFrom(foregroundColor: NafiaColors.brand),
+                  ),
+                ),
+              )
+            else if (_atLimit)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Up to ${widget.maxSelection} tags per transaction — remove one to add another.',
+                    style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
                   ),
                 ),
               ),
@@ -166,15 +207,17 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                       itemCount: rows.length,
-                      itemBuilder: (context, i) => _TagRow(
-                        tag: rows[i],
-                        selected: _selected.contains(rows[i].id),
-                        onTap: () => setState(() {
-                          _selected.contains(rows[i].id)
-                              ? _selected.remove(rows[i].id)
-                              : _selected.add(rows[i].id);
-                        }),
-                      ),
+                      itemBuilder: (context, i) {
+                        final isSelected = _selected.contains(rows[i].id);
+                        return _TagRow(
+                          tag: rows[i],
+                          selected: isSelected,
+                          // At the limit, only an already-selected row stays
+                          // tappable (so it can be removed).
+                          disabled: !isSelected && _atLimit,
+                          onTap: () => _toggle(rows[i].id),
+                        );
+                      },
                     ),
             ),
           ],
@@ -187,35 +230,44 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
 class _TagRow extends StatelessWidget {
   final Tag tag;
   final bool selected;
+  final bool disabled;
   final VoidCallback onTap;
 
-  const _TagRow({required this.tag, required this.selected, required this.onTap});
+  const _TagRow({
+    required this.tag,
+    required this.selected,
+    required this.onTap,
+    this.disabled = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? NafiaColors.brand.withValues(alpha: 0.08) : context.nc.muted,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
+      child: Opacity(
+        opacity: disabled ? 0.4 : 1.0,
+        child: Material(
+          color: selected ? NafiaColors.brand.withValues(alpha: 0.08) : context.nc.muted,
           borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: 22,
-                  // `context.nc.border` is barely distinguishable from the muted
-                  // row it sits on — use a mid-weight text color so the empty
-                  // ring is actually visible in both themes.
-                  color: selected ? NafiaColors.brand : context.nc.textMuted,
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: TagChip(tag: tag)),
-              ],
+          child: InkWell(
+            onTap: disabled ? null : onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    size: 22,
+                    // `context.nc.border` is barely distinguishable from the muted
+                    // row it sits on — use a mid-weight text color so the empty
+                    // ring is actually visible in both themes.
+                    color: selected ? NafiaColors.brand : context.nc.textMuted,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: TagChip(tag: tag)),
+                ],
+              ),
             ),
           ),
         ),

@@ -13,6 +13,7 @@ import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/category_transactions_provider.dart';
 import '../providers/insights_provider.dart';
+import '../providers/spending_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/category_lookup.dart';
@@ -70,7 +71,22 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     );
     final color = parseCategoryColor(category.color, NafiaColors.brand);
     final icon = iconForSlug(category.icon);
-    final spent = widget.item.totalSpent;
+
+    // Re-derive the live spent figure rather than trusting the snapshot handed
+    // to the constructor: a category change from a transaction's detail sheet
+    // moves money in or out of this bucket while this screen is still open.
+    // A category absent from a loaded spending response means nothing was spent
+    // in it this month (the last transaction was moved away) — fall back to the
+    // snapshot only while spending is still loading / errored.
+    final spendingState = ref.watch(spendingProvider);
+    final liveCategory = spendingState.categories
+        .where((c) => c.categoryId == widget.item.categoryId)
+        .firstOrNull;
+    final spent = liveCategory != null
+        ? liveCategory.totalSpent
+        : (spendingState.isLoading || spendingState.error != null
+            ? widget.item.totalSpent
+            : 0.0);
     // Spend is converted into the reporting currency server-side; the limit is
     // entered in it — format both with it, not the USD default.
     final currencyCode = ref.watch(primaryCurrencyProvider);
@@ -83,6 +99,18 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     ref.listen<BudgetsState>(budgetsProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
         showTopToast(context, message: next.error!);
+      }
+    });
+
+    // When spending refreshes (e.g. `refreshAfterDataChange` after a category
+    // change from a transaction's detail sheet), the set of transactions in
+    // this category may have changed too — reload the list in place. The header
+    // and budget figures above already re-derive from `spendingProvider`.
+    ref.listen<SpendingState>(spendingProvider, (prev, next) {
+      if (prev != null && !next.isLoading && next.error == null) {
+        ref
+            .read(categoryTransactionsProvider(widget.item.categoryId).notifier)
+            .refresh();
       }
     });
 

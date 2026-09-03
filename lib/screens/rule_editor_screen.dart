@@ -332,13 +332,29 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         duration: _kMotion,
                         curve: Curves.easeOutCubic,
                         child: showMatchToggle
-                            ? _SegmentedPill<RuleMatchType>(
-                                value: _match,
-                                segments: const [
-                                  _Segment(RuleMatchType.all, 'Match all'),
-                                  _Segment(RuleMatchType.any, 'Match any'),
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'MATCH',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.5,
+                                      color: context.nc.textMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _SegmentedPill<RuleMatchType>(
+                                    value: _match,
+                                    segmentWidth: 46,
+                                    segments: const [
+                                      _Segment(RuleMatchType.all, 'All'),
+                                      _Segment(RuleMatchType.any, 'Any'),
+                                    ],
+                                    onChanged: (m) => setState(() => _match = m),
+                                  ),
                                 ],
-                                onChanged: (m) => setState(() => _match = m),
                               )
                             : const SizedBox.shrink(),
                       ),
@@ -417,6 +433,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         subtitle: 'Counts as sadaqah',
                         trailing: _SegmentedPill<bool?>(
                           value: _setSadaqah,
+                          segmentWidth: 52,
                           segments: const [
                             _Segment<bool?>(null, 'Default'),
                             _Segment<bool?>(true, 'Always'),
@@ -538,20 +555,20 @@ class _SegmentedPill<T> extends StatelessWidget {
   final T value;
   final List<_Segment<T>> segments;
   final ValueChanged<T> onChanged;
+  final double segmentWidth;
 
   const _SegmentedPill({
     required this.value,
     required this.segments,
     required this.onChanged,
+    this.segmentWidth = 52,
   });
-
-  static const double _segWidth = 50;
 
   @override
   Widget build(BuildContext context) {
     final selectedIndex = segments.indexWhere((s) => s.value == value);
     return Container(
-      width: _segWidth * segments.length,
+      width: segmentWidth * segments.length,
       height: 30,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
@@ -596,6 +613,9 @@ class _SegmentedPill<T> extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: i == selectedIndex ? NafiaColors.brand : context.nc.textMuted,
                         ),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
                         child: Text(segments[i].label),
                       ),
                     ),

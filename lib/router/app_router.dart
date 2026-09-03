@@ -13,12 +13,12 @@ import '../screens/roundups_screen.dart';
 import '../screens/round_up_setup_screen.dart';
 import '../screens/rule_editor_screen.dart';
 import '../screens/rules_screen.dart';
+import '../screens/tags_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/onboarding_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/notification_settings_screen.dart';
-import '../screens/transactions_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/income_expenses_detail_screen.dart';
@@ -234,6 +234,11 @@ final goRouter = GoRouter(
               RuleEditorScreen(ruleId: state.pathParameters['id']!),
         ),
       ],
+    ),
+    GoRoute(
+      path: '/tags',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const TagsScreen(),
     ),
   ],
 );

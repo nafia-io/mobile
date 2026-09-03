@@ -1357,19 +1357,63 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : resolved.isEmpty
-          ? Text(
-              'Add',
-              style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
-            )
-          : Flexible(
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 6,
-                runSpacing: 6,
-                children: [for (final t in resolved) TagChip(tag: t)],
+          : _TagsSummary(tags: resolved),
+    );
+  }
+}
+
+/// A compact, single-line summary of a transaction's tags for the detail
+/// sheet's Tags row: up to two chips, then a "+N" pill, then a chevron. A row
+/// of six full chips wrapped onto three lines, which is what a plain Wrap did.
+class _TagsSummary extends StatelessWidget {
+  final List<Tag> tags;
+  const _TagsSummary({required this.tags});
+
+  static const _maxChips = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tags.isEmpty) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Add', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+        ],
+      );
+    }
+
+    final shown = tags.take(_maxChips).toList();
+    final extra = tags.length - shown.length;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final t in shown) ...[
+          TagChip(tag: t),
+          const SizedBox(width: 6),
+        ],
+        if (extra > 0) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '+$extra',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textSecondary,
               ),
             ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+      ],
     );
   }
 }

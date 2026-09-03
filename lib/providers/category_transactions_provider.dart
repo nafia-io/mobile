@@ -50,6 +50,7 @@ class CategoryTransactionsState {
 
 class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
   final String _categoryId;
+  bool _refreshing = false;
 
   CategoryTransactionsNotifier(this._categoryId);
 
@@ -57,6 +58,20 @@ class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
   CategoryTransactionsState build() {
     Future.microtask(fetch);
     return CategoryTransactionsState.initial();
+  }
+
+  /// Reloads the first page **in place** — the current rows stay visible until
+  /// the new data lands (no skeleton flash). Used when an edit made elsewhere
+  /// (e.g. changing a transaction's category from its detail sheet) may have
+  /// added or removed rows for this category while the screen is still open.
+  Future<void> refresh() async {
+    if (state.isLoading || _refreshing) return;
+    _refreshing = true;
+    try {
+      await _loadPage(0, replace: true);
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> fetch() async {

@@ -12,6 +12,11 @@ import '../widgets/floating_add_button.dart';
 import '../widgets/rules/rule_card.dart';
 import '../widgets/rules/rule_skeleton.dart';
 
+/// Vertical gap between rule cards. Lives here because the reorder
+/// `proxyDecorator` needs it to keep its shadow/fill clipped to the card and
+/// out of the gap that rides along in the drag proxy.
+const double _kRuleCardGap = 10;
+
 class RulesScreen extends ConsumerStatefulWidget {
   const RulesScreen({super.key});
 
@@ -110,8 +115,12 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                       oldIndex,
                       newIndex,
                     ),
-                    // Lift the dragged card onto a surface-colored, shadowed
-                    // proxy instead of the default bare white Material flash.
+                    // Lift the dragged card onto a shadowed proxy instead of the
+                    // default bare white Material flash. The shadow/fill is
+                    // clipped to the card itself (a Stack with the decoration
+                    // Positioned to stop 10px short of the bottom) so the
+                    // inter-card gap that rides along in the drag proxy stays
+                    // transparent rather than showing a white strip.
                     proxyDecorator: (child, index, animation) {
                       return AnimatedBuilder(
                         animation: animation,
@@ -120,12 +129,29 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           final t = Curves.easeOut.transform(animation.value);
                           return Transform.scale(
                             scale: 1 + 0.02 * t,
-                            child: Material(
-                              color: context.nc.surface,
-                              elevation: 6 * t,
-                              shadowColor: Colors.black26,
-                              borderRadius: BorderRadius.circular(16),
-                              child: c,
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  bottom: _kRuleCardGap,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: context.nc.muted,
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.16 * t),
+                                          blurRadius: 18 * t,
+                                          offset: Offset(0, 6 * t),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                c!,
+                              ],
                             ),
                           );
                         },
@@ -138,7 +164,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           .firstOrNull;
                       return Padding(
                         key: ValueKey(rule.id),
-                        padding: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.only(bottom: _kRuleCardGap),
                         child: Dismissible(
                           key: ValueKey('dismiss_${rule.id}'),
                           direction: DismissDirection.endToStart,

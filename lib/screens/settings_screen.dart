@@ -88,6 +88,12 @@ class SettingsScreen extends ConsumerWidget {
                           onTap: () => context.push('/rules'),
                         ),
                         _ProfileItemData(
+                          icon: Icons.sell_outlined,
+                          label: 'Tags',
+                          subtitle: 'Label transactions for filtering',
+                          onTap: () => context.push('/tags'),
+                        ),
+                        _ProfileItemData(
                           icon: Icons.currency_exchange_rounded,
                           label: 'Currency',
                           subtitle: ref.watch(primaryCurrencySupportedProvider)
