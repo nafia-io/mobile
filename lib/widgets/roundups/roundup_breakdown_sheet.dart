@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../config/theme.dart';
 import '../../models/roundups.dart';
@@ -27,6 +28,9 @@ Future<void> showRoundUpBreakdownSheet(
     builder: (_) => _RoundUpBreakdownSheet(overview: overview),
   );
 }
+
+String _shortDate(DateTime? date) =>
+    date == null ? 'the 4th' : DateFormat('MMM d').format(date);
 
 class _RoundUpBreakdownSheet extends StatelessWidget {
   const _RoundUpBreakdownSheet({required this.overview});
@@ -59,7 +63,7 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
@@ -72,52 +76,93 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
                 ),
               ),
             ),
+            // Only the account rows scroll. The summary below is what the sheet
+            // exists to explain, so it stays put rather than sitting past twenty
+            // rows of scrolling — the pinned-footer shape `currency_change_sheet`
+            // already uses for the same reason.
             Flexible(
-              child: ListView(
+              child: ListView.builder(
                 shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                // +1 for the section heading, so the heading scrolls with the rows
+                // it belongs to instead of hanging above a moving list.
+                itemCount: rows.length + 1,
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: _SectionLabel('From your accounts'),
+                    );
+                  }
+                  return _AccountRow(row: rows[i - 1], chargeCurrency: overview.currency);
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final row in rows) _AccountRow(row: row, chargeCurrency: overview.currency),
-                  const SizedBox(height: 12),
+                  // Doubles as the seam the scrolling list runs under.
                   Divider(color: context.nc.border, height: 1),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   _TotalRow(
-                    // Not "Charged": nothing has been debited yet, and this is an
-                    // estimate until the charge actually runs.
-                    label: 'To be charged in ${overview.currency}',
+                    // Scoped to the month, not to the charge. The rows above are this
+                    // month's accrual, and between the 1st and the 4th that is a
+                    // *different* pile from the one about to be debited — labelling it
+                    // "to be charged" would name the wrong number.
+                    label: 'This month in ${overview.currency}',
                     value: overview.accumulatedLabel,
                     secondary: reporting,
                   ),
-                  if (rates.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      rates.join(' · '),
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted, height: 1.4),
+                  // Money a charge failed to take, or that never cleared the minimum.
+                  // A callout rather than another total row: it is an exception, and
+                  // as a plain row with a loose grey sentence underneath it was
+                  // indistinguishable from the unrelated notes further down.
+                  if (overview.hasCarryOver) ...[
+                    const SizedBox(height: 16),
+                    _CarryOverCallout(overview: overview),
+                  ],
+                  // Only once the month it settles has closed — see
+                  // RoundUpsOverview.showsNextChargeAmount.
+                  if (overview.showsNextChargeAmount &&
+                      overview.nextChargeDiffersFromAccrual) ...[
+                    const SizedBox(height: 16),
+                    _TotalRow(
+                      label: 'Charging on ${_shortDate(overview.nextChargeDate)}',
+                      value: overview.nextChargeLabel,
+                    ),
+                  ] else if (!overview.nextChargeFinalized) ...[
+                    const SizedBox(height: 16),
+                    _Note(
+                      'The ${_shortDate(overview.nextChargeDate)} total is set once this '
+                      'month ends — anything you spend until then joins it.',
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Text(
+                  if (stuck.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _Note(
+                      '${stuck.join(' · ')} is waiting on an exchange rate, so it '
+                      'isn’t in this estimate — it stays saved for next month.',
+                    ),
+                  ],
+                  // One footnote block, hairline-separated. These used to be loose
+                  // 12px muted paragraphs interleaved with the explanations above, at
+                  // identical weight — four of them stacked, with nothing to say which
+                  // sentence belonged to which number.
+                  const SizedBox(height: 20),
+                  Divider(color: context.nc.border, height: 1),
+                  const SizedBox(height: 12),
+                  if (rates.isNotEmpty) ...[
+                    _Footnote(rates.join(' · ')),
+                    const SizedBox(height: 4),
+                  ],
+                  const _Footnote(
                     // Never call this the amount that will be taken: the real charge
                     // re-reads rates on the day.
                     'An estimate at today’s rates — the charge uses the rate on the day.',
-                    style: TextStyle(fontSize: 12, color: context.nc.textMuted, height: 1.4),
                   ),
-                  if (stuck.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${stuck.join(' · ')} is waiting on an exchange rate, so it '
-                        'isn’t in this estimate — it stays saved for next month.',
-                        style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -126,6 +171,136 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The uppercase micro-label the Round Ups cards already use for their headings
+/// (`_CardLabel` in `roundups_widgets.dart`), so the sheet reads as part of that
+/// screen rather than inventing a fourth type scale.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+          color: context.nc.textMuted,
+        ),
+      );
+}
+
+/// Money a previous charge left behind, with the reason **inside** the same
+/// container as the figure it explains.
+///
+/// Tinted by what happened: a failed charge is a caution (something went wrong and
+/// the user may want to check their card), while a month that simply never cleared
+/// the minimum is ordinary information and should not be dressed up as a problem.
+class _CarryOverCallout extends StatelessWidget {
+  const _CarryOverCallout({required this.overview});
+
+  final RoundUpsOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = overview.carriedOverReason == 'FAILED';
+    final accent = failed ? NafiaColors.warning : NafiaColors.brand;
+    final surface = failed ? context.nc.warningSurface : context.nc.brandLight;
+    final month = overview.carriedOverMonthLabel;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                failed ? Icons.error_outline_rounded : Icons.schedule_rounded,
+                size: 16,
+                color: accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  month == null ? 'Carried over' : 'Carried over from $month',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                overview.carriedOverLabel,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: context.nc.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          if (overview.carryOverExplanation != null) ...[
+            const SizedBox(height: 6),
+            Padding(
+              // Aligned to the title, past the icon, so the sentence reads as
+              // belonging to this row rather than floating under the whole sheet.
+              padding: const EdgeInsets.only(left: 24),
+              child: Text(
+                overview.carryOverExplanation!,
+                style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A short explanatory line that belongs to the numbers, not to the fine print —
+/// on the app's muted surface so it reads as a statement rather than a footnote.
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: context.nc.muted,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
+        ),
+      );
+}
+
+/// The fine print, below the hairline and smaller than everything above it.
+class _Footnote extends StatelessWidget {
+  const _Footnote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(fontSize: 11.5, color: context.nc.textMuted, height: 1.4),
+      );
 }
 
 class _AccountRow extends StatelessWidget {

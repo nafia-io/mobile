@@ -9,6 +9,7 @@ import '../widgets/categorization_banner.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/rules/rule_card.dart';
 import '../widgets/rules/rule_skeleton.dart';
 
@@ -50,29 +51,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: context.nc.scaffold,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-            color: context.nc.textPrimary,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Rules',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.5,
-          ),
-        ),
-        centerTitle: false,
-      ),
+      appBar: const NafiaAppBar(title: 'Rules'),
       body: Column(
         children: [
           const CategorizationBanner(),

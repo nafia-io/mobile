@@ -12,6 +12,7 @@ import '../providers/rules_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../widgets/grouped_card.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/categories/category_picker_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/rules/apply_rule_scope_sheet.dart';
@@ -258,19 +259,9 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: context.nc.scaffold,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          _isNew ? 'New rule' : 'Edit rule',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
-        ),
+      appBar: NafiaAppBar(
+        title: _isNew ? 'New rule' : 'Edit rule',
+        titleSize: 17,
         actions: [
           if (!_isNew)
             IconButton(

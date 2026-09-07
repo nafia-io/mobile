@@ -65,16 +65,21 @@ class _SwipeableBranchContainerState extends State<SwipeableBranchContainer> {
 
   @override
   Widget build(BuildContext context) {
-    return PageView(
-      controller: _pageController,
-      // Branch switching only happens via the bottom nav bar (which drives
-      // this through didUpdateWidget's animateToPage) — swiping between tabs
-      // is not a supported interaction, so user-driven paging is disabled.
-      physics: const NeverScrollableScrollPhysics(),
-      onPageChanged: _onPageChanged,
-      children: widget.children
-          .map((child) => _KeepAliveWidget(child: child))
-          .toList(),
+    // Opaque backing so the 300ms slide into a not-yet-built branch never
+    // reveals the white Android window behind the PageView.
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: PageView(
+        controller: _pageController,
+        // Branch switching only happens via the bottom nav bar (which drives
+        // this through didUpdateWidget's animateToPage) — swiping between tabs
+        // is not a supported interaction, so user-driven paging is disabled.
+        physics: const NeverScrollableScrollPhysics(),
+        onPageChanged: _onPageChanged,
+        children: widget.children
+            .map((child) => _KeepAliveWidget(child: child))
+            .toList(),
+      ),
     );
   }
 }

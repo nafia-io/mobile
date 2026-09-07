@@ -158,6 +158,8 @@ class HomeCollapsingHeader extends StatelessWidget {
   /// Fired with the slide the user just swiped to, so its figures can be fetched.
   final ValueChanged<HomePeriod> onPeriodShown;
   final double t;
+  /// Unread notifications, for the badge on the bell. 0 hides it.
+  final int unreadCount;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
 
@@ -176,6 +178,7 @@ class HomeCollapsingHeader extends StatelessWidget {
     required this.yearLabel,
     required this.onPeriodShown,
     required this.t,
+    this.unreadCount = 0,
     required this.onNotificationTap,
     required this.onProfileTap,
   });
@@ -216,6 +219,7 @@ class HomeCollapsingHeader extends StatelessWidget {
                     _HeaderIconButton(
                       icon: Icons.notifications_none_rounded,
                       onTap: onNotificationTap,
+                      badgeCount: unreadCount,
                     ),
                     const SizedBox(width: 10),
                     _HeaderIconButton(
@@ -279,6 +283,7 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   final String monthLabel;
   final String yearLabel;
   final ValueChanged<HomePeriod> onPeriodShown;
+  final int unreadCount;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
 
@@ -296,6 +301,7 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
     required this.monthLabel,
     required this.yearLabel,
     required this.onPeriodShown,
+    this.unreadCount = 0,
     required this.onNotificationTap,
     required this.onProfileTap,
   });
@@ -330,6 +336,7 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
       yearLabel: yearLabel,
       onPeriodShown: onPeriodShown,
       t: t,
+      unreadCount: unreadCount,
       onNotificationTap: onNotificationTap,
       onProfileTap: onProfileTap,
     );
@@ -348,7 +355,10 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
         year != oldDelegate.year ||
         allTime != oldDelegate.allTime ||
         monthLabel != oldDelegate.monthLabel ||
-        yearLabel != oldDelegate.yearLabel;
+        yearLabel != oldDelegate.yearLabel ||
+        // Easy to leave out — this compares data fields only, never the callbacks,
+        // so a badge that changed without being listed here would simply never redraw.
+        unreadCount != oldDelegate.unreadCount;
   }
 }
 
@@ -385,20 +395,83 @@ class _HeaderIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
 
-  const _HeaderIconButton({required this.icon, required this.onTap});
+  /// Drawn as a badge over the icon when > 0, capped at "9+".
+  ///
+  /// Capped for *display* only — the count itself stays exact upstream, so nothing
+  /// downstream has to work out what a badge reading "9+" actually meant.
+  final int badgeCount;
+
+  const _HeaderIconButton({
+    required this.icon,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: SizedBox(
         width: 40,
         height: 40,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
+        child: Stack(
+          // The badge overhangs the circle, so it must not be clipped to it.
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
+            if (badgeCount > 0)
+              Positioned(
+                top: -2,
+                right: -2,
+                child: _HeaderBadge(count: badgeCount),
+              ),
+          ],
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+}
+
+class _HeaderBadge extends StatelessWidget {
+  const _HeaderBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = count > 9 ? '9+' : '$count';
+    return Container(
+      // A pill rather than a fixed circle: "9+" is wider than "3", and a circle
+      // sized for the wider case looks wrong around a single digit.
+      constraints: const BoxConstraints(minWidth: 18),
+      height: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: NafiaColors.gold,
+        borderRadius: BorderRadius.circular(9),
+        // The header is a brand gradient and the badge is gold; a ring in the
+        // header's own ink is what keeps the two from bleeding into each other.
+        border: Border.all(color: NafiaColors.brandDeep, width: 1.5),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        key: const ValueKey('home-notification-badge'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          height: 1,
+          letterSpacing: -0.2,
+        ),
       ),
     );
   }
@@ -1474,7 +1547,12 @@ class _BillsBentoTile extends ConsumerWidget {
         ),
       );
     } else {
-      child = _BillsBentoContent(bills: state.bills);
+      child = _BillsBentoContent(
+        bills: state.bills,
+        total: state.total,
+        currency: state.currency,
+        incomplete: state.totalIncomplete,
+      );
     }
 
     return _BentoTile(
@@ -1491,12 +1569,31 @@ class _BillsBentoTile extends ConsumerWidget {
 class _BillsBentoContent extends StatelessWidget {
   final List<UpcomingBill> bills;
 
-  const _BillsBentoContent({required this.bills});
+  /// Server-converted total in [currency] (the reporting currency). Null on an
+  /// older server — we then fall back to summing the native rows, exactly the
+  /// pre-conversion behaviour.
+  final double? total;
+  final String? currency;
+
+  /// A bill's currency couldn't be converted — show "—" for the total, matching
+  /// budgets / goals / recurring subscriptions.
+  final bool incomplete;
+
+  const _BillsBentoContent({
+    required this.bills,
+    this.total,
+    this.currency,
+    this.incomplete = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final total = bills.fold(0.0, (s, b) => s + b.amount);
-    final currFmt = currencyFormatFor(null, decimalDigits: 0);
+    final currFmt = currencyFormatFor(currency, decimalDigits: 0);
+    final totalLabel = incomplete
+        ? '${currencySymbolFor(currency)}—'
+        : currFmt.format(
+            total ?? bills.fold<double>(0.0, (s, b) => s + b.amount),
+          );
     final sorted = bills.toList()
       ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
     final soonest = sorted.take(2).toList();
@@ -1507,7 +1604,7 @@ class _BillsBentoContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          currFmt.format(total),
+          totalLabel,
           style: GoogleFonts.fraunces(
             fontSize: 20,
             fontWeight: FontWeight.w600,

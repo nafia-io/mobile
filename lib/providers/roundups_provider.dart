@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/roundups.dart';
 import '../services/api_service.dart';
+import 'notifications_provider.dart';
 
 class RoundUpsState {
   final bool isLoading;
@@ -77,6 +78,10 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
     try {
       await ApiService.skipNextRoundUpCharge(skip: skip);
       await fetchOverview();
+      // The server retires the "sadaqah scheduled" card when a charge is skipped
+      // or round-ups are turned off; without this refetch the home screen keeps
+      // showing it until the next cold start.
+      await ref.read(notificationsProvider.notifier).fetch();
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -90,6 +95,7 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
     try {
       await ApiService.deactivateRoundUps();
       await fetchOverview();
+      await ref.read(notificationsProvider.notifier).fetch();
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());

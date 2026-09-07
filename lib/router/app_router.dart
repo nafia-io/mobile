@@ -19,6 +19,7 @@ import '../screens/login_screen.dart';
 import '../screens/onboarding_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/notification_settings_screen.dart';
+import '../screens/notifications_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/income_expenses_detail_screen.dart';
@@ -157,6 +158,11 @@ final goRouter = GoRouter(
       path: '/settings',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/notifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const NotificationsScreen(),
     ),
     GoRoute(
       path: '/notification-settings',

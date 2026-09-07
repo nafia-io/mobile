@@ -6,6 +6,7 @@ import '../providers/tags_provider.dart';
 import '../utils/category_color.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/tags/tag_editor_sheet.dart';
 
 /// Settings → Tags: the full list of the user's tags. Tap a row to rename,
@@ -23,25 +24,7 @@ class TagsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: context.nc.scaffold,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Tags',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.5,
-          ),
-        ),
-      ),
+      appBar: const NafiaAppBar(title: 'Tags'),
       body: Column(
         children: [
           Padding(

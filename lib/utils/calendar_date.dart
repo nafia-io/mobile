@@ -45,3 +45,35 @@ String friendlyIsoDate(String iso, {String pattern = 'MMM d, yyyy'}) {
   final parsed = DateTime.tryParse(iso);
   return parsed == null ? iso : DateFormat(pattern).format(parsed);
 }
+
+/// A compact "when did this happen" label for a list of past events.
+///
+/// Steps down through the units that actually matter as something ages: seconds are
+/// noise ("Just now"), then minutes, then hours, then the calendar labels
+/// [relativeDayLabel] already owns, then a date. Past the year boundary the year is
+/// added, because "Mar 3" with no year reads as this March.
+///
+/// Deliberately hand-rolled rather than a package: this is a dozen lines, the app
+/// has no `timeago` dependency, and its wording would be one more voice in an app
+/// that is careful about its own.
+String relativeTimestampLabel(DateTime at, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  final elapsed = reference.difference(at);
+
+  // A clock that disagrees with the server by a few seconds must not produce
+  // "in 3 seconds" — anything at or ahead of now reads as having just happened.
+  if (elapsed.inMinutes < 1) return 'Just now';
+  if (elapsed.inMinutes < 60) return '${elapsed.inMinutes}m ago';
+
+  // Hours only while the answer is still "earlier today" in the reader's terms —
+  // beyond that "23h ago" is a worse answer than "Yesterday".
+  if (elapsed.inHours < 24 && calendarDaysBetween(at, reference) == 0) {
+    return '${elapsed.inHours}h ago';
+  }
+
+  return relativeDayLabel(at, (d) {
+    return d.year == reference.year
+        ? DateFormat('MMM d').format(d)
+        : DateFormat('MMM d, yyyy').format(d);
+  });
+}

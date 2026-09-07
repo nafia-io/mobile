@@ -29,6 +29,7 @@ HomeCollapsingHeader _header({
   HomePeriodTotals? year = _year,
   HomePeriodTotals? allTime = _all,
   ValueChanged<HomePeriod>? onPeriodShown,
+  int unreadCount = 0,
 }) =>
     HomeCollapsingHeader(
       netWorth: netWorth,
@@ -44,6 +45,7 @@ HomeCollapsingHeader _header({
       yearLabel: '2026',
       onPeriodShown: onPeriodShown ?? (_) {},
       t: 0,
+      unreadCount: unreadCount,
       onNotificationTap: () {},
       onProfileTap: () {},
     );
@@ -168,4 +170,40 @@ void main() {
     expect(find.text('—'), findsNWidgets(4)); // net headline + 3 chips
     expect(find.text('\$0.00'), findsNothing); // never a misleading zero
   });
+  group('the unread badge on the bell', () {
+    // The badge is the only thing on the home screen saying there is anything to
+    // open the notifications list *for*, so "nothing to say" and "say nothing"
+    // must not look the same.
+    testWidgets('is absent when there is nothing unread', (tester) async {
+      await tester.pumpWidget(_wrap(_header(unreadCount: 0)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('home-notification-badge')), findsNothing);
+    });
+
+    testWidgets('shows the exact count up to nine', (tester) async {
+      await tester.pumpWidget(_wrap(_header(unreadCount: 3)));
+      await tester.pumpAndSettle();
+
+      expect(_badgeLabel(tester), '3');
+    });
+
+    testWidgets('nine is still nine - the cap starts above it', (tester) async {
+      await tester.pumpWidget(_wrap(_header(unreadCount: 9)));
+      await tester.pumpAndSettle();
+
+      expect(_badgeLabel(tester), '9');
+    });
+
+    testWidgets('caps at 9+ rather than widening for a big number', (tester) async {
+      await tester.pumpWidget(_wrap(_header(unreadCount: 42)));
+      await tester.pumpAndSettle();
+
+      expect(_badgeLabel(tester), '9+');
+    });
+  });
 }
+
+String _badgeLabel(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey('home-notification-badge')))
+    .data!;

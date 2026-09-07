@@ -7,6 +7,7 @@ import '../providers/categories_provider.dart';
 import '../widgets/categories/category_picker_sheet.dart';
 import '../widgets/categories/category_skeleton.dart';
 import '../widgets/fetch_error.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
 
 /// The seam users edit: which category each subcategory falls into.
@@ -100,25 +101,7 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: context.nc.scaffold,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.5,
-          ),
-        ),
-        centerTitle: false,
-      ),
+      appBar: NafiaAppBar(title: title),
       body: Column(
         children: [
           _SearchField(controller: _searchController, onChanged: (v) => setState(() => _query = v)),

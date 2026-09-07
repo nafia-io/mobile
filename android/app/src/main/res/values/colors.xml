@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#2055D0</color>
+    <!-- Behind the Flutter UI (and any unpainted frame during a route/tab
+         transition). Matches NafiaColors.scaffold so a dropped frame shows
+         cream, not white. values-night/ overrides this with the dark scaffold. -->
+    <color name="window_background">#F7F3EC</color>
 </resources>

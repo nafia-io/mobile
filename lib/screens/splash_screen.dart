@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/notifications_provider.dart';
 import '../services/onboarding_service.dart';
 import '../widgets/nafia_mark.dart';
 
@@ -78,6 +79,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           _watchdog?.cancel();
           switch (value.status) {
             case AuthStatus.authenticated:
+              // Deliberately not awaited, and deliberately before the navigation
+              // rather than after it: the feed is warm by the time Home paints,
+              // and nothing on this path ever waits for it. A notification is
+              // never worth a frame of splash.
+              unawaited(ref.read(notificationsProvider.notifier).warmUp());
               context.go('/home');
             case AuthStatus.unauthenticated:
               _routeUnauthenticated();

@@ -21,6 +21,7 @@ import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/spending_series.dart';
 import '../models/monthly_snapshot.dart';
+import '../models/app_notification.dart';
 import '../models/notification_preferences.dart';
 import '../models/recurring_stream.dart';
 import '../models/stripe_setup_session.dart';
@@ -230,18 +231,59 @@ class UpcomingBill {
   final double amount;
   final DateTime nextDueDate;
 
+  /// Currency of [amount] (Plaid / the charging account). Null on a stream cached
+  /// before this was captured — the row renders it natively, so fall back to the
+  /// reporting currency's symbol at the call site.
+  final String? isoCurrencyCode;
+
   const UpcomingBill({
     required this.merchantName,
     required this.category,
     required this.amount,
     required this.nextDueDate,
+    this.isoCurrencyCode,
   });
 
   factory UpcomingBill.fromJson(Map<String, dynamic> j) => UpcomingBill(
-    merchantName: j['merchantName'] as String,
-    category:     j['category'] as String?,
-    amount:       (j['amount'] as num).toDouble(),
-    nextDueDate:  DateTime.parse(j['nextDueDate'] as String),
+    merchantName:    j['merchantName'] as String,
+    category:        j['category'] as String?,
+    amount:          (j['amount'] as num).toDouble(),
+    nextDueDate:     DateTime.parse(j['nextDueDate'] as String),
+    isoCurrencyCode: j['isoCurrencyCode'] as String?,
+  );
+}
+
+/// `GET /api/insights/recurring/upcoming` — bills due soon.
+///
+/// Per-row amounts stay native (each [UpcomingBill] keeps its own
+/// `isoCurrencyCode`); [totalAmount] is the sum of those amounts converted
+/// server-side into [currency] (the user's reporting currency). [totalIncomplete]
+/// is true when a bill's currency couldn't be converted, so [totalAmount] is
+/// understated and the client shows "—" — the same contract as recurring
+/// subscriptions / budgets / goals.
+class UpcomingBillsDto {
+  final List<UpcomingBill> bills;
+
+  /// Converted total, or null on an older server that doesn't send it — the
+  /// caller then falls back to summing the (possibly mixed-currency) native rows.
+  final double? totalAmount;
+  final String? currency;
+  final bool totalIncomplete;
+
+  const UpcomingBillsDto({
+    required this.bills,
+    this.totalAmount,
+    this.currency,
+    this.totalIncomplete = false,
+  });
+
+  factory UpcomingBillsDto.fromJson(Map<String, dynamic> j) => UpcomingBillsDto(
+    bills: (j['bills'] as List<dynamic>)
+        .map((e) => UpcomingBill.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    totalAmount:     (j['totalAmount'] as num?)?.toDouble(),
+    currency:        j['currency'] as String?,
+    totalIncomplete: j['totalIncomplete'] as bool? ?? false,
   );
 }
 
@@ -1508,7 +1550,7 @@ class ApiService {
     return RecurringReady(RecurringStreamsDto.fromJson(json));
   }
 
-  static Future<RecurringFetch<List<UpcomingBill>>>
+  static Future<RecurringFetch<UpcomingBillsDto>>
       fetchUpcomingBills() async {
     final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/insights/recurring/upcoming'),
@@ -1518,10 +1560,7 @@ class ApiService {
       throw Exception('fetchUpcomingBills: ${res.body}');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (json['status'] == 'syncing') return const RecurringSyncing();
-    final bills = (json['bills'] as List<dynamic>)
-        .map((e) => UpcomingBill.fromJson(e as Map<String, dynamic>))
-        .toList();
-    return RecurringReady(bills);
+    return RecurringReady(UpcomingBillsDto.fromJson(json));
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────
@@ -1770,6 +1809,59 @@ class ApiService {
       body: jsonEncode(prefs.toJson()),
     );
     if (res.statusCode != 204) throw Exception('updateNotificationPreferences: ${res.statusCode}');
+  }
+
+  /// What the server has decided to say to this user right now: not dismissed, not
+  /// expired, highest priority first. The app renders it — it does not decide when
+  /// any of it is due.
+  static Future<NotificationFeedDto> fetchNotificationFeed() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/feed'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchNotificationFeed: ${res.body}');
+    return NotificationFeedDto.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// One page of the whole notification history, newest first — what the
+  /// notifications screen lists. Unlike the feed this keeps everything: a card
+  /// dismissed off the home deck is still something the app said, and so is one
+  /// past its expiry, which only ever governed how long a *card* was worth drawing.
+  static Future<NotificationHistoryDto> fetchNotificationHistory({
+    int page = 0,
+    int pageSize = kNotificationPageSize,
+  }) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/history?page=$page&pageSize=$pageSize'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchNotificationHistory: ${res.body}');
+    return NotificationHistoryDto.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Marks everything unread as seen — what opening the notifications screen means.
+  /// Idempotent server-side, and `read_at` is first-seen, so calling it twice is free.
+  static Future<void> markNotificationsRead() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/read'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) {
+      throw Exception('markNotificationsRead: ${res.statusCode}');
+    }
+  }
+
+  /// Dismisses one notification for good. 404 means it was already gone (dismissed
+  /// on another device, or expired between the fetch and the tap), which is the
+  /// outcome the caller wanted anyway — so it is not treated as a failure.
+  static Future<void> dismissNotification(String id) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/$id/dismiss'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204 && res.statusCode != 404) {
+      throw Exception('dismissNotification: ${res.statusCode}');
+    }
   }
 
   /// Dev-only — see api's NOTIFICATIONS_TEST_ENDPOINT_ENABLED. Sends a test

@@ -3,6 +3,19 @@ import '../services/api_service.dart';
 
 class UpcomingBillsState {
   final List<UpcomingBill> bills;
+
+  /// Sum of [bills]' amounts converted server-side into [currency] (the user's
+  /// reporting currency). Null when the server didn't send it (older build) — the
+  /// UI then falls back to summing the native rows.
+  final double? total;
+
+  /// Reporting currency [total] is expressed in; null on an older server.
+  final String? currency;
+
+  /// True when a bill's currency couldn't be converted, so [total] is
+  /// understated — the UI shows "—" for it, same as budgets / goals / recurring.
+  final bool totalIncomplete;
+
   final bool isLoading;
   /// True when the backend is still pulling fresh data from Plaid (last
   /// response had status "syncing"). The caller should offer a manual retry.
@@ -12,6 +25,9 @@ class UpcomingBillsState {
 
   const UpcomingBillsState({
     required this.bills,
+    this.total,
+    this.currency,
+    this.totalIncomplete = false,
     this.isLoading = false,
     this.isSyncing = false,
     this.error,
@@ -27,16 +43,22 @@ class UpcomingBillsState {
 
   UpcomingBillsState copyWith({
     List<UpcomingBill>? bills,
+    double? total,
+    String? currency,
+    bool? totalIncomplete,
     bool? isLoading,
     bool isSyncing = false,
     String? error,
     DateTime? lastFetchedAt,
   }) => UpcomingBillsState(
-    bills:        bills        ?? this.bills,
-    isLoading:    isLoading    ?? this.isLoading,
-    isSyncing:    isSyncing,
-    error:        error,
-    lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
+    bills:           bills           ?? this.bills,
+    total:           total           ?? this.total,
+    currency:        currency        ?? this.currency,
+    totalIncomplete: totalIncomplete ?? this.totalIncomplete,
+    isLoading:       isLoading       ?? this.isLoading,
+    isSyncing:       isSyncing,
+    error:           error,
+    lastFetchedAt:   lastFetchedAt ?? this.lastFetchedAt,
   );
 
   static UpcomingBillsState initial() =>
@@ -52,11 +74,16 @@ class UpcomingBillsNotifier extends Notifier<UpcomingBillsState> {
     try {
       final fetch = await ApiService.fetchUpcomingBills();
       switch (fetch) {
-        case RecurringReady(data: final bills):
-          state = state.copyWith(
-            bills:        bills,
-            isLoading:    false,
-            lastFetchedAt: DateTime.now(),
+        case RecurringReady(data: final dto):
+          // Rebuilt (not copyWith) so a server that stops sending the converted
+          // total clears the stale one rather than leaving it pinned.
+          state = UpcomingBillsState(
+            bills:           dto.bills,
+            total:           dto.totalAmount,
+            currency:        dto.currency,
+            totalIncomplete: dto.totalIncomplete,
+            isLoading:       false,
+            lastFetchedAt:   DateTime.now(),
           );
         case RecurringSyncing():
           state = state.copyWith(isLoading: false, isSyncing: true);

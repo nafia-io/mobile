@@ -20,6 +20,7 @@ import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/insights/month_picker.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
 
 class BudgetScreen extends ConsumerStatefulWidget {
@@ -70,29 +71,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: context.nc.scaffold,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-            color: context.nc.textPrimary,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Budgets',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.5,
-          ),
-        ),
-        centerTitle: false,
-      ),
+      appBar: const NafiaAppBar(title: 'Budgets'),
       body: budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
           ? const BudgetScreenSkeleton()
           : budgetsState.error != null && budgetsState.overview.budgets.isEmpty

@@ -101,11 +101,11 @@ abstract final class NafiaArabicText {
     Color? color,
     double height = 1.6,
   }) => GoogleFonts.cairo(
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        color: color,
-        height: height,
-      );
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    height: height,
+  );
 }
 
 // ── Numeric display (money, stats) ──────────────────────────────────────────
@@ -120,12 +120,12 @@ abstract final class NafiaNumberText {
     double? letterSpacing,
     double? height,
   }) => GoogleFonts.fraunces(
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        color: color,
-        letterSpacing: letterSpacing,
-        height: height,
-      );
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    letterSpacing: letterSpacing,
+    height: height,
+  );
 }
 
 abstract final class NafiaTheme {
@@ -155,218 +155,236 @@ abstract final class NafiaTheme {
 
   static ThemeData get light {
     final base = ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.light,
-    scaffoldBackgroundColor: NafiaColors.scaffold,
-    switchTheme: _switchTheme(NafiaColors.textSecondary),
-    colorScheme: const ColorScheme.light(
-      primary: NafiaColors.brand,
-      secondary: NafiaColors.gold,
-      surface: NafiaColors.surface,
-      onPrimary: Colors.white,
-      onSecondary: Colors.white,
-      onSurface: NafiaColors.textPrimary,
-      surfaceContainerHighest: NafiaColors.muted,
-      onSurfaceVariant: NafiaColors.textSecondary,
-      outline: NafiaColors.border,
-    ),
-    textTheme: const TextTheme(
-      displayLarge: TextStyle(
-        fontSize: 40,
-        fontWeight: FontWeight.w800,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -2.0,
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: NafiaColors.scaffold,
+      switchTheme: _switchTheme(NafiaColors.textSecondary),
+      colorScheme: const ColorScheme.light(
+        primary: NafiaColors.brand,
+        secondary: NafiaColors.gold,
+        surface: NafiaColors.surface,
+        onPrimary: Colors.white,
+        onSecondary: Colors.white,
+        onSurface: NafiaColors.textPrimary,
+        surfaceContainerHighest: NafiaColors.muted,
+        onSurfaceVariant: NafiaColors.textSecondary,
+        outline: NafiaColors.border,
       ),
-      displayMedium: TextStyle(
-        fontSize: 34,
-        fontWeight: FontWeight.w800,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -1.5,
+      // Android's default ZoomPageTransitionsBuilder snapshots the outgoing
+      // route (a visible hitch on mid-range devices) and paints an opaque
+      // backdrop in colorScheme.surface — pure white, against this app's cream
+      // scaffold — so every push flashed white. A plain horizontal slide has
+      // no snapshot and no backdrop.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
-      displaySmall: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -1.0,
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(
+          fontSize: 40,
+          fontWeight: FontWeight.w800,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -2.0,
+        ),
+        displayMedium: TextStyle(
+          fontSize: 34,
+          fontWeight: FontWeight.w800,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -1.5,
+        ),
+        displaySmall: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -1.0,
+        ),
+        headlineLarge: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -0.5,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -0.3,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -0.2,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -0.2,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textPrimary,
+          letterSpacing: -0.1,
+        ),
+        titleSmall: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textPrimary,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w400,
+          color: NafiaColors.textPrimary,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: NafiaColors.textSecondary,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          color: NafiaColors.textMuted,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textPrimary,
+          letterSpacing: 0.1,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: NafiaColors.textSecondary,
+          letterSpacing: 0.2,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+          color: NafiaColors.textMuted,
+          letterSpacing: 0.5,
+        ),
       ),
-      headlineLarge: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -0.5,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        centerTitle: true,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+        iconTheme: IconThemeData(color: NafiaColors.textPrimary),
+        titleTextStyle: TextStyle(
+          color: NafiaColors.textPrimary,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
       ),
-      headlineMedium: TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -0.3,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: NafiaColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: NafiaColors.negative),
+        ),
+        hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
       ),
-      headlineSmall: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -0.2,
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NafiaColors.brand,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
       ),
-      titleLarge: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -0.2,
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: NafiaColors.textPrimary,
+          side: const BorderSide(color: NafiaColors.border, width: 1.5),
+          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
       ),
-      titleMedium: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textPrimary,
-        letterSpacing: -0.1,
-      ),
-      titleSmall: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textPrimary,
-      ),
-      bodyLarge: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        color: NafiaColors.textPrimary,
-      ),
-      bodyMedium: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: NafiaColors.textSecondary,
-      ),
-      bodySmall: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: NafiaColors.textMuted,
-      ),
-      labelLarge: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textPrimary,
-        letterSpacing: 0.1,
-      ),
-      labelMedium: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: NafiaColors.textSecondary,
-        letterSpacing: 0.2,
-      ),
-      labelSmall: TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.w500,
-        color: NafiaColors.textMuted,
-        letterSpacing: 0.5,
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      scrolledUnderElevation: 0,
-      elevation: 0,
-      centerTitle: true,
-      systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
-      iconTheme: IconThemeData(color: NafiaColors.textPrimary),
-      titleTextStyle: TextStyle(
-        color: NafiaColors.textPrimary,
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: NafiaColors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: NafiaColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: NafiaColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: NafiaColors.negative),
-      ),
-      hintStyle: const TextStyle(color: NafiaColors.textMuted, fontSize: 15),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: NafiaColors.brand,
         foregroundColor: Colors.white,
+        elevation: 2,
+      ),
+      chipTheme: const ChipThemeData(
+        backgroundColor: NafiaColors.surfaceElevated,
+        selectedColor: NafiaColors.brand,
+        side: BorderSide.none,
+        labelStyle: TextStyle(fontSize: 13),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: NafiaColors.border,
+        thickness: 1,
+        space: 0,
+      ),
+      cardTheme: CardThemeData(
         elevation: 0,
-        shadowColor: Colors.transparent,
-        minimumSize: const Size(double.infinity, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        color: NafiaColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        margin: EdgeInsets.zero,
+      ),
+      // Deep brand blue rather than a generic near-black — this is the one
+      // surface in the app that's intentionally the same color in both themes
+      // (see dark's snackBarTheme below), so a toast/snackbar always reads as
+      // distinctly Nafia's rather than a stock Material chip.
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: NafiaColors.brandDeep,
+        contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        behavior: SnackBarBehavior.floating,
       ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: NafiaColors.textPrimary,
-        side: const BorderSide(color: NafiaColors.border, width: 1.5),
-        minimumSize: const Size(double.infinity, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      dialogTheme: DialogThemeData(
+        backgroundColor: NafiaColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: const TextStyle(
+          color: NafiaColors.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
       ),
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: NafiaColors.brand,
-      foregroundColor: Colors.white,
-      elevation: 2,
-    ),
-    chipTheme: const ChipThemeData(
-      backgroundColor: NafiaColors.surfaceElevated,
-      selectedColor: NafiaColors.brand,
-      side: BorderSide.none,
-      labelStyle: TextStyle(fontSize: 13),
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    ),
-    dividerTheme: const DividerThemeData(
-      color: NafiaColors.border,
-      thickness: 1,
-      space: 0,
-    ),
-    cardTheme: CardThemeData(
-      elevation: 0,
-      color: NafiaColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      margin: EdgeInsets.zero,
-    ),
-    // Deep brand blue rather than a generic near-black — this is the one
-    // surface in the app that's intentionally the same color in both themes
-    // (see dark's snackBarTheme below), so a toast/snackbar always reads as
-    // distinctly Nafia's rather than a stock Material chip.
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: NafiaColors.brandDeep,
-      contentTextStyle: const TextStyle(color: Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      behavior: SnackBarBehavior.floating,
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: NafiaColors.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      titleTextStyle: const TextStyle(
-        color: NafiaColors.textPrimary,
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-      ),
-    ),
-    extensions: const [NafiaThemeExt.light],
+      extensions: const [NafiaThemeExt.light],
     );
     return base.copyWith(
       textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme),
@@ -390,6 +408,12 @@ abstract final class NafiaTheme {
         surfaceContainerHighest: const Color(0xFF1A2640),
         onSurfaceVariant: const Color(0xFF94A3B8),
         outline: const Color(0xFF1E3A5F),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
       textTheme: TextTheme(
         displayLarge: TextStyle(
@@ -502,7 +526,10 @@ abstract final class NafiaTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: NafiaThemeExt.dark.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: NafiaThemeExt.dark.border),
@@ -529,7 +556,9 @@ abstract final class NafiaTheme {
           shadowColor: Colors.transparent,
           minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
@@ -539,7 +568,9 @@ abstract final class NafiaTheme {
           side: BorderSide(color: NafiaThemeExt.dark.border, width: 1.5),
           minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
@@ -589,10 +620,12 @@ abstract final class NafiaTheme {
       extensions: const [NafiaThemeExt.dark],
     );
     return base.copyWith(
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme.apply(
-        bodyColor: NafiaThemeExt.dark.textPrimary,
-        displayColor: NafiaThemeExt.dark.textPrimary,
-      )),
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(
+        base.textTheme.apply(
+          bodyColor: NafiaThemeExt.dark.textPrimary,
+          displayColor: NafiaThemeExt.dark.textPrimary,
+        ),
+      ),
     );
   }
 }
@@ -740,7 +773,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
       negativeSurface: Color.lerp(negativeSurface, other.negativeSurface, t)!,
       warningSurface: Color.lerp(warningSurface, other.warningSurface, t)!,
       navBg: Color.lerp(navBg, other.navBg, t)!,
-      headerScaffoldBg: Color.lerp(headerScaffoldBg, other.headerScaffoldBg, t)!,
+      headerScaffoldBg: Color.lerp(
+        headerScaffoldBg,
+        other.headerScaffoldBg,
+        t,
+      )!,
     );
   }
 }

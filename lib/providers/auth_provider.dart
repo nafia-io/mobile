@@ -7,6 +7,7 @@ import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
+import 'notifications_provider.dart';
 import '../services/config_sync.dart';
 import '../utils/jwt_decode.dart';
 
@@ -254,6 +255,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     await PushService.unregisterCurrentDevice();
     await AuthService.clearAll();
     await ConfigStore.clearAll(_configNamespaces);
+    // Held in memory for the session like everything else, so a second account
+    // signing in on the same device would otherwise inherit the first's cards —
+    // and, via the history, the first account's whole notification log.
+    ref.invalidate(notificationsProvider);
+    ref.invalidate(notificationHistoryProvider);
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));
   }
 }

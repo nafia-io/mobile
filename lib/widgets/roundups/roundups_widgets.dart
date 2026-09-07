@@ -86,7 +86,7 @@ class _RoundUpsOptionsSheet extends StatelessWidget {
             title: skipNextCharge ? 'Undo Skip Next Charge' : 'Skip Next Charge',
             subtitle: skipNextCharge
                 ? 'Resume charging on the scheduled date'
-                : "Don't charge this month — total resets to \$0",
+                : "Skip the next charge — that month's total is forfeited",
             onTap: () => Navigator.of(context).pop(RoundUpsMenuAction.toggleSkip),
           ),
           Divider(height: 1, color: context.nc.borderLight),
@@ -324,13 +324,28 @@ class RoundUpsLoadedView extends StatelessWidget {
           _AllocationsCard(allocations: overview.allocations),
         ],
         const SizedBox(height: 16),
-        Text(
-          'Qualifying Purchases',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: context.nc.textPrimary,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              'Qualifying Purchases',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: context.nc.textPrimary,
+              ),
+            ),
+            // The list resets with the month, so it has to say which month — without
+            // this the reset reads as purchases having gone missing.
+            if (overview.accrualPeriodStartDate != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                'since ${DateFormat('MMM d').format(overview.accrualPeriodStartDate!)}',
+                style: TextStyle(fontSize: 12.5, color: context.nc.textMuted),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 8),
         if (history.isEmpty)
@@ -437,7 +452,7 @@ class _MinimumBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              "You're at ${overview.accumulatedLabel} of the ${overview.minimumTransferLabel} minimum — the rest carries over to next month.",
+              "You're at ${overview.nextChargeLabel} of the ${overview.minimumTransferLabel} minimum — the rest carries over to next month.",
               style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
             ),
           ),
@@ -643,7 +658,10 @@ class _AccrualSummaryCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const _CardLabel('Accumulated'),
+                  // "This month", not "Accumulated": the figure resets at the user's
+                  // own month boundary now, and the old label described a pile that
+                  // silently spanned however many months had gone uncharged.
+                  const _CardLabel('This month'),
                   const SizedBox(height: 4),
                   // The approximation sits *beside* the figure rather than under
                   // it: on its own line it made the card taller than the ones it
@@ -681,7 +699,36 @@ class _AccrualSummaryCard extends StatelessWidget {
                 children: [
                   const _CardLabel('Next charge'),
                   const SizedBox(height: 4),
-                  _CardValue(_formatNextCharge(overview.nextChargeDate)),
+                  // The date alone was the gap: on the 2nd, "this month" is a few days
+                  // of spare change while the charge on the 4th takes last month's
+                  // closed book. Naming only one of the two makes the other vanish.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(child: _CardValue(_formatNextCharge(overview.nextChargeDate))),
+                      // The amount waits until the month it covers has closed.
+                      // Before that, every further purchase joins this charge, so
+                      // a figure printed beside the date is one that will be wrong
+                      // by the time it is taken.
+                      if (overview.showsNextChargeAmount) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            overview.nextChargeLabel,
+                            // 12px like the reporting approximation beside the
+                            // accumulated figure — a secondary annotation, not a
+                            // fourth label/value scale. textSecondary rather than
+                            // textMuted: this is the amount coming out of their
+                            // account, not a footnote.
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textSecondary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),

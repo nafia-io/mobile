@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
+import '../providers/notifications_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
@@ -16,7 +17,7 @@ import '../services/push/push_service.dart';
 import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
-import '../widgets/home/upcoming_sadaqah_banner.dart';
+import '../widgets/home/home_notification_stack.dart';
 import '../widgets/top_toast.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,7 +167,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               yearLabel: '${DateTime.now().year}',
               onPeriodShown: (p) =>
                   ref.read(homeSummaryProvider.notifier).fetchPeriod(p),
-              onNotificationTap: () {},
+              unreadCount: ref.watch(unreadNotificationCountProvider),
+              onNotificationTap: () => context.push('/notifications'),
               onProfileTap: () => context.push('/settings'),
             ),
           ),
@@ -191,16 +193,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 12),
-                  // ── Upcoming Sadaqah (round-ups) ────────────────────────────
-                  // Above Quick Actions so a scheduled charge is the first
-                  // thing seen under the header, not buried below the action
-                  // row. No SizedBox around this — the banner is invisible
-                  // (zero height, zero margin) until it has something to
-                  // show, so it must own its own bottom spacing or a hidden
-                  // banner would still leave a gap above Quick Actions.
+                  // ── Notifications ───────────────────────────────────────────
+                  // Above Quick Actions so anything the server has decided to
+                  // say is the first thing seen under the header, not buried
+                  // below the action row. No SizedBox around this — the deck is
+                  // invisible (zero height, zero margin) until it has something
+                  // to show, so it must own its own bottom spacing or an empty
+                  // deck would still leave a gap above Quick Actions.
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: UpcomingSadaqahBanner(),
+                    child: HomeNotificationStack(),
                   ),
                   // ── Quick Actions ────────────────────────────────────────
                   Padding(

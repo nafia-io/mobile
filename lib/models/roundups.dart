@@ -179,6 +179,11 @@ class RoundUpAccountAccrual {
       );
 }
 
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 class RoundUpsOverview {
   final bool hasSetup;
 
@@ -191,6 +196,51 @@ class RoundUpsOverview {
 
   /// Raw accrual per currency, each in its own minor units.
   final Map<String, int> accumulatedByCurrency;
+
+  /// ISO date of the first of the month [accumulatedTotalCents] covers, in the
+  /// *user's* own zone (the server derives it from the request timezone). Null
+  /// from a server that predates the month-scoped accrual.
+  final String? accrualPeriodStart;
+
+  /// What the charge on [nextChargeDate] will actually take: everything accrued
+  /// before that charge's month.
+  ///
+  /// Not the same figure as [accumulatedTotalCents], and the difference is the
+  /// point. From the 4th onward they agree — this month's pile is exactly what
+  /// next month's charge takes. On the 1st through the 3rd they diverge: the
+  /// headline has already reset to the new month while last month's closed book
+  /// is still sitting there waiting for the 4th. Showing only one of the two is
+  /// what made $30.20 look like a single month's spare change.
+  final int nextChargeTotalCents;
+
+  /// [nextChargeTotalCents] before conversion, per currency.
+  final Map<String, int> nextChargeByCurrency;
+
+  /// Whether [nextChargeTotalCents] is settled or still moving.
+  ///
+  /// It settles only once that charge's own month has begun — before then every
+  /// purchase still to come joins it, so the figure would be wrong by the time it
+  /// was taken. The date is shown either way; the **amount** only when this is
+  /// true. Defaults true for a server that predates the flag, which is exactly
+  /// the old behaviour.
+  final bool nextChargeFinalized;
+
+  /// Money from closed months that no charge collected — a failed charge, or one
+  /// that never cleared the minimum. Reported apart from the accruing month
+  /// because a single larger figure with nothing to explain it reads as a bug in
+  /// the app rather than as a charge that did not go through.
+  final int carriedOverTotalCents;
+  final Map<String, int> carriedOverByCurrency;
+
+  /// `FAILED` or `SKIPPED_BELOW_MINIMUM` — why it is still here. Null when
+  /// nothing carried over.
+  final String? carriedOverReason;
+
+  /// ISO date of the attempt that left it behind, so the month can be named.
+  final String? carriedOverSince;
+
+  /// Buckets in the next charge with no rate today — carried over, not guessed.
+  final Map<String, int> nextChargeUnconvertible;
 
   /// The rates behind [accumulatedTotalCents].
   final Map<String, double> estimatedRates;
@@ -236,6 +286,15 @@ class RoundUpsOverview {
     required this.accumulatedTotalCents,
     this.currency = kDefaultCurrency,
     this.accumulatedByCurrency = const {},
+    this.accrualPeriodStart,
+    this.nextChargeTotalCents = 0,
+    this.nextChargeByCurrency = const {},
+    this.nextChargeFinalized = true,
+    this.carriedOverTotalCents = 0,
+    this.carriedOverByCurrency = const {},
+    this.carriedOverReason,
+    this.carriedOverSince,
+    this.nextChargeUnconvertible = const {},
     this.estimatedRates = const {},
     this.unconvertible = const {},
     this.minimumTransferCents = 500,
@@ -259,6 +318,21 @@ class RoundUpsOverview {
           (json['accumulatedTotalCents'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? kDefaultCurrency,
       accumulatedByCurrency: _minorUnitMap(json['accumulatedByCurrency']),
+      accrualPeriodStart: json['accrualPeriodStart'] as String?,
+      // Falls back to the accumulated total for a server that doesn't send this
+      // yet: before the split those were the same number by definition.
+      nextChargeTotalCents: (json['nextChargeTotalCents'] as num?)?.toInt() ??
+          (json['accumulatedTotalCents'] as num?)?.toInt() ??
+          0,
+      nextChargeByCurrency: _minorUnitMap(json['nextChargeByCurrency']),
+      // Absent means an older server, which never withheld the figure.
+      nextChargeFinalized: json['nextChargeFinalized'] as bool? ?? true,
+      carriedOverTotalCents:
+          (json['carriedOverTotalCents'] as num?)?.toInt() ?? 0,
+      carriedOverByCurrency: _minorUnitMap(json['carriedOverByCurrency']),
+      carriedOverReason: json['carriedOverReason'] as String?,
+      carriedOverSince: json['carriedOverSince'] as String?,
+      nextChargeUnconvertible: _minorUnitMap(json['nextChargeUnconvertible']),
       estimatedRates: _rateMap(json['estimatedRates']),
       unconvertible: _minorUnitMap(json['unconvertible']),
       minimumTransferCents:
@@ -297,8 +371,65 @@ class RoundUpsOverview {
   String get accumulatedLabel =>
       formatMinorUnits(accumulatedTotalCents, currency);
 
+  String get nextChargeLabel =>
+      formatMinorUnits(nextChargeTotalCents, currency);
+
   String get minimumTransferLabel =>
       formatMinorUnits(minimumTransferCents, currency);
+
+  /// `Since Sep 1` — what the accumulated figure is scoped to. Null when the
+  /// server didn't say, in which case the card falls back to a bare label.
+  DateTime? get accrualPeriodStartDate {
+    final raw = accrualPeriodStart;
+    if (raw == null) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  /// True once the closed book waiting on the next charge is a *different*
+  /// number from what is still accruing — i.e. the 1st through the 3rd, with
+  /// last month unbilled. Everywhere else the two agree and repeating the
+  /// figure twice on one card would just be noise.
+  bool get nextChargeDiffersFromAccrual =>
+      nextChargeTotalCents != accumulatedTotalCents;
+
+  /// Whether to print the next charge's **amount** at all. The date always shows;
+  /// the amount waits until the month it covers has closed, because until then
+  /// every further purchase changes it.
+  bool get showsNextChargeAmount =>
+      nextChargeFinalized && nextChargeTotalCents > 0;
+
+  bool get hasCarryOver => carriedOverTotalCents > 0;
+
+  String get carriedOverLabel =>
+      formatMinorUnits(carriedOverTotalCents, currency);
+
+  /// The month the stalled charge was attempted in — `August`, or null when the
+  /// server sent no date to name it by.
+  String? get carriedOverMonthLabel {
+    final raw = carriedOverSince;
+    if (raw == null) return null;
+    final attempted = DateTime.tryParse(raw);
+    if (attempted == null) return null;
+    // The attempt on the 4th settles the month *before* it, which is the month
+    // worth naming — "carried over from August", not "from September".
+    final covered = DateTime(attempted.year, attempted.month - 1);
+    return _monthNames[covered.month - 1];
+  }
+
+  /// One plain line explaining why money is still waiting. Deliberately never
+  /// surfaces the stored Stripe failure text, which is written for us, not for
+  /// the donor — and deliberately does **not** name the month, because whatever
+  /// renders this already does ("Carried over from August"), and saying it twice
+  /// in two lines reads as a copy bug.
+  String? get carryOverExplanation {
+    if (!hasCarryOver) return null;
+    return switch (carriedOverReason) {
+      'FAILED' => "That charge didn't go through, so it joins the next one.",
+      'SKIPPED_BELOW_MINIMUM' =>
+        'It was under the minimum, so it rolls into the next charge.',
+      _ => 'It hasn’t been collected yet, so it joins the next charge.',
+    };
+  }
 
   /// True when the accrual spans more than one currency, or holds money we can't yet
   /// convert — the only cases where a single total needs explaining.
@@ -332,7 +463,14 @@ class RoundUpsOverview {
     return [for (final e in entries) formatMinorUnits(e.value, e.key)];
   }
 
-  bool get isBelowMinimum => accumulatedTotalCents < minimumTransferCents;
+  /// Judged on what the next charge would actually take, never on what is still
+  /// accruing — on the 2nd those are different piles, and warning about a
+  /// shortfall in the one that is not being charged is simply wrong.
+  /// Judged on the charge, never on what is still accruing — and only once that
+  /// charge is settled. Warning about a shortfall in a figure that is still
+  /// growing is a warning that may be wrong by the time it is read.
+  bool get isBelowMinimum =>
+      nextChargeFinalized && nextChargeTotalCents < minimumTransferCents;
 
   /// The charge lands on the 4th **in the user's own timezone** — that is how
   /// `RoundUpTransferScheduler` picks who is due — and the server anchors

@@ -64,6 +64,10 @@ class ScaffoldWithNavBar extends StatelessWidget {
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
+        // Explicit so a dropped frame during the branch PageView slide (a
+        // cold tab's first build) shows cream, not the white Android window
+        // background behind it.
+        backgroundColor: context.nc.scaffold,
         extendBody: true,
         body: navigationShell,
         bottomNavigationBar: _NafiaNavBar(

@@ -6,6 +6,7 @@ import '../config/theme.dart';
 import '../providers/roundups_provider.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../widgets/roundups/roundups_widgets.dart';
 
 class RoundUpsScreen extends ConsumerStatefulWidget {
@@ -52,7 +53,8 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
       context,
       title: 'Skip Next Charge',
       body:
-          "This month's round-up won't be charged at all. Your accumulated total is forfeited — next month starts from \$0.",
+          "The next charge won't be taken at all, and the round-ups it would have "
+          "collected are forfeited. Anything you spend from now on still accrues as normal.",
       confirmLabel: 'Skip It',
     );
     if (confirmed == true) {
@@ -89,22 +91,8 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          color: context.nc.textPrimary,
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          'Round Ups',
-          style: TextStyle(
-            color: context.nc.textPrimary,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
-        ),
+      appBar: NafiaAppBar(
+        title: 'Round Ups',
         actions: [
           if (overview != null && overview.hasSetup)
             IconButton(

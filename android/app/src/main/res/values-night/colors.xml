@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark-mode counterpart of values/colors.xml's window_background.
+         Matches NafiaTheme.dark's scaffoldBackgroundColor (0xFF0C1223). -->
+    <color name="window_background">#0C1223</color>
+</resources>
