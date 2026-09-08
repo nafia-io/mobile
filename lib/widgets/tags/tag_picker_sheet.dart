@@ -1,29 +1,45 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../models/tag.dart';
 import '../../providers/tags_provider.dart';
+import '../top_toast.dart';
 import 'tag_chip.dart';
 
 /// How many tags a user may put on one transaction. Mirrors the backend's
 /// `CategoryConfigValidator.MAX_TAGS_PER_TRANSACTION`.
 const kMaxTagsPerTransaction = 5;
 
-/// Multi-select tag picker, with inline creation.
+/// How long to wait after the last toggle before persisting, so a burst of
+/// taps costs one `PUT` instead of one per tap. Mirrors the debounce
+/// `TransactionsNotifier.onSearchChanged` already uses for the same reason.
+const _kSaveDebounce = Duration(milliseconds: 400);
+
+/// Multi-select tag picker, with inline creation, that **saves live**.
 ///
-/// Returns the chosen ids, or null if dismissed — dismissing abandons the
-/// change rather than being read as "clear them all", the same rule the
-/// currency-change and subcategory sheets follow.
+/// Every toggle and every created-and-selected tag calls [onChanged] with the
+/// full current selection (debounced — see [_kSaveDebounce]), so the change is
+/// persisted while the sheet is still open. "Done" only closes it; it is not
+/// a commit button, and neither is dismissing the sheet any other way (swipe,
+/// tapping outside) — whatever was selected has already been saved by then.
+/// [onChanged] is also the sheet's only source of truth for success/failure:
+/// a failure reverts the local selection to the last value that actually
+/// saved and tells the user, right here, since [showTopToast] paints above
+/// whatever's open.
 ///
 /// Creating from inside the sheet matters: the moment a user wants a tag is
-/// while they are looking at the transaction that needs it, and sending them to
-/// a settings screen to make one first loses that.
-Future<Set<String>?> showTagPickerSheet(
+/// while they are looking at the transaction that needs it, and sending them
+/// to a settings screen to make one first loses that.
+Future<void> showTagPickerSheet(
   BuildContext context, {
   required Set<String> selected,
+  required Future<void> Function(Set<String> tagIds) onChanged,
   int maxSelection = kMaxTagsPerTransaction,
 }) {
-  return showModalBottomSheet<Set<String>>(
+  return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
@@ -34,6 +50,7 @@ Future<Set<String>?> showTagPickerSheet(
     builder: (context) => _TagPickerSheet(
       initiallySelected: selected,
       maxSelection: maxSelection,
+      onChanged: onChanged,
     ),
   );
 }
@@ -41,21 +58,43 @@ Future<Set<String>?> showTagPickerSheet(
 class _TagPickerSheet extends ConsumerStatefulWidget {
   final Set<String> initiallySelected;
   final int maxSelection;
+  final Future<void> Function(Set<String> tagIds) onChanged;
 
-  const _TagPickerSheet({required this.initiallySelected, required this.maxSelection});
+  const _TagPickerSheet({
+    required this.initiallySelected,
+    required this.maxSelection,
+    required this.onChanged,
+  });
 
   @override
   ConsumerState<_TagPickerSheet> createState() => _TagPickerSheetState();
 }
 
 class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
-  late final Set<String> _selected = {...widget.initiallySelected};
+  late Set<String> _selected = {...widget.initiallySelected};
+
+  /// The last selection actually confirmed saved — what a failed save rolls
+  /// [_selected] back to, and what a no-op flush compares against so closing
+  /// the sheet without touching anything never fires a needless request.
+  late Set<String> _lastSaved = {...widget.initiallySelected};
+
+  Timer? _debounce;
+  bool _saving = false;
+
   final _controller = TextEditingController();
   String _query = '';
   bool _creating = false;
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    // Swipe-to-dismiss (and tap-outside) never runs the "Done" button's own
+    // await-then-pop — this is the only chance to flush a pending edit before
+    // the widget is gone. Fire-and-forget: the save itself lives in whatever
+    // `onChanged` closes over (the caller's own state/provider), which
+    // outlives this sheet, so the request completing after dispose is fine —
+    // only the UI-facing parts of `_flush` guard on `mounted`.
+    unawaited(_flush());
     _controller.dispose();
     super.dispose();
   }
@@ -63,17 +102,59 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
   bool get _atLimit => _selected.length >= widget.maxSelection;
 
   void _toggle(String id) {
+    if (!_selected.contains(id) && _atLimit) {
+      HapticFeedback.selectionClick();
+      showTopToast(context, message: 'Remove a tag to add another.');
+      return;
+    }
     setState(() {
       if (_selected.contains(id)) {
         _selected.remove(id);
-      } else if (!_atLimit) {
+      } else {
         _selected.add(id);
       }
     });
+    _scheduleSave();
+  }
+
+  void _scheduleSave() {
+    _debounce?.cancel();
+    _debounce = Timer(_kSaveDebounce, _flush);
+  }
+
+  /// Persists [_selected] if it differs from [_lastSaved]. Safe to call
+  /// whenever — a debounce firing, "Done", or dispose — since it no-ops
+  /// against nothing-changed and against a save already in flight (that
+  /// in-flight save's own `finally` re-schedules itself if [_selected] moved
+  /// again while it was running, so nothing typed during a save is lost).
+  Future<void> _flush() async {
+    _debounce?.cancel();
+    if (_saving || setEquals(_selected, _lastSaved)) return;
+    _saving = true;
+    final toSend = {..._selected};
+    try {
+      await widget.onChanged(toSend);
+      _lastSaved = toSend;
+    } catch (_) {
+      if (mounted) {
+        setState(() => _selected = {..._lastSaved});
+        showTopToast(context, message: 'Could not save tags.');
+      }
+    } finally {
+      _saving = false;
+      if (!setEquals(_selected, _lastSaved)) _scheduleSave();
+    }
   }
 
   Future<void> _create(String name) async {
-    if (_atLimit) return;
+    if (_atLimit) {
+      // Same explanation as an unselected row's tap — a disabled-looking
+      // action that just does nothing on tap is the thing this sheet used to
+      // get wrong, and "Create" is no exception to that.
+      HapticFeedback.selectionClick();
+      showTopToast(context, message: 'Remove a tag to add another.');
+      return;
+    }
     setState(() => _creating = true);
     try {
       final created = await ref.read(tagsProvider.notifier).create(name: name.trim());
@@ -83,12 +164,18 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
         _controller.clear();
         _query = '';
       });
+      _scheduleSave();
     } catch (_) {
       // The field keeps its text so the name isn't lost; the list below simply
       // doesn't gain a row. A toast here would be covered by this sheet.
     } finally {
       if (mounted) setState(() => _creating = false);
     }
+  }
+
+  Future<void> _close() async {
+    await _flush();
+    if (context.mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -99,12 +186,14 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
         .where((t) => q.isEmpty || t.name.toLowerCase().contains(q.toLowerCase()))
         .toList();
     final exactExists = state.tags.any((t) => t.name.toLowerCase() == q.toLowerCase());
+    final showCreate = q.isNotEmpty && !exactExists;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.7,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
@@ -139,7 +228,7 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                   ),
                   const Spacer(),
                   TextButton(
-                    onPressed: () => Navigator.of(context).pop(_selected),
+                    onPressed: _close,
                     child: const Text(
                       'Done',
                       style: TextStyle(fontWeight: FontWeight.w700, color: NafiaColors.brand),
@@ -172,39 +261,32 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                 ),
               ),
             ),
-            if (q.isNotEmpty && !exactExists)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: (_creating || _atLimit) ? null : () => _create(q),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text('Create "$q"'),
-                    style: TextButton.styleFrom(foregroundColor: NafiaColors.brand),
-                  ),
-                ),
-              )
-            else if (_atLimit)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Up to ${widget.maxSelection} tags per transaction — remove one to add another.',
-                    style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
-                  ),
-                ),
-              ),
-            Expanded(
+            // Cross-fades in/out rather than popping a new row in and pushing
+            // the list down when a query starts/stops being creatable.
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: showCreate
+                  ? _CreatePrompt(
+                      key: const ValueKey('create'),
+                      query: q,
+                      busy: _creating,
+                      onCreate: () => _create(q),
+                    )
+                  : const SizedBox(key: ValueKey('none'), width: double.infinity),
+            ),
+            Flexible(
               child: rows.isEmpty
                   ? Center(
-                      child: Text(
-                        state.tags.isEmpty ? 'No tags yet' : 'Nothing matches',
-                        style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Text(
+                          state.tags.isEmpty ? 'No tags yet' : 'Nothing matches',
+                          style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+                        ),
                       ),
                     )
                   : ListView.builder(
+                      shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                       itemCount: rows.length,
                       itemBuilder: (context, i) {
@@ -212,8 +294,10 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                         return _TagRow(
                           tag: rows[i],
                           selected: isSelected,
-                          // At the limit, only an already-selected row stays
-                          // tappable (so it can be removed).
+                          // At the limit, only an already-selected row is a
+                          // no-op-free tap (so it can be removed) — an
+                          // unselected one still responds, via the toast in
+                          // `_toggle`, rather than going dead.
                           disabled: !isSelected && _atLimit,
                           onTap: () => _toggle(rows[i].id),
                         );
@@ -221,6 +305,30 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CreatePrompt extends StatelessWidget {
+  final String query;
+  final bool busy;
+  final VoidCallback onCreate;
+
+  const _CreatePrompt({super.key, required this.query, required this.busy, required this.onCreate});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: busy ? null : onCreate,
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: Text('Create "$query"'),
+          style: TextButton.styleFrom(foregroundColor: NafiaColors.brand),
         ),
       ),
     );
@@ -244,13 +352,21 @@ class _TagRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Opacity(
+      // Animated rather than a bare Opacity: going inert at the exact moment
+      // a fifth tag is picked used to be an instant, jarring snap across
+      // every remaining row at once. This eases it instead — still a real
+      // state change, just not a jump cut.
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
         opacity: disabled ? 0.4 : 1.0,
         child: Material(
           color: selected ? NafiaColors.brand.withValues(alpha: 0.08) : context.nc.muted,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
-            onTap: disabled ? null : onTap,
+            // Disabled rows still respond — `onTap` explains why nothing
+            // happened (see `_toggle`'s toast) rather than the tap silently
+            // going nowhere.
+            onTap: onTap,
             borderRadius: BorderRadius.circular(14),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

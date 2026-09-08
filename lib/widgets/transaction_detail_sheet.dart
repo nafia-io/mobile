@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
@@ -11,23 +10,35 @@ import '../providers/tags_provider.dart';
 import 'tags/tag_chip.dart';
 import 'tags/tag_picker_sheet.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/categorization_status_provider.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/sadaqah_provider.dart';
+import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
 import 'categories/category_picker_sheet.dart';
-import 'fetch_error.dart';
+import 'copyable_line.dart';
 import 'nafia_switch.dart';
 import 'top_toast.dart';
 import 'transaction_list_item.dart';
 
-/// Opens a bottom sheet with full transaction details, fetching fresh data from the API.
+/// Opens a bottom sheet with full transaction details.
+///
+/// [seed] — the row the caller just tapped — is not a placeholder to be
+/// discarded once "real" data arrives; it **is** real data, fetched at most a
+/// page-load ago, and by this point in the app it already carries everything
+/// the sheet renders (merchant, amount, category, tags, sadaqah, goal link,
+/// note — see mobile/CLAUDE.md's "The transaction list carries tag ids" and
+/// the currency-conversion work alongside it). So the sheet shows it
+/// immediately, full detail, on the very first frame — no skeleton, because
+/// there is nothing here actually unknown. See [_TransactionDetailSheetState]
+/// for the one thing that *is* fetched in the background.
 Future<void> showTransactionDetail(BuildContext context, Transaction seed) {
   return showModalBottomSheet<void>(
     context: context,
@@ -55,78 +66,66 @@ class _TransactionDetailSheet extends ConsumerStatefulWidget {
 
 class _TransactionDetailSheetState
     extends ConsumerState<_TransactionDetailSheet> {
-  late Future<Transaction> _future;
+  /// Starts as the seed and is replaced wholesale by [_refresh] on success —
+  /// never gated behind a loading/error branch, because the seed alone is
+  /// already a complete, correct, fully-interactive sheet. This is what
+  /// makes every field's layout fixed from the first frame: nothing here
+  /// ever transitions from "unknown" to "known", only (rarely, silently)
+  /// from "known" to "freshly confirmed known".
+  late Transaction _tx = widget.seed;
 
   @override
   void initState() {
     super.initState();
-    _future = ApiService.fetchTransaction(widget.seed.id);
+    _refresh();
   }
 
-  void _retry() {
-    setState(() {
-      _future = ApiService.fetchTransaction(widget.seed.id);
-    });
+  /// A **silent** background refresh, not a loading gate. It exists for
+  /// exactly two things the seed can never carry: the reporting-currency
+  /// approximation (server-computed, see `_ApproxReportingAmount`) and the
+  /// rare case where this row changed elsewhere since the list was last
+  /// fetched. Both are genuinely optional — the sheet is already fully
+  /// correct and fully usable without either — so a failure here is
+  /// swallowed rather than surfaced: replacing a working, fully-interactive
+  /// sheet with `FetchErrorState` because a *bonus* figure couldn't be
+  /// confirmed would take away something that already works in order to
+  /// complain about something that was never required.
+  Future<void> _refresh() async {
+    try {
+      final fresh = await ApiService.fetchTransaction(widget.seed.id);
+      if (mounted) setState(() => _tx = fresh);
+    } catch (_) {
+      // Nothing to do — see doc comment above. The seed keeps showing.
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Transaction>(
-      future: _future,
-      builder: (context, snap) {
-        final isLoading = snap.connectionState != ConnectionState.done;
-        final hasError = snap.hasError && !isLoading;
-
-        // The skeleton and real content now share the same shape (hero
-        // card + two labeled sections), so they land close in height
-        // naturally -- no forced fixed height needed, which otherwise
-        // either crops tight content or, for shorter states, leaves a
-        // slab of dead space below it. Flexible + SingleChildScrollView
-        // lets each state size itself to only what it needs while still
-        // scrolling instead of overflowing on the rare oversized case (a
-        // long note). The error state gets its own comfortable fixed
-        // height instead, since FetchErrorState alone is too small to
-        // read as "this sheet's content", not a moving target to match.
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.nc.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Flexible(
-                  child: isLoading
-                      ? SingleChildScrollView(
-                          child: _TransactionDetailSkeleton(),
-                        )
-                      : hasError
-                      ? SizedBox(
-                          height: 420,
-                          child: Center(
-                            child: FetchErrorState(onRetry: _retry),
-                          ),
-                        )
-                      : SingleChildScrollView(
-                          child: _TransactionDetailContent(
-                            transaction: snap.data!,
-                          ),
-                        ),
-                ),
-              ],
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.nc.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 16),
+            Flexible(
+              child: SingleChildScrollView(
+                child: _TransactionDetailContent(transaction: _tx),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -141,6 +140,7 @@ class _TransactionDetailContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesConfigProvider).categories;
+    final codeNames = ref.watch(categoryNamesProvider);
     final isIncome = transaction.type == TransactionType.income;
     // The resolved Category (same lookup _CategoryRow does for its own
     // icon) gives the hero the transaction's *actual* category color/icon
@@ -151,7 +151,11 @@ class _TransactionDetailContent extends ConsumerWidget {
     final resolvedCategory = transaction.categoryId == null
         ? null
         : categories.where((c) => c.id == transaction.categoryId).firstOrNull;
-    final displayCategory = resolveCategoryDisplayName(categories, transaction);
+    final displayCategory = resolveCategoryDisplayName(
+      categories,
+      transaction,
+      codeNames: codeNames,
+    );
     final color = isIncome
         ? NafiaColors.positive
         : resolvedCategory != null
@@ -164,7 +168,10 @@ class _TransactionDetailContent extends ConsumerWidget {
         : TransactionListItem.categoryIcon(displayCategory);
     final iconUrl = transaction.categoryIconUrl;
 
-    final dateFmt = DateFormat('EEEE, MMMM d, yyyy');
+    // Abbreviated ("Mon, Sep 7, 2026") rather than the full
+    // "Monday, September 7, 2026" — the long form is ~200px and forced the
+    // Date value onto two lines in this compact metadata row.
+    final dateFmt = DateFormat('EEE, MMM d, yyyy');
     final timeFmt = DateFormat('h:mm a');
 
     final effectiveDatetime = transaction.datetime?.toLocal();
@@ -180,111 +187,148 @@ class _TransactionDetailContent extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Hero — icon, merchant, amount, status, sitting directly on the
-        // sheet's own plain background rather than inside a colored panel.
-        // A wash of the category's accent color behind the whole block
-        // read as clutter competing with the cards below it for
-        // attention; a lifted icon badge is enough of a focal point on
-        // its own, and lets the typography do the rest of the work.
-        Center(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        // Hero — icon, merchant, amount, sitting directly on the sheet's own
+        // plain background rather than inside a colored panel. A wash of the
+        // category's accent color behind the whole block read as clutter
+        // competing with the cards below it for attention; a lifted icon
+        // badge is enough of a focal point on its own, and lets the
+        // typography do the rest of the work.
+        //
+        // The status pill floats top-right via `Positioned` rather than
+        // sitting in the centered column below the amount — it no longer
+        // costs the flow a row of its own (a whole gap-plus-pill of vertical
+        // space back for content that actually needs it), and "settled or
+        // pending" reads more like metadata about the transaction than
+        // something that belongs stacked underneath the headline number.
+        // `SizedBox(width: double.infinity)` is what makes `right: 0` land on
+        // the sheet's own padded edge rather than the (narrower) centered
+        // content's edge — a bare `Stack` here sizes to its widest
+        // non-positioned child, not to the available width.
+        SizedBox(
+          width: double.infinity,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.20),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: iconUrl != null
-                    ? ClipRRect(
+              Center(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(18),
-                        child: CachedNetworkImage(
-                          imageUrl: iconUrl,
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) =>
-                              Icon(icon, color: color, size: 28),
-                        ),
-                      )
-                    : Icon(icon, color: color, size: 28),
-              ),
-              const SizedBox(height: 16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.20),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: iconUrl != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
+                              child: CachedNetworkImage(
+                                imageUrl: iconUrl,
+                                width: 64,
+                                height: 64,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, __, ___) =>
+                                    Icon(icon, color: color, size: 28),
+                              ),
+                            )
+                          : Icon(icon, color: color, size: 28),
+                    ),
+                    const SizedBox(height: 16),
 
-              // Merchant name — description renders beneath only when it adds
-              // information beyond the merchant (e.g. "SQ *STARBUCKS 4412
-              // LONDON" under "Starbucks"), never duplicated when they're
-              // effectively the same. Each carries a copy button.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      displayMerchant,
+                    // Merchant name — description renders beneath only when it
+                    // adds information beyond the merchant (e.g. "SQ
+                    // *STARBUCKS 4412 LONDON" under "Starbucks"), never
+                    // duplicated when they're effectively the same. Each is a
+                    // CopyableLine so the text itself — not the text-plus-icon
+                    // pair — sits centered under the avatar above, at any
+                    // length.
+                    CopyableLine(
+                      text: displayMerchant,
+                      copyValue: displayMerchant,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: context.nc.textPrimary,
                         letterSpacing: -0.5,
                       ),
-                      textAlign: TextAlign.center,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  _CopyIconButton(value: displayMerchant),
-                ],
-              ),
-              if (showDescription) ...[
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        description!,
+                    if (showDescription) ...[
+                      const SizedBox(height: 4),
+                      CopyableLine(
+                        text: description!,
+                        copyValue: description,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: context.nc.textMuted,
                         ),
-                        textAlign: TextAlign.center,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
+                    ],
+                    const SizedBox(height: 12),
+
+                    // The approximation sits *beside* the amount, baseline-
+                    // aligned, rather than on its own line beneath it, so it
+                    // never changes this block's height. It also must not
+                    // shift the *amount's own position* by growing the row
+                    // it's centered in — a mirrored, invisible clone on the
+                    // amount's other side (the same trick `CopyableLine`
+                    // uses for its copy icon) keeps both flanks equal width,
+                    // so the amount sits exactly on the hero's centerline
+                    // whether or not there's anything to approximate, and
+                    // the real approximation only ever extends the row to
+                    // the right.
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Opacity(
+                              opacity: 0,
+                              child: _ApproxReportingAmount(
+                                transaction: transaction,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          formatSignedAmount(
+                            isIncome
+                                ? transaction.displayAmount
+                                : -transaction.displayAmount,
+                            transaction.isoCurrencyCode,
+                          ),
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: isIncome
+                                ? NafiaColors.positive
+                                : context.nc.textPrimary,
+                            letterSpacing: -1.0,
+                          ),
+                        ),
+                        _ApproxReportingAmount(transaction: transaction),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    _CopyIconButton(value: description),
                   ],
                 ),
-              ],
-              const SizedBox(height: 8),
-
-              Text(
-                formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  color: isIncome
-                      ? NafiaColors.positive
-                      : context.nc.textPrimary,
-                  letterSpacing: -1.0,
-                ),
               ),
-              const SizedBox(height: 10),
-              _StatusBadge(pending: transaction.pending),
+              Positioned(
+                top: 0,
+                right: 0,
+                child: _StatusBadge(pending: transaction.pending),
+              ),
             ],
           ),
         ),
@@ -431,6 +475,7 @@ class _ActionRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
                   width: 34,
@@ -505,19 +550,38 @@ class _InfoRow extends StatelessWidget {
       title: title,
       onTap: null,
       trailing: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 170),
+        constraints: const BoxConstraints(maxWidth: 190),
         child: Text(
           value,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: context.nc.textSecondary,
+            height: 1.2,
           ),
           textAlign: TextAlign.end,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
       ),
+    );
+  }
+}
+
+/// The trailing "opens something" chevron, shared by every tappable row so
+/// they can't drift to different sizes (they had: 18 here, 20 there). One
+/// size, one colour. Its box height is close enough to the rows' value-text
+/// line box that the outer [_ActionRow] Row's centre alignment lands it on
+/// the text's optical centre without a magic pixel nudge.
+class _RowChevron extends StatelessWidget {
+  const _RowChevron();
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.chevron_right_rounded,
+      size: 18,
+      color: context.nc.textMuted,
     );
   }
 }
@@ -567,9 +631,34 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesConfigProvider).categories;
+    final codeNames = ref.watch(categoryNamesProvider);
     final current = _categoryId == null
         ? null
         : categories.where((c) => c.id == _categoryId).firstOrNull;
+
+    // Never `?? widget.transaction.categoryName` bare — that's the raw,
+    // never-overwritten Plaid detailed code (`bank_transactions.category`,
+    // e.g. "TRANSFER_OUT_TRANSFER_OUT_FROM_APPS"), which must not reach the
+    // UI. When the resolved id misses, fall through the server's raw-code →
+    // display-name map first; only a genuine cold start (no `/auth/me` yet)
+    // or a code this binary doesn't know still shows the raw string.
+    final raw = widget.transaction.category;
+    final label =
+        current?.name ??
+        (raw != null ? codeNames[raw] : null) ??
+        widget.transaction.categoryName;
+
+    // The resolved subcategory — the finer taxonomy atom under the category
+    // (e.g. "Money out" inside Transfers). Shown as the row's muted subtitle
+    // (the same slot Goal/Note use), never a second Details row, and only
+    // when it actually adds information: many subcategories carry their
+    // parent's own name ("Groceries" in Groceries), where a second line
+    // would just be visual noise. `subcategoryId` rides the single-
+    // transaction detail fetch only, so on a cold open it's null and the
+    // subtitle simply isn't there until the silent refresh lands.
+    final subName = _subcategoryName(ref);
+    final showSub = subName != null &&
+        subName.trim().toLowerCase() != label.trim().toLowerCase();
 
     return _ActionRow(
       icon: current != null
@@ -579,28 +668,50 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
           ? parseCategoryColor(current.color, NafiaColors.brand)
           : context.nc.textMuted,
       title: 'Category',
+      subtitle: showSub ? subName : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            current?.name ?? widget.transaction.categoryName,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textSecondary,
+          // Bounded + ellipsized, matching `_InfoRow` — the trailing slot
+          // sits after an `Expanded` title with no width of its own, so an
+          // unconstrained long value (a raw code, or just a long custom
+          // category name) pushed the row past its edge ("RIGHT OVERFLOWED").
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textSecondary,
+                height: 1.2,
+              ),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(width: 4),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: context.nc.textMuted,
-          ),
+          const _RowChevron(),
         ],
       ),
       onTap: _pick,
       busy: _busy,
     );
+  }
+
+  /// The display name for [Transaction.subcategoryId], resolved live against
+  /// the versioned `categories` config (ids on the wire, names from config —
+  /// same discipline as the category name). Null when there's no id yet
+  /// (cold open, pre-refresh) or it no longer resolves.
+  String? _subcategoryName(WidgetRef ref) {
+    final id = widget.transaction.subcategoryId;
+    if (id == null) return null;
+    return ref
+        .watch(subcategoriesProvider)
+        .where((s) => s.id == id)
+        .firstOrNull
+        ?.name;
   }
 }
 
@@ -739,11 +850,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       subtitle: linkedGoal != null
           ? '${linkedGoal.emoji} ${linkedGoal.name}'
           : 'Not linked',
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        size: 20,
-        color: context.nc.textMuted,
-      ),
+      trailing: const _RowChevron(),
       onTap: _openPicker,
       busy: _busy,
     );
@@ -914,6 +1021,10 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
     });
     try {
       await ApiService.setTransactionNote(widget.transaction.id, value);
+      // Patches the Wallet list's copy of this row in place — see
+      // TransactionsNotifier.onTransactionNoteChanged for why a full
+      // refetch isn't needed here, same as the tags row beside it.
+      ref.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
     } catch (_) {
       if (mounted) {
         setState(() => _note = previous);
@@ -942,11 +1053,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       iconColor: hasNote ? NafiaColors.brand : context.nc.textMuted,
       title: 'Note',
       subtitle: hasNote ? _note : 'Add a note',
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        size: 20,
-        color: context.nc.textMuted,
-      ),
+      trailing: const _RowChevron(),
       onTap: _openEditor,
       busy: _busy,
     );
@@ -1035,7 +1142,10 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               hintStyle: TextStyle(color: context.nc.textMuted),
               filled: true,
               fillColor: context.nc.muted,
-              counterStyle: TextStyle(fontSize: 11, color: context.nc.textMuted),
+              counterStyle: TextStyle(
+                fontSize: 11,
+                color: context.nc.textMuted,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -1094,26 +1204,88 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   }
 }
 
-// ── Copy button ──────────────────────────────────────────────────────────────
+// ── Reporting-currency approximation ────────────────────────────────────────
 
-/// A compact copy-to-clipboard affordance next to the merchant / description.
-class _CopyIconButton extends StatelessWidget {
-  final String value;
-  const _CopyIconButton({required this.value});
+/// "≈ £X" beside the hero amount, baseline-aligned to it, when the
+/// transaction's own currency differs from the caller's reporting one —
+/// same native-row/converted-equivalent contract as `_LinkedTxAmount` (goal
+/// history) and Amanah: the big number is always the transaction's real,
+/// native amount; this is purely an approximation for a user who thinks in a
+/// different currency. The decision and formatting live in
+/// [approxReportingAmountLabel] (a pure, unit-tested function) — this widget
+/// only renders whatever it returns.
+///
+/// Deliberately a *sibling* of the amount in the same `Row`, not a second
+/// line beneath it — a line break would make this block's height depend on
+/// whether the label is showing, which nudges the status badge below it up
+/// or down depending on the transaction's currency. Collapses to
+/// `SizedBox.shrink()` (zero size, not just zero *height*) rather than
+/// reserved space when there's nothing to show, so the row is exactly as
+/// wide as the amount alone in the common single-currency case and the pair
+/// still reads as one centered unit either way.
+///
+/// Arrives on the **same** detail-endpoint payload as everything else in
+/// this sheet — there is no separate fetch and so no skeleton of its own —
+/// but it fades in rather than appearing as a flat, instant part of the
+/// block, since a number popping in beside the hero amount with no
+/// transition reads like a layout glitch rather than a deliberate reveal.
+class _ApproxReportingAmount extends StatelessWidget {
+  final Transaction transaction;
+  const _ApproxReportingAmount({required this.transaction});
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(Icons.copy_rounded, size: 14, color: context.nc.textMuted),
-      tooltip: 'Copy',
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-      onPressed: () {
-        Clipboard.setData(ClipboardData(text: value));
-        HapticFeedback.selectionClick();
-        showTopToast(context, message: 'Copied');
-      },
+    final label = approxReportingAmountLabel(transaction);
+    if (label == null) return const SizedBox.shrink();
+
+    return _FadeInOnce(
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.nc.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades its child in once, on first build — for a piece of content that's
+/// already fully loaded (no async gap of its own) but still deserves a
+/// deliberate entrance rather than popping in flat.
+class _FadeInOnce extends StatefulWidget {
+  final Widget child;
+  const _FadeInOnce({required this.child});
+
+  @override
+  State<_FadeInOnce> createState() => _FadeInOnceState();
+}
+
+class _FadeInOnceState extends State<_FadeInOnce> {
+  double _opacity = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Deferred a frame rather than started at opacity 1 in `initState`:
+    // AnimatedOpacity only animates a *change* to its target, so the first
+    // frame has to actually paint at 0 before the jump to 1 is scheduled.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _opacity = 1);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: _opacity,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOut,
+      child: widget.child,
     );
   }
 }
@@ -1156,138 +1328,6 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-
-class _TransactionDetailSkeleton extends StatefulWidget {
-  @override
-  State<_TransactionDetailSkeleton> createState() =>
-      _TransactionDetailSkeletonState();
-}
-
-class _TransactionDetailSkeletonState extends State<_TransactionDetailSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(
-      begin: 0.5,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _opacity,
-        builder: (_, __) => Opacity(
-          opacity: _opacity.value,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Hero placeholder — mirrors _TransactionDetailContent's
-              // plain (unboxed) hero shape so the swap-in doesn't jump.
-              Center(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: context.nc.borderLight,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      height: 24,
-                      width: 160,
-                      decoration: BoxDecoration(
-                        color: context.nc.borderLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      height: 34,
-                      width: 120,
-                      decoration: BoxDecoration(
-                        color: context.nc.borderLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      height: 28,
-                      width: 90,
-                      decoration: BoxDecoration(
-                        color: context.nc.borderLight,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                height: 12,
-                width: 56,
-                decoration: BoxDecoration(
-                  color: context.nc.borderLight,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // 4 rows: Category, Account, Date, Time.
-              Container(
-                width: double.infinity,
-                height: 232,
-                decoration: BoxDecoration(
-                  color: context.nc.surfaceAlt,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                height: 12,
-                width: 56,
-                decoration: BoxDecoration(
-                  color: context.nc.borderLight,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Up to 3 rows: Sadaqah, Goal link, Note.
-              Container(
-                width: double.infinity,
-                height: 176,
-                decoration: BoxDecoration(
-                  color: context.nc.surfaceAlt,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Tags on this transaction — many, unlike the single Category row above it.
 ///
 /// Editing here only ever writes the user's **manual** tags; anything a rule
@@ -1303,61 +1343,50 @@ class _TagsRow extends ConsumerStatefulWidget {
 }
 
 class _TagsRowState extends ConsumerState<_TagsRow> {
-  List<String>? _tagIds;
-  bool _loading = true;
-  bool _saving = false;
+  // Seeded synchronously from the already-fetched transaction — no separate
+  // `GET .../tags` round trip on open. `widget.transaction` here is the
+  // *resolved* detail-endpoint fetch (see `_TransactionDetailSheetState`'s
+  // `_future`), and that endpoint now carries `tagIds` inline, exactly for
+  // this: a page whose data we already have has nothing left to load.
+  late List<String> _tagIds = widget.transaction.tagIds;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
+  /// Called by the picker sheet on every toggle (debounced) — persists to the
+  /// server, reflects success into this row, and patches the Wallet list.
+  /// Rethrows on failure so the picker's own optimistic state can roll back
+  /// and tell the user, right where they're looking; this row is behind the
+  /// still-open sheet either way; nothing here needs its own busy indicator.
+  Future<void> _saveTags(Set<String> tagIds) async {
+    final saved = await ApiService.setTransactionTags(
+      widget.transaction.id,
+      tagIds.toList(),
+    );
+    if (!mounted) return;
+    setState(() => _tagIds = saved);
+    // Patches the Wallet list's copy of this row in place — see
+    // TransactionsNotifier.onTransactionTagsChanged for why a full refetch
+    // isn't needed here the way it is after a category change.
+    ref
+        .read(transactionsProvider.notifier)
+        .onTransactionTagsChanged(widget.transaction.id, saved);
   }
 
-  Future<void> _load() async {
-    try {
-      final ids = await ApiService.fetchTransactionTags(widget.transaction.id);
-      if (mounted) setState(() { _tagIds = ids; _loading = false; });
-    } catch (_) {
-      // A tag row that failed to load shows as empty rather than blocking the
-      // sheet — every other row here is independently useful.
-      if (mounted) setState(() { _tagIds = const []; _loading = false; });
-    }
-  }
-
-  Future<void> _edit() async {
-    final chosen = await showTagPickerSheet(context, selected: (_tagIds ?? const []).toSet());
-    if (chosen == null || !mounted) return;
-
-    setState(() => _saving = true);
-    try {
-      final saved = await ApiService.setTransactionTags(widget.transaction.id, chosen.toList());
-      if (!mounted) return;
-      setState(() { _tagIds = saved; _saving = false; });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      // Fired from inside this sheet, so a plain SnackBar would be hidden.
-      showTopToast(context, message: 'Could not save tags: $e');
-    }
-  }
+  Future<void> _edit() => showTagPickerSheet(
+    context,
+    selected: _tagIds.toSet(),
+    onChanged: _saveTags,
+  );
 
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(tagsProvider);
-    final resolved = _tagIds == null ? const <Tag>[] : all.resolve(_tagIds!);
+    final resolved = all.resolve(_tagIds);
 
     return _ActionRow(
       icon: Icons.sell_outlined,
       iconColor: NafiaColors.brand,
       title: 'Tags',
-      onTap: _saving ? null : _edit,
-      trailing: _loading || _saving
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : _TagsSummary(tags: resolved),
+      onTap: _edit,
+      trailing: _TagsSummary(tags: resolved),
     );
   }
 }
@@ -1377,9 +1406,17 @@ class _TagsSummary extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Add', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+          Text(
+            'Add',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textSecondary,
+              height: 1.2,
+            ),
+          ),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+          const _RowChevron(),
         ],
       );
     }
@@ -1390,10 +1427,7 @@ class _TagsSummary extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final t in shown) ...[
-          TagChip(tag: t),
-          const SizedBox(width: 6),
-        ],
+        for (final t in shown) ...[TagChip(tag: t), const SizedBox(width: 6)],
         if (extra > 0) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1412,7 +1446,7 @@ class _TagsSummary extends StatelessWidget {
           ),
           const SizedBox(width: 6),
         ],
-        Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+        const _RowChevron(),
       ],
     );
   }

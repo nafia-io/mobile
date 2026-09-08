@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/category.dart';
+import '../models/insights_query.dart';
 import '../models/spending_series.dart';
 import '../utils/budget_status.dart';
 import '../utils/category_lookup.dart';
@@ -112,7 +113,11 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
   final overview = ref.watch(budgetsProvider).overview;
   final categories = ref.watch(categoriesProvider);
   final seriesAsync = ref.watch(spendingSeriesProvider(selectedMonth));
-  final breakdownAsync = ref.watch(spendingBreakdownProvider(selectedMonth));
+  // Unscoped: budgets are never tag-filtered — a budget is a limit on a
+  // *category*, and narrowing its spend to a tag would compare a slice of the
+  // month against the whole month's limit.
+  final breakdownAsync =
+      ref.watch(spendingBreakdownProvider(InsightsQuery(month: selectedMonth)));
 
   final seriesByCategory = seriesAsync.maybeWhen(
     data: (s) => {for (final c in s.categories) c.categoryId: c},

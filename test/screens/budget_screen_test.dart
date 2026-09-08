@@ -84,9 +84,9 @@ Widget _wrap({
       budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
       selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
       spendingBreakdownProvider.overrideWith(
-        (ref, month) async => SpendingBreakdown(
-          year: month.year,
-          month: month.month,
+        (ref, query) async => SpendingBreakdown(
+          year: query.year,
+          month: query.monthNumber,
           totalExpenses: breakdownCategories.fold(0.0, (s, c) => s + c.totalSpent),
           hasData: breakdownCategories.isNotEmpty,
           categories: breakdownCategories,

@@ -5,9 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
+import '../models/tag.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../utils/transaction_display.dart';
+import 'tags/tag_dots.dart';
 
 /// Transaction card displayed in the wallet-style: each transaction is an
 /// individual floating card with icon, title, subtitle, and amount.
@@ -17,11 +20,28 @@ import '../utils/transaction_display.dart';
 ///
 /// [subtitleOverride], when provided, replaces the category/time subtitle
 /// entirely (e.g. showing the transaction date on the Sadaqah tab).
+///
+/// [showTags], [showPendingStatus] and [showNote] are all **off by default**
+/// and are the Wallet transactions tab's own opt-in, not this widget's — see
+/// `transactions_tab.dart`. Two different costs are being avoided here, not
+/// one: `showTags` also decides whether this card watches `cachedTagsProvider`
+/// at all, so a screen that leaves it off (category detail) never subscribes
+/// every row to tag-list updates; the transactions *list itself* backing
+/// that screen also asks the server to skip computing tags in the first
+/// place (`TransactionsNotifier`'s `includeTags: true` vs.
+/// `categoryTransactionsProvider`'s default-off — see FinanceService's own
+/// `includeTags` doc). `showPendingStatus`/`showNote` cost nothing extra to
+/// fetch (both are plain columns already on every `Transaction`), so they're
+/// opt-in purely to keep a card that's showing category-scoped or budget-
+/// scoped context from also sprouting icons nobody asked to see there.
 class WalletTransactionCard extends ConsumerWidget {
   final Transaction tx;
   final bool showCategory;
   final String? subtitleOverride;
   final VoidCallback? onTap;
+  final bool showTags;
+  final bool showPendingStatus;
+  final bool showNote;
 
   const WalletTransactionCard({
     super.key,
@@ -29,7 +49,17 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showCategory = true,
     this.subtitleOverride,
     this.onTap,
+    this.showTags = false,
+    this.showPendingStatus = false,
+    this.showNote = false,
   });
+
+  bool get _showPending => showPendingStatus && tx.pending;
+
+  // `tx.hasNote`, never `tx.notes` — the list response never carries the
+  // note text at all (only whether one exists), so checking `notes` here
+  // would silently never show the glyph. See Transaction.hasNote.
+  bool get _showNoteGlyph => showNote && tx.hasNote;
 
   static Color categoryColor(String category) {
     const palette = [
@@ -84,8 +114,18 @@ class WalletTransactionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesConfigProvider).categories;
+    // Read once here rather than watched inside a per-row TagDots: this card
+    // is built for every row, and watching the tag list from the leaf would
+    // rebuild every row in the list on any tag edit. Conditional on
+    // showTags so a screen that never renders tags (category detail) never
+    // even subscribes its rows to tag-list updates.
+    final allTags = showTags ? ref.watch(cachedTagsProvider) : const <Tag>[];
     final isIncome = tx.type == TransactionType.income;
-    final category = resolveCategoryDisplayName(categories, tx);
+    final category = resolveCategoryDisplayName(
+      categories,
+      tx,
+      codeNames: ref.watch(categoryNamesProvider),
+    );
     final color = isIncome ? NafiaColors.brand : categoryColor(category);
     final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
     final iconUrl = tx.categoryIconUrl;
@@ -154,14 +194,46 @@ class WalletTransactionCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (subtitle != null) ...[
+                  if (subtitle != null || showTags && tx.tagIds.isNotEmpty || _showPending || _showNoteGlyph) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.nc.textMuted,
-                      ),
+                    Row(
+                      children: [
+                        if (subtitle != null)
+                          Flexible(
+                            child: Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: context.nc.textMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        // Status glyphs, then tags, at the tail of the
+                        // subtitle line rather than beside the amount, where
+                        // they'd compete with the figure. Pending/note read
+                        // as facts about this row; tags are the user's own
+                        // labels, so they sit last, closest to the edge.
+                        if (_showPending) ...[
+                          if (subtitle != null) const SizedBox(width: 6),
+                          Semantics(
+                            label: 'Pending',
+                            child: Icon(Icons.schedule_rounded, size: 13, color: NafiaColors.warning),
+                          ),
+                        ],
+                        if (_showNoteGlyph) ...[
+                          if (subtitle != null || _showPending) const SizedBox(width: 5),
+                          Semantics(
+                            label: 'Has a note',
+                            child: Icon(Icons.sticky_note_2_outlined, size: 13, color: context.nc.textMuted),
+                          ),
+                        ],
+                        if (showTags && tx.tagIds.isNotEmpty) ...[
+                          if (subtitle != null || _showPending || _showNoteGlyph) const SizedBox(width: 6),
+                          TagDots(tagIds: tx.tagIds, allTags: allTags),
+                        ],
+                      ],
                     ),
                   ],
                 ],

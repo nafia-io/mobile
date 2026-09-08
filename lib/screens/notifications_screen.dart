@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/theme.dart';
+import '../models/app_notification.dart';
 import '../providers/notifications_provider.dart';
+import '../utils/calendar_date.dart' show notificationDayLabel;
+import '../widgets/date_section_header.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/notifications/notification_list_tile.dart';
@@ -68,6 +71,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     if (state.loaded && state.items.isEmpty) return const _EmptyState();
 
+    // Rows collapsed into day groups: a `String` is a header, an `AppNotification`
+    // is a row. The whole list is a `List<Object>` rather than a
+    // `List<AppNotification>` for the same reason `_GroupedTransactionList` does it —
+    // the header is a list item like any other, so paging and `cacheExtent` still
+    // work without a second index space to keep in sync.
+    final rows = _groupByDay(state.items);
+
     return RefreshIndicator(
       onRefresh: notifier.fetch,
       child: ListView.builder(
@@ -81,9 +91,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           20,
           MediaQuery.paddingOf(context).bottom + 24,
         ),
-        itemCount: state.items.length + (state.isLoadingMore ? 3 : 0) + (state.loadMoreFailed ? 1 : 0),
+        itemCount: rows.length + (state.isLoadingMore ? 3 : 0) + (state.loadMoreFailed ? 1 : 0),
         itemBuilder: (context, i) {
-          if (i >= state.items.length) {
+          if (i >= rows.length) {
             if (state.loadMoreFailed) return _LoadMoreFailed(onRetry: notifier.retryLoadMore);
             return const Padding(
               padding: EdgeInsets.only(bottom: 10),
@@ -93,16 +103,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
           // Scheduled for after this frame rather than called inline — updating a
           // provider mid-build would rebuild dependents before this pass finished.
+          // Keyed on the grouped item count (headers included), matching
+          // `_GroupedTransactionList`; the threshold is a buffer, not an exact seam.
           if (!state.isLoadingMore &&
               shouldTriggerLoadMore(
                 index: i,
-                totalItems: state.items.length,
+                totalItems: rows.length,
                 threshold: kLoadMoreItemThreshold,
               )) {
             WidgetsBinding.instance.addPostFrameCallback((_) => notifier.loadMore());
           }
 
-          final n = state.items[i];
+          final item = rows[i];
+          if (item is String) {
+            return DateSectionHeader(label: item, isFirst: i == 0);
+          }
+
+          final n = item as AppNotification;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: NotificationListTile(
@@ -113,6 +130,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         },
       ),
     );
+  }
+
+  /// Walks the already-ordered (newest-first) list once, dropping a
+  /// [notificationDayLabel] header in whenever the calendar day changes.
+  static List<Object> _groupByDay(List<AppNotification> items) {
+    final out = <Object>[];
+    String? lastLabel;
+    for (final n in items) {
+      final label = notificationDayLabel(
+        DateTime.fromMillisecondsSinceEpoch(n.createdAt),
+      );
+      if (label != lastLabel) {
+        out.add(label);
+        lastLabel = label;
+      }
+      out.add(n);
+    }
+    return out;
   }
 }
 
@@ -197,14 +232,33 @@ class _NotificationsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
+    // A faint day header before each little run of rows, so the first paint already
+    // reads as the grouped list it is about to become rather than a flat stack that
+    // then reshuffles once headers land.
+    const groups = [4, 3];
+    return ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      itemCount: 7,
-      itemBuilder: (context, _) => const Padding(
-        padding: EdgeInsets.only(bottom: 10),
-        child: NotificationRowSkeleton(),
-      ),
+      children: [
+        for (var g = 0; g < groups.length; g++) ...[
+          Padding(
+            padding: EdgeInsets.only(top: g == 0 ? 4 : 20, bottom: 10),
+            child: Container(
+              height: 13,
+              width: 96,
+              decoration: BoxDecoration(
+                color: context.nc.borderLight,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+          for (var r = 0; r < groups[g]; r++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: NotificationRowSkeleton(),
+            ),
+        ],
+      ],
     );
   }
 }

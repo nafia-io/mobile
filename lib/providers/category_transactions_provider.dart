@@ -94,6 +94,9 @@ class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
   Future<void> _loadPage(int page, {required bool replace}) async {
     try {
       final filter = TransactionFilter(category: _categoryId);
+      // `includeTags` deliberately left at its default (off) — the category
+      // detail screen renders WalletTransactionCard with `showTags: false`,
+      // so there's nothing here to spend the backend's extra tag query on.
       final dto = await ApiService.fetchTransactions(page: page, filter: filter);
 
       if (dto == null) {

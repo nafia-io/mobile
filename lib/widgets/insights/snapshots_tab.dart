@@ -6,13 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../models/insights_query.dart';
 import '../../models/monthly_snapshot.dart';
 import '../../models/spending_breakdown.dart';
+import '../../models/tag.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/categories_provider.dart';
+import '../../providers/insights_filter_provider.dart';
 import '../../providers/insights_provider.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../utils/cashflow_window.dart';
 import '../fetch_error.dart';
+import 'insights_tag_filter_sheet.dart';
 import 'month_picker.dart';
 
 class SnapshotsTab extends ConsumerWidget {
@@ -21,55 +26,23 @@ class SnapshotsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(selectedMonthProvider);
-    final breakdownAsync = ref.watch(spendingBreakdownProvider(selectedMonth));
-    final snapshotAsync = ref.watch(monthlySnapshotProvider(selectedMonth));
-    final monthLabel = DateFormat('MMMM yyyy').format(selectedMonth);
+    final tagScope = ref.watch(insightsTagScopeProvider);
+    final query = InsightsQuery(month: selectedMonth, tags: tagScope);
+    final breakdownAsync = ref.watch(spendingBreakdownProvider(query));
+    final snapshotAsync = ref.watch(monthlySnapshotProvider(query));
 
     return RefreshIndicator(
       color: NafiaColors.brand,
       onRefresh: () async {
-        ref.invalidate(spendingBreakdownProvider(selectedMonth));
-        ref.invalidate(monthlySnapshotProvider(selectedMonth));
-        ref.invalidate(cashflowHistoryProvider);
+        ref.invalidate(spendingBreakdownProvider(query));
+        ref.invalidate(monthlySnapshotProvider(query));
+        ref.invalidate(cashflowHistoryProvider(tagScope));
       },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Center(
-            child: GestureDetector(
-              onTap: () => showMonthPicker(context, ref, selectedMonth),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                decoration: BoxDecoration(
-                  color: context.nc.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: NafiaShadows.card,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      monthLabel,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: context.nc.textPrimary,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: context.nc.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          const ScopeHeader(),
           const SizedBox(height: 16),
           breakdownAsync.when(
             loading: () => const _BreakdownSkeleton(),
@@ -77,13 +50,12 @@ class SnapshotsTab extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 24),
               child: FetchErrorState(
                 title: 'Could not load spending data.',
-                onRetry: () =>
-                    ref.invalidate(spendingBreakdownProvider(selectedMonth)),
+                onRetry: () => ref.invalidate(spendingBreakdownProvider(query)),
               ),
             ),
             data: (breakdown) => breakdown.hasData
                 ? _BreakdownContent(breakdown: breakdown)
-                : const _NoDataState(),
+                : _NoDataState(scoped: tagScope.isActive),
           ),
           const SizedBox(height: 12),
           snapshotAsync.when(
@@ -92,7 +64,7 @@ class SnapshotsTab extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 24),
               child: FetchErrorState(
                 title: 'Could not load your monthly snapshot.',
-                onRetry: () => ref.invalidate(monthlySnapshotProvider(selectedMonth)),
+                onRetry: () => ref.invalidate(monthlySnapshotProvider(query)),
               ),
             ),
             data: (snap) => MonthlySnapshotCard(snapshot: snap),
@@ -105,10 +77,319 @@ class SnapshotsTab extends ConsumerWidget {
   }
 }
 
+// ── Scope header (month + tags) ───────────────────────────────────────────────
+
+/// Shared motion for both pills — the same 260ms/easeOutCubic pairing
+/// `NafiaSwitch`/`_kMotion`/`kNotificationCollapseDuration` already use
+/// elsewhere in the app, so this doesn't invent a fourth speed.
+const _kPillMotion = Duration(milliseconds: 260);
+const _kPillCurve = Curves.easeOutCubic;
+
+/// The month pill and the tag-filter pill beside it.
+///
+/// The pill sits *next to* the month rather than in the page header, because
+/// month and tags are the same kind of thing here: two dimensions of "which
+/// transactions am I looking at". Splitting them across two surfaces would make
+/// one of them easy to forget you'd set.
+///
+/// Neither pill's width jumps as its state changes. The month pill resizes
+/// through `AnimatedSize` when the label's length changes (e.g. "May 2026" →
+/// "September 2026" is genuinely wider) instead of snapping; the tag pill's
+/// label is fixed text ("Tags") with the count riding a small badge on the
+/// icon instead of replacing the word, so its own box never changes size at
+/// all — the actual fix for the jump, not just an animated cover for it.
+/// There is deliberately no expanded row of selected-tag chips underneath:
+/// the count on the pill, plus a long-press tooltip naming them, is the whole
+/// story — a permanent block of chips/Clear/explainer text under two small
+/// pills was heavier than the two pills it was explaining.
+///
+/// Public so it can be widget-tested directly — "the numbers are silently
+/// scoped" is exactly the kind of thing that regresses invisibly.
+class ScopeHeader extends ConsumerWidget {
+  const ScopeHeader({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedMonth = ref.watch(selectedMonthProvider);
+    final scope = ref.watch(insightsTagScopeProvider);
+    final allTags = ref.watch(cachedTagsProvider);
+    final monthLabel = DateFormat('MMMM yyyy').format(selectedMonth);
+
+    // Tags the scope names but the config can't resolve are still applied
+    // server-side, so they're counted in the badge but can't be named in the
+    // tooltip — same rule TagDots follows: never silently drop one, since that
+    // would show a filtered figure with nothing to explain why it's small.
+    final selectedNames = scope.tagIds
+        .map((id) => allTags.where((t) => t.id == id).firstOrNull?.name)
+        .whereType<String>()
+        .toList();
+    final unresolved = scope.tagIds.length - selectedNames.length;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // Flexible with an ellipsised label: the month pill used to be the
+        // only thing on this row and could take whatever width it wanted.
+        // Now it shares the line, and "September 2026" at a large text scale
+        // (or on a narrow device) overflows it — a caught regression, not a
+        // hypothetical.
+        Flexible(
+          child: AnimatedSize(
+            duration: _kPillMotion,
+            curve: _kPillCurve,
+            alignment: Alignment.center,
+            child: _HeaderPill(
+              onTap: () => showMonthPicker(context, ref, selectedMonth),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      monthLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: context.nc.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // Nothing to filter by is not a disabled button, it's no button — an
+        // affordance that can only ever open an empty sheet is noise.
+        if (allTags.isNotEmpty) ...[
+          const SizedBox(width: 10),
+          _TagFilterPill(
+            key: const ValueKey('insightsTagFilterPill'),
+            active: scope.isActive,
+            count: scope.tagIds.length,
+            tooltip: scope.isActive
+                ? [
+                    ...selectedNames,
+                    if (unresolved > 0) '+$unresolved more',
+                  ].join(', ')
+                : null,
+            onTap: () => _pick(context, ref, allTags, scope),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    List<Tag> allTags,
+    InsightsTagScope scope,
+  ) async {
+    final picked = await showInsightsTagFilterSheet(
+      context,
+      tags: allTags,
+      selected: scope,
+    );
+    // Null is a dismissal — abandon, never "you meant none".
+    if (picked != null) ref.read(insightsTagScopeProvider.notifier).set(picked);
+  }
+}
+
+/// The month and tag affordances are the same pill, so they can't drift apart
+/// into two heights or two corner radii the way two hand-rolled containers do.
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({
+    required this.child,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final Widget child;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Shadow underneath, ink on top: a BoxShadow painted *inside* a Material
+    // draws over that Material's own background instead of beneath it.
+    // AnimatedContainer (not Container) so toggling `active` — the tag pill's
+    // tint and shadow — eases in rather than snapping, matching the pill's own
+    // AnimatedSize outside it.
+    return AnimatedContainer(
+      duration: _kPillMotion,
+      curve: _kPillCurve,
+      decoration: BoxDecoration(
+        color: active
+            ? NafiaColors.brand.withValues(alpha: isDark ? 0.22 : 0.10)
+            : context.nc.surface,
+        borderRadius: BorderRadius.circular(20),
+        // The active pill is tinted, so it reads as raised by colour — keeping
+        // the card shadow on it as well would float it above the month pill
+        // beside it for no reason.
+        boxShadow: active ? null : NafiaShadows.card,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            // Matches the month pill exactly as it ships today — the two sit
+            // side by side, so a different height on one reads as a mistake.
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tag pill. Its label is always "Tags" — the count never replaces it,
+/// it rides a small badge on the icon instead (the same corner-badge language
+/// `_HeaderBadge`/notification unread dots already use), which is what keeps
+/// this pill's own width constant whether it's showing 0, 1 or 12. A
+/// long-press surfaces which tags via the platform tooltip, since removing
+/// the always-visible chip row shouldn't mean removing the information
+/// entirely — just not paying for it in permanent screen space.
+class _TagFilterPill extends StatelessWidget {
+  const _TagFilterPill({
+    super.key,
+    required this.active,
+    required this.count,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final bool active;
+  final int count;
+  /// Null when inactive — an empty tooltip message still shows an empty
+  /// bubble on long-press, so this must be genuinely absent, not `''`.
+  final String? tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = _HeaderPill(
+      active: active,
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 17,
+            height: 17,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedSwitcher(
+                  duration: _kPillMotion,
+                  switchInCurve: _kPillCurve,
+                  switchOutCurve: _kPillCurve,
+                  transitionBuilder: (child, anim) =>
+                      FadeTransition(opacity: anim, child: child),
+                  child: Icon(
+                    active ? Icons.sell_rounded : Icons.sell_outlined,
+                    key: ValueKey(active),
+                    size: 17,
+                    color: active ? NafiaColors.brand : context.nc.textSecondary,
+                  ),
+                ),
+                // Positioned overflow doesn't add to the Stack's own box (that
+                // box sizes to the Icon alone), so this never changes the
+                // pill's layout width — only the corner badge fades in.
+                if (active)
+                  Positioned(
+                    top: -5,
+                    right: -7,
+                    child: AnimatedOpacity(
+                      duration: _kPillMotion,
+                      curve: _kPillCurve,
+                      opacity: 1,
+                      child: _CountBadge(count: count),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 7),
+          AnimatedDefaultTextStyle(
+            duration: _kPillMotion,
+            curve: _kPillCurve,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: active ? NafiaColors.brand : context.nc.textSecondary,
+            ),
+            child: const Text('Tags'),
+          ),
+        ],
+      ),
+    );
+
+    return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
+  }
+}
+
+/// A small pill-shaped count badge, the same shape/ring convention
+/// `_HeaderBadge` (Home's notification bell) uses, scaled down to sit on a
+/// 17px icon instead of a 40px one.
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 15),
+      height: 15,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: NafiaColors.brand,
+        borderRadius: BorderRadius.circular(7.5),
+        // A ring in the pill's own background is what makes the badge read as
+        // sitting *on* the icon rather than merging into it — same reasoning
+        // as the notification list's `_IconWithBadge`.
+        border: Border.all(color: context.nc.surface, width: 1.5),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          height: 1,
+          letterSpacing: -0.1,
+        ),
+      ),
+    );
+  }
+}
+
 // ── No data ───────────────────────────────────────────────────────────────────
 
 class _NoDataState extends StatelessWidget {
-  const _NoDataState();
+  /// A month with no spend and a *filter* that matched nothing are two
+  /// different situations, and "Sync your accounts and check back soon" is
+  /// actively wrong for the second — the accounts are synced, the tags just
+  /// aren't on anything this month.
+  final bool scoped;
+
+  const _NoDataState({this.scoped = false});
 
   @override
   Widget build(BuildContext context) {
@@ -123,22 +404,27 @@ class _NoDataState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.insert_chart_outlined_rounded,
+            scoped
+                ? Icons.sell_outlined
+                : Icons.insert_chart_outlined_rounded,
             size: 48,
             color: context.nc.textMuted,
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
-            'No data yet',
+            scoped ? 'Nothing tagged this month' : 'No data yet',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
               color: context.nc.textPrimary,
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 6),
           Text(
-            'Sync your accounts and check back soon.\nSpending for this month will appear here.',
+            scoped
+                ? 'No spending this month carries any of the tags you picked.\n'
+                    'Try another month, or clear the filter.'
+                : 'Sync your accounts and check back soon.\nSpending for this month will appear here.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -937,7 +1223,10 @@ class _CashflowCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cashflowAsync = ref.watch(cashflowHistoryProvider);
+    // Keyed on the scope alone — this is a whole-history read, so keying it by
+    // the selected month would refetch the identical series on every month tap.
+    final tagScope = ref.watch(insightsTagScopeProvider);
+    final cashflowAsync = ref.watch(cashflowHistoryProvider(tagScope));
     final selectedMonth = ref.watch(selectedMonthProvider);
 
     return cashflowAsync.when(
@@ -963,7 +1252,7 @@ class _CashflowCard extends ConsumerWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => ref.invalidate(cashflowHistoryProvider),
+                  onPressed: () => ref.invalidate(cashflowHistoryProvider(tagScope)),
                   style: TextButton.styleFrom(
                     minimumSize: Size.zero,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -997,9 +1286,11 @@ class _CashflowCard extends ConsumerWidget {
                       size: 36,
                       color: context.nc.textMuted,
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
-                      'No cashflow data yet',
+                      tagScope.isActive
+                          ? 'Nothing tagged in these months'
+                          : 'No cashflow data yet',
                       style: TextStyle(
                         fontSize: 13,
                         color: context.nc.textMuted,
@@ -1028,7 +1319,13 @@ class _CashflowCard extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Income vs. Expenses vs. Sadaqah',
+                // The scope header is well above this card once the page is
+                // scrolled, so the subtitle carries the reminder — a month
+                // whose bar has gone empty because nothing in it is tagged
+                // reads as broken otherwise.
+                tagScope.isActive
+                    ? 'Income vs. Expenses vs. Sadaqah · tagged only'
+                    : 'Income vs. Expenses vs. Sadaqah',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.nc.textMuted,

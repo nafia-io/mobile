@@ -1,3 +1,4 @@
+import '../models/insights_query.dart';
 import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -108,7 +109,7 @@ class _BudgetBody extends ConsumerWidget {
     await ref
         .read(budgetsProvider.notifier)
         .fetch(year: selectedMonth.year, month: selectedMonth.month);
-    ref.invalidate(spendingBreakdownProvider(selectedMonth));
+    ref.invalidate(spendingBreakdownProvider(InsightsQuery(month: selectedMonth)));
     ref.invalidate(spendingSeriesProvider(selectedMonth));
     ref.invalidate(dailySpendingProvider(selectedMonth));
   }

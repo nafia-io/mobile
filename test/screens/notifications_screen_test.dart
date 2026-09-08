@@ -6,6 +6,7 @@ import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/app_notification.dart';
 import 'package:nafia/providers/notifications_provider.dart';
 import 'package:nafia/screens/notifications_screen.dart';
+import 'package:nafia/widgets/date_section_header.dart';
 import 'package:nafia/widgets/fetch_error.dart';
 import 'package:nafia/widgets/notifications/notification_list_tile.dart';
 
@@ -164,6 +165,48 @@ void main() {
         .map((t) => t.notification.title)
         .toList();
     expect(titles, ['Newest', 'Older']);
+  });
+
+  int ms(DateTime d) => d.millisecondsSinceEpoch;
+
+  testWidgets('rows from the same calendar day sit under one day header', (tester) async {
+    final day = DateTime.now().subtract(const Duration(days: 40));
+    await pump(tester, pages: [
+      [
+        _n(id: 'a', createdAt: ms(day.add(const Duration(hours: 3)))),
+        _n(id: 'b', createdAt: ms(day.add(const Duration(hours: 2)))),
+        _n(id: 'c', createdAt: ms(day.add(const Duration(hours: 1)))),
+      ],
+    ]);
+
+    expect(find.byType(DateSectionHeader), findsOneWidget);
+    expect(find.byType(NotificationListTile), findsNWidgets(3));
+  });
+
+  testWidgets('rows on different days each get their own header', (tester) async {
+    await pump(tester, pages: [
+      [
+        _n(id: 'recent', createdAt: ms(DateTime.now().subtract(const Duration(days: 40)))),
+        _n(id: 'old', createdAt: ms(DateTime.now().subtract(const Duration(days: 400)))),
+      ],
+    ]);
+
+    final headers = tester
+        .widgetList<DateSectionHeader>(find.byType(DateSectionHeader))
+        .map((h) => h.label)
+        .toList();
+    expect(headers, hasLength(2));
+    expect(headers[0], isNot(headers[1]));
+  });
+
+  testWidgets('the per-row label is a clock time, not a relative day', (tester) async {
+    await pump(tester, pages: [
+      [_n(id: 'a', createdAt: ms(DateTime.now().subtract(const Duration(days: 40))))],
+    ]);
+
+    // Something like "3:42 PM" sits beside the title; a relative "Yesterday" here
+    // would just repeat the header the row is grouped under.
+    expect(find.textContaining(RegExp(r'\d{1,2}:\d{2}\s*[AP]M')), findsWidgets);
   });
 
   testWidgets('opening the screen marks everything read and clears the badge', (tester) async {

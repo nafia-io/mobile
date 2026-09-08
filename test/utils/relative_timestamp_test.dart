@@ -41,4 +41,19 @@ void main() {
   test('a different year carries its year, so Mar 3 is not read as this March', () {
     expect(relativeTimestampLabel(DateTime(2025, 3, 3, 9), now: now), 'Mar 3, 2025');
   });
+
+  group('notificationDayLabel — the list groups rows under this', () {
+    test('the rest of the past week is a plain weekday', () {
+      // 3 days before the reference, and Sep 2 2026 is a Wednesday.
+      expect(notificationDayLabel(DateTime(2026, 9, 2, 8), now: now), 'Wednesday');
+    });
+
+    test('older than a week this year is a bare date', () {
+      expect(notificationDayLabel(DateTime(2026, 8, 20, 8), now: now), 'Aug 20');
+    });
+
+    test('a previous year carries its year', () {
+      expect(notificationDayLabel(DateTime(2025, 12, 30, 8), now: now), 'Dec 30, 2025');
+    });
+  });
 }

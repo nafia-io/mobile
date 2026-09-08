@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'categorization_status_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
+import '../models/tag.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
@@ -18,12 +19,23 @@ class CategoriesState {
   /// they share one version, so splitting them would mean two fetches that can
   /// disagree about which config they describe.
   final List<Subcategory> subcategories;
+
+  /// Also in this namespace, for the same reason subcategories are: tags live
+  /// in the same `user_category_config` document server-side and every tag
+  /// mutation bumps the same `categories` counter, so a namespace of their own
+  /// would be a second version that can only drift from the first.
+  ///
+  /// This is what the transaction list's tag *ids* resolve against — colours
+  /// and names live here and nowhere else, so recolouring a tag is one write
+  /// here rather than a rewrite of every transaction carrying it.
+  final List<Tag> tags;
   final bool isLoading;
   final String? error;
 
   const CategoriesState({
     this.categories = const [],
     this.subcategories = const [],
+    this.tags = const [],
     this.isLoading = false,
     this.error,
   });
@@ -58,12 +70,26 @@ List<Subcategory> decodeSubcategories(Map<String, dynamic> data) {
   return raw.map((e) => Subcategory.fromJson(e as Map<String, dynamic>)).toList();
 }
 
-Map<String, dynamic> encodeCategories(
-  List<Category> categories, [
-  List<Subcategory> subcategories = const [],
-]) => {
+/// Tags share this namespace too — see [CategoriesState.tags].
+List<Tag> decodeTags(Map<String, dynamic> data) {
+  final raw = data['tags'] as List? ?? const [];
+  return raw.map((e) => Tag.fromJson(e as Map<String, dynamic>)).toList();
+}
+
+/// Every part is **required and named** on purpose. One cache entry carries all
+/// three lists under a single version, so a caller that passes only two writes
+/// an entry whose version claims to describe data it does not contain, and the
+/// next reader sees an empty list rather than a stale one — silently, with no
+/// staleness check left to catch it, because the version matches. Requiring
+/// each one turns that into a compile error.
+Map<String, dynamic> encodeCategoryConfig({
+  required List<Category> categories,
+  required List<Subcategory> subcategories,
+  required List<Tag> tags,
+}) => {
   'categories': categories.map((c) => c.toJson()).toList(),
   'subcategories': subcategories.map((s) => s.toJson()).toList(),
+  'tags': tags.map((t) => t.toJson()).toList(),
 };
 
 /// Backed by [ConfigStore] rather than fetching directly — the actual
@@ -105,7 +131,11 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     final categories = (jsonDecode(raw) as List)
         .map((e) => Category.fromJson(e as Map<String, dynamic>))
         .toList();
-    await ConfigStore.write(categoriesConfigNamespace, 0, encodeCategories(categories));
+    await ConfigStore.write(
+      categoriesConfigNamespace,
+      0,
+      encodeCategoryConfig(categories: categories, subcategories: const [], tags: const []),
+    );
     await AuthService.deleteLegacyCategoriesCache();
   }
 
@@ -115,6 +145,7 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     state = CategoriesState(
       categories: decodeCategories(cached.data),
       subcategories: decodeSubcategories(cached.data),
+      tags: decodeTags(cached.data),
     );
   }
 
@@ -129,14 +160,24 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   /// write a cache entry with an empty `subcategories` list under a version
   /// that claims to describe both, so the next reader would see none.
   Future<void> refreshFromServer() async {
-    final (version, categories) = await ApiService.fetchCategories();
-    final (_, subcategories) = await ApiService.fetchSubcategories();
+    // In parallel, not in sequence: three round trips one after another is a
+    // visible stall on any edit that refreshes, and they have no dependency on
+    // each other. They share one version — whichever the category fetch
+    // reports — because one server-side counter versions all three.
+    final results = await Future.wait([
+      ApiService.fetchCategories(),
+      ApiService.fetchSubcategories(),
+      ApiService.fetchTags(),
+    ]);
+    final (version, categories) = results[0] as (int, List<Category>);
+    final (_, subcategories) = results[1] as (int, List<Subcategory>);
+    final tags = results[2] as List<Tag>;
     await ConfigStore.write(
       categoriesConfigNamespace,
       version,
-      encodeCategories(categories, subcategories),
+      encodeCategoryConfig(categories: categories, subcategories: subcategories, tags: tags),
     );
-    state = CategoriesState(categories: categories, subcategories: subcategories);
+    state = CategoriesState(categories: categories, subcategories: subcategories, tags: tags);
   }
 
   /// Bulk re-parent. A null value clears that subcategory back to its shipped
@@ -147,9 +188,17 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     await ConfigStore.write(
       categoriesConfigNamespace,
       version,
-      encodeCategories(state.categories, subcategories),
+      encodeCategoryConfig(
+        categories: state.categories,
+        subcategories: subcategories,
+        tags: state.tags,
+      ),
     );
-    state = CategoriesState(categories: state.categories, subcategories: subcategories);
+    state = CategoriesState(
+      categories: state.categories,
+      subcategories: subcategories,
+      tags: state.tags,
+    );
     // Moving a subcategory re-buckets already-synced transactions, so every
     // spending figure downstream is now stale.
     ref.read(categorizationStatusProvider.notifier).checkNow();
@@ -162,11 +211,21 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   /// previously-successful load doesn't blank out a screen that already
   /// had something to show.
   Future<void> retryLoad() async {
-    state = CategoriesState(categories: state.categories, isLoading: true);
+    state = CategoriesState(
+      categories: state.categories,
+      subcategories: state.subcategories,
+      tags: state.tags,
+      isLoading: true,
+    );
     try {
       await refreshFromServer();
     } catch (e) {
-      state = CategoriesState(categories: state.categories, error: e.toString());
+      state = CategoriesState(
+        categories: state.categories,
+        subcategories: state.subcategories,
+        tags: state.tags,
+        error: e.toString(),
+      );
     }
   }
 
@@ -248,4 +307,10 @@ final categoriesProvider = Provider<List<Category>>((ref) {
 /// Every shipped subcategory with its effective parent, from the same cache.
 final subcategoriesProvider = Provider<List<Subcategory>>((ref) {
   return ref.watch(categoriesConfigProvider).subcategories;
+});
+
+/// The user's tags, from the same cache — see [CategoriesState.tags].
+/// `tagsProvider` (providers/tags_provider.dart) reads through this.
+final cachedTagsProvider = Provider<List<Tag>>((ref) {
+  return ref.watch(categoriesConfigProvider).tags;
 });

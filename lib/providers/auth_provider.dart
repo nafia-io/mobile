@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'categories_provider.dart';
+import '../models/category.dart';
+import '../models/subcategory.dart';
+import '../models/tag.dart';
 import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -82,10 +85,26 @@ class AuthState {
   return (claims?['email'] as String?, claims?['name'] as String?);
 }
 
+/// The older-server fallback: only reached when `/auth/me` didn't inline the
+/// config. Fired in parallel because these three have no dependency on each
+/// other and this sits on the splash path — sequentially it would be three
+/// round trips of startup latency for data the modern path gets in zero.
 Future<({int version, Map<String, dynamic> data})> _fetchCategoriesForSync() async {
-  final (version, categories) = await ApiService.fetchCategories();
-  final (_, subcategories) = await ApiService.fetchSubcategories();
-  return (version: version, data: encodeCategories(categories, subcategories));
+  final results = await Future.wait([
+    ApiService.fetchCategories(),
+    ApiService.fetchSubcategories(),
+    ApiService.fetchTags(),
+  ]);
+  final (version, categories) = results[0] as (int, List<Category>);
+  final (_, subcategories) = results[1] as (int, List<Subcategory>);
+  return (
+    version: version,
+    data: encodeCategoryConfig(
+      categories: categories,
+      subcategories: subcategories,
+      tags: results[2] as List<Tag>,
+    ),
+  );
 }
 
 class AuthNotifier extends AsyncNotifier<AuthState> {
@@ -140,7 +159,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
             await ConfigStore.write(
               categoriesConfigNamespace,
               inlinedConfig.version,
-              encodeCategories(inlinedConfig.categories, inlinedConfig.subcategories),
+              encodeCategoryConfig(
+                categories: inlinedConfig.categories,
+                subcategories: inlinedConfig.subcategories,
+                tags: inlinedConfig.tags,
+              ),
             );
             await ref.read(categoriesConfigProvider.notifier).reloadFromCache();
           } else {

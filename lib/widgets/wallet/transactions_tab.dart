@@ -418,6 +418,11 @@ class _GroupedTransactionList extends StatelessWidget {
           child: WalletTransactionCard(
             tx: tx,
             onTap: () => showTransactionDetail(context, tx),
+            // The one screen these are worth the extra space/backend cost
+            // on — see WalletTransactionCard's own doc comment.
+            showTags: true,
+            showPendingStatus: true,
+            showNote: true,
           ),
         );
       },
@@ -509,6 +514,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late String? _category;
   late String? _account;
   late Set<String> _tagIds;
+  late String? _status;
 
   static const _months = [
     'Jan',
@@ -531,12 +537,24 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     ('expense', 'Expenses'),
   ];
 
+  /// The entire set — Plaid's `Transaction` model carries exactly one
+  /// settlement signal (`pending: bool`), so "Settled"/"Pending" is not an
+  /// abbreviated list, it's the whole one. See mobile/CLAUDE.md's "the
+  /// pending glyph is the only status glyph" note before adding a third
+  /// option here.
+  static const _statusOptions = [
+    (null, 'All'),
+    ('settled', 'Settled'),
+    ('pending', 'Pending'),
+  ];
+
   @override
   void initState() {
     super.initState();
     _sortBy = widget.initial.sortBy;
     _month = widget.initial.month;
     _type = widget.initial.type;
+    _status = widget.initial.status;
     _category = widget.initial.category;
     // Drop a stale account selection (e.g. the account was unlinked) so it
     // can't linger invisibly in the applied filter.
@@ -580,6 +598,46 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The 3-option "All / X / Y" segmented control TRANSACTION TYPE and
+  /// STATUS both use — factored out once a second section needed the exact
+  /// same shape, rather than a second copy-pasted `Row`.
+  Widget _segmentedRow(
+    List<(String?, String)> options,
+    String? value,
+    ValueChanged<String?> onChanged,
+  ) {
+    return Row(
+      children: options.map((o) {
+        final active = value == o.$1;
+        final isLast = o == options.last;
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: isLast ? 0 : 8),
+            child: GestureDetector(
+              onTap: () => onChanged(o.$1),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: active ? NafiaColors.brand : context.nc.muted,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  o.$2,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: active ? Colors.white : context.nc.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -696,40 +754,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   ),
                   const SizedBox(height: 20),
                   _sectionTitle('TRANSACTION TYPE'),
-                  Row(
-                    children: _typeOptions.map((o) {
-                      final active = _type == o.$1;
-                      final isLast = o == _typeOptions.last;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: isLast ? 0 : 8),
-                          child: GestureDetector(
-                            onTap: () => setState(() => _type = o.$1),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              decoration: BoxDecoration(
-                                color: active
-                                    ? NafiaColors.brand
-                                    : context.nc.muted,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                o.$2,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: active
-                                      ? Colors.white
-                                      : context.nc.textMuted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                  _segmentedRow(_typeOptions, _type, (v) => setState(() => _type = v)),
+                  const SizedBox(height: 20),
+                  _sectionTitle('STATUS'),
+                  _segmentedRow(_statusOptions, _status, (v) => setState(() => _status = v)),
                   // Only worth filtering by account when there's more than
                   // one — a single-account filter is identical to "All".
                   if (widget.accounts.length > 1) ...[
@@ -855,6 +883,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         sortBy: _sortBy,
                         month: _month,
                         type: _type,
+                        status: _status,
                         category: _category,
                         accountId: _account,
                         tagIds: _tagIds.toList(),

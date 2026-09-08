@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import '../models/transaction.dart';
+import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../utils/transaction_display.dart';
+import 'tags/tag_dots.dart';
 
 class TransactionListItem extends ConsumerWidget {
   final Transaction transaction;
@@ -62,7 +64,11 @@ class TransactionListItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesConfigProvider).categories;
     final isIncome = transaction.type == TransactionType.income;
-    final displayCategory = resolveCategoryDisplayName(categories, transaction);
+    final displayCategory = resolveCategoryDisplayName(
+      categories,
+      transaction,
+      codeNames: ref.watch(categoryNamesProvider),
+    );
     final color = isIncome
         ? NafiaColors.positive
         : _categoryColor(displayCategory);
@@ -116,9 +122,26 @@ class TransactionListItem extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  displayCategory,
-                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayCategory,
+                        style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    // Same treatment as WalletTransactionCard — one list
+                    // showing tags while the other doesn't would read as a bug.
+                    if (transaction.tagIds.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      TagDots(
+                        tagIds: transaction.tagIds,
+                        allTags: ref.watch(cachedTagsProvider),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),

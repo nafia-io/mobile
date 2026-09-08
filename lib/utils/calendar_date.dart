@@ -20,10 +20,14 @@ int calendarDaysBetween(DateTime from, DateTime to) {
 /// normalises `day - 1` across a month boundary, and it stays calendar arithmetic, so
 /// it is right on the ~1 day a year `subtract(Duration(days: 1))` would land at 23:00
 /// of the day before and miss the equality check.
-String relativeDayLabel(DateTime day, String Function(DateTime day) format) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final yesterday = DateTime(now.year, now.month, now.day - 1);
+String relativeDayLabel(
+  DateTime day,
+  String Function(DateTime day) format, {
+  DateTime? now,
+}) {
+  final reference = now ?? DateTime.now();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final yesterday = DateTime(reference.year, reference.month, reference.day - 1);
   final d = DateTime(day.year, day.month, day.day);
   if (d == today) return 'Today';
   if (d == yesterday) return 'Yesterday';
@@ -71,7 +75,27 @@ String relativeTimestampLabel(DateTime at, {DateTime? now}) {
     return '${elapsed.inHours}h ago';
   }
 
-  return relativeDayLabel(at, (d) {
+  return relativeDayLabel(at, now: reference, (d) {
+    return d.year == reference.year
+        ? DateFormat('MMM d').format(d)
+        : DateFormat('MMM d, yyyy').format(d);
+  });
+}
+
+/// The day-group header the notifications list stands above a run of rows from the
+/// same calendar day.
+///
+/// One rung coarser than [relativeTimestampLabel], because a header names a whole
+/// day rather than a moment: Today / Yesterday, then the plain weekday for the rest
+/// of the past week ("Monday"), then a date — with the year once it is no longer
+/// this one. The per-row label under it is a clock time, so the two never say the
+/// same thing.
+String notificationDayLabel(DateTime at, {DateTime? now}) {
+  final reference = now ?? DateTime.now();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  return relativeDayLabel(at, now: reference, (d) {
+    final daysAgo = calendarDaysBetween(d, today);
+    if (daysAgo > 1 && daysAgo < 7) return DateFormat('EEEE').format(d);
     return d.year == reference.year
         ? DateFormat('MMM d').format(d)
         : DateFormat('MMM d, yyyy').format(d);

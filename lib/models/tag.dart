@@ -25,6 +25,17 @@ class Tag {
     sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
   );
 
+  /// Round-trips through the `categories` ConfigStore entry, which is what
+  /// lets a tag's colour survive a cold start with no network — the
+  /// transaction list's tag ids have something to resolve against on the
+  /// first frame rather than after a request.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (color != null) 'color': color,
+        'sortOrder': sortOrder,
+      };
+
   Tag copyWith({String? name, String? color}) => Tag(
     id: id,
     name: name ?? this.name,

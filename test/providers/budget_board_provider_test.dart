@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nafia/models/insights_query.dart';
 import 'package:nafia/models/budget.dart';
 import 'package:nafia/models/category.dart';
 import 'package:nafia/models/spending_breakdown.dart';
@@ -69,9 +70,9 @@ void main() {
           () => _FixedCategoriesNotifier(CategoriesState(categories: categories)),
         ),
         spendingBreakdownProvider.overrideWith(
-          (ref, month) async => SpendingBreakdown(
-            year: month.year,
-            month: month.month,
+          (ref, query) async => SpendingBreakdown(
+            year: query.year,
+            month: query.monthNumber,
             totalExpenses: breakdownCategories.fold(0.0, (s, c) => s + c.totalSpent),
             hasData: breakdownCategories.isNotEmpty,
             categories: breakdownCategories,
@@ -91,7 +92,7 @@ void main() {
     final month = container.read(selectedBudgetMonthProvider);
     // FutureProviders start in AsyncLoading; the derived budgetBoardProvider
     // only sees their resolved data once these have settled.
-    await container.read(spendingBreakdownProvider(month).future);
+    await container.read(spendingBreakdownProvider(InsightsQuery(month: month)).future);
     await container.read(spendingSeriesProvider(month).future);
     return container.read(budgetBoardProvider);
   }

@@ -16,11 +16,18 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   category: json['category'] as String?,
   categoryIconUrl: json['categoryIconUrl'] as String?,
   categoryId: json['categoryId'] as String?,
+  subcategoryId: json['subcategoryId'] as String?,
   pending: json['pending'] as bool? ?? false,
   isoCurrencyCode: json['isoCurrencyCode'] as String?,
   isSadaqah: json['isSadaqah'] as bool? ?? false,
   goalId: json['goalId'] as String?,
   notes: json['notes'] as String?,
+  hasNote: json['hasNote'] as bool? ?? false,
   merchantName: json['merchantName'] as String?,
   description: json['description'] as String?,
+  tagIds:
+      (json['tagIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      [],
+  reportingCurrency: json['reportingCurrency'] as String?,
+  reportingAmount: (json['reportingAmount'] as num?)?.toDouble(),
 );

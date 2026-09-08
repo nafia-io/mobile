@@ -167,8 +167,17 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 
   Future<void> _pickTags() async {
-    final chosen = await showTagPickerSheet(context, selected: _addTags.toSet());
-    if (chosen != null && mounted) setState(() => _addTags = chosen.toList());
+    // This picker's `onChanged` has nothing to persist over the network — the
+    // rule itself isn't saved until `_save()` runs — so it just mirrors the
+    // live selection into this form's own field, the same live-as-you-toggle
+    // behavior the transaction detail sheet gets from a real save.
+    await showTagPickerSheet(
+      context,
+      selected: _addTags.toSet(),
+      onChanged: (tagIds) async {
+        if (mounted) setState(() => _addTags = tagIds.toList());
+      },
+    );
   }
 
   Future<void> _pickCategory() async {

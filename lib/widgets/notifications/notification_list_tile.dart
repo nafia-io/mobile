@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../config/theme.dart';
 import '../../models/app_notification.dart';
-import '../../utils/calendar_date.dart';
 import '../../utils/notification_route.dart';
 import '../../utils/notification_style.dart';
 
@@ -21,6 +21,11 @@ import '../../utils/notification_style.dart';
 /// Unread is a badge on the icon, not a mark on the text. The time sits
 /// beside the title, not on a trailing line of its own — a timestamp with
 /// nothing to its right just reads as an abandoned label.
+///
+/// That time is a **clock time** ("3:42 PM"), not a relative "Yesterday" /
+/// "Sep 5": the list groups rows under a day header now, so a relative-day
+/// label here would just parrot the header it sits under. The header carries
+/// the day; the row carries where in the day it landed.
 class NotificationListTile extends StatelessWidget {
   const NotificationListTile({
     super.key,
@@ -87,7 +92,7 @@ class NotificationListTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        relativeTimestampLabel(
+                        DateFormat('h:mm a').format(
                           DateTime.fromMillisecondsSinceEpoch(notification.createdAt),
                         ),
                         style: TextStyle(

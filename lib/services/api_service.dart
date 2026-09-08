@@ -450,11 +450,22 @@ class CategoryConfigPayload {
   final List<Subcategory> subcategories;
   final Map<String, String> codeMap;
 
+  /// Tags ride this payload rather than costing a request of their own — they
+  /// share the `categories` version server-side, so the response that carries
+  /// a fresh category list is already the response that must carry fresh tags.
+  /// That is what keeps a cold start at one round trip even though the
+  /// transaction list now needs tag colours to render.
+  ///
+  /// Empty for an older server that doesn't send them; `ConfigSyncService`'s
+  /// fallback path then fetches them separately.
+  final List<Tag> tags;
+
   const CategoryConfigPayload({
     required this.version,
     required this.categories,
     required this.subcategories,
     required this.codeMap,
+    this.tags = const [],
   });
 
   /// Null for both an absent key and an explicit null — an older server that
@@ -472,6 +483,9 @@ class CategoryConfigPayload {
           .toList(),
       codeMap: (raw['codeMap'] as Map<String, dynamic>? ?? const {})
           .map((k, v) => MapEntry(k, v as String)),
+      tags: (raw['tags'] as List? ?? const [])
+          .map((e) => Tag.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
@@ -807,16 +821,6 @@ class ApiService {
     return (body['tagIds'] as List).cast<String>();
   }
 
-  static Future<List<String>> fetchTransactionTags(String externalId) async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/transactions/$externalId/tags'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchTransactionTags: ${res.statusCode}');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    return (body['tagIds'] as List).cast<String>();
-  }
-
   static Future<List<Rule>> fetchRules() async {
     final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
@@ -967,6 +971,12 @@ class ApiService {
     int page = 0,
     int pageSize = kTransactionPageSize,
     TransactionFilter? filter,
+    /// Off by default — the batched tag query this triggers server-side
+    /// (`FinanceService.getTransactions`'s own `includeTags`) is real,
+    /// avoidable backend work that only the Wallet transactions tab actually
+    /// renders; every other caller of this method (e.g. category detail)
+    /// should leave it off.
+    bool includeTags = false,
   }) async {
     final f = filter ?? const TransactionFilter();
     final params = <String, String>{
@@ -982,6 +992,8 @@ class ApiService {
       if (f.sinceYear != null) 'since_year': '${f.sinceYear}',
       if (f.accountId != null) 'accountId': f.accountId!,
       if (f.tagIds.isNotEmpty) 'tagIds': f.tagIds.join(','),
+      if (f.status != null) 'status': f.status!,
+      if (includeTags) 'includeTags': 'true',
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
         .replace(queryParameters: params);
@@ -1050,12 +1062,21 @@ class ApiService {
         .toList();
   }
 
+  /// [tagIds] scopes every figure to transactions carrying **any** of those
+  /// tags (see [InsightsTagScope]). Empty omits the parameter entirely rather
+  /// than sending a blank one — an unscoped read is the server's pre-aggregated
+  /// path, and it should stay a cache-identical request.
   static Future<SpendingBreakdown> fetchSpendingBreakdown({
     required int year,
     required int month,
+    List<String> tagIds = const [],
   }) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/spending')
-        .replace(queryParameters: {'year': '$year', 'month': '$month'});
+        .replace(queryParameters: {
+      'year': '$year',
+      'month': '$month',
+      if (tagIds.isNotEmpty) 'tags': tagIds.join(','),
+    });
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSpendingBreakdown: ${res.body}');
     return SpendingBreakdown.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -1512,24 +1533,37 @@ class ApiService {
     return MonthlySummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<MonthlySnapshot> fetchMonthlySnapshot(
-      {required int year, required int month}) async {
-    final res = await _get(
-      Uri.parse(
-          '${AppConfig.baseUrl}/api/insights/snapshot?year=$year&month=$month'),
-      headers: await _authHeaders(),
-    );
+  /// Both months take [tagIds], server-side — a scoped current month against an
+  /// unscoped previous one would render a "vs last mo." change describing
+  /// nothing.
+  static Future<MonthlySnapshot> fetchMonthlySnapshot({
+    required int year,
+    required int month,
+    List<String> tagIds = const [],
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/snapshot')
+        .replace(queryParameters: {
+      'year': '$year',
+      'month': '$month',
+      if (tagIds.isNotEmpty) 'tags': tagIds.join(','),
+    });
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
       throw Exception('fetchMonthlySnapshot: ${res.body}');
     return MonthlySnapshot.fromJson(
         jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<List<MonthlySummary>> fetchCashflowHistory() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/insights/cashflow'),
-      headers: await _authHeaders(),
+  /// Under a [tagIds] scope the server still returns every month on record,
+  /// zeroed where nothing matched — so the chart shows an empty bar rather than
+  /// a missing one, and its axis doesn't re-scale as tags are toggled.
+  static Future<List<MonthlySummary>> fetchCashflowHistory({
+    List<String> tagIds = const [],
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/insights/cashflow').replace(
+      queryParameters: tagIds.isEmpty ? null : {'tags': tagIds.join(',')},
     );
+    final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
       throw Exception('fetchCashflowHistory: ${res.body}');
     return (jsonDecode(res.body) as List<dynamic>)

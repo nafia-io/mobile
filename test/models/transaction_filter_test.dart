@@ -36,4 +36,38 @@ void main() {
       );
     });
   });
+
+  group('TransactionFilter.status', () {
+    test('copyWith sets and clears status independently', () {
+      const base = TransactionFilter();
+      final withStatus = base.copyWith(status: 'pending');
+      expect(withStatus.status, 'pending');
+
+      final keptOnUnrelatedChange = withStatus.copyWith(type: 'expense');
+      expect(keptOnUnrelatedChange.status, 'pending');
+
+      final cleared = withStatus.copyWith(clearStatus: true);
+      expect(cleared.status, isNull);
+    });
+
+    test('participates in equality and hashCode', () {
+      const a = TransactionFilter(status: 'pending');
+      const b = TransactionFilter(status: 'pending');
+      const c = TransactionFilter(status: 'settled');
+      const none = TransactionFilter();
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(none)));
+    });
+
+    test('counts toward activeCount', () {
+      expect(const TransactionFilter(status: 'pending').activeCount, 1);
+      expect(
+        const TransactionFilter(status: 'pending', accountId: 'acc-1').activeCount,
+        2,
+      );
+    });
+  });
 }

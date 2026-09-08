@@ -18,6 +18,13 @@ class TransactionFilter {
   /// an OR would widen the results as you added filters — which reads as broken.
   final List<String> tagIds;
 
+  /// 'settled' | 'pending'; null = both. This is the *entire* set — Plaid's
+  /// `Transaction` model carries exactly one settlement signal
+  /// (`pending: bool`), nothing else, so there is no "returned"/"declined"
+  /// value to add here. See `FinanceService.TransactionFilter.status`
+  /// server-side and the note in mobile/CLAUDE.md this mirrors.
+  final String? status;
+
   const TransactionFilter({
     this.search,
     this.category,
@@ -29,6 +36,7 @@ class TransactionFilter {
     this.sinceYear,
     this.accountId,
     this.tagIds = const [],
+    this.status,
   });
 
   int get activeCount => [
@@ -38,6 +46,7 @@ class TransactionFilter {
         type != null,
         accountId != null,
         tagIds.isNotEmpty,
+        status != null,
       ].where((b) => b).length;
 
   TransactionFilter copyWith({
@@ -51,12 +60,14 @@ class TransactionFilter {
     int? sinceYear,
     String? accountId,
     List<String>? tagIds,
+    String? status,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
     bool clearMonth = false,
     bool clearAccount = false,
     bool clearTags = false,
+    bool clearStatus = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -68,6 +79,7 @@ class TransactionFilter {
     sinceYear: sinceYear ?? this.sinceYear,
     accountId: clearAccount ? null : (accountId ?? this.accountId),
     tagIds: clearTags ? const [] : (tagIds ?? this.tagIds),
+    status: clearStatus ? null : (status ?? this.status),
   );
 
   static const empty = TransactionFilter();
@@ -86,6 +98,7 @@ class TransactionFilter {
       sinceMonth == other.sinceMonth &&
       sinceYear == other.sinceYear &&
       accountId == other.accountId &&
+      status == other.status &&
       _sameTags(other.tagIds);
 
   bool _sameTags(List<String> other) =>
@@ -102,6 +115,7 @@ class TransactionFilter {
         sinceMonth,
         sinceYear,
         accountId,
+        status,
         Object.hashAllUnordered(tagIds),
       );
 }
