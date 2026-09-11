@@ -409,7 +409,7 @@ class _WalletAccountCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isCredit ? NafiaColors.negative : context.nc.textPrimary,
+                    color: isCredit ? context.nc.negative : context.nc.textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),

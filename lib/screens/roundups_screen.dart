@@ -80,7 +80,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: NafiaColors.negative),
+      SnackBar(content: Text(message), backgroundColor: context.nc.negative),
     );
   }
 
@@ -123,7 +123,7 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
                             child: Center(
                               child: AppEmptyState(
                                 icon: Icons.currency_exchange_rounded,
-                                accentColor: const Color(0xFF047857),
+                                accentColor: context.nc.positive,
                                 title: 'Set up Round Ups',
                                 message: 'Select the accounts you want to track and choose when your accumulated round ups should be charged.',
                                 buttonLabel: 'Set Up Round Ups',

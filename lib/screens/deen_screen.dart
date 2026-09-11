@@ -48,8 +48,9 @@ class _DeenScreenState extends State<DeenScreen>
 
   late final AnimationController _fabColorCtrl;
   late final CurvedAnimation _fabColorCurve;
-  Color _fabFrom = NafiaColors.negative;
-  Color _fabTo = NafiaColors.negative;
+  late Color _fabFrom;
+  late Color _fabTo;
+  bool _fabColorInitialized = false;
 
   int get _headerIndex =>
       _settledPage < _kAmanaPages ? 0 : _settledPage - (_kAmanaPages - 1);
@@ -59,9 +60,9 @@ class _DeenScreenState extends State<DeenScreen>
 
   AmanahType get _currentAmanahType => amanahTypeFor(_settledSubTab);
 
-  static Color _fabColorFor(AmanaSubTab tab) => tab == AmanaSubTab.loansGiven
-      ? NafiaColors.positive
-      : NafiaColors.negative;
+  Color _fabColorFor(AmanaSubTab tab) => tab == AmanaSubTab.loansGiven
+      ? context.nc.positive
+      : context.nc.negative;
 
   @override
   void initState() {
@@ -75,6 +76,20 @@ class _DeenScreenState extends State<DeenScreen>
       parent: _fabColorCtrl,
       curve: Curves.easeOutCubic,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // _fabColorFor reads context.nc (Theme.of), which isn't available yet in
+    // initState — the widget isn't attached to the tree. Seed the color here
+    // instead, once, so a later theme change doesn't clobber an in-flight
+    // fade started by _onPageSettled.
+    if (!_fabColorInitialized) {
+      _fabColorInitialized = true;
+      _fabFrom = _fabColorFor(_settledSubTab);
+      _fabTo = _fabFrom;
+    }
   }
 
   @override
@@ -135,7 +150,11 @@ class _DeenScreenState extends State<DeenScreen>
       body: Stack(
         children: [
           CollapsingScrollHeader(
-            collapseExtent: 90,
+            // See insights_screen.dart's identical constant for why this
+            // isn't 90 any more — a short collapse distance made the header
+            // snap collapsed almost instantly instead of easing with the
+            // scroll.
+            collapseExtent: 240,
             expandedExtent: PageTabHeader.expandedHeight(context),
             collapsedExtent: PageTabHeader.collapsedHeight(context),
             // Reset only on a real section change (Amana/Sadaqah/Zakat). A

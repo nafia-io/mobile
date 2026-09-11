@@ -139,7 +139,7 @@ class _UnallocatedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final complete = percent <= 0.01;
-    final color = complete ? NafiaColors.positive : NafiaColors.warning;
+    final color = complete ? context.nc.positive : context.nc.warning;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(

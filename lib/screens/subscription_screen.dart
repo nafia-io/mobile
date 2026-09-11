@@ -265,9 +265,9 @@ class _SubscriptionHero extends StatelessWidget {
 
     final (badgeBg, badgeFg) = switch (status) {
       SubscriptionStatus.active || SubscriptionStatus.trialing =>
-        (NafiaColors.positive.withValues(alpha: 0.16), NafiaColors.positive),
+        (nc.positive.withValues(alpha: 0.16), nc.positive),
       SubscriptionStatus.pastDue =>
-        (NafiaColors.warning.withValues(alpha: 0.16), NafiaColors.warning),
+        (nc.warning.withValues(alpha: 0.16), nc.warning),
       SubscriptionStatus.canceled => (nc.surface, nc.textSecondary),
       SubscriptionStatus.expired || SubscriptionStatus.none => (nc.surface, nc.textMuted),
     };
@@ -459,10 +459,10 @@ class _BenefitsCard extends StatelessWidget {
                 icon: icon,
                 iconColor: NafiaColors.brand,
                 title: label,
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.check_circle_rounded,
                   size: 18,
-                  color: NafiaColors.positive,
+                  color: nc.positive,
                 ),
               ),
           ],
@@ -486,14 +486,14 @@ class _BillingIssueCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: nc.warningSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: NafiaColors.warning.withValues(alpha: 0.3)),
+        border: Border.all(color: nc.warning.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.error_outline_rounded, size: 16, color: NafiaColors.warning),
+              Icon(Icons.error_outline_rounded, size: 16, color: nc.warning),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

@@ -65,8 +65,8 @@ class _BudgetOptionsSheet extends StatelessWidget {
           Divider(height: 1, color: context.nc.borderLight),
           _BudgetMenuRow(
             icon: Icons.delete_outline_rounded,
-            iconBg: NafiaColors.negativeSurface,
-            iconColor: NafiaColors.negative,
+            iconBg: context.nc.negativeSurface,
+            iconColor: context.nc.negative,
             title: 'Remove Budget',
             subtitle: 'Stop tracking a limit for this category',
             onTap: () => Navigator.of(context).pop(BudgetMenuAction.delete),

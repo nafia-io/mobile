@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
+import '../../providers/branch_transition_provider.dart';
 
 /// Fixed height of [_NafiaNavBar]'s content row (excludes the bottom
 /// safe-area inset, which is added on top by the [SafeArea] inside it).
@@ -40,14 +42,14 @@ class NavAwareEmptyState extends StatelessWidget {
   }
 }
 
-class ScaffoldWithNavBar extends StatelessWidget {
+class ScaffoldWithNavBar extends ConsumerWidget {
   const ScaffoldWithNavBar({required this.navigationShell, Key? key})
     : super(key: key ?? const ValueKey<String>('ScaffoldWithNavBar'));
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Every remaining branch (Home, Wallet, Insights, Deen) pins a dark blue/
     // navy header directly behind the status bar (IslamicHeaderBackground /
     // NafiaColors.headerScaffoldBg — both NafiaGradients.brand/brandDark),
@@ -64,7 +66,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
-        // Explicit so a dropped frame during the branch PageView slide (a
+        // Explicit so a dropped frame during the branch slide transition (a
         // cold tab's first build) shows cream, not the white Android window
         // background behind it.
         backgroundColor: context.nc.scaffold,
@@ -72,13 +74,21 @@ class ScaffoldWithNavBar extends StatelessWidget {
         body: navigationShell,
         bottomNavigationBar: _NafiaNavBar(
           currentIndex: navigationShell.currentIndex,
-          onTap: _onTap,
+          onTap: (index) => _onTap(ref, index),
         ),
       ),
     );
   }
 
-  void _onTap(int index) {
+  void _onTap(WidgetRef ref, int index) {
+    // Block a tap that lands mid-slide — see branch_transition_provider.dart.
+    if (ref.read(branchTransitionInProgressProvider)) return;
+    if (index != navigationShell.currentIndex) {
+      // A tick on an actual tab change, not on re-tapping the current one
+      // (which pops that branch to its root rather than "switching").
+      // mediumImpact — selectionClick read as too faint to notice.
+      HapticFeedback.mediumImpact();
+    }
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
@@ -164,7 +174,7 @@ class _NafiaNavBar extends StatelessWidget {
                             isSelected ? _items[i].activeIcon : _items[i].icon,
                             key: ValueKey(isSelected),
                             color: isSelected
-                                ? NafiaColors.brand
+                                ? context.nc.brandAccent
                                 : context.nc.textSecondary,
                             size: 24,
                           ),
@@ -178,7 +188,7 @@ class _NafiaNavBar extends StatelessWidget {
                                 ? FontWeight.w700
                                 : FontWeight.w400,
                             color: isSelected
-                                ? NafiaColors.brand
+                                ? context.nc.brandAccent
                                 : context.nc.textSecondary,
                           ),
                           child: Text(_items[i].label),

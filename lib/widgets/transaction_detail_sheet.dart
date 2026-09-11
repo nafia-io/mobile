@@ -157,7 +157,7 @@ class _TransactionDetailContent extends ConsumerWidget {
       codeNames: codeNames,
     );
     final color = isIncome
-        ? NafiaColors.positive
+        ? context.nc.positive
         : resolvedCategory != null
         ? parseCategoryColor(resolvedCategory.color, NafiaColors.brand)
         : TransactionListItem.categoryColor(displayCategory);
@@ -313,7 +313,7 @@ class _TransactionDetailContent extends ConsumerWidget {
                             fontSize: 30,
                             fontWeight: FontWeight.w800,
                             color: isIncome
-                                ? NafiaColors.positive
+                                ? context.nc.positive
                                 : context.nc.textPrimary,
                             letterSpacing: -1.0,
                           ),
@@ -741,6 +741,13 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
       ref
           .read(sadaqahProvider.notifier)
           .onTransactionSadaqahChanged(widget.transaction, value);
+      // Patches Wallet's cached list too — otherwise this same transaction
+      // re-seeds the sheet with the old flag next time it's opened, even
+      // though Deen > Sadaqah already reflects the change (see
+      // transactions_provider.dart's onTransactionSadaqahChanged).
+      ref
+          .read(transactionsProvider.notifier)
+          .onTransactionSadaqahChanged(widget.transaction.id, value);
       // homeSummaryProvider is demand-driven (no auto-fetch) and its owning
       // screen stays alive inside the shell's IndexedStack, so initState's
       // isStale check won't fire again on tab re-entry. Call fetch() directly
@@ -1297,7 +1304,7 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = pending ? NafiaColors.warning : NafiaColors.positive;
+    final color = pending ? context.nc.warning : context.nc.positive;
     final bg = pending ? context.nc.warningSurface : context.nc.positiveSurface;
     final icon = pending ? Icons.schedule_rounded : Icons.check_circle_rounded;
     final label = pending ? 'Pending' : 'Settled';

@@ -172,7 +172,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: NafiaColors.brand.withValues(alpha: 0.3),
+                        color: context.nc.brandAccent.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
@@ -277,7 +277,7 @@ class _SummaryCard extends StatelessWidget {
                         style: GoogleFonts.dmMono(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
-                          color: NafiaColors.brand,
+                          color: context.nc.brandAccent,
                         ),
                       ),
                       TextSpan(
@@ -454,7 +454,7 @@ class _SyncingSubscriptionsState extends State<_SyncingSubscriptions>
                 child: Icon(
                   Icons.sync_rounded,
                   size: 48,
-                  color: NafiaColors.brand,
+                  color: context.nc.brandAccent,
                 ),
               ),
             ),
@@ -493,7 +493,7 @@ class _SyncingSubscriptionsState extends State<_SyncingSubscriptions>
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: NafiaColors.brand,
+                    color: context.nc.brandAccent,
                   ),
                 ),
               ),

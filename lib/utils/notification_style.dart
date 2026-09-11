@@ -52,11 +52,11 @@ NotificationPalette paletteFor(NotificationStyle style, BuildContext context) {
     case NotificationStyle.brand:
       return NotificationPalette(accent: NafiaColors.brand, surface: context.nc.brandLight);
     case NotificationStyle.success:
-      return NotificationPalette(accent: NafiaColors.positive, surface: context.nc.positiveSurface);
+      return NotificationPalette(accent: context.nc.positive, surface: context.nc.positiveSurface);
     case NotificationStyle.danger:
-      return NotificationPalette(accent: NafiaColors.negative, surface: context.nc.negativeSurface);
+      return NotificationPalette(accent: context.nc.negative, surface: context.nc.negativeSurface);
     case NotificationStyle.warning:
-      return NotificationPalette(accent: NafiaColors.warning, surface: context.nc.warningSurface);
+      return NotificationPalette(accent: context.nc.warning, surface: context.nc.warningSurface);
     case NotificationStyle.gold:
       return NotificationPalette(accent: NafiaColors.gold, surface: context.nc.goldLight);
     case NotificationStyle.info:

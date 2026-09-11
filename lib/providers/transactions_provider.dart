@@ -174,6 +174,30 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     );
   }
 
+  /// Called by the transaction detail sheet right after a successful
+  /// sadaqah-flag edit — patches the row in place instead of a full refetch.
+  ///
+  /// Before this existed, toggling sadaqah only patched `sadaqahProvider`
+  /// (Deen > Sadaqah), never this list — so the flag showed correctly there,
+  /// but the very same transaction re-seeded the detail sheet with its old
+  /// value the next time it was opened from Wallet, because
+  /// `showTransactionDetail`'s `seed` comes from this provider's cached
+  /// list, not a fresh fetch. It self-corrected on the next full refetch
+  /// (pull-to-refresh, app restart) since the server was always right — only
+  /// the in-memory copy here was stale.
+  ///
+  /// No filter re-check needed the way `onTransactionTagsChanged` needs one:
+  /// `TransactionFilter` has no "is sadaqah" facet, so a flag flip can never
+  /// change whether a row belongs in the currently-loaded page.
+  void onTransactionSadaqahChanged(String externalId, bool isSadaqah) {
+    state = state.copyWith(
+      transactions: [
+        for (final tx in state.transactions)
+          if (tx.id == externalId) tx.withSadaqah(isSadaqah) else tx,
+      ],
+    );
+  }
+
   /// Debounced search — updates filter.search, resets to page 0.
   void onSearchChanged(String query) {
     _debounce?.cancel();

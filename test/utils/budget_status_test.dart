@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/utils/budget_status.dart';
@@ -80,11 +81,23 @@ void main() {
   });
 
   group('colorForBudgetStatus', () {
-    test('maps each status to the expected semantic color', () {
-      expect(colorForBudgetStatus(BudgetStatus.over), NafiaColors.negative);
-      expect(colorForBudgetStatus(BudgetStatus.atRisk), NafiaColors.warning);
-      expect(colorForBudgetStatus(BudgetStatus.watch), NafiaColors.warning);
-      expect(colorForBudgetStatus(BudgetStatus.onTrack), NafiaColors.positive);
-    });
+    for (final entry in {'light': () => NafiaTheme.light, 'dark': () => NafiaTheme.dark}.entries) {
+      testWidgets('${entry.key}: maps each status to that theme\'s semantic color', (tester) async {
+        final theme = entry.value();
+        late BuildContext ctx;
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Builder(builder: (context) {
+            ctx = context;
+            return const SizedBox.shrink();
+          }),
+        ));
+        final nc = theme.extension<NafiaThemeExt>()!;
+        expect(colorForBudgetStatus(ctx, BudgetStatus.over), nc.negative);
+        expect(colorForBudgetStatus(ctx, BudgetStatus.atRisk), nc.warning);
+        expect(colorForBudgetStatus(ctx, BudgetStatus.watch), nc.warning);
+        expect(colorForBudgetStatus(ctx, BudgetStatus.onTrack), nc.positive);
+      });
+    }
   });
 }

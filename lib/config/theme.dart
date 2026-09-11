@@ -650,6 +650,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     required this.warningSurface,
     required this.navBg,
     required this.headerScaffoldBg,
+    required this.positive,
+    required this.negative,
+    required this.warning,
+    required this.violet,
+    required this.brandAccent,
   });
 
   final Color scaffold;
@@ -670,6 +675,22 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
   final Color navBg;
   // Scaffold bg behind the Islamic header (brand blue in light, dark navy in dark)
   final Color headerScaffoldBg;
+  // Semantic accents (ring strokes, status icons/text). Light matches the
+  // static NafiaColors.positive/negative/warning/brandViolet exactly; dark
+  // brightens each one shade (Tailwind 600→400) so it reads as a clear
+  // signal against the near-black navy scaffold instead of a saturated
+  // light-mode color that was never tuned for a dark background.
+  final Color positive;
+  final Color negative;
+  final Color warning;
+  final Color violet;
+  // Selected-state accent (bottom nav bar icon/label, and anywhere else the
+  // static NafiaColors.brand sits directly on a dark navy surface like
+  // navBg/headerScaffoldBg). Light matches NafiaColors.brand exactly; dark
+  // brightens it the same one-shade-up way positive/negative/warning/violet
+  // already are, since blue-700 on navy (#0F1A33) is ~2.6:1 contrast — too
+  // close in value to read as "selected" against a dark blue background.
+  final Color brandAccent;
 
   // Alias kept for backward compat — same as muted
   Color get surfaceElevated => muted;
@@ -691,30 +712,62 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     warningSurface: Color(0xFFFEF3C7),
     navBg: Color(0xFFFFFFFF),
     headerScaffoldBg: Color(0xFF1D4ED8),
+    positive: Color(0xFF059669),
+    negative: Color(0xFFDC2626),
+    warning: Color(0xFFD97706),
+    violet: Color(0xFF7C3AED),
+    brandAccent: Color(0xFF1D4ED8),
   );
 
   // Dark palette from Figma Make (DskZL9X87jMYG5Wzx0DsoE) — cool dark navy.
-  // goldLight/positiveSurface/negativeSurface/warningSurface are pill/badge
-  // accents that Figma's getC() never darkens — they render as the same
-  // light pastel chip in dark mode, so we keep them identical to Figma's
-  // unconditional hex values rather than a darkened tint.
+  // goldLight/positiveSurface/negativeSurface/warningSurface used to be kept
+  // identical to Figma's unconditional light-pastel hex values (its getC()
+  // darkening helper never touched them), which rendered every status
+  // banner/badge/icon-plate as a near-white chip glowing on the dark navy
+  // scaffold — exactly the "vibrancy that wasn't made for dark mode" this
+  // palette is meant to avoid. They're now dark, hue-matched tints built the
+  // same way brandLight already is (a low-luminance navy blended toward the
+  // accent), so a banner reads as a tinted dark surface, not a torch.
+  // positive/negative/warning/violet are the semantic accents themselves
+  // (ring strokes, status icons/text) — one Tailwind shade brighter than
+  // their light-mode 600/700 values (i.e. their 400 shade) so they still
+  // pop against near-black rather than looking like a saturated light-mode
+  // color pasted onto a dark background.
   static const NafiaThemeExt dark = NafiaThemeExt(
     scaffold: Color(0xFF0C1223),
     surface: Color(0xFF162033),
     surfaceAlt: Color(0xFF1A2640),
     muted: Color(0xFF1A2640),
     textPrimary: Color(0xFFE2E8F0),
-    textSecondary: Color(0xFF94A3B8),
-    textMuted: Color(0xFF475569),
+    // Was slate-400 (#94A3B8), ~3.9:1 against surface — still reported hard
+    // to read for the subtitle/label text this token carries app-wide.
+    // Slate-300 lifts it to ~11:1, so it stays a clear step below
+    // textPrimary (still #E2E8F0) while actually reading as legible body
+    // text rather than a caption squinting to be seen.
+    textSecondary: Color(0xFFCBD5E1),
+    // Was slate-600 (#475569), then slate-500 (#64748B) — ~2.1:1, then
+    // ~3.4–3.9:1 against scaffold/surface; still reported hard to read.
+    // Slate-400 (what textSecondary used to be, now freed up by the bump
+    // above) lifts it to ~6.3–7.3:1 while keeping a full Tailwind shade of
+    // separation from the new textSecondary, so the two don't collapse into
+    // looking like the same gray.
+    textMuted: Color(0xFF94A3B8),
     border: Color(0xFF1E3A5F),
     borderLight: Color(0xFF162033),
     brandLight: Color(0xFF0F1A33),
-    goldLight: Color(0xFFFFFBEB),
-    positiveSurface: Color(0xFFF0FDF4),
-    negativeSurface: Color(0xFFFEF2F2),
-    warningSurface: Color(0xFFFEF3C7),
+    goldLight: Color(0xFF2A2116),
+    positiveSurface: Color(0xFF122A20),
+    negativeSurface: Color(0xFF2B1A1A),
+    warningSurface: Color(0xFF2E2414),
     navBg: Color(0xFF0F1A33),
     headerScaffoldBg: Color(0xFF0F1A33),
+    positive: Color(0xFF34D399),
+    negative: Color(0xFFF87171),
+    warning: Color(0xFFFBBF24),
+    violet: Color(0xFFA78BFA),
+    // blue-400 — blue-700 (brand) one Tailwind shade brighter, same as the
+    // other three semantic accents above.
+    brandAccent: Color(0xFF60A5FA),
   );
 
   @override
@@ -735,6 +788,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     Color? warningSurface,
     Color? navBg,
     Color? headerScaffoldBg,
+    Color? positive,
+    Color? negative,
+    Color? warning,
+    Color? violet,
+    Color? brandAccent,
   }) => NafiaThemeExt(
     scaffold: scaffold ?? this.scaffold,
     surface: surface ?? this.surface,
@@ -752,6 +810,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
     warningSurface: warningSurface ?? this.warningSurface,
     navBg: navBg ?? this.navBg,
     headerScaffoldBg: headerScaffoldBg ?? this.headerScaffoldBg,
+    positive: positive ?? this.positive,
+    negative: negative ?? this.negative,
+    warning: warning ?? this.warning,
+    violet: violet ?? this.violet,
+    brandAccent: brandAccent ?? this.brandAccent,
   );
 
   @override
@@ -778,6 +841,11 @@ class NafiaThemeExt extends ThemeExtension<NafiaThemeExt> {
         other.headerScaffoldBg,
         t,
       )!,
+      positive: Color.lerp(positive, other.positive, t)!,
+      negative: Color.lerp(negative, other.negative, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      violet: Color.lerp(violet, other.violet, t)!,
+      brandAccent: Color.lerp(brandAccent, other.brandAccent, t)!,
     );
   }
 }

@@ -328,7 +328,7 @@ class GoalCard extends StatelessWidget {
     final isReached = !incomplete && goal.isReached;
     // Completed wins over merely reached: the user has said they're done with this
     // goal, which is a stronger statement than the savings having caught up.
-    final accentColor = (isReached || isCompleted) ? NafiaColors.positive : color;
+    final accentColor = (isReached || isCompleted) ? context.nc.positive : color;
     final percent = (goal.progress * 100).round();
     // The target is the number the user typed, still in the currency it was typed
     // in — it is never converted at read (that would make it drift daily), so it is
@@ -405,7 +405,7 @@ class GoalCard extends StatelessWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: goal.isPastDue
-                                        ? NafiaColors.negative
+                                        ? context.nc.negative
                                         : context.nc.textMuted,
                                   ),
                                   maxLines: 1,
@@ -426,21 +426,21 @@ class GoalCard extends StatelessWidget {
                               color: context.nc.positiveSurface,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.check_circle_rounded,
                                   size: 12,
-                                  color: NafiaColors.positive,
+                                  color: context.nc.positive,
                                 ),
-                                SizedBox(width: 4),
+                                const SizedBox(width: 4),
                                 Text(
                                   'Completed',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    color: NafiaColors.positive,
+                                    color: context.nc.positive,
                                   ),
                                 ),
                               ],
@@ -456,12 +456,12 @@ class GoalCard extends StatelessWidget {
                               color: context.nc.positiveSurface,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Reached',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: NafiaColors.positive,
+                                color: context.nc.positive,
                               ),
                             ),
                           )
@@ -1282,8 +1282,8 @@ class _GoalOptionsSheet extends StatelessWidget {
             icon: isCompleted
                 ? Icons.replay_rounded
                 : Icons.check_circle_outline_rounded,
-            iconBg: NafiaColors.positiveSurface,
-            iconColor: NafiaColors.positive,
+            iconBg: context.nc.positiveSurface,
+            iconColor: context.nc.positive,
             title: isCompleted ? 'Reopen Goal' : 'Mark as Complete',
             subtitle: isCompleted
                 ? 'Start saving toward this again'
@@ -1302,8 +1302,8 @@ class _GoalOptionsSheet extends StatelessWidget {
           Divider(height: 1, color: context.nc.borderLight),
           _GoalMenuRow(
             icon: Icons.delete_outline_rounded,
-            iconBg: NafiaColors.negativeSurface,
-            iconColor: NafiaColors.negative,
+            iconBg: context.nc.negativeSurface,
+            iconColor: context.nc.negative,
             title: 'Delete Goal',
             subtitle: 'Remove this goal and untrack its savings',
             onTap: () => Navigator.of(context).pop(GoalMenuAction.delete),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/widgets/navigation/swipeable_tab_view.dart';
 
@@ -67,6 +68,55 @@ void main() {
     controller.jumpToPage(0);
     await tester.pumpAndSettle();
     expect(find.text('page 0'), findsOneWidget);
+  });
+
+  testWidgets('a settle fires exactly one mediumImpact haptic, from either a '
+      'swipe or the controller being driven directly', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          calls.add(call.arguments as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    final controller = PageController(initialPage: 0);
+    addTearDown(controller.dispose);
+    var index = 0;
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _host(
+          index: index,
+          controller: controller,
+          onChanged: (i) => setState(() => index = i),
+        ),
+      ),
+    );
+    expect(calls, isEmpty);
+
+    await tester.fling(find.text('page 0'), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(calls, ['HapticFeedbackType.mediumImpact']);
+
+    // Driven directly (mirrors Deen's shared-controller segmented control /
+    // header tap, which bypasses SwipeableTabView's own selectedIndex path)
+    // — still buzzes exactly once.
+    controller.jumpToPage(0);
+    await tester.pumpAndSettle();
+    expect(calls, [
+      'HapticFeedbackType.mediumImpact',
+      'HapticFeedbackType.mediumImpact',
+    ]);
   });
 
   testWidgets('disposing the widget does not dispose an external controller', (

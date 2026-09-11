@@ -126,7 +126,7 @@ class WalletTransactionCard extends ConsumerWidget {
       tx,
       codeNames: ref.watch(categoryNamesProvider),
     );
-    final color = isIncome ? NafiaColors.brand : categoryColor(category);
+    final color = isIncome ? context.nc.brandAccent : categoryColor(category);
     final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
     final iconUrl = tx.categoryIconUrl;
     // .toLocal(): tx.datetime is parsed as a UTC instant (_instantFromJsonNullable),
@@ -219,7 +219,7 @@ class WalletTransactionCard extends ConsumerWidget {
                           if (subtitle != null) const SizedBox(width: 6),
                           Semantics(
                             label: 'Pending',
-                            child: Icon(Icons.schedule_rounded, size: 13, color: NafiaColors.warning),
+                            child: Icon(Icons.schedule_rounded, size: 13, color: context.nc.warning),
                           ),
                         ],
                         if (_showNoteGlyph) ...[
@@ -243,7 +243,7 @@ class WalletTransactionCard extends ConsumerWidget {
             Text(
               amountDisplay,
               style: _amountStyle.copyWith(
-                color: isIncome ? NafiaColors.brand : context.nc.textPrimary,
+                color: isIncome ? context.nc.brandAccent : context.nc.textPrimary,
               ),
             ),
           ],

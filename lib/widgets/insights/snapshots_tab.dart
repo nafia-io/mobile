@@ -384,9 +384,9 @@ class _CountBadge extends StatelessWidget {
 
 class _NoDataState extends StatelessWidget {
   /// A month with no spend and a *filter* that matched nothing are two
-  /// different situations, and "Sync your accounts and check back soon" is
-  /// actively wrong for the second — the accounts are synced, the tags just
-  /// aren't on anything this month.
+  /// different situations, and the unscoped copy must not presume why the
+  /// month is empty — a synced account with no spending yet is just as
+  /// likely as one that isn't synced, so it says neither.
   final bool scoped;
 
   const _NoDataState({this.scoped = false});
@@ -412,9 +412,9 @@ class _NoDataState extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            scoped ? 'Nothing tagged this month' : 'No data yet',
+            scoped ? 'Nothing tagged this month' : 'No spending this month',
             style: TextStyle(
-              fontSize: 17,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
               color: context.nc.textPrimary,
             ),
@@ -424,10 +424,10 @@ class _NoDataState extends StatelessWidget {
             scoped
                 ? 'No spending this month carries any of the tags you picked.\n'
                     'Try another month, or clear the filter.'
-                : 'Sync your accounts and check back soon.\nSpending for this month will appear here.',
+                : 'Once transactions come in for this month, they\'ll show up here.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               color: context.nc.textMuted,
               height: 1.5,
             ),
@@ -1140,8 +1140,8 @@ class _SnapshotTile extends StatelessWidget {
     final changeColor = isGood == null || isNeutral
         ? context.nc.textMuted
         : isGood
-            ? const Color(0xFF059669)
-            : const Color(0xFFDC2626);
+            ? context.nc.positive
+            : context.nc.negative;
 
     final changeLabel = !hasPrevious
         ? 'New this month'
@@ -1346,13 +1346,13 @@ class _CashflowCard extends ConsumerWidget {
                 if (s != visibleMonths.last) const SizedBox(height: 12),
               ],
               const SizedBox(height: 14),
-              const Row(
+              Row(
                 children: [
-                  _CashflowLegendDot(color: NafiaColors.brand, label: 'Income'),
-                  SizedBox(width: 16),
-                  _CashflowLegendDot(color: NafiaColors.gold, label: 'Expenses'),
-                  SizedBox(width: 16),
-                  _CashflowLegendDot(
+                  _CashflowLegendDot(color: context.nc.brandAccent, label: 'Income'),
+                  const SizedBox(width: 16),
+                  const _CashflowLegendDot(color: NafiaColors.gold, label: 'Expenses'),
+                  const SizedBox(width: 16),
+                  const _CashflowLegendDot(
                     color: NafiaColors.brandViolet,
                     label: 'Sadaqah',
                   ),
@@ -1414,7 +1414,7 @@ class _CashflowMonthRow extends StatelessWidget {
 
     final segments = <_CashflowSegment>[
       if (income > 0)
-        _CashflowSegment(NafiaColors.brand, 'Income', income),
+        _CashflowSegment(context.nc.brandAccent, 'Income', income),
       if (expenses > 0)
         _CashflowSegment(NafiaColors.gold, 'Expenses', expenses),
       if (sadaqah > 0)
@@ -1437,7 +1437,7 @@ class _CashflowMonthRow extends StatelessWidget {
             bottom: -4,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: NafiaColors.brand.withValues(alpha: 0.08),
+                color: context.nc.brandAccent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -1457,7 +1457,7 @@ class _CashflowMonthRow extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: isSelected
-                          ? NafiaColors.brand
+                          ? context.nc.brandAccent
                           : context.nc.textMuted,
                     ),
                   ),

@@ -121,7 +121,7 @@ class SettingsScreen extends ConsumerWidget {
                               : "We can't convert ${ref.watch(primaryCurrencyProvider)} — tap to choose another",
                           subtitleColor: ref.watch(primaryCurrencySupportedProvider)
                               ? null
-                              : NafiaColors.negative,
+                              : context.nc.negative,
                           trailingValue: ref.watch(primaryCurrencyProvider),
                           onTap: () async {
                             final current = ref.read(primaryCurrencyProvider);
@@ -204,7 +204,7 @@ class SettingsScreen extends ConsumerWidget {
                     const _AppearanceCard(),
                     const SizedBox(height: 16),
                     _ProfileCardGroup(
-                      iconColor: const Color(0xFFEF4444),
+                      iconColor: context.nc.negative,
                       items: [
                         _ProfileItemData(
                           icon: Icons.logout_rounded,

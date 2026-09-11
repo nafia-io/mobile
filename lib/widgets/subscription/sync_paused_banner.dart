@@ -44,12 +44,12 @@ class _Card extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: NafiaColors.warning.withValues(alpha: 0.3)),
+            border: Border.all(color: nc.warning.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.sync_disabled_rounded,
-                  color: NafiaColors.warning, size: 20),
+              Icon(Icons.sync_disabled_rounded,
+                  color: nc.warning, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

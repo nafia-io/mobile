@@ -10,6 +10,7 @@ import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
+import 'branch_transition_provider.dart';
 import 'notifications_provider.dart';
 import 'subscription_provider.dart';
 import '../services/config_sync.dart';
@@ -301,6 +302,11 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     // Same class of bug: a second account on this device must not inherit the first's
     // entitlement while /auth/me is still in flight.
     ref.invalidate(subscriptionProvider);
+    // Failsafe for the edge case of logging out mid-tab-switch: the shell
+    // (and SwipeableBranchContainer with it) gets torn down before its own
+    // transition ever completes, so the flag that blocks nav bar taps would
+    // otherwise stay stuck true on whatever shell instance appears next.
+    ref.invalidate(branchTransitionInProgressProvider);
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));
   }
 }

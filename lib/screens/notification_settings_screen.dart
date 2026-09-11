@@ -248,7 +248,7 @@ class _NotificationSettingsSkeletonState extends State<_NotificationSettingsSkel
                     child: Container(
                       height: 60,
                       decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
+                        color: context.nc.borderLight,
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),

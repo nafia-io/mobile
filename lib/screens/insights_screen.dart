@@ -38,7 +38,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     return Scaffold(
       backgroundColor: context.nc.headerScaffoldBg,
       body: CollapsingScrollHeader(
-        collapseExtent: 90,
+        // The header only travels ~66px (expandedContentHeight -
+        // collapsedContentHeight), so tying the full collapse to just 90px
+        // of scroll made it finish almost as soon as a scroll gesture
+        // started — reading as a snap rather than a gradual collapse.
+        // Stretching it over more scroll distance spreads the same motion
+        // across a fuller, more natural swipe.
+        collapseExtent: 240,
         expandedExtent: PageTabHeader.expandedHeight(context),
         collapsedExtent: PageTabHeader.collapsedHeight(context),
         resetSignal: _tab,

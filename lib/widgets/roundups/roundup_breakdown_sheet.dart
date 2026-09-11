@@ -207,7 +207,7 @@ class _CarryOverCallout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = overview.carriedOverReason == 'FAILED';
-    final accent = failed ? NafiaColors.warning : NafiaColors.brand;
+    final accent = failed ? context.nc.warning : NafiaColors.brand;
     final surface = failed ? context.nc.warningSurface : context.nc.brandLight;
     final month = overview.carriedOverMonthLabel;
 

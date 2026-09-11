@@ -749,7 +749,7 @@ class QuickActions extends StatelessWidget {
           _QuickActionItem(
             icon: Icons.flag_outlined,
             label: 'Add Goal',
-            color: const Color(0xFF7C3AED),
+            color: context.nc.violet,
             onTap: onGoalsTap,
           ),
           _QuickActionItem(
@@ -969,7 +969,7 @@ class _BudgetsBentoContent extends StatelessWidget {
     // Home's budget snapshot is always the current month (fetchTopBudgets
     // takes no year/month — it defaults server-side to "now"), so pace
     // projection is always meaningful here.
-    final ringColor = colorForBudgetStatus(budgetStatusFor(
+    final ringColor = colorForBudgetStatus(context, budgetStatusFor(
       spent: overview.totalSpent,
       limit: overview.totalBudgeted,
       pace: MonthPace.forMonth(DateTime.now()),
@@ -1042,7 +1042,7 @@ class _BudgetCategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorForBudgetStatus(budgetStatusFor(
+    final color = colorForBudgetStatus(context, budgetStatusFor(
       spent: budget.spent,
       limit: budget.monthlyLimit,
       pace: MonthPace.forMonth(DateTime.now()),
@@ -1213,8 +1213,8 @@ class _GoalsBentoTile extends ConsumerWidget {
     return _BentoTile(
       onTap: () => context.push('/goals'),
       icon: Icons.flag_outlined,
-      iconColor: NafiaColors.brandViolet,
-      iconBg: NafiaColors.brandViolet.withValues(alpha: 0.12),
+      iconColor: context.nc.violet,
+      iconBg: context.nc.violet.withValues(alpha: 0.12),
       label: 'GOALS',
       child: showSkeleton
           ? const _GoalsBentoSkeleton()
@@ -1314,7 +1314,7 @@ class _GoalMiniRing extends StatelessWidget {
           value: goal.incomplete ? 0 : goal.progress,
           size: 44,
           strokeWidth: 4,
-          color: NafiaColors.brandViolet,
+          color: context.nc.violet,
           label: goal.emoji,
           labelFontSize: 15,
         ),
@@ -1577,7 +1577,7 @@ class _BillRow extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: urgent ? NafiaColors.warningSurface : context.nc.muted,
+            color: urgent ? context.nc.warningSurface : context.nc.muted,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -1585,7 +1585,7 @@ class _BillRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: urgent ? NafiaColors.warning : context.nc.textSecondary,
+              color: urgent ? context.nc.warning : context.nc.textSecondary,
             ),
           ),
         ),

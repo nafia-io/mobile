@@ -16,17 +16,18 @@ class CategorizationBanner extends ConsumerWidget {
     if (status == null || status.state == 'idle') return const SizedBox.shrink();
 
     if (status.state == 'failed') {
+      final negative = context.nc.negative;
       return _Banner(
-        color: NafiaColors.negative,
+        color: negative,
         icon: Icons.error_outline_rounded,
         child: Row(
           children: [
-            const Icon(Icons.error_outline_rounded, size: 18, color: NafiaColors.negative),
+            Icon(Icons.error_outline_rounded, size: 18, color: negative),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
                 "Couldn't finish updating your categories",
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: NafiaColors.negative),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: negative),
               ),
             ),
             TextButton(
@@ -36,7 +37,7 @@ class CategorizationBanner extends ConsumerWidget {
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 18),
               onPressed: () => ref.read(categorizationStatusProvider.notifier).dismiss(),
-              color: NafiaColors.negative,
+              color: negative,
             ),
           ],
         ),

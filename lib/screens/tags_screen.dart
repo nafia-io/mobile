@@ -192,14 +192,14 @@ class _TagsSkeleton extends StatelessWidget {
                     Container(
                       width: 12,
                       height: 12,
-                      decoration: BoxDecoration(color: NafiaColors.borderLight, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: context.nc.borderLight, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 12),
                     Container(
                       width: 120,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: NafiaColors.borderLight,
+                        color: context.nc.borderLight,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),

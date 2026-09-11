@@ -1169,15 +1169,15 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: NafiaColors.negative),
+      SnackBar(content: Text(message), backgroundColor: context.nc.negative),
     );
   }
 
   void _showFundUnavailable() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("This fund isn't set up to receive donations yet — try another, or check back soon."),
-        backgroundColor: NafiaColors.warning,
+      SnackBar(
+        content: const Text("This fund isn't set up to receive donations yet — try another, or check back soon."),
+        backgroundColor: context.nc.warning,
       ),
     );
   }
@@ -1437,7 +1437,7 @@ class _BreakdownSkeleton extends StatelessWidget {
               height: 11,
               width: width,
               decoration: BoxDecoration(
-                color: NafiaColors.borderLight,
+                color: context.nc.borderLight,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -1703,12 +1703,12 @@ class _FundTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(
-                    color: NafiaColors.warningSurface,
+                    color: context.nc.warningSurface,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Coming soon',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: NafiaColors.warning),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: context.nc.warning),
                   ),
                 ),
             ],

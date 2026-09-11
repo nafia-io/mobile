@@ -46,7 +46,7 @@ class BudgetMonthHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = budgetStatusFor(spent: totalSpent, limit: totalBudgeted, pace: pace);
-    final color = colorForBudgetStatus(status);
+    final color = colorForBudgetStatus(context, status);
     final remaining = totalBudgeted - totalSpent;
     final over = remaining < 0;
     final wholeFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
@@ -93,7 +93,7 @@ class BudgetMonthHeader extends StatelessWidget {
                         fontSize: 32,
                         fontWeight: FontWeight.w700,
                         color: (!spentIncomplete && over)
-                            ? NafiaColors.negative
+                            ? context.nc.negative
                             : context.nc.textPrimary,
                         letterSpacing: -1.0,
                       ),
@@ -188,7 +188,7 @@ class BudgetMonthHeader extends StatelessWidget {
           value: remainingValue,
           valueColor: spentIncomplete
               ? context.nc.textSecondary
-              : (over ? NafiaColors.negative : NafiaColors.positive),
+              : (over ? context.nc.negative : context.nc.positive),
         ),
       ];
     } else {
@@ -199,7 +199,7 @@ class BudgetMonthHeader extends StatelessWidget {
           value: remainingValue,
           valueColor: spentIncomplete
               ? context.nc.textSecondary
-              : (over ? NafiaColors.negative : colorForBudgetStatus(status)),
+              : (over ? context.nc.negative : colorForBudgetStatus(context, status)),
         ),
         StatChip(
           label: 'Per day',

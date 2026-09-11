@@ -153,7 +153,7 @@ class BudgetCard extends StatelessWidget {
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         color: overBudget
-                            ? NafiaColors.negative
+                            ? context.nc.negative
                             : context.nc.textPrimary,
                         letterSpacing: -1.2,
                       ),
@@ -233,8 +233,8 @@ class BudgetCard extends StatelessWidget {
                           ? formatAmount(remaining, currencyCode, decimalDigits: 0)
                           : '−${formatAmount(-remaining, currencyCode, decimalDigits: 0)}',
                       valueColor: overBudget
-                          ? NafiaColors.negative
-                          : NafiaColors.positive,
+                          ? context.nc.negative
+                          : context.nc.positive,
                     ),
                     const SizedBox(width: 8),
                     StatChip(
@@ -246,7 +246,7 @@ class BudgetCard extends StatelessWidget {
                     StatChip(
                       label: 'Used',
                       value: '$pct%',
-                      valueColor: overBudget ? NafiaColors.negative : color,
+                      valueColor: overBudget ? context.nc.negative : color,
                     ),
                   ],
                 ),

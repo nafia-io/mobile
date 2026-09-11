@@ -62,14 +62,14 @@ BudgetStatus budgetStatusFor({
 /// primary brand color, not a spare accent. Status still shows through the
 /// numeric labels this function colors, and through the progress bar's
 /// overflow segment existing at all once a budget is over.
-Color colorForBudgetStatus(BudgetStatus status) {
+Color colorForBudgetStatus(BuildContext context, BudgetStatus status) {
   switch (status) {
     case BudgetStatus.over:
-      return NafiaColors.negative;
+      return context.nc.negative;
     case BudgetStatus.atRisk:
     case BudgetStatus.watch:
-      return NafiaColors.warning;
+      return context.nc.warning;
     case BudgetStatus.onTrack:
-      return NafiaColors.positive;
+      return context.nc.positive;
   }
 }

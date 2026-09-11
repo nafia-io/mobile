@@ -92,8 +92,8 @@ class _RoundUpsOptionsSheet extends StatelessWidget {
           Divider(height: 1, color: context.nc.borderLight),
           _RoundUpsMenuRow(
             icon: Icons.power_settings_new_rounded,
-            iconBg: NafiaColors.negativeSurface,
-            iconColor: NafiaColors.negative,
+            iconBg: context.nc.negativeSurface,
+            iconColor: context.nc.negative,
             title: 'Turn Off Round Ups',
             subtitle: 'Stop all future reminders and charges',
             onTap: () => Navigator.of(context).pop(RoundUpsMenuAction.deactivate),
@@ -540,10 +540,10 @@ class _TransferHistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (String label, Color color) = switch (entry.status) {
-      'SUCCEEDED' => ('Sent', NafiaColors.positive),
-      'FAILED' => ('Failed', NafiaColors.negative),
-      'SKIPPED_BELOW_MINIMUM' => ('Below minimum', NafiaColors.warning),
-      _ => (entry.status, NafiaColors.textMuted),
+      'SUCCEEDED' => ('Sent', context.nc.positive),
+      'FAILED' => ('Failed', context.nc.negative),
+      'SKIPPED_BELOW_MINIMUM' => ('Below minimum', context.nc.warning),
+      _ => (entry.status, context.nc.textMuted),
     };
     return Padding(
       padding: const EdgeInsets.all(14),
@@ -563,7 +563,7 @@ class _TransferHistoryTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: entry.isSucceeded ? NafiaColors.positive : context.nc.textMuted,
+              color: entry.isSucceeded ? context.nc.positive : context.nc.textMuted,
             ),
           ),
         ],

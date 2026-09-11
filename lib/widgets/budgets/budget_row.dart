@@ -64,7 +64,7 @@ class BudgetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final remaining = limit - spent;
     final over = remaining < 0;
-    final color = spentIncomplete ? context.nc.textSecondary : colorForBudgetStatus(status);
+    final color = spentIncomplete ? context.nc.textSecondary : colorForBudgetStatus(context, status);
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
     final sym = currencySymbolFor(currencyCode);
     const avatarIndent = 52.0; // 40px avatar + 12px gap, so bars line up under the name.

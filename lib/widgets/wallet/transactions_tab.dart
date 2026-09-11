@@ -242,18 +242,18 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                           slivers: [
                             NavAwareEmptyState(
                               child: txState.syncingItemIds.isNotEmpty
-                                  ? const Column(
+                                  ? Column(
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        CircularProgressIndicator(
+                                        const CircularProgressIndicator(
                                           color: NafiaColors.brand,
                                         ),
-                                        SizedBox(height: 16),
+                                        const SizedBox(height: 16),
                                         Text(
                                           'Fetching your transactions…',
                                           style: TextStyle(
-                                            color: NafiaColors.textSecondary,
+                                            color: context.nc.textSecondary,
                                             fontSize: 14,
                                           ),
                                         ),

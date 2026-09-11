@@ -12,11 +12,11 @@ import 'animated_banner.dart';
 enum InfoBannerPreset { info, warning, success, danger, gold }
 
 extension _InfoBannerPresetX on InfoBannerPreset {
-  Color accent() => switch (this) {
+  Color accent(BuildContext context) => switch (this) {
     InfoBannerPreset.info => NafiaColors.brand,
-    InfoBannerPreset.warning => NafiaColors.warning,
-    InfoBannerPreset.success => NafiaColors.positive,
-    InfoBannerPreset.danger => NafiaColors.negative,
+    InfoBannerPreset.warning => context.nc.warning,
+    InfoBannerPreset.success => context.nc.positive,
+    InfoBannerPreset.danger => context.nc.negative,
     InfoBannerPreset.gold => NafiaColors.gold,
   };
 
@@ -131,7 +131,7 @@ class _InfoBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = preset.accent();
+    final accent = preset.accent(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(

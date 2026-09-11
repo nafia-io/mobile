@@ -327,19 +327,19 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
                     const SizedBox(height: 28),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _delete,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
-                        color: NafiaColors.negative,
+                        color: context.nc.negative,
                       ),
-                      label: const Text(
+                      label: Text(
                         'Delete category',
                         style: TextStyle(
-                          color: NafiaColors.negative,
+                          color: context.nc.negative,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: NafiaColors.negative),
+                        side: BorderSide(color: context.nc.negative),
                         minimumSize: const Size.fromHeight(48),
                       ),
                     ),

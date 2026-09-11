@@ -214,13 +214,13 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: _saving ? null : _delete,
-                  icon: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
-                  label: const Text(
+                  icon: Icon(Icons.delete_outline_rounded, color: context.nc.negative),
+                  label: Text(
                     'Delete tag',
-                    style: TextStyle(color: NafiaColors.negative, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: context.nc.negative, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: NafiaColors.negative),
+                    side: BorderSide(color: context.nc.negative),
                     minimumSize: const Size.fromHeight(48),
                   ),
                 ),

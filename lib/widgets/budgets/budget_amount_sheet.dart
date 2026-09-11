@@ -294,8 +294,8 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
                   label: const Text('Remove Budget'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: NafiaColors.negative,
-                    side: const BorderSide(color: NafiaColors.negative),
+                    foregroundColor: context.nc.negative,
+                    side: BorderSide(color: context.nc.negative),
                   ),
                 ),
               ],

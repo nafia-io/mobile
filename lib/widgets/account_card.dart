@@ -157,8 +157,8 @@ class AccountCard extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isCredit
-                        ? NafiaColors.negative
-                        : NafiaColors.positive,
+                        ? context.nc.negative
+                        : context.nc.positive,
                   ),
                 ),
               ),

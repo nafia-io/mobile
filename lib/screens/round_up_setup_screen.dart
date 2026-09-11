@@ -125,7 +125,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: NafiaColors.negative),
+      SnackBar(content: Text(message), backgroundColor: context.nc.negative),
     );
   }
 
@@ -985,10 +985,10 @@ class _FundOptionTile extends StatelessWidget {
               else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(color: NafiaColors.warningSurface, borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: context.nc.warningSurface, borderRadius: BorderRadius.circular(8)),
                   child: Text(
                     availability == _FundAvailability.alreadyAdded ? 'Already added' : 'Coming soon',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: NafiaColors.warning),
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: context.nc.warning),
                   ),
                 ),
             ],

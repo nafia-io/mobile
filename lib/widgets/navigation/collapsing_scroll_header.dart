@@ -100,14 +100,24 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
 
   bool _onScroll(ScrollNotification notification) {
     final metrics = notification.metrics;
-    // maxScrollExtent <= 0 means there's nothing to actually scroll — any
-    // movement is just the iOS rubber-band bounce that snaps back on its
-    // own, not a real scroll. Ignore it so the header doesn't animate.
-    if (metrics.axis == Axis.vertical && metrics.maxScrollExtent > 0) {
-      if (_resetController.isAnimating) _resetController.stop();
-      final t = (metrics.pixels / widget.collapseExtent).clamp(0.0, 1.0);
-      if (t != _t.value) _t.value = t;
+    if (metrics.axis != Axis.vertical) return false;
+    // Less scrollable content than collapseExtent means the user can never
+    // actually scroll far enough to reach t == 1 — the header would start
+    // collapsing, then either stall part-way (short list) or (maxScrollExtent
+    // <= 0, e.g. an empty state) only ever see iOS's rubber-band bounce,
+    // which snaps back on its own and isn't a real scroll either way. Both
+    // read as broken rather than as a collapse, so don't start one: stay
+    // fully expanded until there's enough content to finish the gesture.
+    if (metrics.maxScrollExtent < widget.collapseExtent) {
+      if (_t.value != 0) {
+        if (_resetController.isAnimating) _resetController.stop();
+        _t.value = 0;
+      }
+      return false;
     }
+    if (_resetController.isAnimating) _resetController.stop();
+    final t = (metrics.pixels / widget.collapseExtent).clamp(0.0, 1.0);
+    if (t != _t.value) _t.value = t;
     return false;
   }
 

@@ -223,16 +223,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Positioned(top: -30, left: 40, child: _circle(90, 0.06)),
             Positioned(top: 220, left: -20, child: _circle(60, 0.05)),
 
-            // ── White card panel ─────────────────────────────────────────
+            // ── Card panel ────────────────────────────────────────────────
             Positioned(
               top: screenHeight * 0.48,
               left: 0,
               right: 0,
               bottom: 0,
               child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+                decoration: BoxDecoration(
+                  color: context.nc.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
                 ),
               ),
             ),
@@ -437,12 +437,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               width: 20,
                             ),
                             const SizedBox(width: 12),
-                            Text(
+                            const Text(
                               'Continue with Google',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: context.nc.textPrimary,
+                                // Fixed dark text, not context.nc.textPrimary: the
+                                // button itself stays white in both themes (the
+                                // colored "G" logo needs a light surface), so its
+                                // label must stay dark rather than flipping to
+                                // near-white and disappearing in dark mode.
+                                color: NafiaColors.textPrimary,
                               ),
                             ),
                           ],
@@ -551,7 +556,7 @@ class _Field extends StatelessWidget {
         prefixIcon: Icon(icon, size: 20, color: context.nc.textMuted),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: const Color(0xFFF4F5FC),
+        fillColor: context.nc.muted,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,

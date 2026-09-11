@@ -152,7 +152,7 @@ class AmanaSubTabBody extends ConsumerWidget {
             icon: isDebt
                 ? Icons.receipt_long_rounded
                 : Icons.volunteer_activism_rounded,
-            accentColor: isDebt ? NafiaColors.negative : NafiaColors.positive,
+            accentColor: isDebt ? context.nc.negative : context.nc.positive,
             title: isDebt ? 'No debts to track' : 'No loans to track',
             message: isDebt
                 ? 'Tap + to record money or items you owe someone and follow what\'s left to repay.'
@@ -392,7 +392,7 @@ class _AmanaOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDebt = subTab == AmanaSubTab.debtsOwed;
-    final accent = isDebt ? NafiaColors.negative : NafiaColors.positive;
+    final accent = isDebt ? context.nc.negative : context.nc.positive;
 
     // Totals sum the server's *converted* figures (per-row native, converted
     // totals). If any active row couldn't be converted the sum would silently
@@ -535,7 +535,7 @@ class _SettledButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.check_circle_rounded,
-                size: 14, color: NafiaColors.positive),
+                size: 14, color: context.nc.positive),
             const SizedBox(width: 5),
             Text(
               '$count settled',
@@ -585,7 +585,7 @@ class _AmanaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDebt = record.type == AmanahType.DEBT_OWED;
-    final accent = _cardAccentColor(record.type);
+    final accent = _cardAccentColor(context, record.type);
     final partly = record.paidAmount > 0;
     final remaining =
         (record.amount - record.paidAmount).clamp(0.0, record.amount);
@@ -771,8 +771,8 @@ class _DueChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color bg, Color fg) = switch (info.tone) {
-      _DueTone.overdue => (context.nc.negativeSurface, NafiaColors.negative),
-      _DueTone.soon => (context.nc.warningSurface, NafiaColors.warning),
+      _DueTone.overdue => (context.nc.negativeSurface, context.nc.negative),
+      _DueTone.soon => (context.nc.warningSurface, context.nc.warning),
       _DueTone.normal => (context.nc.muted, context.nc.textSecondary),
     };
     return Container(
@@ -893,7 +893,7 @@ class _CompletedAmanahTile extends StatelessWidget {
                 color: context.nc.positiveSurface,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check_rounded, size: 16, color: NafiaColors.positive),
+              child: Icon(Icons.check_rounded, size: 16, color: context.nc.positive),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1026,8 +1026,8 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
                 divider,
                 _AmanahMenuRow(
                   icon: Icons.check_circle_outline_rounded,
-                  iconBg: NafiaColors.positiveSurface,
-                  iconColor: NafiaColors.positive,
+                  iconBg: modalCtx.nc.positiveSurface,
+                  iconColor: modalCtx.nc.positive,
                   title: 'Mark as Complete',
                   subtitle: 'Settle this in full and move it to history',
                   onTap: () {
@@ -1040,8 +1040,8 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
               ] else ...[
                 _AmanahMenuRow(
                   icon: Icons.replay_rounded,
-                  iconBg: NafiaColors.positiveSurface,
-                  iconColor: NafiaColors.positive,
+                  iconBg: modalCtx.nc.positiveSurface,
+                  iconColor: modalCtx.nc.positive,
                   title: 'Unmark as Complete',
                   subtitle: 'Move this back to outstanding',
                   onTap: () {
@@ -1066,8 +1066,8 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
               divider,
               _AmanahMenuRow(
                 icon: Icons.delete_outline_rounded,
-                iconBg: NafiaColors.negativeSurface,
-                iconColor: NafiaColors.negative,
+                iconBg: modalCtx.nc.negativeSurface,
+                iconColor: modalCtx.nc.negative,
                 title: 'Delete',
                 subtitle: 'Remove this record permanently',
                 onTap: () async {
@@ -1152,11 +1152,11 @@ class _AmanahMenuRow extends StatelessWidget {
   }
 }
 
-Color _cardAccentColor(AmanahType type) {
+Color _cardAccentColor(BuildContext context, AmanahType type) {
   switch (type) {
-    case AmanahType.DEBT_OWED:   return NafiaColors.negative;
-    case AmanahType.LOAN_GIVEN:  return NafiaColors.positive;
-    case AmanahType.PLEDGE:      return NafiaColors.warning;
+    case AmanahType.DEBT_OWED:   return context.nc.negative;
+    case AmanahType.LOAN_GIVEN:  return context.nc.positive;
+    case AmanahType.PLEDGE:      return context.nc.warning;
   }
 }
 
@@ -1371,7 +1371,7 @@ class _ContributionSheetState extends State<_ContributionSheet> {
 
   Color _accentColorFor(AmanahType type) {
     switch (type) {
-      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+      case AmanahType.DEBT_OWED:   return context.nc.negative;
       case AmanahType.LOAN_GIVEN:  return NafiaColors.brand;
       case AmanahType.PLEDGE:      return NafiaColors.gold;
     }
@@ -1665,11 +1665,11 @@ class _RecordSheetState extends State<_RecordSheet> {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NafiaColors.negative, width: 1),
+          borderSide: BorderSide(color: context.nc.negative, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NafiaColors.negative, width: 1.5),
+          borderSide: BorderSide(color: context.nc.negative, width: 1.5),
         ),
       ),
     );
@@ -1677,9 +1677,9 @@ class _RecordSheetState extends State<_RecordSheet> {
 
   Widget _typeIcon(AmanahType type) {
     final (emoji, bg) = switch (type) {
-      AmanahType.DEBT_OWED  => ('📥', const Color(0xFFFEE2E2)),
-      AmanahType.LOAN_GIVEN => ('📤', const Color(0xFFDCFCE7)),
-      AmanahType.PLEDGE     => ('🤲', const Color(0xFFFEF3C7)),
+      AmanahType.DEBT_OWED  => ('📥', context.nc.negativeSurface),
+      AmanahType.LOAN_GIVEN => ('📤', context.nc.positiveSurface),
+      AmanahType.PLEDGE     => ('🤲', context.nc.warningSurface),
     };
     return Container(
       width: 48,
@@ -1691,7 +1691,7 @@ class _RecordSheetState extends State<_RecordSheet> {
 
   Color _typeColor(AmanahType type) {
     switch (type) {
-      case AmanahType.DEBT_OWED:   return NafiaColors.negative;
+      case AmanahType.DEBT_OWED:   return context.nc.negative;
       case AmanahType.LOAN_GIVEN:  return NafiaColors.brand;
       case AmanahType.PLEDGE:      return NafiaColors.gold;
     }
@@ -1888,11 +1888,11 @@ class _SubTabBar extends StatelessWidget {
                 top: 4,
                 width: pillWidth,
                 height: 32,
-                child: const DecoratedBox(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.all(Radius.circular(50)),
-                    boxShadow: [
+                    color: context.nc.surface,
+                    borderRadius: const BorderRadius.all(Radius.circular(50)),
+                    boxShadow: const [
                       BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2)),
                     ],
                   ),
@@ -1913,8 +1913,7 @@ class _SubTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              // Pill is always white so active text must always be dark
-                              color: isActive ? NafiaColors.textPrimary : context.nc.textSecondary,
+                              color: isActive ? context.nc.textPrimary : context.nc.textSecondary,
                             ),
                             child: Text(tabs[i]),
                           ),
@@ -2815,7 +2814,7 @@ class ZakatTabContent extends StatelessWidget {
     return Center(
       child: AppEmptyState(
         icon: Icons.star_rounded,
-        accentColor: const Color(0xFFD97706),
+        accentColor: context.nc.warning,
         title: 'Zakat',
         message: 'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
         buttonLabel: 'Open Zakat',

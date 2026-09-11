@@ -181,7 +181,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       body: Stack(
         children: [
           CollapsingScrollHeader(
-            collapseExtent: 90,
+            // See insights_screen.dart's identical constant for why this
+            // isn't 90 any more — a short collapse distance made the header
+            // snap collapsed almost instantly instead of easing with the
+            // scroll.
+            collapseExtent: 240,
             expandedExtent: PageTabHeader.expandedHeight(context),
             collapsedExtent: PageTabHeader.collapsedHeight(context),
             resetSignal: _tabIndex,

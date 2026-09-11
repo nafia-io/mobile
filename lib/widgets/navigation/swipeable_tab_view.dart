@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// A [PageView] that keeps [selectedIndex] (owned by the caller, typically
 /// mirrored in a [PageTabHeader]) in sync with the user's swipes: tapping a
 /// tab in the header changes [selectedIndex], which pages the [PageView] via
 /// [didUpdateWidget]; swiping the content calls [onChanged] so the header's
 /// active tab follows. Each child is kept alive once built (own scroll
-/// position, animation state, etc. survive swiping away) — same pattern as
-/// [SwipeableBranchContainer]'s `_KeepAliveWidget`, just scoped to the tabs
-/// within a single screen instead of the bottom-nav branches.
+/// position, animation state, etc. survive swiping away) via
+/// [AutomaticKeepAliveClientMixin], scoped to the tabs within a single
+/// screen rather than the bottom-nav branches (which now animate via a
+/// [Stack] + [Offstage] in `SwipeableBranchContainer`, not a [PageView]).
+/// A settle — by any of the three ways to trigger one — fires a
+/// `HapticFeedback.mediumImpact()`, the same weight `ScaffoldWithNavBar`
+/// uses for the bottom-nav switch; see [_onPageChanged].
 class SwipeableTabView extends StatefulWidget {
   const SwipeableTabView({
     super.key,
@@ -35,6 +40,16 @@ class SwipeableTabView extends StatefulWidget {
 class _SwipeableTabViewState extends State<SwipeableTabView> {
   PageController? _internalController;
   bool _isAnimating = false;
+
+  /// The page we last buzzed for — a screen that owns its [PageController]
+  /// externally (Deen, for its shared chrome-fade animation) drives page
+  /// changes straight through that controller rather than through
+  /// [didUpdateWidget]'s `selectedIndex`-triggered animate, so `_isAnimating`
+  /// never engages for it and every settle — swipe, header tap, or a
+  /// same-screen segmented control — reaches [_onPageChanged] the same way.
+  /// This tracks the settle itself so the haptic fires exactly once per
+  /// distinct page regardless of which of those triggered it.
+  late int _lastHapticIndex = widget.selectedIndex;
 
   PageController get _pageController =>
       widget.controller ?? _internalController!;
@@ -75,6 +90,10 @@ class _SwipeableTabViewState extends State<SwipeableTabView> {
   }
 
   void _onPageChanged(int index) {
+    if (index != _lastHapticIndex) {
+      _lastHapticIndex = index;
+      HapticFeedback.mediumImpact();
+    }
     if (_isAnimating) return;
     if (index != widget.selectedIndex) widget.onChanged(index);
   }

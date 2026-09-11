@@ -357,7 +357,7 @@ class _GoalHero extends StatelessWidget {
     final isCompleted = goal.isCompleted;
     final isReached = !incomplete && goal.isReached;
     final accentColor =
-        (isReached || isCompleted) ? NafiaColors.positive : NafiaColors.brand;
+        (isReached || isCompleted) ? context.nc.positive : NafiaColors.brand;
     final percent = (goal.progress * 100).round();
     String money(double v) => incomplete ? '—' : fmt.format(v);
 
@@ -414,10 +414,10 @@ class _GoalHero extends StatelessWidget {
                 ),
               ),
               if (isCompleted)
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 28,
-                  color: NafiaColors.positive,
+                  color: context.nc.positive,
                 )
               else
                 Text(
@@ -440,10 +440,10 @@ class _GoalHero extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 14,
-                  color: NafiaColors.positive,
+                  color: context.nc.positive,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -589,13 +589,13 @@ class _TargetDateRow extends StatelessWidget {
       color = context.nc.textMuted;
     } else if (reachedAhead) {
       hint = ' · reached ahead of it';
-      color = NafiaColors.positive;
+      color = context.nc.positive;
     } else if (days < 0) {
       hint = ' · past due';
-      color = NafiaColors.negative;
+      color = context.nc.negative;
     } else if (days == 0) {
       hint = ' · due today';
-      color = NafiaColors.negative;
+      color = context.nc.negative;
     } else if (days < 45) {
       hint = ' · ${days == 1 ? '1 day' : '$days days'} left';
       color = context.nc.textMuted;
@@ -695,8 +695,8 @@ class _MonthRow extends StatelessWidget {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: isGoalAchieved
-                                    ? NafiaColors.positive
-                                    : NafiaColors.warning,
+                                    ? context.nc.positive
+                                    : context.nc.warning,
                               ),
                             ),
                           ),
@@ -724,7 +724,7 @@ class _MonthRow extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: !incomplete && entry.contribution > 0
-                      ? NafiaColors.positive
+                      ? context.nc.positive
                       : context.nc.textMuted,
                 ),
               ),

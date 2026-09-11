@@ -288,7 +288,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         actions: [
           if (!_isNew)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: NafiaColors.negative),
+              icon: Icon(Icons.delete_outline_rounded, color: context.nc.negative),
               onPressed: _saving ? null : _delete,
             ),
         ],
@@ -457,7 +457,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         icon: Icons.volunteer_activism_outlined,
                         iconColor: switch (_setSadaqah) {
                           true => NafiaColors.gold,
-                          false => NafiaColors.negative,
+                          false => context.nc.negative,
                           null => context.nc.textMuted,
                         },
                         title: 'Sadaqah',
@@ -479,9 +479,9 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                     const SizedBox(height: 12),
                     Text(
                       error,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: NafiaColors.negative,
+                        color: context.nc.negative,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

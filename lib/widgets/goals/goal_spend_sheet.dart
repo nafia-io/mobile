@@ -213,10 +213,10 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
               const SizedBox(height: 14),
               Text(
                 _error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: NafiaColors.negative,
+                  color: context.nc.negative,
                 ),
               ),
             ],

@@ -70,7 +70,7 @@ class TransactionListItem extends ConsumerWidget {
       codeNames: ref.watch(categoryNamesProvider),
     );
     final color = isIncome
-        ? NafiaColors.positive
+        ? context.nc.positive
         : _categoryColor(displayCategory);
     final icon = isIncome
         ? Icons.account_balance_outlined
@@ -153,7 +153,7 @@ class TransactionListItem extends ConsumerWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: isIncome ? NafiaColors.positive : context.nc.textPrimary,
+              color: isIncome ? context.nc.positive : context.nc.textPrimary,
               letterSpacing: -0.3,
             ),
           ),
