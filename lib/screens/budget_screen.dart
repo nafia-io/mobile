@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../providers/budget_board_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
@@ -248,6 +249,7 @@ class _BudgetBody extends ConsumerWidget {
           bottom: MediaQuery.paddingOf(context).bottom + 16,
           right: 16,
           child: FloatingAddButton(
+            enabled: !ref.watch(isReadOnlyProvider),
             onTap: () => _showCategoryPicker(context, ref),
           ),
         ),

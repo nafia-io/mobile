@@ -3,51 +3,98 @@
 // (ascending); the first enabled rule whose condition matches wins.
 // See CategoryResolver.matchRules / service/rules/RuleDsl.kt server-side.
 //
-// The DSL was reduced to a single kind of condition: match the merchant name
-// or description against a substring. Everything else (amount, category,
-// account, currency, the other string ops) was removed backend and frontend.
+// A condition is a flat list of leaves combined with ALL/ANY. Each leaf looks
+// at one field:
+//   - text        → merchant name OR raw description (either), substring match
+//   - merchant     → merchant name only, substring match
+//   - description  → raw description only, substring match
+//   - amount       → the transaction's own-currency absolute value, over/under/between
+//   - account      → the linked account the transaction belongs to, is / is not
 
-/// The only field a condition can look at. Kept as an enum (rather than dropped
-/// entirely) so the wire mapping and the sentence-builder plumbing stay
-/// structurally the same.
-enum RuleField { text }
+/// What a condition leaf looks at.
+enum RuleField { text, merchant, description, amount, account }
+
+/// Groups fields that share an operand shape, so the editor knows when a
+/// type-change means the current operand must be cleared.
+enum RuleFieldKind { text, amount, account }
 
 extension RuleFieldWire on RuleField {
-  String get wire => 'TEXT';
+  String get wire => switch (this) {
+    RuleField.text => 'TEXT',
+    RuleField.merchant => 'MERCHANT',
+    RuleField.description => 'DESCRIPTION',
+    RuleField.amount => 'AMOUNT',
+    RuleField.account => 'ACCOUNT',
+  };
 
   /// User-facing label for the picker and the plain-English rule summary.
-  String get label => 'Merchant';
+  String get label => switch (this) {
+    RuleField.text => 'Merchant or description',
+    RuleField.merchant => 'Merchant',
+    RuleField.description => 'Description',
+    RuleField.amount => 'Amount',
+    RuleField.account => 'Account',
+  };
+
+  RuleFieldKind get kind => switch (this) {
+    RuleField.text || RuleField.merchant || RuleField.description => RuleFieldKind.text,
+    RuleField.amount => RuleFieldKind.amount,
+    RuleField.account => RuleFieldKind.account,
+  };
 
   /// Anything unrecognized folds to [RuleField.text] rather than throwing — a
-  /// stale payload (an older server that hasn't migrated a stored rule yet)
+  /// stale payload (a newer server sending a field this build doesn't know)
   /// must never crash the Rules screen. The server normalises on read.
-  static RuleField fromWire(String wire) => RuleField.text;
+  static RuleField fromWire(String wire) => switch (wire) {
+    'TEXT' => RuleField.text,
+    'MERCHANT' => RuleField.merchant,
+    'DESCRIPTION' => RuleField.description,
+    'AMOUNT' => RuleField.amount,
+    'ACCOUNT' => RuleField.account,
+    _ => RuleField.text,
+  };
 }
 
-enum RuleOp { contains, notContains }
+enum RuleOp { contains, notContains, greaterThan, lessThan, between, equals, notEquals }
 
 extension RuleOpWire on RuleOp {
   String get wire => switch (this) {
     RuleOp.contains => 'CONTAINS',
     RuleOp.notContains => 'NOT_CONTAINS',
+    RuleOp.greaterThan => 'GREATER_THAN',
+    RuleOp.lessThan => 'LESS_THAN',
+    RuleOp.between => 'BETWEEN',
+    RuleOp.equals => 'EQUALS',
+    RuleOp.notEquals => 'NOT_EQUALS',
   };
 
   String get label => switch (this) {
     RuleOp.contains => 'contains',
     RuleOp.notContains => 'does not contain',
+    RuleOp.greaterThan => 'is over',
+    RuleOp.lessThan => 'is under',
+    RuleOp.between => 'is between',
+    RuleOp.equals => 'is',
+    RuleOp.notEquals => 'is not',
   };
 
-  static RuleOp fromWire(String wire) => wire == 'NOT_CONTAINS' ? RuleOp.notContains : RuleOp.contains;
+  static RuleOp fromWire(String wire) => switch (wire) {
+    'CONTAINS' => RuleOp.contains,
+    'NOT_CONTAINS' => RuleOp.notContains,
+    'GREATER_THAN' => RuleOp.greaterThan,
+    'LESS_THAN' => RuleOp.lessThan,
+    'BETWEEN' => RuleOp.between,
+    'EQUALS' => RuleOp.equals,
+    'NOT_EQUALS' => RuleOp.notEquals,
+    _ => RuleOp.contains,
+  };
 }
 
-/// One human phrase that fixes **both** the field and the operator. With the
-/// DSL reduced there are only two, but the type is kept so the editor's picker
-/// and `conditionTypeOf` fallback stay unchanged.
+/// One human phrase that fixes **both** the field and the operator — the
+/// opening of a sentence, e.g. "Merchant contains …", "Amount is over …".
 class ConditionType {
   final RuleField field;
   final RuleOp op;
-
-  /// Reads as the opening of a sentence: "Merchant contains …".
   final String label;
 
   const ConditionType({required this.field, required this.op, required this.label});
@@ -57,10 +104,19 @@ class ConditionType {
   ConditionLeaf toLeaf() => ConditionLeaf(field: field, op: op);
 }
 
-/// Every condition the editor offers.
+/// Every condition phrase the editor offers, in picker order.
 const kConditionTypes = <ConditionType>[
-  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Merchant contains'),
-  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Merchant does not contain'),
+  ConditionType(field: RuleField.merchant, op: RuleOp.contains, label: 'Merchant contains'),
+  ConditionType(field: RuleField.merchant, op: RuleOp.notContains, label: 'Merchant does not contain'),
+  ConditionType(field: RuleField.description, op: RuleOp.contains, label: 'Description contains'),
+  ConditionType(field: RuleField.description, op: RuleOp.notContains, label: 'Description does not contain'),
+  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Merchant or description contains'),
+  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Merchant or description does not contain'),
+  ConditionType(field: RuleField.amount, op: RuleOp.greaterThan, label: 'Amount is over'),
+  ConditionType(field: RuleField.amount, op: RuleOp.lessThan, label: 'Amount is under'),
+  ConditionType(field: RuleField.amount, op: RuleOp.between, label: 'Amount is between'),
+  ConditionType(field: RuleField.account, op: RuleOp.equals, label: 'Account is'),
+  ConditionType(field: RuleField.account, op: RuleOp.notEquals, label: 'Account is not'),
 ];
 
 /// The type describing [leaf]. Falls back to a synthesised phrase for a leaf
@@ -88,49 +144,84 @@ extension RuleMatchTypeWire on RuleMatchType {
 class ConditionLeaf {
   final RuleField field;
   final RuleOp op;
+
+  /// The substring for a text field, or the account external id for
+  /// [RuleField.account].
   final String? value;
 
-  /// Retained only so a leaf serialized by an older client/server round-trips
-  /// without losing keys. Nothing in the reduced DSL reads them.
-  final List<String>? values;
+  /// The numeric operand(s) for [RuleField.amount]: [min] for `is over`,
+  /// [max] for `is under`, both for `is between`.
   final double? min;
   final double? max;
 
-  const ConditionLeaf({required this.field, required this.op, this.value, this.values, this.min, this.max});
+  /// Retained only so a leaf serialized by an older client/server round-trips
+  /// without losing keys. Nothing reads it.
+  final List<String>? values;
+
+  const ConditionLeaf({
+    required this.field,
+    required this.op,
+    this.value,
+    this.min,
+    this.max,
+    this.values,
+  });
 
   ConditionLeaf copyWith({
     RuleField? field,
     RuleOp? op,
     String? Function()? value,
+    double? Function()? min,
+    double? Function()? max,
   }) => ConditionLeaf(
     field: field ?? this.field,
     op: op ?? this.op,
     value: value != null ? value() : this.value,
+    min: min != null ? min() : this.min,
+    max: max != null ? max() : this.max,
     values: values,
-    min: min,
-    max: max,
   );
 
   factory ConditionLeaf.fromJson(Map<String, dynamic> json) => ConditionLeaf(
     field: RuleFieldWire.fromWire(json['field'] as String),
     op: RuleOpWire.fromWire(json['op'] as String),
     value: json['value'] as String?,
-    values: (json['values'] as List?)?.map((e) => e as String).toList(),
     min: (json['min'] as num?)?.toDouble(),
     max: (json['max'] as num?)?.toDouble(),
+    values: (json['values'] as List?)?.map((e) => e as String).toList(),
   );
 
   Map<String, dynamic> toJson() => {
     'field': field.wire,
     'op': op.wire,
     if (value != null) 'value': value,
-    if (values != null) 'values': values,
     if (min != null) 'min': min,
     if (max != null) 'max': max,
+    if (values != null) 'values': values,
   };
 
-  /// True once the leaf has a non-blank value — used to gate the editor's Save.
-  bool get isComplete => value != null && value!.trim().isNotEmpty;
+  /// True once the leaf has the operand(s) its field/op needs — gates the
+  /// editor's Save.
+  bool get isComplete {
+    switch (field) {
+      case RuleField.text:
+      case RuleField.merchant:
+      case RuleField.description:
+      case RuleField.account:
+        return value != null && value!.trim().isNotEmpty;
+      case RuleField.amount:
+        switch (op) {
+          case RuleOp.greaterThan:
+            return min != null;
+          case RuleOp.lessThan:
+            return max != null;
+          case RuleOp.between:
+            return min != null && max != null && max! > min!;
+          default:
+            return false;
+        }
+    }
+  }
 }
 
 class RuleCondition {
@@ -216,6 +307,21 @@ class Rule {
     required this.condition,
     required this.actions,
   });
+
+  Rule copyWith({
+    String? name,
+    int? priority,
+    bool? enabled,
+    RuleCondition? condition,
+    RuleActions? actions,
+  }) => Rule(
+    id: id,
+    name: name ?? this.name,
+    priority: priority ?? this.priority,
+    enabled: enabled ?? this.enabled,
+    condition: condition ?? this.condition,
+    actions: actions ?? this.actions,
+  );
 
   factory Rule.fromJson(Map<String, dynamic> json) => Rule(
     id: json['id'] as String,

@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../utils/calendar_date.dart';
 import '../../config/theme.dart';
+import '../../providers/subscription_provider.dart';
 import '../../models/budget.dart';
 import '../../models/goal.dart';
 import '../../providers/auth_provider.dart';
@@ -19,104 +20,11 @@ import '../../services/api_service.dart';
 import '../../services/home_hero_page_pref.dart';
 import '../../widgets/islamic_header_background.dart';
 import '../progress_ring.dart';
+import '../skeleton_text.dart';
 import '../nafia_mark.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Header skeletons (white pulse on the dark gradient background)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// The animated white pulse itself — fills whatever box it is given.
-class _ShimmerBox extends StatefulWidget {
-  final double borderRadius;
-  const _ShimmerBox({this.borderRadius = 8});
-
-  @override
-  State<_ShimmerBox> createState() => _ShimmerBoxState();
-}
-
-class _ShimmerBoxState extends State<_ShimmerBox>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.20, end: 0.45)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _opacity,
-        builder: (_, _) => Opacity(
-          opacity: _opacity.value,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A shimmer bar that occupies the **exact line box** of the [style] text it
-/// stands in for — an invisible [sample] string reserves the real width and
-/// height, so nothing shifts a pixel when the value loads in. The visible bar
-/// sits centred inside that box at [widthFraction] × [heightFraction] of it.
-class _TextLineSkeleton extends StatelessWidget {
-  final TextStyle style;
-  final String sample;
-  final double widthFraction;
-  final double heightFraction;
-  final double borderRadius;
-
-  const _TextLineSkeleton({
-    required this.style,
-    required this.sample,
-    this.widthFraction = 0.8,
-    this.heightFraction = 0.58,
-    this.borderRadius = 6,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(
-          opacity: 0,
-          child: Text(sample, style: style, maxLines: 1),
-        ),
-        Positioned.fill(
-          child: Center(
-            child: FractionallySizedBox(
-              widthFactor: widthFraction,
-              heightFactor: heightFraction,
-              child: _ShimmerBox(borderRadius: borderRadius),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
+// Header value skeletons use the shared SkeletonText (white pulse). See
+// widgets/skeleton_text.dart.
 // ─────────────────────────────────────────────────────────────────────────────
 // Collapsing header — logo + notification/settings buttons always stay put;
 // the net worth total and income/spent/sadaqah chips shrink and fade out as
@@ -674,12 +582,16 @@ class _HeroSlide extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (headline == null)
-                _TextLineSkeleton(
+                SkeletonText(
                   style: _headlineStyle,
                   sample: r'$00,000.00',
-                  widthFraction: 0.68,
-                  heightFraction: 0.5,
+                  color: Colors.white,
+                  align: Alignment.center,
+                  widthFactor: 0.68,
+                  heightFactor: 0.5,
                   borderRadius: 10,
+                  minOpacity: 0.20,
+                  maxOpacity: 0.45,
                 )
               else
                 Text(
@@ -759,12 +671,16 @@ class _StatChip extends StatelessWidget {
       child: Column(
         children: [
           if (isLoading)
-            _TextLineSkeleton(
+            SkeletonText(
               style: valueStyle,
               sample: r'$0,000',
-              widthFraction: 0.82,
-              heightFraction: 0.56,
+              color: Colors.white,
+              align: Alignment.center,
+              widthFactor: 0.82,
+              heightFactor: 0.56,
               borderRadius: 5,
+              minOpacity: 0.20,
+              maxOpacity: 0.45,
             )
           else
             Text(
@@ -1010,8 +926,11 @@ class _BudgetsBentoTile extends ConsumerWidget {
     final showSkeleton = state.isLoading && overview.budgets.isEmpty;
 
     return _BentoTile(
-      onTap: () =>
-          context.push('/budget').then((_) => ref.invalidate(topBudgetsProvider)),
+      onTap: () => context.push('/budget').then((_) {
+        if (ref.read(budgetsProvider.notifier).consumeMutated()) {
+          ref.invalidate(topBudgetsProvider);
+        }
+      }),
       icon: Icons.calculate_outlined,
       iconColor: NafiaColors.brand,
       iconBg: context.nc.brandLight,
@@ -1798,11 +1717,11 @@ class _SnapshotEmptyState extends StatelessWidget {
 // Islamic Finance Tools
 // ─────────────────────────────────────────────────────────────────────────────
 
-class IslamicToolsRow extends StatelessWidget {
+class IslamicToolsRow extends ConsumerWidget {
   const IslamicToolsRow({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       children: [
         Expanded(
@@ -1819,7 +1738,8 @@ class IslamicToolsRow extends StatelessWidget {
             emoji: '🤲',
             title: 'Sadaqah',
             subtitle: 'Donate now',
-            onTap: () => context.push('/donate/masjid'),
+            // Donating is a write flow end to end — a lapsed user is sent to renew.
+            onTap: guardedWrite(ref, context, () => context.push('/donate/masjid')),
           ),
         ),
         const SizedBox(width: 12),

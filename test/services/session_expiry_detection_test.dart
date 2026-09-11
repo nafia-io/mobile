@@ -41,5 +41,14 @@ void main() {
         isFalse,
       );
     });
+
+    // Regression guard: the subscription gate returns 402, and this function is one
+    // keystroke away from `statusCode >= 401`. A 402 must never trigger a logout.
+    test('402 with an Authorization header is NOT a session expiry', () {
+      expect(
+        isSessionExpiredResponse(402, {'Authorization': 'Bearer abc'}),
+        isFalse,
+      );
+    });
   });
 }

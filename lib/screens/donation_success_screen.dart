@@ -1,6 +1,6 @@
-import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../widgets/islamic_lattice_background.dart';
 import 'package:flutter/services.dart';
 
 import '../config/theme.dart';
@@ -100,7 +100,7 @@ class _DonationSuccessScreenState extends State<DonationSuccessScreen>
               ),
             ),
             Positioned.fill(
-              child: CustomPaint(painter: _IslamicLatticePainter()),
+              child: CustomPaint(painter: const IslamicLatticePainter()),
             ),
             SafeArea(
               child: Column(
@@ -446,52 +446,3 @@ class _DonationSuccessScreenState extends State<DonationSuccessScreen>
   }
 }
 
-/// Subtle repeating 8-pointed star lattice (two overlapping squares), a
-/// classic Islamic geometric motif, drawn faintly over the gradient backdrop.
-class _IslamicLatticePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.05)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
-    const tile = 68.0;
-    final radius = tile * 0.4;
-    for (double y = -tile; y < size.height + tile; y += tile) {
-      for (double x = -tile; x < size.width + tile; x += tile) {
-        _drawEightPointStar(canvas, Offset(x, y), radius, paint);
-      }
-    }
-  }
-
-  void _drawEightPointStar(
-    Canvas canvas,
-    Offset center,
-    double r,
-    Paint paint,
-  ) {
-    final squareA = Path();
-    final squareB = Path();
-    for (int i = 0; i < 4; i++) {
-      final angleA = (pi / 2) * i + pi / 4;
-      final angleB = (pi / 2) * i;
-      final pa = center + Offset(cos(angleA), sin(angleA)) * r;
-      final pb = center + Offset(cos(angleB), sin(angleB)) * r;
-      if (i == 0) {
-        squareA.moveTo(pa.dx, pa.dy);
-        squareB.moveTo(pb.dx, pb.dy);
-      } else {
-        squareA.lineTo(pa.dx, pa.dy);
-        squareB.lineTo(pb.dx, pb.dy);
-      }
-    }
-    squareA.close();
-    squareB.close();
-    canvas.drawPath(squareA, paint);
-    canvas.drawPath(squareB, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}

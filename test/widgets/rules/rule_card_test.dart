@@ -13,7 +13,7 @@ final _rule = Rule(
   priority: 0,
   enabled: true,
   condition: const RuleCondition(conditions: [
-    ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'starbucks'),
+    ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'starbucks'),
   ]),
   actions: const RuleActions(setCategory: 'dining'),
 );
@@ -87,6 +87,39 @@ void main() {
     await tester.pump();
 
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+  });
+
+  testWidgets('resolves an account id in the summary via labelFor', (tester) async {
+    final accountRule = Rule(
+      id: 'ur_acc', name: 'From Amex', priority: 0, enabled: true,
+      condition: const RuleCondition(conditions: [
+        ConditionLeaf(field: RuleField.account, op: RuleOp.equals, value: 'acc_1'),
+      ]),
+      actions: const RuleActions(setCategory: 'dining'),
+    );
+    await tester.pumpWidget(_wrap(RuleCard(
+      rule: accountRule,
+      targetCategory: _dining,
+      onToggle: (_) {},
+      labelFor: (field, id) => id == 'acc_1' ? 'Amex Gold' : null,
+    )));
+    await tester.pump();
+
+    expect(find.text('Account is Amex Gold'), findsOneWidget);
+  });
+
+  testWidgets('renders an amount condition as a plain-English range', (tester) async {
+    final amountRule = Rule(
+      id: 'ur_amt', name: 'Big', priority: 0, enabled: true,
+      condition: const RuleCondition(conditions: [
+        ConditionLeaf(field: RuleField.amount, op: RuleOp.between, min: 5, max: 25),
+      ]),
+      actions: const RuleActions(setCategory: 'dining'),
+    );
+    await tester.pumpWidget(_wrap(RuleCard(rule: amountRule, targetCategory: _dining, onToggle: (_) {})));
+    await tester.pump();
+
+    expect(find.text('Amount is between 5 and 25'), findsOneWidget);
   });
 
   testWidgets('renders a drag handle only when one is supplied', (tester) async {

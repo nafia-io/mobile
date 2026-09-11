@@ -10,6 +10,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../config/app_config.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/onboarding_flow.dart';
+import '../providers/subscription_provider.dart';
 import '../services/auth_service.dart';
 import '../widgets/nafia_mark.dart';
 
@@ -48,6 +50,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   String get _authBaseUrl => '${AppConfig.baseUrl}/api/auth';
 
+  /// After a successful sign-in, resume the onboarding flow at the right step
+  /// rather than always jumping to /home. `go` (not push) so re-entering the
+  /// onboarding screen at the paywall is the same code path a cold start takes.
+  void _resumeOnboarding() {
+    final auth = ref.read(authProvider).value;
+    final step = resolveOnboardingStep(
+      hasSeenTour: true,
+      isAuthenticated: true,
+      entitled: ref.read(isEntitledProvider),
+      hasLinkedAccounts: auth?.hasLinkedAccounts ?? false,
+    );
+    context.go(routerRedirectFor(step) ?? '/home');
+  }
+
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -66,7 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) context.go('/home');
+        if (mounted) _resumeOnboarding();
       } else if (response.statusCode == 401 || response.statusCode == 403) {
         _showError('Invalid email or password');
       } else {
@@ -113,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) context.go('/home');
+        if (mounted) _resumeOnboarding();
       } else if (response.statusCode == 409) {
         _showError('An account with this email already exists');
       } else if (response.statusCode == 400) {
@@ -158,7 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) context.go('/home');
+        if (mounted) _resumeOnboarding();
       } else if (response.statusCode == 409) {
         _showError('This email is registered with a password. Please sign in with your password');
       } else {

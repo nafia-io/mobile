@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
+import '../models/subscription.dart';
+import '../providers/subscription_provider.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/currency_picker_sheet.dart';
 import '../providers/auth_provider.dart';
@@ -68,6 +70,24 @@ class SettingsScreen extends ConsumerWidget {
                           icon: Icons.shield_outlined,
                           label: 'Privacy & Security',
                           subtitle: 'Biometrics, 2FA',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _ProfileCardGroup(
+                      iconColor: NafiaColors.gold,
+                      items: [
+                        _ProfileItemData(
+                          icon: Icons.workspace_premium_rounded,
+                          label: 'Subscription',
+                          subtitle: 'Plan, renewal, cancel',
+                          onTap: () => context.push('/settings/subscription'),
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.credit_card_rounded,
+                          label: 'Payment methods',
+                          subtitle: 'Add or remove saved cards',
+                          onTap: () => context.push('/settings/payment-methods'),
                         ),
                       ],
                     ),
@@ -434,24 +454,7 @@ class _ProfileHeader extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Opacity(
                             opacity: detailsFade,
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 14,
-                                  color: NafiaColors.gold,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Premium Member',
-                                  style: TextStyle(
-                                    color: NafiaColors.gold,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            child: _MembershipChip(sub: ref.watch(subscriptionProvider)),
                           ),
                         ],
                       ],
@@ -766,6 +769,50 @@ class _ProfileFooter extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Replaces the old hardcoded "Premium Member" star — reads real state.
+class _MembershipChip extends StatelessWidget {
+  const _MembershipChip({required this.sub});
+
+  final SubscriptionState sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now().toUtc();
+    final (label, gold) = switch (sub.status) {
+      SubscriptionStatus.trialing => (
+          () {
+            final d = sub.remainingAt(now)?.inDays;
+            return d == null ? 'Trial' : 'Trial · $d days left';
+          }(),
+          true,
+        ),
+      SubscriptionStatus.active => ('Premium Member', true),
+      SubscriptionStatus.pastDue => ('Payment failed', false),
+      SubscriptionStatus.canceled => ('Cancelled', true),
+      _ => ('Free', false),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          gold ? Icons.star_rounded : Icons.lock_open_rounded,
+          size: 14,
+          color: gold ? NafiaColors.gold : Colors.white70,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: gold ? NafiaColors.gold : Colors.white70,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -17,7 +17,10 @@ import '../screens/tags_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/onboarding_screen.dart';
+import '../providers/onboarding_flow.dart';
 import '../screens/settings_screen.dart';
+import '../screens/subscription_screen.dart';
+import '../screens/payment_methods_screen.dart';
 import '../screens/notification_settings_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/wallet_screen.dart';
@@ -52,7 +55,11 @@ final goRouter = GoRouter(
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
       path: '/onboarding',
-      builder: (context, state) => const OnboardingScreen(),
+      builder: (context, state) => OnboardingScreen(
+        initialStep: state.uri.queryParameters['step'] == 'paywall'
+            ? OnboardingStep.paywall
+            : OnboardingStep.tour,
+      ),
     ),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     StatefulShellRoute(
@@ -160,6 +167,16 @@ final goRouter = GoRouter(
       builder: (context, state) => const SettingsScreen(),
     ),
     GoRoute(
+      path: '/settings/subscription',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const SubscriptionScreen(),
+    ),
+    GoRoute(
+      path: '/settings/payment-methods',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const PaymentMethodsScreen(),
+    ),
+    GoRoute(
       path: '/notifications',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const NotificationsScreen(),
@@ -199,7 +216,9 @@ final goRouter = GoRouter(
         GoRoute(
           path: 'new',
           parentNavigatorKey: _rootNavigatorKey,
-          builder: (context, state) => const CategoryEditorScreen(),
+          builder: (context, state) => CategoryEditorScreen(
+            initialName: state.uri.queryParameters['name'],
+          ),
         ),
         // Before ':id' — otherwise 'subcategories' is captured as a category id.
         GoRoute(

@@ -11,7 +11,8 @@ import '../tags/tag_chip.dart';
 
 /// A rule row for the Rules screen list — name, plain-English summary, the
 /// target category, any tags it applies, and an enable/disable switch that
-/// mutates immediately. Swipe-to-delete is wired by the caller via Dismissible.
+/// mutates immediately. Tapping the row opens the editor, which is also the
+/// only place a rule is deleted (its AppBar trash icon).
 ///
 /// Deliberately shows no match count: that would mean a bounded scan of this
 /// user's transactions per card, per screen visit, for a number nobody acts
@@ -24,6 +25,9 @@ class RuleCard extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback? onTap;
 
+  /// Resolves an id operand in the rule summary (an account id) to a name.
+  final String? Function(RuleField, String)? labelFor;
+
   /// A drag handle wired by the caller (a `ReorderableDragStartListener`), shown
   /// at the row's right edge. Null on surfaces that don't reorder.
   final Widget? dragHandle;
@@ -35,6 +39,7 @@ class RuleCard extends StatelessWidget {
     this.tags = const [],
     required this.onToggle,
     this.onTap,
+    this.labelFor,
     this.dragHandle,
   });
 
@@ -74,7 +79,7 @@ class RuleCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  ruleSummary(rule.condition),
+                  ruleSummary(rule.condition, labelFor: labelFor),
                   style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

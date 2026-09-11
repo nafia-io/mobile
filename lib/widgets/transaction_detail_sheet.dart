@@ -605,7 +605,6 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
     if (_busy) return;
     final chosen = await showCategoryPickerSheet(
       context,
-      categories: ref.read(categoriesConfigProvider).visible,
       selectedId: _categoryId,
     );
     if (chosen == null || chosen.id == _categoryId) return;

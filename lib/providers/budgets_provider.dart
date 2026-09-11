@@ -40,6 +40,20 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     return BudgetsState(overview: BudgetOverview.empty(), isLoading: true);
   }
 
+  /// Set by [create]/[update]/[delete]; read-and-cleared via [consumeMutated] by
+  /// the home screen on return from the budget screen, so it only refetches the
+  /// home snapshot (`topBudgetsProvider`) when a budget actually changed — not
+  /// on every back-navigation.
+  bool _mutated = false;
+
+  /// Returns whether a budget was created/updated/deleted since the last call,
+  /// and resets the flag.
+  bool consumeMutated() {
+    final v = _mutated;
+    _mutated = false;
+    return v;
+  }
+
   Future<void> fetch({int? year, int? month}) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
@@ -55,6 +69,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     String categoryName,
     double monthlyLimit,
   ) async {
+    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     final year = selected.year;
     final month = selected.month;
@@ -97,6 +112,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   }
 
   Future<void> update(String categoryId, double monthlyLimit) async {
+    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     // Optimistic: update the matching budget in-place.
     _setOverview(state.overview.budgets.map((b) =>
@@ -127,6 +143,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   }
 
   Future<void> delete(String categoryId) async {
+    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     _setOverview(state.overview.budgets.where((b) => b.categoryId != categoryId).toList());
     try {

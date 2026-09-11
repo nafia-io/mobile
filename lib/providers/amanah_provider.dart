@@ -118,6 +118,25 @@ class AmanahNotifier extends Notifier<AmanahState> {
     }
   }
 
+  /// Reverses [markPaid] — a settled record goes back to outstanding. The server
+  /// leaves `paidAmount` untouched, so any partial contributions survive; the
+  /// authoritative row from the response replaces the optimistic one.
+  Future<void> markUnpaid(String id) async {
+    state = state.copyWith(
+      records: state.records
+          .map((r) => r.id == id ? r.copyWith(isPaid: false) : r)
+          .toList(),
+    );
+    try {
+      final updated = await ApiService.markAmanahUnpaid(id);
+      state = state.copyWith(
+        records: state.records.map((r) => r.id == id ? updated : r).toList(),
+      );
+    } catch (e) {
+      await fetch();
+    }
+  }
+
   Future<void> contribute(String id, double amount) async {
     // Optimistic update: increment paidAmount locally
     state = state.copyWith(

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/category.dart';
 import '../providers/categories_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../widgets/categories/category_chip.dart';
 import '../widgets/categories/category_skeleton.dart';
 import '../widgets/categorization_banner.dart';
@@ -106,6 +107,7 @@ class CategoriesScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingAddButton(
+        enabled: !ref.watch(isReadOnlyProvider),
         onTap: () => context.push('/categories/new'),
       ),
     );

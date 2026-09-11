@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/goal.dart';
 import '../providers/auth_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../widgets/app_empty_state.dart';
@@ -189,6 +190,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               right: 16,
               child: FloatingAddButton(
+        enabled: !ref.watch(isReadOnlyProvider),
                 onTap: () => _showCreateGoalSheet(context, ref),
               ),
             ),

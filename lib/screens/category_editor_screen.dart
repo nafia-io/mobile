@@ -32,7 +32,11 @@ class CategoryEditorScreen extends ConsumerStatefulWidget {
   /// Null when creating a new custom category.
   final String? categoryId;
 
-  const CategoryEditorScreen({super.key, this.categoryId});
+  /// Pre-fills the name field on the create screen — used when the category
+  /// picker sheet launches this from a search query that matched nothing.
+  final String? initialName;
+
+  const CategoryEditorScreen({super.key, this.categoryId, this.initialName});
 
   @override
   ConsumerState<CategoryEditorScreen> createState() =>
@@ -67,7 +71,9 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
+    _nameController = TextEditingController(
+      text: widget.categoryId == null ? (widget.initialName ?? '') : '',
+    );
   }
 
   void _initializeFromExisting(Category c) {
@@ -103,8 +109,11 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
     if (name.isEmpty) return;
     setState(() => _saving = true);
     try {
+      // Returned to whoever pushed this screen expecting a result — the
+      // category picker sheet uses it to select the freshly created category.
+      Category? created;
       if (_isNew) {
-        await ref
+        created = await ref
             .read(categoriesConfigProvider.notifier)
             .createCategory(
               name: name,
@@ -126,7 +135,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
               excludeFromSpending: _excludeFromSpending,
             );
       }
-      if (mounted) context.pop();
+      if (mounted) context.pop(created);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

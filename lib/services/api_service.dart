@@ -33,6 +33,8 @@ import '../utils/calendar_date.dart' show formatIsoDate;
 import 'auth_service.dart';
 import 'session_expiry_detection.dart';
 import 'session_expiry_service.dart';
+import 'subscription_expiry_service.dart';
+import '../models/subscription.dart';
 import 'timezone_service.dart';
 import '../utils/calendar_date.dart';
 
@@ -369,6 +371,35 @@ void _watchForSessionExpiry(http.Response res, Map<String, String>? headers) {
   }
 }
 
+/// Thrown by a write helper when the server answers 402 with
+/// `code: subscription_required`. Every existing call site's
+/// `if (res.statusCode != 200) throw Exception(...)` line is never reached, so no
+/// call site needs editing — the behaviour is bought for the whole file here.
+class SubscriptionRequiredException implements Exception {
+  final String message;
+  const SubscriptionRequiredException([this.message = 'Your subscription has ended.']);
+  @override
+  String toString() => 'SubscriptionRequiredException: $message';
+}
+
+/// A 402 means two different things in this API: `SadaqahService` returns a bare 402
+/// for "no payment method on file", and the subscription gate returns 402 with
+/// `code: subscription_required`. The code check is what tells them apart — without it
+/// a donating user with no saved card would be sent to the paywall.
+///
+/// Called from the write helpers only. A 402 on a GET is a server bug and is left to
+/// surface as an ordinary error at the call site.
+void _watchForSubscriptionRequired(http.Response res) {
+  if (res.statusCode != 402) return;
+  String? code;
+  try {
+    code = (jsonDecode(res.body) as Map<String, dynamic>)['code'] as String?;
+  } catch (_) {}
+  if (code != 'subscription_required') return;
+  unawaited(SubscriptionExpiryService.handlePaymentRequired());
+  throw const SubscriptionRequiredException();
+}
+
 /// Every body this class sends is `jsonEncode`d, but `_authHeaders` only sets
 /// `Content-Type` when asked (`json: true`). Forgetting it makes the `http` package
 /// default to `text/plain`, which Ktor's ContentNegotiation rejects with **415** — a
@@ -399,6 +430,7 @@ Future<http.Response> _post(
 }) async {
   final res = await http.post(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
+  _watchForSubscriptionRequired(res);
   return res;
 }
 
@@ -410,6 +442,7 @@ Future<http.Response> _put(
 }) async {
   final res = await http.put(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
+  _watchForSubscriptionRequired(res);
   return res;
 }
 
@@ -421,6 +454,7 @@ Future<http.Response> _patch(
 }) async {
   final res = await http.patch(url, headers: _withJsonContentType(headers, body), body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
+  _watchForSubscriptionRequired(res);
   return res;
 }
 
@@ -432,6 +466,7 @@ Future<http.Response> _delete(
 }) async {
   final res = await http.delete(url, headers: headers, body: body, encoding: encoding);
   _watchForSessionExpiry(res, headers);
+  _watchForSubscriptionRequired(res);
   return res;
 }
 
@@ -538,6 +573,8 @@ class ApiService {
         List<String> supportedCurrencies,
         bool primaryCurrencySupported,
         CategoryConfigPayload? categoryConfig,
+        SubscriptionSummary? subscription,
+        bool hasLinkedAccounts,
       )?> validateSession({int? knownCategoriesVersion}) async {
     final query = knownCategoriesVersion == null ? '' : '?categoriesVersion=$knownCategoriesVersion';
     final res = await http
@@ -562,7 +599,14 @@ class ApiService {
     // Absent on an older server, and absent by design when this device is
     // already current — both mean "keep what you have".
     final config = CategoryConfigPayload.tryFrom(body['categoryConfig']);
-    return (userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported, config);
+    // Both absent on an older server / with subscriptions disabled: subscription stays
+    // null (block nothing) and hasLinkedAccounts defaults false.
+    final subscription = SubscriptionSummary.tryFrom(body['subscription']);
+    final hasLinkedAccounts = body['hasLinkedAccounts'] as bool? ?? false;
+    return (
+      userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported,
+      config, subscription, hasLinkedAccounts,
+    );
   }
 
   /// GET /api/auth/me/primary-currency/preview — what changing to [code] would do
@@ -1319,6 +1363,17 @@ class ApiService {
         .toList();
   }
 
+  /// DELETE /api/sadaqah/payment-methods/{id}. Ungated — works while locked out.
+  static Future<void> deletePaymentMethod(String paymentMethodId) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-methods/$paymentMethodId'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204 && res.statusCode != 200) {
+      throw Exception(_apiError(res, 'deletePaymentMethod'));
+    }
+  }
+
   static Future<bool> getPaymentStatus() async {
     final res = await _get(
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-status'),
@@ -1778,6 +1833,16 @@ class ApiService {
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
+  /// Reverses [markAmanahPaid] — moves a settled debt/loan back to outstanding.
+  static Future<AmanahRecord> markAmanahUnpaid(String id) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/mark-unpaid'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'markAmanahUnpaid failed'));
+    return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
   static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/contribute'),
@@ -1794,6 +1859,51 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteAmanah failed'));
+  }
+
+  // ── Subscription ───────────────────────────────────────────────────────────
+
+  /// GET /api/subscriptions/offering — public config projection the paywall renders from.
+  static Future<Offering> fetchOffering() async {
+    final res = await _get(Uri.parse('${AppConfig.baseUrl}/api/subscriptions/offering'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchOffering'));
+    return Offering.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<SubscriptionState> fetchSubscriptionStatus() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/status'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchSubscriptionStatus'));
+    return SubscriptionState.fromStatusJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// POST /api/subscriptions/purchase — the mock "payment succeeded" path for now.
+  static Future<SubscriptionState> purchaseSubscription() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/purchase'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'purchaseSubscription'));
+    return SubscriptionState.fromStatusJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<SubscriptionState> cancelSubscription() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/cancel'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'cancelSubscription'));
+    return SubscriptionState.fromStatusJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> retrySubscriptionPayment() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/retry-payment'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'retrySubscriptionPayment'));
   }
 
   // ── Notifications ──────────────────────────────────────────────────────────

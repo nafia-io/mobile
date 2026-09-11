@@ -18,6 +18,9 @@ import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
+import '../widgets/home/subscription_blocked_banner.dart';
+import '../services/subscription_ended_prompt.dart';
+import '../providers/subscription_provider.dart';
 import '../widgets/top_toast.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,6 +57,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // this screen. Only shows when the OS has never been asked at all,
       // so it can never re-spend iOS's one-time permission prompt.
       unawaited(_maybeShowNotificationPriming());
+
+      // Once per lapse: the first app open after a subscription ends pops the
+      // renewal screen. Thereafter it's only reachable via the Home banner.
+      if (mounted) {
+        unawaited(SubscriptionEndedPrompt.maybeShow(
+          context,
+          ref.read(subscriptionProvider),
+        ));
+      }
     });
   }
 
@@ -200,6 +212,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   // invisible (zero height, zero margin) until it has something
                   // to show, so it must own its own bottom spacing or an empty
                   // deck would still leave a gap above Quick Actions.
+                  // Outranks anything the server has to say — a lapsed user's first
+                  // signal, above the notification deck.
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: SubscriptionBlockedBanner(),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: HomeNotificationStack(),
@@ -209,11 +227,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: QuickActions(
                       onTransactionsTap: () => context.go('/wallet'),
-                      onGoalsTap: () => context.push('/goals?action=add'),
+                      onGoalsTap: guardedWrite(ref, context,
+                          () => context.push('/goals?action=add')),
                       onAccountsTap: () => context.push('/accounts'),
-                      onBudgetTap: () => context
-                          .push('/budget?action=add')
-                          .then((_) => ref.invalidate(topBudgetsProvider)),
+                      onBudgetTap: guardedWrite(ref, context, () {
+                        context.push('/budget?action=add').then((_) {
+                          if (ref
+                              .read(budgetsProvider.notifier)
+                              .consumeMutated()) {
+                            ref.invalidate(topBudgetsProvider);
+                          }
+                        });
+                      }),
                     ),
                   ),
                   const SizedBox(height: 24),

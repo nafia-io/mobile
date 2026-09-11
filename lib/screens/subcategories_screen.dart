@@ -77,12 +77,8 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
     }
   }
 
-  Future<void> _chooseDestination(List<Category> categories) async {
-    final target = await showCategoryPickerSheet(
-      context,
-      categories: categories,
-      title: 'Move to',
-    );
+  Future<void> _chooseDestination() async {
+    final target = await showCategoryPickerSheet(context, title: 'Move to');
     if (target != null) await _apply(target.id);
   }
 
@@ -148,7 +144,7 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
               // overridden — "reset" on rows already at their default is a
               // button that does nothing.
               canReset: rows.any((s) => _selected.contains(s.id) && s.assigned),
-              onMove: () => _chooseDestination(categories),
+              onMove: () => _chooseDestination(),
               onReset: () => _apply(null),
             ),
     );

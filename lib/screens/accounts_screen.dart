@@ -4,6 +4,8 @@ import 'package:plaid_flutter/plaid_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
+import '../providers/subscription_provider.dart';
+import '../services/subscription_ended_prompt.dart';
 import '../providers/sync_poller_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/account_card.dart';
@@ -111,7 +113,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Accounts')),
       floatingActionButton: FloatingActionButton(
-        onPressed: _isLoading ? null : _startPlaidLink,
+        onPressed: ref.watch(isReadOnlyProvider)
+            ? () => SubscriptionEndedPrompt.open(context)
+            : (_isLoading ? null : _startPlaidLink),
         backgroundColor: NafiaColors.brand,
         foregroundColor: Colors.white,
         elevation: 4,

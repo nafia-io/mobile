@@ -17,6 +17,7 @@ import '../navigation/scaffold_with_nav_bar.dart';
 import '../transaction_detail_sheet.dart';
 import '../wallet_transaction_card.dart';
 import '../transaction_skeletons.dart';
+import '../subscription/sync_paused_banner.dart';
 
 class TransactionsTab extends ConsumerStatefulWidget {
   final AccountsState accountsState;
@@ -79,6 +80,9 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
 
     return Column(
       children: [
+        // Above the search row: while lapsed, Plaid syncing is paused server-side,
+        // so the list below is frozen until the user renews.
+        const SyncPausedBanner(),
         if (!noAccountsConfirmed)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),

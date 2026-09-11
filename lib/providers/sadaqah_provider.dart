@@ -160,7 +160,22 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
 
   void setPeriod(SadaqahPeriod period) {
     if (state.period == period) return;
-    state = state.copyWith(period: period);
+    // A period switch is a *different query*, not a refresh of the same one — so the
+    // old figures are stale, not merely being re-fetched. Clear them here (as the
+    // Insights/Budget month switch does) so `fetch()` shows the total card's and the
+    // feed's skeletons instead of the previous period's numbers until the new data lands.
+    state = state.copyWith(
+      period: period,
+      clearTotal: true,
+      byCurrency: const {},
+      unconvertible: const {},
+      items: const [],
+      isLoadingTotal: true,
+      isLoadingItems: true,
+      page: 0,
+      hasMore: false,
+      error: null,
+    );
     fetch();
   }
 

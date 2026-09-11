@@ -11,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
 import 'notifications_provider.dart';
+import 'subscription_provider.dart';
 import '../services/config_sync.dart';
 import '../utils/jwt_decode.dart';
 
@@ -39,6 +40,10 @@ class AuthState {
   /// prompts the user to switch to one we can actually convert.
   final bool primaryCurrencySupported;
 
+  /// Whether this account has any live bank connection (from /auth/me). Drives where
+  /// the resumable onboarding state machine sends the user.
+  final bool hasLinkedAccounts;
+
   const AuthState({
     required this.status,
     this.userId,
@@ -48,6 +53,7 @@ class AuthState {
     this.primaryCurrency = 'USD',
     this.supportedCurrencies = const [],
     this.primaryCurrencySupported = true,
+    this.hasLinkedAccounts = false,
   });
 
   AuthState copyWith({
@@ -59,6 +65,7 @@ class AuthState {
     String? primaryCurrency,
     List<String>? supportedCurrencies,
     bool? primaryCurrencySupported,
+    bool? hasLinkedAccounts,
   }) =>
       AuthState(
         status: status ?? this.status,
@@ -69,6 +76,7 @@ class AuthState {
         primaryCurrency: primaryCurrency ?? this.primaryCurrency,
         supportedCurrencies: supportedCurrencies ?? this.supportedCurrencies,
         primaryCurrencySupported: primaryCurrencySupported ?? this.primaryCurrencySupported,
+        hasLinkedAccounts: hasLinkedAccounts ?? this.hasLinkedAccounts,
       );
 
   static AuthState initial() => const AuthState(status: AuthStatus.unknown);
@@ -143,7 +151,13 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           supportedCurrencies,
           primaryCurrencySupported,
           inlinedConfig,
+          subscription,
+          hasLinkedAccounts,
         ) = session;
+
+        // Cheap: this rode a request we were already making. Null (older server /
+        // feature off) leaves the subscription "unknown", which blocks nothing.
+        ref.read(subscriptionProvider.notifier).applyFromSession(subscription);
         final cachedNames = await AuthService.getCachedCategoryNames();
         final categoryNames = freshNames.isNotEmpty ? freshNames : (cachedNames ?? const {});
         if (freshNames.isNotEmpty) {
@@ -199,6 +213,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           primaryCurrency: primaryCurrency,
           supportedCurrencies: supportedCurrencies,
           primaryCurrencySupported: primaryCurrencySupported,
+          hasLinkedAccounts: hasLinkedAccounts,
         );
       }
       // session == null means the server explicitly rejected the token (401/403).
@@ -283,6 +298,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     // and, via the history, the first account's whole notification log.
     ref.invalidate(notificationsProvider);
     ref.invalidate(notificationHistoryProvider);
+    // Same class of bug: a second account on this device must not inherit the first's
+    // entitlement while /auth/me is still in flight.
+    ref.invalidate(subscriptionProvider);
     state = const AsyncData(AuthState(status: AuthStatus.unauthenticated));
   }
 }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../providers/subscription_provider.dart';
+import '../services/subscription_ended_prompt.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
@@ -212,11 +215,14 @@ class _DeenScreenState extends State<DeenScreen>
                     _fabTo,
                     _fabColorCurve.value,
                   )!;
-                  return GestureDetector(
-                    onTap: () => showAmanahRecordSheet(
-                      context,
-                      type: _currentAmanahType,
-                    ),
+                  return Consumer(
+                    builder: (context, ref, child) => GestureDetector(
+                    onTap: ref.watch(isReadOnlyProvider)
+                        ? () => SubscriptionEndedPrompt.open(context)
+                        : () => showAmanahRecordSheet(
+                              context,
+                              type: _currentAmanahType,
+                            ),
                     child: Container(
                       width: 56,
                       height: 56,
@@ -237,7 +243,7 @@ class _DeenScreenState extends State<DeenScreen>
                         size: 28,
                       ),
                     ),
-                  );
+                  ));
                 },
               ),
             ),

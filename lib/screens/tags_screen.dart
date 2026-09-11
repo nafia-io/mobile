@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../models/tag.dart';
 import '../providers/tags_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../utils/category_color.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
@@ -73,7 +74,10 @@ class TagsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingAddButton(onTap: () => showTagEditorSheet(context)),
+      floatingActionButton: FloatingAddButton(
+        enabled: !ref.watch(isReadOnlyProvider),
+        onTap: () => showTagEditorSheet(context),
+      ),
     );
   }
 }

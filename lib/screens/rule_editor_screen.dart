@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/rule.dart';
+import '../providers/accounts_provider.dart';
 import '../providers/tags_provider.dart';
 import '../utils/rule_summary.dart';
 import '../widgets/tags/tag_chip.dart';
@@ -23,7 +24,7 @@ import '../widgets/top_toast.dart';
 const _kMotion = Duration(milliseconds: 260);
 
 ConditionLeaf _blankLeaf() =>
-    const ConditionLeaf(field: RuleField.text, op: RuleOp.contains);
+    const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains);
 
 class RuleEditorScreen extends ConsumerStatefulWidget {
   /// Null when creating a new rule.
@@ -69,6 +70,14 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _nameController = TextEditingController();
     _conditions = [_blankLeaf()];
     _conditionKeys = [UniqueKey()];
+    // Demand-driven and nothing on the way here loads it, so an Account
+    // condition would otherwise open an empty picker.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(accountsProvider).isStale) {
+        ref.read(accountsProvider.notifier).fetch();
+      }
+    });
   }
 
   void _initializeFromExisting(Rule r) {
@@ -125,7 +134,13 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     for (var i = 0; i < _conditions.length; i++) {
       final a = e.condition.conditions[i];
       final b = _conditions[i];
-      if (a.field != b.field || a.op != b.op || (a.value ?? '') != (b.value ?? '')) return true;
+      if (a.field != b.field ||
+          a.op != b.op ||
+          (a.value ?? '') != (b.value ?? '') ||
+          a.min != b.min ||
+          a.max != b.max) {
+        return true;
+      }
     }
     return false;
   }
@@ -181,10 +196,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 
   Future<void> _pickCategory() async {
-    final categories = ref.read(categoriesConfigProvider).visible;
     final chosen = await showCategoryPickerSheet(
       context,
-      categories: categories,
       selectedId: _categoryId,
       title: 'Set category to',
     );
@@ -260,6 +273,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     final existing = _existing;
     if (existing != null) _initializeFromExisting(existing);
     final categories = ref.watch(categoriesConfigProvider).categories;
+    final accounts = ref.watch(accountsProvider).accounts;
     final targetCategory = _categoryId == null
         ? null
         : categories.where((c) => c.id == _categoryId).firstOrNull;
@@ -314,7 +328,12 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _RuleSentence(condition: _condition),
+                  _RuleSentence(
+                    condition: _condition,
+                    labelFor: (field, id) => field == RuleField.account
+                        ? accounts.where((a) => a.id == id).map((a) => a.name).firstOrNull
+                        : null,
+                  ),
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -372,14 +391,26 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             ? 'WHEN'
                             : (_match == RuleMatchType.all ? 'AND' : 'OR'),
                         leaf: _conditions[i],
+                        accounts: accounts,
                         onChanged: (leaf) => setState(() => _conditions[i] = leaf),
                         onRemove: _conditions.length == 1 ? () {} : () => _startRemove(i),
                       ),
                     ),
-                  TextButton.icon(
-                    onPressed: _conditions.length >= 10 ? null : _addCondition,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add condition'),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: _conditions.length >= 10 ? null : _addCondition,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Add condition'),
+                      ),
+                      if (_conditions.length >= 8) ...[
+                        const Spacer(),
+                        Text(
+                          '${_conditions.length}/10',
+                          style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -670,8 +701,9 @@ class _TagsGroupedRow extends ConsumerWidget {
 /// The rule read back as a sentence, live, above the controls that build it.
 class _RuleSentence extends StatelessWidget {
   final RuleCondition condition;
+  final String? Function(RuleField, String)? labelFor;
 
-  const _RuleSentence({required this.condition});
+  const _RuleSentence({required this.condition, this.labelFor});
 
   @override
   Widget build(BuildContext context) {
@@ -701,7 +733,7 @@ class _RuleSentence extends StatelessWidget {
           Text(
             incomplete
                 ? 'Fill in the blanks below to finish this rule.'
-                : ruleSummary(condition),
+                : ruleSummary(condition, labelFor: labelFor),
             style: TextStyle(
               fontSize: 14.5,
               height: 1.4,
