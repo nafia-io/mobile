@@ -86,7 +86,7 @@ class SettingsScreen extends ConsumerWidget {
                         _ProfileItemData(
                           icon: Icons.credit_card_rounded,
                           label: 'Payment methods',
-                          subtitle: 'Add or remove saved cards',
+                          subtitle: 'Cards for sadaqah & round-ups — not your subscription',
                           onTap: () => context.push('/settings/payment-methods'),
                         ),
                       ],
@@ -316,9 +316,9 @@ class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
 
 /// Collapses as the body scrolls (driven by [_ProfileHeaderDelegate]): the
 /// avatar+name shrink and slide up from their own row into the back-button
-/// row, while the "Profile" title and the secondary details (email, Premium
-/// Member badge) fade out — matching the collapsing pattern used by
-/// [PageTabHeader] on Wallet/Insights/Deen.
+/// row, while the "Profile" title and the secondary details (email,
+/// subscription status badge) fade out — matching the collapsing pattern
+/// used by [PageTabHeader] on Wallet/Insights/Deen.
 class _ProfileHeader extends ConsumerWidget {
   final double t;
   final double topPadding;
@@ -773,7 +773,9 @@ class _ProfileFooter extends StatelessWidget {
   }
 }
 
-/// Replaces the old hardcoded "Premium Member" star — reads real state.
+/// Replaces the old hardcoded "Premium Member" star. Nafia has no free tier
+/// and no premium upsell — every account is either subscribed or read-only —
+/// so this reads the real subscription state rather than naming a plan tier.
 class _MembershipChip extends StatelessWidget {
   const _MembershipChip({required this.sub});
 
@@ -790,10 +792,10 @@ class _MembershipChip extends StatelessWidget {
           }(),
           true,
         ),
-      SubscriptionStatus.active => ('Premium Member', true),
+      SubscriptionStatus.active => ('Subscribed', true),
       SubscriptionStatus.pastDue => ('Payment failed', false),
-      SubscriptionStatus.canceled => ('Cancelled', true),
-      _ => ('Free', false),
+      SubscriptionStatus.canceled => ('Cancelling', true),
+      _ => ('Not subscribed', false),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,

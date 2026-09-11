@@ -253,7 +253,7 @@ class _RenewSubscriptionScreenState
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              'Nafia Premium',
+              'Nafia subscription',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.85),
                 fontSize: 14,

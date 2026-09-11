@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -12,10 +14,12 @@ import '../widgets/nafia_app_bar.dart';
 import '../widgets/skeleton_text.dart';
 import '../widgets/top_toast.dart';
 
-/// Manage saved cards. **Fully functional while the subscription is expired** — this
-/// screen and its four endpoints are on the backend's ungated allowlist, because a
-/// locked-out user must still be able to fix how they pay in order to resubscribe. It is
-/// therefore never wrapped in any read-only guard.
+/// Manage saved cards used to fund **sadaqah donations and round-ups** —
+/// never the Nafia subscription itself, which is billed exclusively through
+/// the platform's app store (see `subscription_screen.dart`). Giving is not
+/// gated behind an active subscription, so this screen and its four
+/// endpoints are on the backend's ungated allowlist and are never wrapped in
+/// any read-only guard, even while the subscription is expired.
 class PaymentMethodsScreen extends ConsumerStatefulWidget {
   const PaymentMethodsScreen({super.key});
 
@@ -137,8 +141,12 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
             children: [
               Icon(Icons.credit_card_off_rounded, size: 40, color: nc.textMuted),
               const SizedBox(height: 12),
-              Text('No saved cards yet',
-                  style: TextStyle(color: nc.textSecondary, fontSize: 14)),
+              Text('No cards saved yet',
+                  style: TextStyle(color: nc.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text('Add one to give sadaqah or set up round-ups',
+                  style: TextStyle(color: nc.textSecondary, fontSize: 12.5),
+                  textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -195,7 +203,37 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
       backgroundColor: nc.scaffold,
       appBar: const NafiaAppBar(title: 'Payment methods'),
       floatingActionButton: FloatingAddButton(onTap: _busy ? () {} : _addCard),
-      body: body,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: nc.muted,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 16, color: nc.textSecondary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'These cards fund your sadaqah donations and round-ups. Your '
+                      'Nafia subscription is billed separately, through '
+                      '${Platform.isIOS ? 'the App Store' : 'Google Play'}.',
+                      style: TextStyle(color: nc.textSecondary, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 
