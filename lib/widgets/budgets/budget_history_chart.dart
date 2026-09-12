@@ -83,7 +83,7 @@ class _BudgetHistoryChartState extends State<BudgetHistoryChart> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     _monthLabel(value.toInt()),
-                    style: TextStyle(fontSize: 10.5, color: context.nc.textMuted),
+                    style: TextStyle(fontSize: 11, color: context.nc.textMuted),
                   ),
                 ),
               ),

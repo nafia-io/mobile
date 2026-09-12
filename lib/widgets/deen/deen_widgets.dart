@@ -505,7 +505,7 @@ class _Tag extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.6,
           color: color,

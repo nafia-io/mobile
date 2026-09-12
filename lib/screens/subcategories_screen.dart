@@ -247,7 +247,7 @@ class _SubcategoryRow extends StatelessWidget {
                     child: const Text(
                       'MOVED',
                       style: TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                         color: NafiaColors.gold,

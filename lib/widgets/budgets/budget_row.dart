@@ -163,7 +163,7 @@ class BudgetRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         'avg ${currFmt.format(series!.averageOfPriorMonths(3))}/mo',
-                        style: TextStyle(fontSize: 10.5, color: context.nc.textMuted),
+                        style: TextStyle(fontSize: 11, color: context.nc.textMuted),
                       ),
                     ],
                   ),

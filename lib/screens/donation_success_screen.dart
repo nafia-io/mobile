@@ -344,7 +344,7 @@ class _DonationSuccessScreenState extends State<DonationSuccessScreen>
             'QUR\'AN · AL-BAQARAH 2:261',
             style: TextStyle(
               color: NafiaColors.gold.withValues(alpha: 0.85),
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.6,
             ),

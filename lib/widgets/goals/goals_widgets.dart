@@ -263,7 +263,7 @@ class _FlowStat extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 color: Colors.white.withValues(alpha: 0.55),
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.4,
@@ -438,7 +438,7 @@ class GoalCard extends StatelessWidget {
                                 Text(
                                   'Completed',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: context.nc.positive,
                                   ),
@@ -459,7 +459,7 @@ class GoalCard extends StatelessWidget {
                             child: Text(
                               'Reached',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: context.nc.positive,
                               ),

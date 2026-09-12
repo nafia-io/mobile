@@ -692,7 +692,7 @@ class _MonthRow extends StatelessWidget {
                               // there's nothing left this month to confirm.
                               isGoalAchieved ? 'Reached' : 'Pending',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: isGoalAchieved
                                     ? context.nc.positive
@@ -781,7 +781,7 @@ class _MonthRow extends StatelessWidget {
                             Text(
                               'Added manually',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w500,
                                 color: context.nc.textMuted,
                               ),
@@ -867,7 +867,7 @@ class _LinkedTxAmount extends StatelessWidget {
                 ? '≈ ${formatAmount(tx.reportingAmount!, reportingCurrency)}'
                 : 'rate unavailable',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
               color: context.nc.textMuted,
             ),

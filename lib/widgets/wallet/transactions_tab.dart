@@ -196,7 +196,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                               child: Text(
                                 '$activeCount',
                                 style: const TextStyle(
-                                  fontSize: 9,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
                                 ),

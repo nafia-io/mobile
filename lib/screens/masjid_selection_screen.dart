@@ -1708,7 +1708,7 @@ class _FundTile extends StatelessWidget {
                   ),
                   child: Text(
                     'Coming soon',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: context.nc.warning),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.warning),
                   ),
                 ),
             ],

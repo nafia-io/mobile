@@ -100,7 +100,7 @@ class _PaywallSlideState extends State<PaywallSlide>
                   'NAFIA',
                   style: OnboardingText.eyebrow.copyWith(
                     color: NafiaColors.gold,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     letterSpacing: 1.6,
                   ),
                 ),
@@ -199,7 +199,7 @@ class _PaywallSlideState extends State<PaywallSlide>
               "QUR'AN · HUD 11:6",
               style: TextStyle(
                 color: NafiaColors.gold,
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.6,
               ),

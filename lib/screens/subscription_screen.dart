@@ -199,7 +199,7 @@ class _Badge extends StatelessWidget {
         label,
         style: TextStyle(
           color: foreground,
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
         ),
@@ -445,7 +445,7 @@ class _BenefitsCard extends StatelessWidget {
           child: Text(
             'WHAT\'S INCLUDED',
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
               color: nc.textMuted,

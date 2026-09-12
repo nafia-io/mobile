@@ -254,7 +254,7 @@ class WizardStepIndicator extends StatelessWidget {
               Text(
                 labels[step],
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
                   color: isCurrent ? context.nc.textPrimary : context.nc.textMuted,
                 ),

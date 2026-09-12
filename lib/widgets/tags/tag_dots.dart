@@ -126,7 +126,7 @@ class TagDots extends StatelessWidget {
             Text(
               '+$overflow',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: context.nc.textMuted,
               ),

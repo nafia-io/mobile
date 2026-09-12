@@ -231,7 +231,7 @@ abstract final class NafiaTheme {
           letterSpacing: -0.1,
         ),
         titleSmall: TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
           color: NafiaColors.textPrimary,
         ),
@@ -263,7 +263,7 @@ abstract final class NafiaTheme {
           letterSpacing: 0.2,
         ),
         labelSmall: TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w500,
           color: NafiaColors.textMuted,
           letterSpacing: 0.5,
@@ -465,7 +465,7 @@ abstract final class NafiaTheme {
           letterSpacing: -0.1,
         ),
         titleSmall: TextStyle(
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
           color: NafiaThemeExt.dark.textPrimary,
         ),
@@ -497,7 +497,7 @@ abstract final class NafiaTheme {
           letterSpacing: 0.2,
         ),
         labelSmall: TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w500,
           color: NafiaThemeExt.dark.textMuted,
           letterSpacing: 0.5,

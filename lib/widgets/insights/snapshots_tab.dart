@@ -370,7 +370,7 @@ class _CountBadge extends StatelessWidget {
         '$count',
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: FontWeight.w800,
           height: 1,
           letterSpacing: -0.1,
@@ -966,7 +966,7 @@ class _PieCalloutBubble extends StatelessWidget {
           Text(
             callout.name,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               color: Colors.white70,
               fontWeight: FontWeight.w500,
             ),

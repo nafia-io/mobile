@@ -357,7 +357,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                                   Text(
                                     'MATCH',
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.5,
                                       color: context.nc.textMuted,
@@ -640,7 +640,7 @@ class _SegmentedPill<T> extends StatelessWidget {
                       child: AnimatedDefaultTextStyle(
                         duration: _kMotion,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: i == selectedIndex ? NafiaColors.brand : context.nc.textMuted,
                         ),
@@ -723,7 +723,7 @@ class _RuleSentence extends StatelessWidget {
           Text(
             'THIS RULE SAYS',
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
               color: context.nc.textSecondary,

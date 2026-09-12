@@ -601,7 +601,7 @@ class _CardLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(
         text.toUpperCase(),
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           letterSpacing: 0.6,
           fontWeight: FontWeight.w700,
           color: context.nc.textMuted,
@@ -940,7 +940,7 @@ class _RoundUpHistoryTile extends StatelessWidget {
                         child: Text(
                           entry.accountName,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: context.nc.textMuted,
                           ),

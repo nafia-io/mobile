@@ -75,6 +75,21 @@ class NafiaApp extends ConsumerWidget {
       darkTheme: NafiaTheme.dark,
       themeMode: themeMode,
       routerConfig: goRouter,
+      // Respect the OS accessibility text-size setting everywhere (no widget
+      // opts out of the ambient MediaQuery.textScaler), but clamp it rather
+      // than pass it through raw. This app's layouts are built around exact
+      // pixel widths in many places (fixed-diameter badges, chips whose width
+      // is asserted never to change, segmented pills) — Android/iOS allow up
+      // to ~2–3.5x text scale, which would overflow or clip those well before
+      // reaching the OS max. 1.3x still gives a real, visible readability
+      // boost to anyone who has turned the setting up, without the app
+      // breaking under the most extreme settings it can't have been built
+      // against everywhere.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: 1.0,
+        maxScaleFactor: 1.3,
+        child: child!,
+      ),
     );
   }
 }

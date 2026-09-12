@@ -375,7 +375,7 @@ class _HeaderBadge extends StatelessWidget {
         key: const ValueKey('home-notification-badge'),
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
           height: 1,
           letterSpacing: -0.2,
@@ -1327,7 +1327,7 @@ class _GoalMiniRing extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: context.nc.textSecondary,
             ),
@@ -1583,7 +1583,7 @@ class _BillRow extends StatelessWidget {
           child: Text(
             dayLabel,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: urgent ? context.nc.warning : context.nc.textSecondary,
             ),

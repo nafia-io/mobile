@@ -988,7 +988,7 @@ class _FundOptionTile extends StatelessWidget {
                   decoration: BoxDecoration(color: context.nc.warningSurface, borderRadius: BorderRadius.circular(8)),
                   child: Text(
                     availability == _FundAvailability.alreadyAdded ? 'Already added' : 'Coming soon',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: context.nc.warning),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.warning),
                   ),
                 ),
             ],
