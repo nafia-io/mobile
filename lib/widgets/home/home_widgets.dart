@@ -43,20 +43,6 @@ class HomeCollapsingHeader extends StatelessWidget {
   // no on-screen currency disclosure (a failed conversion is surfaced as a
   // transient toast from HomeScreen instead), so this stays a fixed value.
   static const double heroHeight = 236;
-  // The pinned SliverPersistentHeader's own box height tracks raw scroll
-  // shrinkOffset exactly — that's fixed Flutter sliver mechanics, not
-  // something a curve applied inside this widget's build() can soften, since
-  // the header's box is forced to `max(minExtent, maxExtent - shrinkOffset)`
-  // regardless of what this widget draws inside it. The only real lever for
-  // "the rounded body panel rises too abruptly per pixel of scroll" is a
-  // bigger maxExtent-minExtent delta, i.e. more scroll distance to collapse
-  // across. This adds slack beyond the hero content's own height so the
-  // collapse takes ~25% more scroll to finish (a slower, less twitchy rise)
-  // — the OverflowBox below still renders the hero at its native heroHeight,
-  // so the extra room only ever shows as a little more header background
-  // below the figures, never a resize of the content itself.
-  static const double collapseSlack = 56;
-  static const double collapseExtent = heroHeight + collapseSlack;
 
   final double netWorth;
   /// Currency all figures are in (the user's primary currency).
@@ -153,7 +139,7 @@ class HomeCollapsingHeader extends StatelessWidget {
               ),
             ),
             SizedBox(
-              height: collapseExtent * heroFraction,
+              height: heroHeight * heroFraction,
               child: ClipRect(
                 child: OverflowBox(
                   minHeight: heroHeight,
@@ -232,7 +218,7 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent =>
       topPadding +
       HomeCollapsingHeader.topBarHeight +
-      HomeCollapsingHeader.collapseExtent;
+      HomeCollapsingHeader.heroHeight;
 
   @override
   double get minExtent => topPadding + HomeCollapsingHeader.topBarHeight;
@@ -243,8 +229,7 @@ class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final t =
-        (shrinkOffset / HomeCollapsingHeader.collapseExtent).clamp(0.0, 1.0);
+    final t = (shrinkOffset / HomeCollapsingHeader.heroHeight).clamp(0.0, 1.0);
     return HomeCollapsingHeader(
       netWorth: netWorth,
       currency: currency,
