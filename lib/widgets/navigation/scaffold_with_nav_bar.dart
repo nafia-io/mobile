@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,17 +7,32 @@ import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../providers/branch_transition_provider.dart';
 
-/// Fixed height of [_NafiaNavBar]'s content row (excludes the bottom
-/// safe-area inset, which is added on top by the [SafeArea] inside it).
-const double kNafiaNavBarHeight = 60.0;
+/// Height of the floating nav pill itself (the rounded capsule), excluding
+/// the transparent margin around it and the bottom safe-area inset.
+const double kNafiaNavPillHeight = 60.0;
+
+/// Transparent gap above and below the pill, inside the space the nav bar
+/// reserves. The pill "hovers" in this padding over the scrolling content.
+const double kNafiaNavPillVMargin = 12.0;
+
+/// Total vertical space the nav bar reserves, excluding the bottom
+/// safe-area inset (which [SafeArea] adds on top). Kept under this name so
+/// [navBarClearance] and every screen that pads its scroll content by
+/// `MediaQuery.paddingOf(context).bottom + n` keep clearing the bar.
+const double kNafiaNavBarHeight =
+    kNafiaNavPillHeight + kNafiaNavPillVMargin * 2;
+
+/// Horizontal inset of the pill from the screen edges — this is what makes
+/// it read as a narrower, floating bar rather than a full-width dock.
+const double kNafiaNavPillHMargin = 20.0;
 
 /// [ScaffoldWithNavBar] sets `extendBody: true` so screen content can
-/// visually scroll behind the translucent-feeling nav bar. That also means
-/// every branch screen's viewport reports the *full* device height,
-/// including the space the nav bar physically occupies. Any content that
-/// must be fully visible above the nav bar — most commonly a centered
-/// empty state — needs to exclude [navBarClearance] before centering, or
-/// it will appear centered in space that's partly hidden behind the bar.
+/// visually scroll behind the floating nav bar. That also means every
+/// branch screen's viewport reports the *full* device height, including
+/// the space the nav bar reserves. Any content that must be fully visible
+/// above the nav bar — most commonly a centered empty state — needs to
+/// exclude [navBarClearance] before centering, or it will appear centered
+/// in space that's partly behind the bar.
 extension NafiaNavBarClearance on BuildContext {
   double get navBarClearance =>
       kNafiaNavBarHeight + MediaQuery.paddingOf(this).bottom;
@@ -139,67 +156,173 @@ class _NafiaNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.nc.navBg,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: kNafiaNavBarHeight,
-          child: Row(
-            children: List.generate(_items.length, (i) {
-              final isSelected = currentIndex == i;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => onTap(i),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          switchInCurve: Curves.easeOutCubic,
-                          child: Icon(
-                            isSelected ? _items[i].activeIcon : _items[i].icon,
-                            key: ValueKey(isSelected),
-                            color: isSelected
-                                ? context.nc.brandAccent
-                                : context.nc.textSecondary,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 180),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                            color: isSelected
-                                ? context.nc.brandAccent
-                                : context.nc.textSecondary,
-                          ),
-                          child: Text(_items[i].label),
-                        ),
-                      ],
-                    ),
-                  ),
+    final nc = context.nc;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(kNafiaNavPillHeight / 2);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          kNafiaNavPillHMargin,
+          kNafiaNavPillVMargin,
+          kNafiaNavPillHMargin,
+          kNafiaNavPillVMargin,
+        ),
+        child: RepaintBoundary(
+          // Shadow sits on the outer box (outside the clip); the frosted
+          // fill + blur are clipped to the same radius inside it.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A)
+                      .withValues(alpha: isDark ? 0.36 : 0.14),
+                  blurRadius: 30,
+                  spreadRadius: -6,
+                  offset: const Offset(0, 14),
                 ),
-              );
-            }),
+                BoxShadow(
+                  color: const Color(0xFF0F172A)
+                      .withValues(alpha: isDark ? 0.24 : 0.05),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: SizedBox(
+                height: kNafiaNavPillHeight,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    BackdropFilter(
+                      // Android's Impeller backend renders a clipped
+                      // BackdropFilter's blur noticeably softer than iOS's
+                      // Metal path for the same sigma — pushed well past
+                      // what iOS alone would need so the pill still reads
+                      // as glass rather than a flat tint on Android.
+                      filter: ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+                      child: Container(
+                        // Translucent, not near-opaque, so the blurred
+                        // content actually shows through — a fill this
+                        // light is what makes the blur legible as glass
+                        // instead of being masked by solid paint.
+                        color:
+                            nc.navBg.withValues(alpha: isDark ? 0.38 : 0.30),
+                      ),
+                    ),
+                    // Glass sheen: a soft top-down light gradient, the
+                    // classic frosted-glass highlight. Sells "glass" on
+                    // its own even where the backdrop blur underneath is
+                    // weak, which is exactly the Android case above.
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.55],
+                            colors: [
+                              Colors.white
+                                  .withValues(alpha: isDark ? 0.08 : 0.22),
+                              Colors.white.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: List.generate(_items.length, (i) {
+                        return Expanded(
+                          child: _NavPill(
+                            item: _items[i],
+                            selected: currentIndex == i,
+                            onTap: () => onTap(i),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A single nav destination: icon over label, always labelled. Selection
+/// is expressed with colour, a filled icon and a gentle lift — no sliding
+/// capsule.
+class _NavPill extends StatelessWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavPill({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  static const _duration = Duration(milliseconds: 220);
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    final activeColor = nc.brandAccent;
+    final idleColor = nc.textSecondary;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedScale(
+              scale: selected ? 1.08 : 1,
+              duration: _duration,
+              curve: Curves.easeOutBack,
+              child: AnimatedSwitcher(
+                duration: _duration,
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Icon(
+                  selected ? item.activeIcon : item.icon,
+                  key: ValueKey(selected),
+                  color: selected ? activeColor : idleColor,
+                  size: 23,
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            AnimatedDefaultTextStyle(
+              duration: _duration,
+              curve: Curves.easeOut,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1,
+                letterSpacing: 0.1,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? activeColor : idleColor,
+              ),
+              child: Text(
+                item.label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.clip,
+              ),
+            ),
+          ],
         ),
       ),
     );

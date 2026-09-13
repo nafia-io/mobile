@@ -148,8 +148,6 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                       title: 'No goals yet',
                       message:
                           'Create a goal and your monthly\nnet savings will flow toward it automatically.',
-                      buttonLabel: 'Create My First Goal',
-                      onButtonTap: () => _showCreateGoalSheet(context, ref),
                     ),
                   ),
                 )
@@ -183,17 +181,14 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
-          // Hidden when the empty state's own "Create My First Goal" button
-          // is showing — having both would be redundant.
-          if (!showEmptyState)
-            Positioned(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-              right: 16,
-              child: FloatingAddButton(
-        enabled: !ref.watch(isReadOnlyProvider),
-                onTap: () => _showCreateGoalSheet(context, ref),
-              ),
+          Positioned(
+            bottom: MediaQuery.paddingOf(context).bottom + 16,
+            right: 16,
+            child: FloatingAddButton(
+              enabled: !ref.watch(isReadOnlyProvider),
+              onTap: () => _showCreateGoalSheet(context, ref),
             ),
+          ),
         ],
       ),
     );
