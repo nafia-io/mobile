@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../models/tag.dart';
 import '../../providers/tags_provider.dart';
+import '../keyboard_safe_sheet_height.dart';
 import '../top_toast.dart';
 import 'tag_chip.dart';
 
@@ -157,7 +158,9 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
     }
     setState(() => _creating = true);
     try {
-      final created = await ref.read(tagsProvider.notifier).create(name: name.trim());
+      final created = await ref
+          .read(tagsProvider.notifier)
+          .create(name: name.trim());
       if (!mounted) return;
       setState(() {
         if (!_atLimit) _selected.add(created.id);
@@ -183,105 +186,140 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
     final state = ref.watch(tagsProvider);
     final q = _query.trim();
     final rows = state.tags
-        .where((t) => q.isEmpty || t.name.toLowerCase().contains(q.toLowerCase()))
+        .where(
+          (t) => q.isEmpty || t.name.toLowerCase().contains(q.toLowerCase()),
+        )
         .toList();
-    final exactExists = state.tags.any((t) => t.name.toLowerCase() == q.toLowerCase());
+    final exactExists = state.tags.any(
+      (t) => t.name.toLowerCase() == q.toLowerCase(),
+    );
     final showCreate = q.isNotEmpty && !exactExists;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.nc.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
+    return KeyboardSafeSheetHeight(
+      fraction: 0.7,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: context.nc.border,
+              borderRadius: BorderRadius.circular(2),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Row(
-                children: [
-                  Text(
-                    'Tags',
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Row(
+              children: [
+                Text(
+                  'Tags',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: context.nc.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${_selected.length}/${widget.maxSelection}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _atLimit
+                        ? NafiaColors.brand
+                        : context.nc.textSecondary,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _close,
+                  child: const Text(
+                    'Done',
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: context.nc.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      color: NafiaColors.brand,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${_selected.length}/${widget.maxSelection}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: _atLimit ? NafiaColors.brand : context.nc.textSecondary,
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _close,
-                    child: const Text(
-                      'Done',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: NafiaColors.brand),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: TextField(
-                controller: _controller,
-                onChanged: (v) => setState(() => _query = v),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (v) {
-                  if (v.trim().isNotEmpty && !exactExists) _create(v);
-                },
-                style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'Search or create a tag',
-                  hintStyle: TextStyle(fontSize: 15, color: context.nc.textSecondary),
-                  prefixIcon: Icon(Icons.search_rounded, size: 20, color: context.nc.textSecondary),
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: TextField(
+              controller: _controller,
+              onChanged: (v) => setState(() => _query = v),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty && !exactExists) _create(v);
+              },
+              style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'Search or create a tag',
+                hintStyle: TextStyle(
+                  fontSize: 15,
+                  color: context.nc.textSecondary,
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: context.nc.textSecondary,
+                ),
+                filled: true,
+                fillColor: context.nc.muted,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
                 ),
               ),
             ),
-            // Cross-fades in/out rather than popping a new row in and pushing
-            // the list down when a query starts/stops being creatable.
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: showCreate
-                  ? _CreatePrompt(
-                      key: const ValueKey('create'),
-                      query: q,
-                      busy: _creating,
-                      onCreate: () => _create(q),
-                    )
-                  : const SizedBox(key: ValueKey('none'), width: double.infinity),
-            ),
-            Flexible(
+          ),
+          // Cross-fades in/out rather than popping a new row in and pushing
+          // the list down when a query starts/stops being creatable.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: showCreate
+                ? _CreatePrompt(
+                    key: const ValueKey('create'),
+                    query: q,
+                    busy: _creating,
+                    onCreate: () => _create(q),
+                  )
+                : const SizedBox(key: ValueKey('none'), width: double.infinity),
+          ),
+          Flexible(
+            // Without this, an empty result set would otherwise snap the
+            // sheet straight to its full height cap (see the child below)
+            // and every other count change would resize with no transition
+            // at all — typing a query is the common way to reach zero
+            // results, and each keystroke was landing as a hard cut.
+            child: AnimatedSize(
+              duration: kSheetContentResizeDuration,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
               child: rows.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 32),
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: SizedBox(
+                        // Forces horizontal centering without also asking to
+                        // fill all available *vertical* space the way Center
+                        // does when it's given loose-but-bounded constraints
+                        // (exactly what Flexible hands it here) — that's what
+                        // was blowing this state up to the full height cap.
+                        width: double.infinity,
                         child: Text(
-                          state.tags.isEmpty ? 'No tags yet' : 'Nothing matches',
-                          style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+                          state.tags.isEmpty
+                              ? 'No tags yet'
+                              : 'Nothing matches',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: context.nc.textSecondary,
+                          ),
                         ),
                       ),
                     )
@@ -304,8 +342,8 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
                       },
                     ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -316,7 +354,12 @@ class _CreatePrompt extends StatelessWidget {
   final bool busy;
   final VoidCallback onCreate;
 
-  const _CreatePrompt({super.key, required this.query, required this.busy, required this.onCreate});
+  const _CreatePrompt({
+    super.key,
+    required this.query,
+    required this.busy,
+    required this.onCreate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -360,7 +403,9 @@ class _TagRow extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: disabled ? 0.4 : 1.0,
         child: Material(
-          color: selected ? NafiaColors.brand.withValues(alpha: 0.08) : context.nc.muted,
+          color: selected
+              ? NafiaColors.brand.withValues(alpha: 0.08)
+              : context.nc.muted,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             // Disabled rows still respond — `onTap` explains why nothing
@@ -373,7 +418,9 @@ class _TagRow extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.circle_outlined,
                     size: 22,
                     // `context.nc.border` is barely distinguishable from the muted
                     // row it sits on — use a mid-weight text color so the empty
