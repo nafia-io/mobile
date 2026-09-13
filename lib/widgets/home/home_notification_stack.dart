@@ -124,6 +124,14 @@ const double _tiltOverhang = 3;
 /// like paper pinned at the bottom instead of spinning about its middle.
 const Alignment _pivot = Alignment(0, 2.4);
 
+/// How far the card moves per pixel of actual finger travel. Below 1 so the
+/// card trails the thumb slightly instead of tracking it 1:1 — the deck sits
+/// inside the home screen's own scroll view, and a card that moves exactly as
+/// fast as the finger reads as twitchy next to a page that's already moving
+/// underneath it. Applied to every drag sample, so it also scales down the
+/// effective commit/tilt distance without those constants needing to change.
+const double _dragDamping = 0.72;
+
 /// How far the top card must travel before letting go throws it rather than
 /// springing it back, as a fraction of the deck's width.
 const double _commitFraction = 0.28;
@@ -251,7 +259,7 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    setState(() => _drag += details.delta.dx);
+    setState(() => _drag += details.delta.dx * _dragDamping);
   }
 
   void _onDragEnd(DragEndDetails details) {
