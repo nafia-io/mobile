@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show mapEquals;
 import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,44 +27,63 @@ import '../nafia_mark.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Collapsing header — logo + notification/settings buttons always stay put;
 // the net worth total and income/spent/sadaqah chips shrink and fade out as
-// [t] goes from 0 (top of scroll) to 1 (fully collapsed). Sized and driven by
-// [HomeHeaderSliverDelegate] inside a [NestedScrollView], so the header
-// finishes collapsing before the page underneath starts scrolling — not
-// simultaneously with it.
+// [t] goes from 0 (expanded) to 1 (collapsed). Driven by
+// [SnapCollapsingHeader] (widgets/navigation/snap_collapsing_header.dart,
+// wired in from home_screen.dart) — scroll only ever decides *which* of the
+// two states to head toward, not how far collapsed the header is at any
+// given moment, so `t` here is always animating toward 0 or 1, driven by
+// that widget's own AnimationController, never sitting at some
+// scroll-proportional value in between.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class HomeCollapsingHeader extends StatelessWidget {
-  // Content heights — kept in sync with HomeHeaderSliverDelegate's
-  // maxExtent/minExtent so the sliver's forced height never mismatches what
-  // this widget actually renders.
   static const double topBarHeight = 64;
   // The hero renders a single net-worth figure + the "Across N accounts" line —
   // no on-screen currency disclosure (a failed conversion is surfaced as a
   // transient toast from HomeScreen instead), so this stays a fixed value.
   static const double heroHeight = 236;
 
+  /// Total header height at `t == 0` / `t == 1`, including the status-bar
+  /// inset the internal [SafeArea] consumes — mirrors
+  /// `PageTabHeader.expandedHeight`/`.collapsedHeight`, which
+  /// [CollapsingScrollHeader] needs to size and translate the scrolling
+  /// content beneath it.
+  static double expandedHeight(BuildContext context) =>
+      topBarHeight + heroHeight + MediaQuery.paddingOf(context).top;
+
+  static double collapsedHeight(BuildContext context) =>
+      topBarHeight + MediaQuery.paddingOf(context).top;
+
   final double netWorth;
+
   /// Currency all figures are in (the user's primary currency).
   final String currency;
+
   /// Raw per-currency account totals — non-empty & >1 key means a multi-currency disclosure line.
   final Map<String, double> netWorthByCurrency;
+
   /// Currencies excluded from [netWorth] because no rate was available.
   final Map<String, double> netWorthUnconvertible;
   final int accountCount;
+
   /// True once any summary response has landed — until then the net-worth
   /// headline is a skeleton rather than "$0.00".
   final bool netWorthKnown;
+
   /// The three swipeable slides. Null until that slide has been fetched (lazily,
   /// one per swipe) — a null bucket renders as skeletons.
   final HomePeriodTotals? month;
   final HomePeriodTotals? year;
   final HomePeriodTotals? allTime;
+
   /// e.g. "September 2026" and "2026" — the current period in the device's zone.
   final String monthLabel;
   final String yearLabel;
+
   /// Fired with the slide the user just swiped to, so its figures can be fetched.
   final ValueChanged<HomePeriod> onPeriodShown;
   final double t;
+
   /// Unread notifications, for the badge on the bell. 0 hides it.
   final int unreadCount;
   final VoidCallback onNotificationTap;
@@ -103,8 +121,9 @@ class HomeCollapsingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final currencyFmt = currencyFormatFor(currency, decimalDigits: 2);
     final heroFraction = (1 - t).clamp(0.0, 1.0);
-    final netWorthHeadline =
-        netWorthKnown ? _netWorthDisplay(currencyFmt) : null;
+    final netWorthHeadline = netWorthKnown
+        ? _netWorthDisplay(currencyFmt)
+        : null;
 
     return IslamicHeaderBackground(
       child: SafeArea(
@@ -166,107 +185,6 @@ class HomeCollapsingHeader extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Sliver delegate — pins [HomeCollapsingHeader] at the top of a
-// NestedScrollView and derives its `t` from the sliver's own shrinkOffset,
-// so the collapse is exact (no drift) and NestedScrollView's built-in nested
-// scroll coordination consumes drags into the collapse first, only handing
-// scroll to the page body once fully collapsed.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
-  final double topPadding;
-  final double netWorth;
-  final String currency;
-  final Map<String, double> netWorthByCurrency;
-  final Map<String, double> netWorthUnconvertible;
-  final int accountCount;
-  final bool netWorthKnown;
-  final HomePeriodTotals? month;
-  final HomePeriodTotals? year;
-  final HomePeriodTotals? allTime;
-  final String monthLabel;
-  final String yearLabel;
-  final ValueChanged<HomePeriod> onPeriodShown;
-  final int unreadCount;
-  final VoidCallback onNotificationTap;
-  final VoidCallback onProfileTap;
-
-  const HomeHeaderSliverDelegate({
-    required this.topPadding,
-    required this.netWorth,
-    this.currency = 'USD',
-    this.netWorthByCurrency = const {},
-    this.netWorthUnconvertible = const {},
-    required this.accountCount,
-    required this.netWorthKnown,
-    required this.month,
-    required this.year,
-    required this.allTime,
-    required this.monthLabel,
-    required this.yearLabel,
-    required this.onPeriodShown,
-    this.unreadCount = 0,
-    required this.onNotificationTap,
-    required this.onProfileTap,
-  });
-
-  @override
-  double get maxExtent =>
-      topPadding +
-      HomeCollapsingHeader.topBarHeight +
-      HomeCollapsingHeader.heroHeight;
-
-  @override
-  double get minExtent => topPadding + HomeCollapsingHeader.topBarHeight;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final t = (shrinkOffset / HomeCollapsingHeader.heroHeight).clamp(0.0, 1.0);
-    return HomeCollapsingHeader(
-      netWorth: netWorth,
-      currency: currency,
-      netWorthByCurrency: netWorthByCurrency,
-      netWorthUnconvertible: netWorthUnconvertible,
-      accountCount: accountCount,
-      netWorthKnown: netWorthKnown,
-      month: month,
-      year: year,
-      allTime: allTime,
-      monthLabel: monthLabel,
-      yearLabel: yearLabel,
-      onPeriodShown: onPeriodShown,
-      t: t,
-      unreadCount: unreadCount,
-      onNotificationTap: onNotificationTap,
-      onProfileTap: onProfileTap,
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant HomeHeaderSliverDelegate oldDelegate) {
-    return topPadding != oldDelegate.topPadding ||
-        netWorth != oldDelegate.netWorth ||
-        currency != oldDelegate.currency ||
-        !mapEquals(netWorthByCurrency, oldDelegate.netWorthByCurrency) ||
-        !mapEquals(netWorthUnconvertible, oldDelegate.netWorthUnconvertible) ||
-        accountCount != oldDelegate.accountCount ||
-        netWorthKnown != oldDelegate.netWorthKnown ||
-        month != oldDelegate.month ||
-        year != oldDelegate.year ||
-        allTime != oldDelegate.allTime ||
-        monthLabel != oldDelegate.monthLabel ||
-        yearLabel != oldDelegate.yearLabel ||
-        // Easy to leave out — this compares data fields only, never the callbacks,
-        // so a badge that changed without being listed here would simply never redraw.
-        unreadCount != oldDelegate.unreadCount;
   }
 }
 
@@ -399,6 +317,7 @@ class _HeaderBadge extends StatelessWidget {
 
 class _HeroPager extends StatefulWidget {
   final String currency;
+
   /// Null until the first response — the all-time headline shows a skeleton then.
   final String? netWorthHeadline;
   final int accountCount;
@@ -462,7 +381,7 @@ class _HeroPagerState extends State<_HeroPager> {
     final accountsLine = widget.accountCount == 0
         ? 'No accounts linked yet'
         : 'Across ${widget.accountCount} account'
-            '${widget.accountCount == 1 ? '' : 's'} · Updated now';
+              '${widget.accountCount == 1 ? '' : 's'} · Updated now';
 
     // "—" when the server couldn't convert every currency into the reporting
     // currency: the figure would understate reality, so don't show a number.
@@ -539,9 +458,11 @@ class _HeroPagerState extends State<_HeroPager> {
 
 class _HeroSlide extends StatelessWidget {
   final String label;
+
   /// Null renders a skeleton bar in place of the big figure.
   final String? headline;
   final String subtitle;
+
   /// Null renders skeleton chips.
   final HomePeriodTotals? totals;
   final NumberFormat currencyFmt;
@@ -614,33 +535,38 @@ class _HeroSlide extends StatelessWidget {
         const SizedBox(height: 24),
         Row(
           children: [
-            Expanded(child: _StatChip(
-              label: 'Income',
-              value: chip(totals?.income ?? 0),
-              valueColor: const Color(0xFF56C27A),
-              isLoading: loadingChips,
-            )),
+            Expanded(
+              child: _StatChip(
+                label: 'Income',
+                value: chip(totals?.income ?? 0),
+                valueColor: const Color(0xFF56C27A),
+                isLoading: loadingChips,
+              ),
+            ),
             const SizedBox(width: 10),
-            Expanded(child: _StatChip(
-              label: 'Spent',
-              value: chip(totals?.spent ?? 0),
-              valueColor: const Color(0xFFF5C242),
-              isLoading: loadingChips,
-            )),
+            Expanded(
+              child: _StatChip(
+                label: 'Spent',
+                value: chip(totals?.spent ?? 0),
+                valueColor: const Color(0xFFF5C242),
+                isLoading: loadingChips,
+              ),
+            ),
             const SizedBox(width: 10),
-            Expanded(child: _StatChip(
-              label: 'Sadaqah',
-              value: chip(totals?.sadaqah ?? 0),
-              valueColor: const Color(0xFFFF7070),
-              isLoading: loadingChips,
-            )),
+            Expanded(
+              child: _StatChip(
+                label: 'Sadaqah',
+                value: chip(totals?.sadaqah ?? 0),
+                valueColor: const Color(0xFFFF7070),
+                isLoading: loadingChips,
+              ),
+            ),
           ],
         ),
       ],
     );
   }
 }
-
 
 class _StatChip extends StatelessWidget {
   final String label;
@@ -912,8 +838,6 @@ class _BentoTile extends StatelessWidget {
   }
 }
 
-
-
 // ── Budgets tile ─────────────────────────────────────────────────────────────
 
 class _BudgetsBentoTile extends ConsumerWidget {
@@ -959,7 +883,10 @@ class _BudgetsBentoContent extends StatelessWidget {
   final BudgetOverview overview;
   final String currencyCode;
 
-  const _BudgetsBentoContent({required this.overview, required this.currencyCode});
+  const _BudgetsBentoContent({
+    required this.overview,
+    required this.currencyCode,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -969,11 +896,14 @@ class _BudgetsBentoContent extends StatelessWidget {
     // Home's budget snapshot is always the current month (fetchTopBudgets
     // takes no year/month — it defaults server-side to "now"), so pace
     // projection is always meaningful here.
-    final ringColor = colorForBudgetStatus(context, budgetStatusFor(
-      spent: overview.totalSpent,
-      limit: overview.totalBudgeted,
-      pace: MonthPace.forMonth(DateTime.now()),
-    ));
+    final ringColor = colorForBudgetStatus(
+      context,
+      budgetStatusFor(
+        spent: overview.totalSpent,
+        limit: overview.totalBudgeted,
+        pace: MonthPace.forMonth(DateTime.now()),
+      ),
+    );
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
 
     return Column(
@@ -998,7 +928,10 @@ class _BudgetsBentoContent extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'of ${currFmt.format(overview.totalBudgeted)} this month',
-                    style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.nc.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1016,7 +949,10 @@ class _BudgetsBentoContent extends StatelessWidget {
         const SizedBox(height: 14),
         for (int i = 0; i < overview.budgets.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          _BudgetCategoryRow(budget: overview.budgets[i], currencyCode: currencyCode),
+          _BudgetCategoryRow(
+            budget: overview.budgets[i],
+            currencyCode: currencyCode,
+          ),
         ],
         if (overview.totalCount > overview.budgets.length) ...[
           const SizedBox(height: 8),
@@ -1042,11 +978,14 @@ class _BudgetCategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorForBudgetStatus(context, budgetStatusFor(
-      spent: budget.spent,
-      limit: budget.monthlyLimit,
-      pace: MonthPace.forMonth(DateTime.now()),
-    ));
+    final color = colorForBudgetStatus(
+      context,
+      budgetStatusFor(
+        spent: budget.spent,
+        limit: budget.monthlyLimit,
+        pace: MonthPace.forMonth(DateTime.now()),
+      ),
+    );
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
 
     return Row(
@@ -1071,7 +1010,10 @@ class _BudgetCategoryRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           '${currFmt.format(budget.spent)} / ${currFmt.format(budget.monthlyLimit)}',
-          style: GoogleFonts.dmMono(fontSize: 11, color: context.nc.textSecondary),
+          style: GoogleFonts.dmMono(
+            fontSize: 11,
+            color: context.nc.textSecondary,
+          ),
         ),
       ],
     );
@@ -1097,9 +1039,10 @@ class _BudgetsBentoSkeletonState extends State<_BudgetsBentoSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1357,9 +1300,10 @@ class _GoalsBentoSkeletonState extends State<_GoalsBentoSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1613,9 +1557,10 @@ class _BillsBentoSkeletonState extends State<_BillsBentoSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1739,7 +1684,11 @@ class IslamicToolsRow extends ConsumerWidget {
             title: 'Sadaqah',
             subtitle: 'Donate now',
             // Donating is a write flow end to end — a lapsed user is sent to renew.
-            onTap: guardedWrite(ref, context, () => context.push('/donate/masjid')),
+            onTap: guardedWrite(
+              ref,
+              context,
+              () => context.push('/donate/masjid'),
+            ),
           ),
         ),
         const SizedBox(width: 12),
