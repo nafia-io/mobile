@@ -9,6 +9,7 @@ import '../providers/categories_provider.dart';
 import '../providers/rules_provider.dart';
 import '../providers/tags_provider.dart';
 import '../widgets/categorization_banner.dart';
+import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/nafia_app_bar.dart';
@@ -51,11 +52,13 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
     final categories = categoriesConfig.categories;
     final tags = ref.watch(tagsProvider);
     final accounts = ref.watch(accountsProvider).accounts;
-    String? Function(RuleField, String)? labelFor;
-    if (accounts.isNotEmpty) {
-      final byId = {for (final a in accounts) a.id: a.name};
-      labelFor = (field, id) => field == RuleField.account ? byId[id] : null;
-    }
+    final accountsById = {for (final a in accounts) a.id: a.name};
+    final categoriesById = {for (final c in categories) c.id: c.name};
+    String? labelFor(RuleField field, String id) => switch (field) {
+      RuleField.account => accountsById[id],
+      RuleField.category => categoriesById[id],
+      _ => null,
+    };
     final rules = rulesState.rules.toList()
       ..sort((a, b) => a.priority.compareTo(b.priority));
     final isLoading = rulesState.isLoading && rules.isEmpty;
@@ -67,24 +70,13 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       body: Column(
         children: [
           const CategorizationBanner(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: context.nc.textMuted,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Rules run top to bottom. The first match wins.',
-                    style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-                  ),
-                ),
-              ],
-            ),
+          const DismissibleInfoBanner(
+            storageKey: 'rules_action_composition',
+            message:
+                'Rules run top to bottom, but only actions of the same kind compete — '
+                'the top match sets each one, while different actions from other '
+                'rules still apply.',
+            margin: EdgeInsets.fromLTRB(20, 4, 20, 8),
           ),
           Expanded(
             child: isLoading
@@ -96,7 +88,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                     ),
                   )
                 : rules.isEmpty
-                ? _EmptyState(onCreate: () => _createRule(context))
+                ? const _EmptyState()
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
                     buildDefaultDragHandles: false,
@@ -294,8 +286,7 @@ class ReorderRevertSlideState extends State<ReorderRevertSlide>
 }
 
 class _EmptyState extends StatelessWidget {
-  final VoidCallback onCreate;
-  const _EmptyState({required this.onCreate});
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
@@ -317,19 +308,13 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Automate categorization by matching a merchant name.',
+              'Set one up once and every matching transaction sorts itself from here on, inshaAllah.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
                 color: context.nc.textSecondary,
                 height: 1.4,
               ),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Create your first rule'),
             ),
           ],
         ),

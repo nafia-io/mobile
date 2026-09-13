@@ -50,6 +50,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   String? _categoryId;
   bool? _setSadaqah;
   List<String> _addTags = const [];
+  bool? _excludeFromSpending;
   bool _saving = false;
   bool _initialized = false;
 
@@ -94,6 +95,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _categoryId = r.actions.setCategory;
     _setSadaqah = r.actions.setSadaqah;
     _addTags = r.actions.addTags;
+    _excludeFromSpending = r.actions.excludeFromSpending;
   }
 
   @override
@@ -112,8 +114,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       if (!c.isComplete) return 'Finish filling in every condition';
     }
     // An explicit Always OR Never both count as "the rule does something".
-    if (_categoryId == null && _setSadaqah == null && _addTags.isEmpty) {
-      return 'Set a category, add a tag, or mark as sadaqah';
+    if (_categoryId == null && _setSadaqah == null && _addTags.isEmpty && _excludeFromSpending == null) {
+      return 'Set a category, add a tag, mark as sadaqah, or exclude from spending';
     }
     return null;
   }
@@ -123,7 +125,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     if (e == null) return true;
     return e.actions.setCategory != _categoryId ||
         e.actions.setSadaqah != _setSadaqah ||
-        !_listEquals(e.actions.addTags, _addTags);
+        !_listEquals(e.actions.addTags, _addTags) ||
+        e.actions.excludeFromSpending != _excludeFromSpending;
   }
 
   bool get _conditionChanged {
@@ -222,6 +225,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       setCategory: _categoryId,
       setSadaqah: _setSadaqah,
       addTags: _addTags,
+      excludeFromSpending: _excludeFromSpending,
     );
     final ok = _isNew
         ? (await ref.read(rulesProvider.notifier).create(
@@ -330,9 +334,11 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                   const SizedBox(height: 20),
                   _RuleSentence(
                     condition: _condition,
-                    labelFor: (field, id) => field == RuleField.account
-                        ? accounts.where((a) => a.id == id).map((a) => a.name).firstOrNull
-                        : null,
+                    labelFor: (field, id) => switch (field) {
+                      RuleField.account => accounts.where((a) => a.id == id).map((a) => a.name).firstOrNull,
+                      RuleField.category => categories.where((c) => c.id == id).map((c) => c.name).firstOrNull,
+                      _ => null,
+                    },
                   ),
                   const SizedBox(height: 20),
                   Row(
@@ -392,6 +398,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             : (_match == RuleMatchType.all ? 'AND' : 'OR'),
                         leaf: _conditions[i],
                         accounts: accounts,
+                        categories: categories,
                         onChanged: (leaf) => setState(() => _conditions[i] = leaf),
                         onRemove: _conditions.length == 1 ? () {} : () => _startRemove(i),
                       ),
@@ -471,6 +478,24 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             _Segment<bool?>(false, 'Never'),
                           ],
                           onChanged: (v) => setState(() => _setSadaqah = v),
+                        ),
+                      ),
+                      GroupedActionRow(
+                        icon: Icons.visibility_off_outlined,
+                        iconColor: _excludeFromSpending == null
+                            ? context.nc.textMuted
+                            : NafiaColors.brand,
+                        title: 'Exclude from spending',
+                        subtitle: 'Hidden from budgets and spending totals',
+                        trailing: _SegmentedPill<bool?>(
+                          value: _excludeFromSpending,
+                          segmentWidth: 52,
+                          segments: const [
+                            _Segment<bool?>(null, 'Default'),
+                            _Segment<bool?>(true, 'Always'),
+                            _Segment<bool?>(false, 'Never'),
+                          ],
+                          onChanged: (v) => setState(() => _excludeFromSpending = v),
                         ),
                       ),
                     ],

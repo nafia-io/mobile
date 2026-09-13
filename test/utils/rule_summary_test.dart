@@ -81,6 +81,31 @@ void main() {
         'Account is acc_x',
       );
     });
+
+    test('category is / is not, resolved through labelFor', () {
+      String? label(RuleField f, String id) => id == 'uc_1' ? 'Groceries' : null;
+      expect(
+        ruleSummary(
+          cond(const [ConditionLeaf(field: RuleField.category, op: RuleOp.equals, value: 'uc_1')]),
+          labelFor: label,
+        ),
+        'Category is Groceries',
+      );
+      expect(
+        ruleSummary(
+          cond(const [ConditionLeaf(field: RuleField.category, op: RuleOp.notEquals, value: 'uc_1')]),
+          labelFor: label,
+        ),
+        'Category is not Groceries',
+      );
+    });
+
+    test('category falls back to the raw id when labelFor has no name', () {
+      expect(
+        ruleSummary(cond(const [ConditionLeaf(field: RuleField.category, op: RuleOp.equals, value: 'uc_x')])),
+        'Category is uc_x',
+      );
+    });
   });
 
   group('grouping repeated text leaves', () {
@@ -172,6 +197,8 @@ void main() {
         'Amount is between',
         'Account is',
         'Account is not',
+        'Category is',
+        'Category is not',
       ]));
     });
 
@@ -224,6 +251,11 @@ void main() {
     test('account needs a value', () {
       expect(const ConditionLeaf(field: RuleField.account, op: RuleOp.equals).isComplete, isFalse);
       expect(const ConditionLeaf(field: RuleField.account, op: RuleOp.equals, value: 'acc_1').isComplete, isTrue);
+    });
+
+    test('category needs a value', () {
+      expect(const ConditionLeaf(field: RuleField.category, op: RuleOp.equals).isComplete, isFalse);
+      expect(const ConditionLeaf(field: RuleField.category, op: RuleOp.equals, value: 'uc_1').isComplete, isTrue);
     });
   });
 }

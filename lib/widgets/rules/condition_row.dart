@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../config/theme.dart';
 import '../../models/account.dart';
+import '../../models/category.dart';
 import '../../models/rule.dart';
 import 'option_picker_sheet.dart';
 
@@ -16,6 +17,9 @@ class ConditionRow extends StatelessWidget {
   /// The user's linked accounts, for an Account condition's picker.
   final List<Account> accounts;
 
+  /// The user's effective category list, for a Category condition's picker.
+  final List<Category> categories;
+
   const ConditionRow({
     super.key,
     required this.leadWord,
@@ -23,6 +27,7 @@ class ConditionRow extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     this.accounts = const [],
+    this.categories = const [],
   });
 
   /// One picker for the whole phrase — "Merchant contains", "Amount is over",
@@ -114,6 +119,8 @@ class ConditionRow extends StatelessWidget {
         return _AmountInput(leaf: leaf, onChanged: onChanged);
       case RuleFieldKind.account:
         return _AccountPicker(leaf: leaf, accounts: accounts, onChanged: onChanged);
+      case RuleFieldKind.category:
+        return _CategoryPicker(leaf: leaf, categories: categories, onChanged: onChanged);
     }
   }
 }
@@ -366,4 +373,37 @@ class _AccountPicker extends StatelessWidget {
 
   static String _accountLabel(Account a) =>
       a.mask.isNotEmpty ? '${a.name} ••${a.mask}' : a.name;
+}
+
+/// A phrase-chip-styled picker that opens the category list; stores
+/// `Category.id` in the leaf's `value`.
+class _CategoryPicker extends StatelessWidget {
+  final ConditionLeaf leaf;
+  final List<Category> categories;
+  final ValueChanged<ConditionLeaf> onChanged;
+
+  const _CategoryPicker({required this.leaf, required this.categories, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = categories.where((c) => c.id == leaf.value).firstOrNull;
+    final label = selected?.name ??
+        (leaf.value != null && leaf.value!.isNotEmpty ? leaf.value! : 'Choose category');
+
+    return _PickerChip(
+      label: label,
+      onTap: categories.isEmpty
+          ? null
+          : () async {
+              final chosen = await showOptionPickerSheet<Category>(
+                context,
+                title: 'Category',
+                options: categories,
+                labelOf: (c) => c.name,
+                selected: selected,
+              );
+              if (chosen != null) onChanged(leaf.copyWith(value: () => chosen.id));
+            },
+    );
+  }
 }

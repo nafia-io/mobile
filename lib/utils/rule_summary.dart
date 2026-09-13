@@ -75,6 +75,10 @@ String _leafClause(ConditionLeaf leaf, String? Function(RuleField, String)? labe
       final id = leaf.value ?? '';
       final name = (id.isEmpty ? null : labelFor?.call(RuleField.account, id)) ?? (id.isEmpty ? '…' : id);
       return 'Account ${leaf.op.label} $name';
+    case RuleField.category:
+      final id = leaf.value ?? '';
+      final name = (id.isEmpty ? null : labelFor?.call(RuleField.category, id)) ?? (id.isEmpty ? '…' : id);
+      return 'Category ${leaf.op.label} $name';
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/account.dart';
+import 'package:nafia/models/category.dart';
 import 'package:nafia/models/rule.dart';
 import 'package:nafia/widgets/rules/condition_row.dart';
 
@@ -16,6 +17,8 @@ Account _account(String id, String name) => Account(
       type: 'depository',
       color: Colors.blue,
     );
+
+Category _category(String id, String name) => Category(id: id, name: name);
 
 void main() {
   setUp(() {
@@ -113,6 +116,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(changed?.value, 'acc_2');
+  });
+
+  testWidgets('the category operand opens a picker and writes the chosen id', (tester) async {
+    ConditionLeaf? changed;
+    await tester.pumpWidget(MaterialApp(
+      theme: NafiaTheme.light,
+      home: Scaffold(
+        body: ConditionRow(
+          leadWord: 'WHEN',
+          leaf: const ConditionLeaf(field: RuleField.category, op: RuleOp.equals),
+          categories: [_category('uc_1', 'Groceries'), _category('uc_2', 'Dining')],
+          onChanged: (l) => changed = l,
+          onRemove: () {},
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.text('Choose category'), findsOneWidget);
+    await tester.tap(find.text('Choose category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dining'));
+    await tester.pumpAndSettle();
+
+    expect(changed?.value, 'uc_2');
   });
 
   testWidgets('switching to a different field kind clears the stale operand', (tester) async {

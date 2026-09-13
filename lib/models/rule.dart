@@ -10,13 +10,14 @@
 //   - description  → raw description only, substring match
 //   - amount       → the transaction's own-currency absolute value, over/under/between
 //   - account      → the linked account the transaction belongs to, is / is not
+//   - category     → where the transaction would land if no rule matched, is / is not
 
 /// What a condition leaf looks at.
-enum RuleField { text, merchant, description, amount, account }
+enum RuleField { text, merchant, description, amount, account, category }
 
 /// Groups fields that share an operand shape, so the editor knows when a
 /// type-change means the current operand must be cleared.
-enum RuleFieldKind { text, amount, account }
+enum RuleFieldKind { text, amount, account, category }
 
 extension RuleFieldWire on RuleField {
   String get wire => switch (this) {
@@ -25,6 +26,7 @@ extension RuleFieldWire on RuleField {
     RuleField.description => 'DESCRIPTION',
     RuleField.amount => 'AMOUNT',
     RuleField.account => 'ACCOUNT',
+    RuleField.category => 'CATEGORY',
   };
 
   /// User-facing label for the picker and the plain-English rule summary.
@@ -34,12 +36,14 @@ extension RuleFieldWire on RuleField {
     RuleField.description => 'Description',
     RuleField.amount => 'Amount',
     RuleField.account => 'Account',
+    RuleField.category => 'Category',
   };
 
   RuleFieldKind get kind => switch (this) {
     RuleField.text || RuleField.merchant || RuleField.description => RuleFieldKind.text,
     RuleField.amount => RuleFieldKind.amount,
     RuleField.account => RuleFieldKind.account,
+    RuleField.category => RuleFieldKind.category,
   };
 
   /// Anything unrecognized folds to [RuleField.text] rather than throwing — a
@@ -51,6 +55,7 @@ extension RuleFieldWire on RuleField {
     'DESCRIPTION' => RuleField.description,
     'AMOUNT' => RuleField.amount,
     'ACCOUNT' => RuleField.account,
+    'CATEGORY' => RuleField.category,
     _ => RuleField.text,
   };
 }
@@ -117,6 +122,8 @@ const kConditionTypes = <ConditionType>[
   ConditionType(field: RuleField.amount, op: RuleOp.between, label: 'Amount is between'),
   ConditionType(field: RuleField.account, op: RuleOp.equals, label: 'Account is'),
   ConditionType(field: RuleField.account, op: RuleOp.notEquals, label: 'Account is not'),
+  ConditionType(field: RuleField.category, op: RuleOp.equals, label: 'Category is'),
+  ConditionType(field: RuleField.category, op: RuleOp.notEquals, label: 'Category is not'),
 ];
 
 /// The type describing [leaf]. Falls back to a synthesised phrase for a leaf
@@ -208,6 +215,7 @@ class ConditionLeaf {
       case RuleField.merchant:
       case RuleField.description:
       case RuleField.account:
+      case RuleField.category:
         return value != null && value!.trim().isNotEmpty;
       case RuleField.amount:
         switch (op) {
@@ -251,8 +259,10 @@ class RuleCondition {
 ///
 /// [setSadaqah] is three-state: null = leave it to the category's own default,
 /// true = always count, false = never count (overrides a sadaqah-eligible
-/// category). At least one action must be set — [isEmpty] is what the editor
-/// gates Save on.
+/// category). [excludeFromSpending] is the same shape: null = the category's
+/// own flag, true = always hide this transaction from spending totals, false =
+/// always count it even if its category is itself excluded. At least one
+/// action must be set — [isEmpty] is what the editor gates Save on.
 class RuleActions {
   final String? setCategory;
   final bool? setSadaqah;
@@ -262,32 +272,46 @@ class RuleActions {
   /// transaction is agreement rather than a conflict to arbitrate.
   final List<String> addTags;
 
-  const RuleActions({this.setCategory, this.setSadaqah, this.addTags = const []});
+  final bool? excludeFromSpending;
 
-  bool get isEmpty => setCategory == null && setSadaqah == null && addTags.isEmpty;
+  const RuleActions({
+    this.setCategory,
+    this.setSadaqah,
+    this.addTags = const [],
+    this.excludeFromSpending,
+  });
+
+  bool get isEmpty =>
+      setCategory == null && setSadaqah == null && addTags.isEmpty && excludeFromSpending == null;
 
   factory RuleActions.fromJson(Map<String, dynamic> json) => RuleActions(
     setCategory: json['setCategory'] as String?,
     setSadaqah: json['setSadaqah'] as bool?,
     addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
+    excludeFromSpending: json['excludeFromSpending'] as bool?,
   );
 
   Map<String, dynamic> toJson() => {
     if (setCategory != null) 'setCategory': setCategory,
     if (setSadaqah != null) 'setSadaqah': setSadaqah,
     if (addTags.isNotEmpty) 'addTags': addTags,
+    if (excludeFromSpending != null) 'excludeFromSpending': excludeFromSpending,
   };
 
   RuleActions copyWith({
     String? setCategory,
     bool? setSadaqah,
     List<String>? addTags,
+    bool? excludeFromSpending,
     bool clearCategory = false,
     bool clearSadaqah = false,
+    bool clearExcludeFromSpending = false,
   }) => RuleActions(
     setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
     setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
     addTags: addTags ?? this.addTags,
+    excludeFromSpending:
+        clearExcludeFromSpending ? null : (excludeFromSpending ?? this.excludeFromSpending),
   );
 }
 
