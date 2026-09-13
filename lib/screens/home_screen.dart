@@ -18,7 +18,6 @@ import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
-import '../widgets/navigation/snap_collapsing_header.dart';
 import '../widgets/home/subscription_blocked_banner.dart';
 import '../services/subscription_ended_prompt.dart';
 import '../providers/subscription_provider.dart';
@@ -36,7 +35,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
@@ -159,129 +158,149 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     return Scaffold(
       backgroundColor: headerBottomColor,
-      // The header doesn't track scroll position continuously — it's either
-      // expanded or collapsed, and SnapCollapsingHeader decides which the
-      // moment scroll crosses a threshold, then animates there itself. Body
-      // content gets a constant-size, translated (never resized) viewport —
-      // same reasoning as CollapsingScrollHeader, which this can't just
-      // wrap: the body's translate offset needs to follow the *same*
-      // animated value as the header, not raw scroll position, or the two
-      // visibly desync while a snap is mid-flight.
-      body: SnapCollapsingHeader(
-        expandedExtent: HomeCollapsingHeader.expandedHeight(context),
-        collapsedExtent: HomeCollapsingHeader.collapsedHeight(context),
-        headerBuilder: (context, t) => HomeCollapsingHeader(
-          netWorth: homeSummary.summary.netWorth,
-          currency: homeSummary.summary.currency,
-          netWorthByCurrency: homeSummary.summary.netWorthByCurrency,
-          netWorthUnconvertible: homeSummary.summary.netWorthUnconvertible,
-          accountCount: homeSummary.summary.accountCount,
-          netWorthKnown: homeSummary.summary.hasNetWorth,
-          month: homeSummary.summary.month,
-          year: homeSummary.summary.year,
-          allTime: homeSummary.summary.allTime,
-          // Device clock -> the period boundaries the user actually sees;
-          // the server buckets the same way from the X-Timezone header.
-          monthLabel: DateFormat('MMMM yyyy').format(DateTime.now()),
-          yearLabel: '${DateTime.now().year}',
-          onPeriodShown: (p) =>
-              ref.read(homeSummaryProvider.notifier).fetchPeriod(p),
-          t: t,
-          unreadCount: ref.watch(unreadNotificationCountProvider),
-          onNotificationTap: () => context.push('/notifications'),
-          onProfileTap: () => context.push('/settings'),
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: context.nc.scaffold,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 12),
-                // ── Notifications ───────────────────────────────────────────
-                // Above Quick Actions so anything the server has decided to
-                // say is the first thing seen under the header, not buried
-                // below the action row. No SizedBox around this — the deck is
-                // invisible (zero height, zero margin) until it has something
-                // to show, so it must own its own bottom spacing or an empty
-                // deck would still leave a gap above Quick Actions.
-                // Outranks anything the server has to say — a lapsed user's first
-                // signal, above the notification deck.
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: SubscriptionBlockedBanner(),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: HomeNotificationStack(),
-                ),
-                // ── Quick Actions ────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: QuickActions(
-                    onTransactionsTap: () => context.go('/wallet'),
-                    onGoalsTap: guardedWrite(
-                      ref,
-                      context,
-                      () => context.push('/goals?action=add'),
-                    ),
-                    onAccountsTap: () => context.push('/accounts'),
-                    onBudgetTap: guardedWrite(ref, context, () {
-                      context.push('/budget?action=add').then((_) {
-                        if (ref
-                            .read(budgetsProvider.notifier)
-                            .consumeMutated()) {
-                          ref.invalidate(topBudgetsProvider);
-                        }
-                      });
-                    }),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // ── Islamic Finance Tools ──────────────────────────────────
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'ISLAMIC FINANCE TOOLS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: IslamicToolsRow(),
-                ),
-                const SizedBox(height: 24),
-                // ── Overview: Budgets, Goals, Upcoming Bills ────────────────
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'OVERVIEW',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: HomeOverviewBento(),
-                ),
-                const SizedBox(height: 110),
-              ],
+      // NestedScrollView drives the header collapse and the page scroll off
+      // one coordinated offset: dragging first collapses the pinned header
+      // (net worth + chips shrink away, logo/icons bar stays put), and only
+      // once fully collapsed does the same drag start scrolling the page
+      // content beneath it — not both at once. `floating: true` on the
+      // header additionally lets it start re-expanding on any upward
+      // scroll, not only once the page is back at its own top; the
+      // delegate's `snapConfiguration` is what makes a drag that ends with
+      // the header only partway resolved finish smoothly on its own
+      // (RenderSliverFloatingPersistentHeader's own animation, not
+      // something built here) rather than freezing wherever the finger let
+      // go.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverPersistentHeader(
+            pinned: true,
+            floating: true,
+            delegate: HomeHeaderSliverDelegate(
+              topPadding: MediaQuery.paddingOf(context).top,
+              netWorth: homeSummary.summary.netWorth,
+              currency: homeSummary.summary.currency,
+              netWorthByCurrency: homeSummary.summary.netWorthByCurrency,
+              netWorthUnconvertible: homeSummary.summary.netWorthUnconvertible,
+              accountCount: homeSummary.summary.accountCount,
+              netWorthKnown: homeSummary.summary.hasNetWorth,
+              month: homeSummary.summary.month,
+              year: homeSummary.summary.year,
+              allTime: homeSummary.summary.allTime,
+              // Device clock -> the period boundaries the user actually sees;
+              // the server buckets the same way from the X-Timezone header.
+              monthLabel: DateFormat('MMMM yyyy').format(DateTime.now()),
+              yearLabel: '${DateTime.now().year}',
+              onPeriodShown: (p) =>
+                  ref.read(homeSummaryProvider.notifier).fetchPeriod(p),
+              unreadCount: ref.watch(unreadNotificationCountProvider),
+              onNotificationTap: () => context.push('/notifications'),
+              onProfileTap: () => context.push('/settings'),
+              tickerProvider: this,
             ),
           ),
+        ],
+        // The rounded-top shell is a fixed backdrop, separate from the
+        // scrollable content — so its corners always sit right below the
+        // header (never scroll away with the content), giving the sense
+        // that this section stays pulled up against the header as you
+        // scroll, rather than being one card that scrolls off-screen.
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.nc.scaffold,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+              ),
+            ),
+            SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 12),
+                  // ── Notifications ───────────────────────────────────────────
+                  // Above Quick Actions so anything the server has decided to
+                  // say is the first thing seen under the header, not buried
+                  // below the action row. No SizedBox around this — the deck is
+                  // invisible (zero height, zero margin) until it has something
+                  // to show, so it must own its own bottom spacing or an empty
+                  // deck would still leave a gap above Quick Actions.
+                  // Outranks anything the server has to say — a lapsed user's first
+                  // signal, above the notification deck.
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: SubscriptionBlockedBanner(),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: HomeNotificationStack(),
+                  ),
+                  // ── Quick Actions ────────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: QuickActions(
+                      onTransactionsTap: () => context.go('/wallet'),
+                      onGoalsTap: guardedWrite(
+                        ref,
+                        context,
+                        () => context.push('/goals?action=add'),
+                      ),
+                      onAccountsTap: () => context.push('/accounts'),
+                      onBudgetTap: guardedWrite(ref, context, () {
+                        context.push('/budget?action=add').then((_) {
+                          if (ref
+                              .read(budgetsProvider.notifier)
+                              .consumeMutated()) {
+                            ref.invalidate(topBudgetsProvider);
+                          }
+                        });
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  // ── Islamic Finance Tools ──────────────────────────────────
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      'ISLAMIC FINANCE TOOLS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: IslamicToolsRow(),
+                  ),
+                  const SizedBox(height: 24),
+                  // ── Overview: Budgets, Goals, Upcoming Bills ────────────────
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      'OVERVIEW',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: HomeOverviewBento(),
+                  ),
+                  const SizedBox(height: 110),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

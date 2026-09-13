@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
+// FloatingHeaderSnapConfiguration lives in the rendering layer and isn't
+// re-exported by material.dart/widgets.dart (only the widgets-layer
+// SliverPersistentHeader itself is).
+import 'package:flutter/rendering.dart' show FloatingHeaderSnapConfiguration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -27,32 +32,33 @@ import '../nafia_mark.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Collapsing header — logo + notification/settings buttons always stay put;
 // the net worth total and income/spent/sadaqah chips shrink and fade out as
-// [t] goes from 0 (expanded) to 1 (collapsed). Driven by
-// [SnapCollapsingHeader] (widgets/navigation/snap_collapsing_header.dart,
-// wired in from home_screen.dart) — scroll only ever decides *which* of the
-// two states to head toward, not how far collapsed the header is at any
-// given moment, so `t` here is always animating toward 0 or 1, driven by
-// that widget's own AnimationController, never sitting at some
-// scroll-proportional value in between.
+// [t] goes from 0 (expanded) to 1 (collapsed). Sized and driven by
+// [HomeHeaderSliverDelegate] inside a [NestedScrollView] with
+// `pinned: true, floating: true` — NestedScrollView's own outer/inner scroll
+// coordination is what guarantees the body genuinely cannot scroll until the
+// header's own scrollable range is exhausted (native to any
+// SliverPersistentHeader there, not something this widget or its delegate
+// implement), and `floating: true` is what lets the header start
+// re-expanding on *any* upward scroll rather than only once the body is
+// back at its own top. `t` tracks the raw scrollOffset while a drag is
+// live, exactly as a plain pinned header would — the "smooth, not
+// finger-tied" half of this comes from `HomeHeaderSliverDelegate`'s
+// `snapConfiguration`: once the drag ends with the header only partly
+// resolved, `RenderSliverFloatingPersistentHeader`'s own snap machinery
+// (built into Flutter, not custom code here) animates the rest of the way
+// on a real `AnimationController` with that curve/duration, independent of
+// how the gesture ended.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class HomeCollapsingHeader extends StatelessWidget {
+  // Content heights — kept in sync with HomeHeaderSliverDelegate's
+  // maxExtent/minExtent so the sliver's forced height never mismatches what
+  // this widget actually renders.
   static const double topBarHeight = 64;
   // The hero renders a single net-worth figure + the "Across N accounts" line —
   // no on-screen currency disclosure (a failed conversion is surfaced as a
   // transient toast from HomeScreen instead), so this stays a fixed value.
   static const double heroHeight = 236;
-
-  /// Total header height at `t == 0` / `t == 1`, including the status-bar
-  /// inset the internal [SafeArea] consumes — mirrors
-  /// `PageTabHeader.expandedHeight`/`.collapsedHeight`, which
-  /// [CollapsingScrollHeader] needs to size and translate the scrolling
-  /// content beneath it.
-  static double expandedHeight(BuildContext context) =>
-      topBarHeight + heroHeight + MediaQuery.paddingOf(context).top;
-
-  static double collapsedHeight(BuildContext context) =>
-      topBarHeight + MediaQuery.paddingOf(context).top;
 
   final double netWorth;
 
@@ -185,6 +191,124 @@ class HomeCollapsingHeader extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Sliver delegate — pins [HomeCollapsingHeader] at the top of a
+// NestedScrollView and derives its `t` from the sliver's own shrinkOffset.
+// `vsync`/`snapConfiguration` are what make this a *floating* pinned header
+// (paired with `SliverPersistentHeader(pinned: true, floating: true)` in
+// home_screen.dart) rather than a plain one: Flutter's own
+// RenderSliverFloatingPersistentHeader watches for the scroll gesture
+// ending with the header only partway collapsed/expanded, and animates the
+// rest of the way itself via an AnimationController built from `vsync`,
+// eased by `snapConfiguration`'s curve — no custom render/animation code
+// needed here for that, it's built into the sliver.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class HomeHeaderSliverDelegate extends SliverPersistentHeaderDelegate {
+  final double topPadding;
+  final double netWorth;
+  final String currency;
+  final Map<String, double> netWorthByCurrency;
+  final Map<String, double> netWorthUnconvertible;
+  final int accountCount;
+  final bool netWorthKnown;
+  final HomePeriodTotals? month;
+  final HomePeriodTotals? year;
+  final HomePeriodTotals? allTime;
+  final String monthLabel;
+  final String yearLabel;
+  final ValueChanged<HomePeriod> onPeriodShown;
+  final int unreadCount;
+  final VoidCallback onNotificationTap;
+  final VoidCallback onProfileTap;
+  final TickerProvider tickerProvider;
+
+  const HomeHeaderSliverDelegate({
+    required this.topPadding,
+    required this.netWorth,
+    this.currency = 'USD',
+    this.netWorthByCurrency = const {},
+    this.netWorthUnconvertible = const {},
+    required this.accountCount,
+    required this.netWorthKnown,
+    required this.month,
+    required this.year,
+    required this.allTime,
+    required this.monthLabel,
+    required this.yearLabel,
+    required this.onPeriodShown,
+    this.unreadCount = 0,
+    required this.onNotificationTap,
+    required this.onProfileTap,
+    required this.tickerProvider,
+  });
+
+  @override
+  double get maxExtent =>
+      topPadding +
+      HomeCollapsingHeader.topBarHeight +
+      HomeCollapsingHeader.heroHeight;
+
+  @override
+  double get minExtent => topPadding + HomeCollapsingHeader.topBarHeight;
+
+  @override
+  TickerProvider get vsync => tickerProvider;
+
+  @override
+  FloatingHeaderSnapConfiguration get snapConfiguration =>
+      FloatingHeaderSnapConfiguration(
+        curve: Curves.easeInOutCubic,
+        duration: Duration(milliseconds: 320),
+      );
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final t = (shrinkOffset / HomeCollapsingHeader.heroHeight).clamp(0.0, 1.0);
+    return HomeCollapsingHeader(
+      netWorth: netWorth,
+      currency: currency,
+      netWorthByCurrency: netWorthByCurrency,
+      netWorthUnconvertible: netWorthUnconvertible,
+      accountCount: accountCount,
+      netWorthKnown: netWorthKnown,
+      month: month,
+      year: year,
+      allTime: allTime,
+      monthLabel: monthLabel,
+      yearLabel: yearLabel,
+      onPeriodShown: onPeriodShown,
+      t: t,
+      unreadCount: unreadCount,
+      onNotificationTap: onNotificationTap,
+      onProfileTap: onProfileTap,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant HomeHeaderSliverDelegate oldDelegate) {
+    return topPadding != oldDelegate.topPadding ||
+        netWorth != oldDelegate.netWorth ||
+        currency != oldDelegate.currency ||
+        !mapEquals(netWorthByCurrency, oldDelegate.netWorthByCurrency) ||
+        !mapEquals(netWorthUnconvertible, oldDelegate.netWorthUnconvertible) ||
+        accountCount != oldDelegate.accountCount ||
+        netWorthKnown != oldDelegate.netWorthKnown ||
+        month != oldDelegate.month ||
+        year != oldDelegate.year ||
+        allTime != oldDelegate.allTime ||
+        monthLabel != oldDelegate.monthLabel ||
+        yearLabel != oldDelegate.yearLabel ||
+        // Easy to leave out — this compares data fields only, never the callbacks,
+        // so a badge that changed without being listed here would simply never redraw.
+        unreadCount != oldDelegate.unreadCount;
   }
 }
 
