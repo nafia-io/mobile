@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'clock_provider.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
-import 'auth_provider.dart';
 import 'transactions_provider.dart';
 
 class MonthlySummary {
@@ -57,22 +56,6 @@ class MonthlySummary {
     transactionCount: json['transactionCount'] as int,
     incomplete: json['incomplete'] as bool? ?? false,
   );
-}
-
-class CategorySpending {
-  final String category;
-  final String? categoryName;
-  final String? categoryIconUrl;
-  final double amount;
-  final int transactionCount;
-
-  CategorySpending({
-    required this.category,
-    this.categoryName,
-    this.categoryIconUrl,
-    required this.amount,
-    required this.transactionCount,
-  });
 }
 
 /// Notifier for managing the selected month
@@ -159,67 +142,6 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
 final currentMonthlySummaryProvider = Provider<MonthlySummary>((ref) {
   final selectedMonth = ref.watch(selectedMonthProvider);
   return ref.watch(monthlySummaryProvider(selectedMonth));
-});
-
-/// Provider to get spending by category for a specific month
-final spendingByCategoryProvider =
-    Provider.family<List<CategorySpending>, DateTime>((ref, month) {
-      final allTransactions = ref.watch(transactionsProvider).transactions;
-      final names = ref.watch(categoryNamesProvider);
-
-      // Filter transactions for the given month that are expenses
-      final monthExpenses = allTransactions.where((tx) {
-        return tx.date.year == month.year &&
-            tx.date.month == month.month &&
-            tx.type == TransactionType.expense;
-      }).toList();
-
-      // Group by category
-      final categoryMap = <String, List<Transaction>>{};
-      for (final tx in monthExpenses) {
-        final key = tx.categoryName;
-        categoryMap.putIfAbsent(key, () => []).add(tx);
-      }
-
-      // Convert to CategorySpending list and sort by amount
-      final categoryList = categoryMap.entries.map((entry) {
-        final txList = entry.value;
-        final totalAmount = txList.fold<double>(
-          0,
-          (sum, tx) => sum + tx.amount,
-        );
-        final first = txList.first;
-
-        return CategorySpending(
-          category: entry.key,
-          categoryName: names[first.categoryName] ?? first.categoryName,
-          categoryIconUrl: first.categoryIconUrl,
-          amount: totalAmount,
-          transactionCount: txList.length,
-        );
-      }).toList();
-
-      // Sort by amount descending
-      categoryList.sort((a, b) => b.amount.compareTo(a.amount));
-
-      // Move 'Uncategorized' to the end if it exists
-      final uncategorizedIndex = categoryList.indexWhere(
-        (c) => c.category == 'Uncategorized',
-      );
-      if (uncategorizedIndex != -1) {
-        final uncategorized = categoryList.removeAt(uncategorizedIndex);
-        categoryList.add(uncategorized);
-      }
-
-      return categoryList;
-    });
-
-/// Convenience provider to get spending by category for the currently selected month
-final currentSpendingByCategoryProvider = Provider<List<CategorySpending>>((
-  ref,
-) {
-  final selectedMonth = ref.watch(selectedMonthProvider);
-  return ref.watch(spendingByCategoryProvider(selectedMonth));
 });
 
 /// Backend-sourced monthly summary. Fetches the aggregated record from the API.

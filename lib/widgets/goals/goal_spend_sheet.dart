@@ -15,20 +15,9 @@ import '../date_picker_field.dart';
 /// a number into it would be inventing savings. What this captures is the opposite
 /// and genuinely untrackable: "I saved $1,000 and paid $250 of it in cash."
 ///
-/// Returns true when a spend was recorded, so the caller can refresh.
-Future<bool?> showGoalSpendSheet(BuildContext context, Goal goal, {required String currency}) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (_) => GoalSpendSheet(goal: goal, currency: currency),
-  );
-}
-
+/// `GoalDetailScreen` constructs this directly inside its own `showModalBottomSheet`
+/// call (it needs to pass the test-only `onSubmit` injection) rather than through a
+/// convenience wrapper here.
 class GoalSpendSheet extends StatefulWidget {
   final Goal goal;
 

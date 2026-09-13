@@ -25,7 +25,6 @@ import '../screens/notification_settings_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
-import '../screens/income_expenses_detail_screen.dart';
 import '../screens/goals_screen.dart';
 import '../screens/goal_detail_screen.dart';
 import '../screens/splash_screen.dart';
@@ -79,23 +78,6 @@ final goRouter = GoRouter(
             GoRoute(
               path: '/home',
               builder: (context, state) => const HomeScreen(),
-              routes: [
-                GoRoute(
-                  path: '/income-expenses',
-                  parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => CustomTransitionPage(
-                    key: state.pageKey,
-                    child: const IncomeExpensesDetailScreen(),
-                    transitionsBuilder:
-                        (context, animation, secondaryAnimation, child) {
-                          return FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          );
-                        },
-                  ),
-                ),
-              ],
             ),
           ],
         ),

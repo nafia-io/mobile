@@ -13,7 +13,6 @@ import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/category_transactions_provider.dart';
 import '../providers/insights_provider.dart';
-import '../providers/spending_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/category_lookup.dart';
@@ -75,16 +74,21 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     // Re-derive the live spent figure rather than trusting the snapshot handed
     // to the constructor: a category change from a transaction's detail sheet
     // moves money in or out of this bucket while this screen is still open.
-    // A category absent from a loaded spending response means nothing was spent
-    // in it this month (the last transaction was moved away) — fall back to the
-    // snapshot only while spending is still loading / errored.
-    final spendingState = ref.watch(spendingProvider);
-    final liveCategory = spendingState.categories
-        .where((c) => c.categoryId == widget.item.categoryId)
+    // `budgetsProvider` is already scoped to the current month
+    // (`BudgetRepository.spendingByCategoryPerCurrency`) — reach for that, never
+    // the old all-time `GET /api/spending` endpoint (since removed), which summed every
+    // transaction ever synced for the category regardless of month and would
+    // render as a lifetime total mislabelled as "this month". A category absent
+    // from a loaded budgets response means nothing was spent in it this month
+    // (the last transaction was moved away) — fall back to the snapshot only
+    // while budgets are still loading / errored.
+    final budgetsState = ref.watch(budgetsProvider);
+    final budgetWithSpending = budgetsState.overview.budgets
+        .where((b) => b.categoryId == widget.item.categoryId)
         .firstOrNull;
-    final spent = liveCategory != null
-        ? liveCategory.totalSpent
-        : (spendingState.isLoading || spendingState.error != null
+    final spent = budgetWithSpending != null
+        ? budgetWithSpending.spent
+        : (budgetsState.isLoading || budgetsState.error != null
             ? widget.item.totalSpent
             : 0.0);
     // Spend is converted into the reporting currency server-side; the limit is
@@ -100,13 +104,10 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
       if (next.error != null && next.error != prev?.error) {
         showTopToast(context, message: next.error!);
       }
-    });
-
-    // When spending refreshes (e.g. `refreshAfterDataChange` after a category
-    // change from a transaction's detail sheet), the set of transactions in
-    // this category may have changed too — reload the list in place. The header
-    // and budget figures above already re-derive from `spendingProvider`.
-    ref.listen<SpendingState>(spendingProvider, (prev, next) {
+      // When budgets refresh (e.g. `refreshAfterDataChange` after a category
+      // change from a transaction's detail sheet), the set of transactions in
+      // this category may have changed too — reload the list in place. The
+      // header and budget figures above already re-derive from `budgetsProvider`.
       if (prev != null && !next.isLoading && next.error == null) {
         ref
             .read(categoryTransactionsProvider(widget.item.categoryId).notifier)
@@ -114,11 +115,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
       }
     });
 
-    final currentBudget = ref
-        .watch(budgetsProvider)
-        .budgets
-        .where((b) => b.categoryId == widget.item.categoryId)
-        .firstOrNull;
+    final currentBudget = budgetWithSpending?.toBudget();
 
     final hasBudget = currentBudget != null;
     final total = currentBudget?.monthlyLimit ?? 0.0;

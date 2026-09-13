@@ -44,25 +44,3 @@ class Category {
     'sortOrder': sortOrder,
   };
 }
-
-enum MappingScope { code, group }
-
-class CategoryMapping {
-  final MappingScope scope;
-  final String sourceKey;
-  final String categoryId;
-
-  const CategoryMapping({required this.scope, required this.sourceKey, required this.categoryId});
-
-  factory CategoryMapping.fromJson(Map<String, dynamic> json) => CategoryMapping(
-    scope: (json['scope'] as String).toUpperCase() == 'CODE' ? MappingScope.code : MappingScope.group,
-    sourceKey: json['sourceKey'] as String,
-    categoryId: json['categoryId'] as String,
-  );
-
-  Map<String, dynamic> toJson() => {
-    'scope': scope == MappingScope.code ? 'CODE' : 'GROUP',
-    'sourceKey': sourceKey,
-    'categoryId': categoryId,
-  };
-}

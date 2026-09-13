@@ -12,7 +12,6 @@ import 'goals_provider.dart';
 import 'insights_provider.dart';
 import 'monthly_summary_provider.dart';
 import 'recurring_provider.dart';
-import 'spending_provider.dart';
 import 'transactions_provider.dart';
 
 /// The shared "something changed the user's transaction data server-side"
@@ -24,7 +23,6 @@ Future<void> refreshAfterDataChange(Ref ref) async {
   await ref.read(authProvider.notifier).onSessionRefresh();
   await Future.wait([
     ref.read(transactionsProvider.notifier).fetch(),
-    ref.read(spendingProvider.notifier).fetch(),
     ref.read(budgetsProvider.notifier).fetch(),
     ref.read(goalsProvider.notifier).fetch(),
   ]);
@@ -63,7 +61,7 @@ Future<void> refreshAfterDataChange(Ref ref) async {
 /// round-up banner permanently blank after a currency change (its condition needs a
 /// non-null overview), which is strictly worse than the stale data this was fixing.
 /// So the demand-driven ones are refetched, exactly as [refreshAfterDataChange]
-/// already does for transactions/spending/budgets/goals.
+/// already does for transactions/budgets/goals.
 Future<void> refreshAfterCurrencyChange(Ref ref) async {
   await refreshAfterDataChange(ref);
 

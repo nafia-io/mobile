@@ -780,36 +780,6 @@ class ApiService {
     if (res.statusCode != 204) throw Exception('reorderCategories: ${res.statusCode}');
   }
 
-  static Future<List<CategoryMapping>> fetchCategoryMappings() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchCategoryMappings: ${res.statusCode}');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    return (body['mappings'] as List)
-        .map((e) => CategoryMapping.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
-  static Future<void> putCategoryMappings(List<CategoryMapping> mappings) async {
-    final res = await _put(
-      Uri.parse('${AppConfig.baseUrl}/api/category-mappings'),
-      headers: await _authHeaders(json: true),
-      body: jsonEncode({'mappings': mappings.map((m) => m.toJson()).toList()}),
-    );
-    if (res.statusCode != 204) throw Exception('putCategoryMappings: ${res.body}');
-  }
-
-  static Future<void> deleteCategoryMapping(MappingScope scope, String sourceKey) async {
-    final scopeSegment = scope == MappingScope.code ? 'CODE' : 'GROUP';
-    final res = await _delete(
-      Uri.parse('${AppConfig.baseUrl}/api/category-mappings/$scopeSegment/$sourceKey'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 204) throw Exception('deleteCategoryMapping: ${res.statusCode}');
-  }
-
   // ── Tags ───────────────────────────────────────────────────────────────
   // Filter-only, never on the money path — see models/tag.dart.
 
@@ -958,17 +928,6 @@ class ApiService {
     return CategorizationStatus.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  /// Namespace -> current version, for deciding which cached config to refetch.
-  static Future<Map<String, int>> fetchConfigManifest() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/config/manifest'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchConfigManifest: ${res.statusCode}');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    return _parseRevisions(body['revisions']);
-  }
-
   static Future<void> deleteAccount() async {
     final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/auth/account'),
@@ -1095,17 +1054,6 @@ class ApiService {
 
   // ── Spending ───────────────────────────────────────────────────────────────
 
-  static Future<List<SpendingCategory>> fetchSpending() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/spending'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchSpending: ${res.body}');
-    return (jsonDecode(res.body) as List<dynamic>)
-        .map((e) => SpendingCategory.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
   /// [tagIds] scopes every figure to transactions carrying **any** of those
   /// tags (see [InsightsTagScope]). Empty omits the parameter entirely rather
   /// than sending a blank one — an unscoped read is the server's pre-aggregated
@@ -1124,18 +1072,6 @@ class ApiService {
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSpendingBreakdown: ${res.body}');
     return SpendingBreakdown.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-  }
-
-  static Future<List<Transaction>> fetchCategoryTransactions(String categoryId) async {
-    final encoded = Uri.encodeComponent(categoryId);
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/spending/$encoded/transactions'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('fetchCategoryTransactions: ${res.body}');
-    return (jsonDecode(res.body) as List<dynamic>)
-        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
-        .toList();
   }
 
   /// Dense multi-month per-category spend series ending at ([year], [month]).
@@ -1372,15 +1308,6 @@ class ApiService {
     if (res.statusCode != 204 && res.statusCode != 200) {
       throw Exception(_apiError(res, 'deletePaymentMethod'));
     }
-  }
-
-  static Future<bool> getPaymentStatus() async {
-    final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/sadaqah/payment-status'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('getPaymentStatus: ${res.body}');
-    return (jsonDecode(res.body) as Map<String, dynamic>)['hasPaymentMethod'] as bool;
   }
 
   static Future<List<DonationResponse>> fetchDonations() async {

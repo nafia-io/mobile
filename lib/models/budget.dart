@@ -130,30 +130,6 @@ class BudgetOverview {
   );
 }
 
-class SpendingCategory {
-  final String categoryId;
-  final String categoryName;
-  final double totalSpent;
-
-  /// True when [totalSpent] is missing an amount the server couldn't convert
-  /// into the reporting currency.
-  final bool incomplete;
-
-  const SpendingCategory({
-    required this.categoryId,
-    required this.categoryName,
-    required this.totalSpent,
-    this.incomplete = false,
-  });
-
-  factory SpendingCategory.fromJson(Map<String, dynamic> json) =>
-      SpendingCategory(
-        categoryId: json['categoryId'] as String,
-        categoryName: json['categoryName'] as String,
-        totalSpent: (json['totalSpent'] as num).toDouble(),
-        incomplete: json['incomplete'] as bool? ?? false,
-      );
-}
 
 /// Combined view model: a spending category optionally paired with a budget.
 class SpendingBudgetItem {
