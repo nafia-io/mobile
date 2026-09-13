@@ -18,6 +18,7 @@ import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
+import '../widgets/home/eased_pinned_sliver_header.dart';
 import '../widgets/home/subscription_blocked_banner.dart';
 import '../services/subscription_ended_prompt.dart';
 import '../providers/subscription_provider.dart';
@@ -160,8 +161,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // content beneath it — not both at once.
       body: NestedScrollView(
         headerSliverBuilder: (context, _) => [
-          SliverPersistentHeader(
-            pinned: true,
+          EasedPinnedSliverHeader(
+            // The beige body panel's rise IS this header's collapse extent
+            // (see HomeHeaderSliverDelegate), so a linear 1:1 relationship
+            // to raw scroll distance read as an abrupt, mechanical yank.
+            // easeInOutCubic keeps the very start of a scroll gentle (small
+            // drags barely move it) and settles gently into the fully
+            // collapsed state too, rather than snapping at either end.
+            curve: Curves.easeInOutCubic,
             delegate: HomeHeaderSliverDelegate(
               topPadding: MediaQuery.paddingOf(context).top,
               netWorth: homeSummary.summary.netWorth,
