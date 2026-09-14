@@ -6,6 +6,7 @@ import '../../providers/accounts_provider.dart';
 import '../dismissible_info_banner.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 
+import '../glass_card.dart';
 class AccountsTab extends StatelessWidget {
   final AccountsState accountsState;
   final Future<void> Function() onRefresh;
@@ -211,11 +212,7 @@ class _AccountCardSkeletonState extends State<_AccountCardSkeleton>
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: NafiaShadows.card,
-            ),
+            decoration: glassSurfaceDecoration(context, radius: 18),
             child: Row(
               children: [
                 Container(
@@ -334,11 +331,7 @@ class _WalletAccountCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 18),
       child: Row(
         children: [
           Container(

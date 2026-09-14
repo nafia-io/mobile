@@ -639,9 +639,14 @@ class _NotificationCard extends StatelessWidget {
     // simply isn't tappable, rather than pushing the user onto an error page.
     final tappable = !measuring && isNavigableRoute(GoRouter.of(context), notification.actionRoute);
     final lift = elevation.clamp(0.0, 1.6);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // Fill lives on the inner Container (as a gradient, for the glass sheen)
+    // rather than on the Material itself — this widget's build() re-runs on
+    // every drag frame while a card is being dragged, so the fill has to stay
+    // a cheap decoration property, never a BackdropFilter/extra paint layer.
     return Material(
-      color: palette.surface,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(_cardRadius),
       child: InkWell(
         borderRadius: BorderRadius.circular(_cardRadius),
@@ -650,6 +655,18 @@ class _NotificationCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(_cardRadius),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.0, 0.5],
+              colors: [
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: isDark ? 0.05 : 0.4),
+                  palette.surface,
+                ),
+                palette.surface,
+              ],
+            ),
             border: Border.all(color: palette.border),
             // Neutral and soft, never the accent: on a pile, the shadow's job is
             // to separate one card's edge from the one under it, and a coloured

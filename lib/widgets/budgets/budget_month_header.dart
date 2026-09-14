@@ -9,6 +9,7 @@ import '../stat_chip.dart';
 import 'budget_burn_chart.dart';
 import 'budget_progress_bar.dart';
 
+import '../glass_card.dart';
 /// The budgets screen's headline card — replaces the old two flat
 /// "Budgeted"/"Spent" tiles with the number budgeting is actually about:
 /// what's left (or how far over), a status read, the burn-up chart, and a
@@ -68,11 +69,7 @@ class BudgetMonthHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

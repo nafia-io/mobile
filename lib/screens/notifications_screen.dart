@@ -9,6 +9,7 @@ import '../widgets/date_section_header.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/notifications/notification_list_tile.dart';
+import '../widgets/glass_card.dart';
 import '../widgets/wallet/transactions_tab.dart' show kLoadMoreItemThreshold, shouldTriggerLoadMore;
 
 /// Everything the app has ever said to this user, newest first.
@@ -300,11 +301,7 @@ class _NotificationRowSkeletonState extends State<NotificationRowSkeleton>
             opacity: _opacity.value,
             child: Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: context.nc.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: NafiaShadows.card,
-              ),
+              decoration: glassSurfaceDecoration(context, radius: 16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

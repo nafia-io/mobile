@@ -17,10 +17,12 @@ import '../../utils/budget_status.dart';
 import '../../utils/month_pace.dart';
 import '../../services/api_service.dart';
 import '../../services/home_hero_page_pref.dart';
+import '../../services/home_bento_order_pref.dart';
 import '../../widgets/islamic_header_background.dart';
 import '../progress_ring.dart';
 import '../skeleton_text.dart';
 import '../nafia_mark.dart';
+import '../glass_card.dart';
 
 // Header value skeletons use the shared SkeletonText (white pulse). See
 // widgets/skeleton_text.dart.
@@ -591,12 +593,10 @@ class _StatChip extends StatelessWidget {
       fontWeight: FontWeight.w600,
       color: valueColor,
     );
-    return Container(
+    return GlassOnColor(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      borderRadius: BorderRadius.circular(14),
+      baseAlpha: 0.09,
       child: Column(
         children: [
           if (isLoading)
@@ -653,13 +653,8 @@ class QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
@@ -712,15 +707,7 @@ class _QuickActionItem extends StatelessWidget {
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, color: color, size: 22),
-          ),
+          GlassIconBadge(icon: icon, color: color),
           const SizedBox(height: 8),
           Text(
             label,
@@ -737,44 +724,131 @@ class _QuickActionItem extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Overview — a bento grid of Budgets / Goals / Upcoming Bills. Replaces the
-// old three separately-headed stacked cards with a single denser dashboard:
-// a full-width Budgets hero tile (true totals + a ring, even though the list
-// below is bounded to the top few categories) and Goals/Bills side by side.
+// Overview — Budgets / Goals / Upcoming Bills, three equally-weighted
+// full-width tiles (all three are full-fledged features, so none is styled
+// bigger than the others the way the old Budgets-hero-plus-a-side-by-side-row
+// layout did). The user can drag any tile by its handle to reorder the
+// stack; the order is persisted locally via [HomeBentoOrderPref] so it
+// survives an app restart. The drag motion mirrors the Rules screen's
+// reorderable list (see `screens/rules_screen.dart`) — an explicit handle
+// rather than a whole-tile long-press, since the whole tile is already a tap
+// target that navigates to the full screen.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class HomeOverviewBento extends StatelessWidget {
+/// Vertical gap between overview tiles. Lives here because the reorder
+/// `proxyDecorator` needs it to keep its shadow clipped to the tile and out
+/// of the gap that rides along in the drag proxy — same reasoning as Rules
+/// screen's `_kRuleCardGap`.
+const double _kBentoTileGap = 12;
+
+class HomeOverviewBento extends StatefulWidget {
   const HomeOverviewBento({super.key});
 
   @override
+  State<HomeOverviewBento> createState() => _HomeOverviewBentoState();
+}
+
+class _HomeOverviewBentoState extends State<HomeOverviewBento> {
+  final List<HomeBentoTile> _order = [...HomeBentoOrderPref.current];
+
+  void _reorder(int oldIndex, int newIndex) {
+    if (newIndex > oldIndex) newIndex -= 1;
+    setState(() {
+      final tile = _order.removeAt(oldIndex);
+      _order.insert(newIndex, tile);
+    });
+    HomeBentoOrderPref.save(_order);
+  }
+
+  Widget _tileFor(HomeBentoTile tile) {
+    switch (tile) {
+      case HomeBentoTile.budgets:
+        return const _BudgetsBentoTile();
+      case HomeBentoTile.goals:
+        return const _GoalsBentoTile();
+      case HomeBentoTile.bills:
+        return const _BillsBentoTile();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const _BudgetsBentoTile(),
-        const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: const [
-              Expanded(child: _GoalsBentoTile()),
-              SizedBox(width: 12),
-              Expanded(child: _BillsBentoTile()),
-            ],
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      buildDefaultDragHandles: false,
+      itemCount: _order.length,
+      onReorder: _reorder,
+      // Lift the dragged tile onto a shadowed proxy instead of the default
+      // bare white Material flash — same treatment as Rules screen's
+      // ReorderableListView, just against this screen's own tile radius/gap.
+      proxyDecorator: (child, index, animation) {
+        return AnimatedBuilder(
+          animation: animation,
+          child: child,
+          builder: (context, c) {
+            final t = Curves.easeOut.transform(animation.value);
+            return Transform.scale(
+              scale: 1 + 0.02 * t,
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: _kBentoTileGap,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.nc.muted,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.16 * t),
+                            blurRadius: 18 * t,
+                            offset: Offset(0, 6 * t),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  c!,
+                ],
+              ),
+            );
+          },
+        );
+      },
+      itemBuilder: (context, i) {
+        final tile = _order[i];
+        return Padding(
+          key: ValueKey(tile),
+          padding: const EdgeInsets.only(bottom: _kBentoTileGap),
+          // Long-press anywhere on the tile starts the drag — no visible
+          // handle. A plain ReorderableDragStartListener would start a drag
+          // on the very first pixel of movement and beat the tile's own tap
+          // navigation to the arena; the "Delayed" variant waits out a
+          // long-press first, so a quick tap still opens the full screen and
+          // only a held touch picks the tile up.
+          child: ReorderableDelayedDragStartListener(
+            index: i,
+            child: _tileFor(tile),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
 
-/// Shared chrome for a bento tile: icon badge + chevron header, an uppercase
-/// label, then tile-specific [child] content. The whole tile is one tap
-/// target that navigates to the relevant full screen.
+/// Shared chrome for a bento tile: icon badge + optional drag handle +
+/// chevron header, an uppercase label, then tile-specific [child] content.
+/// The whole tile is one tap target that navigates to the relevant full
+/// screen; a long-press instead starts a reorder drag (see
+/// `ReorderableDelayedDragStartListener` in [HomeOverviewBento]).
 class _BentoTile extends StatelessWidget {
   final VoidCallback onTap;
   final IconData icon;
   final Color iconColor;
-  final Color iconBg;
   final String label;
   final Widget child;
 
@@ -782,37 +856,29 @@ class _BentoTile extends StatelessWidget {
     required this.onTap,
     required this.icon,
     required this.iconColor,
-    required this.iconBg,
     required this.label,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return GlassCard(
       onTap: onTap,
-      child: Container(
+      tint: iconColor,
+      child: SizedBox(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: NafiaShadows.card,
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 16),
+                GlassIconBadge(
+                  icon: icon,
+                  color: iconColor,
+                  size: 34,
+                  iconSize: 16,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 const Spacer(),
                 Icon(
@@ -860,7 +926,6 @@ class _BudgetsBentoTile extends ConsumerWidget {
       }),
       icon: Icons.calculate_outlined,
       iconColor: NafiaColors.brand,
-      iconBg: context.nc.brandLight,
       label: 'BUDGETS',
       child: showSkeleton
           ? const _BudgetsBentoSkeleton()
@@ -1160,27 +1225,23 @@ class _GoalsBentoTile extends ConsumerWidget {
       onTap: () => context.push('/goals'),
       icon: Icons.flag_outlined,
       iconColor: context.nc.violet,
-      iconBg: context.nc.violet.withValues(alpha: 0.12),
       label: 'GOALS',
+      // No longer wrapped in Expanded — that relied on the old side-by-side
+      // Row+IntrinsicHeight layout stretching this tile to Budgets' height.
+      // Now every tile is a standalone full-width entry in a vertical list
+      // (see HomeOverviewBento), so this gets loose (unbounded) height like
+      // the Budgets tile's own empty/error states already do.
       child: showSkeleton
           ? const _GoalsBentoSkeleton()
           : state.error != null && topGoals.isEmpty
-          ? const Expanded(
-              child: Center(
-                child: _SnapshotEmptyState(
-                  icon: Icons.error_outline_rounded,
-                  label: 'Could not load goals.',
-                ),
-              ),
+          ? const _SnapshotEmptyState(
+              icon: Icons.error_outline_rounded,
+              label: 'Could not load goals.',
             )
           : topGoals.isEmpty
-          ? const Expanded(
-              child: Center(
-                child: _SnapshotEmptyState(
-                  icon: Icons.flag_outlined,
-                  label: 'No goals yet — tap to add one.',
-                ),
-              ),
+          ? const _SnapshotEmptyState(
+              icon: Icons.flag_outlined,
+              label: 'No goals yet — tap to add one.',
             )
           : _GoalsBentoContent(
               goals: topGoals,
@@ -1382,35 +1443,28 @@ class _BillsBentoTile extends ConsumerWidget {
     final state = ref.watch(upcomingBillsProvider);
     final showSkeleton = state.isLoading && state.bills.isEmpty;
 
+    // No longer wrapped in Expanded+Center — that relied on the old
+    // side-by-side Row+IntrinsicHeight layout stretching this tile to
+    // Budgets' height. Now every tile is a standalone full-width entry in a
+    // vertical list (see HomeOverviewBento), so this gets loose (unbounded)
+    // height like the Budgets tile's own empty/error states already do.
     final Widget child;
     if (showSkeleton) {
       child = const _BillsBentoSkeleton();
     } else if (state.isSyncing && state.bills.isEmpty) {
-      child = const Expanded(
-        child: Center(
-          child: _SnapshotEmptyState(
-            icon: Icons.sync_rounded,
-            label: 'Syncing your bank data…',
-          ),
-        ),
+      child = const _SnapshotEmptyState(
+        icon: Icons.sync_rounded,
+        label: 'Syncing your bank data…',
       );
     } else if (state.error != null && state.bills.isEmpty) {
-      child = const Expanded(
-        child: Center(
-          child: _SnapshotEmptyState(
-            icon: Icons.error_outline_rounded,
-            label: 'Could not load bills.',
-          ),
-        ),
+      child = const _SnapshotEmptyState(
+        icon: Icons.error_outline_rounded,
+        label: 'Could not load bills.',
       );
     } else if (state.bills.isEmpty) {
-      child = const Expanded(
-        child: Center(
-          child: _SnapshotEmptyState(
-            icon: Icons.receipt_long_outlined,
-            label: 'No bills due in the next 7 days.',
-          ),
-        ),
+      child = const _SnapshotEmptyState(
+        icon: Icons.receipt_long_outlined,
+        label: 'No bills due in the next 7 days.',
       );
     } else {
       child = _BillsBentoContent(
@@ -1425,7 +1479,6 @@ class _BillsBentoTile extends ConsumerWidget {
       onTap: () => context.go('/insights?tab=recurring'),
       icon: Icons.receipt_long_outlined,
       iconColor: NafiaColors.gold,
-      iconBg: context.nc.goldLight,
       label: 'UPCOMING BILLS',
       child: child,
     );
@@ -1677,6 +1730,7 @@ class IslamicToolsRow extends ConsumerWidget {
             emoji: '🤝',
             title: 'Amana',
             subtitle: 'Manage debts',
+            color: context.nc.violet,
             onTap: () => context.go('/deen'),
           ),
         ),
@@ -1686,6 +1740,7 @@ class IslamicToolsRow extends ConsumerWidget {
             emoji: '🤲',
             title: 'Sadaqah',
             subtitle: 'Donate now',
+            color: NafiaColors.gold,
             // Donating is a write flow end to end — a lapsed user is sent to renew.
             onTap: guardedWrite(
               ref,
@@ -1700,6 +1755,7 @@ class IslamicToolsRow extends ConsumerWidget {
             emoji: '☪',
             title: 'Zakat',
             subtitle: 'Calculate now',
+            color: const Color(0xFF0D9488),
             onTap: () => context.push('/insights/zakat'),
           ),
         ),
@@ -1712,46 +1768,43 @@ class _IslamicToolCard extends StatelessWidget {
   final String emoji;
   final String title;
   final String subtitle;
+  final Color color;
   final VoidCallback? onTap;
 
   const _IslamicToolCard({
     required this.emoji,
     required this.title,
     required this.subtitle,
+    required this.color,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return GlassCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: NafiaShadows.card,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 26)),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textPrimary,
-              ),
+      tint: color,
+      borderRadius: BorderRadius.circular(18),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GlassEmojiBadge(emoji: emoji, color: color),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textPrimary,
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: TextStyle(fontSize: 11, color: context.nc.textMuted),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+          ),
+        ],
       ),
     );
   }

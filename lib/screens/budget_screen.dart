@@ -25,6 +25,7 @@ import '../widgets/insights/month_picker.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
 
+import '../widgets/glass_card.dart';
 class BudgetScreen extends ConsumerStatefulWidget {
   /// Opens the create-budget category picker automatically once this screen
   /// has loaded — used when navigating here specifically to set a budget
@@ -148,11 +149,7 @@ class _BudgetBody extends ConsumerWidget {
                   ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: context.nc.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: NafiaShadows.card,
-                    ),
+                    decoration: glassSurfaceDecoration(context, radius: 20),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -326,11 +323,7 @@ class _RowGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -357,11 +350,7 @@ class _EmptyState extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 20),
         child: Column(
           children: [
             Container(

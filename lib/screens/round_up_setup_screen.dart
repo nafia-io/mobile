@@ -18,6 +18,7 @@ import '../widgets/roundups/allocation_slider.dart';
 import '../widgets/transaction_skeletons.dart';
 import '../widgets/zakat_filter_chip.dart';
 
+import '../widgets/glass_card.dart';
 const _kPhaseLabels = ['Accounts', 'Funds', 'Payment'];
 const _kMaxFunds = 3;
 
@@ -205,12 +206,12 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                 if (accounts.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 14),
                     child: Text('No connected accounts yet. Link a bank account first.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
                   )
                 else
                   Container(
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 16),
                     clipBehavior: Clip.hardEdge,
                     child: Column(
                       children: [
@@ -259,13 +260,13 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                 if (_allocations.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 14),
                     child: Text('Add at least one fund to continue.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
                   )
                 else
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 16),
                     child: AllocationSlider(
                       entries: _allocations,
                       onChanged: (updated) => setState(() => _allocations = updated),
@@ -375,12 +376,12 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                 else if (donationState.paymentMethods.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 14),
                     child: Text('No payment methods on file.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
                   )
                 else
                   Container(
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 16),
                     clipBehavior: Clip.hardEdge,
                     child: Column(
                       children: donationState.paymentMethods.map((pm) {
@@ -657,7 +658,7 @@ class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with Sin
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+            decoration: glassSurfaceDecoration(context, radius: 16),
             child: Row(
               children: [
                 Container(width: 42, height: 28, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
@@ -759,7 +760,7 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.nc.border), boxShadow: NafiaShadows.card),
+            decoration: glassSurfaceDecoration(context, radius: 14),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
@@ -896,7 +897,7 @@ class _OrgTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+          decoration: glassSurfaceDecoration(context, radius: 16),
           child: Row(
             children: [
               Container(
@@ -960,7 +961,7 @@ class _FundOptionTile extends StatelessWidget {
         opacity: available ? 1.0 : 0.55,
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+          decoration: glassSurfaceDecoration(context, radius: 16),
           child: Row(
             children: [
               Container(

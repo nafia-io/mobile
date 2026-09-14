@@ -12,6 +12,7 @@ import '../providers/categories_provider.dart';
 import '../utils/transaction_display.dart';
 import 'tags/tag_dots.dart';
 
+import 'glass_card.dart';
 /// Transaction card displayed in the wallet-style: each transaction is an
 /// individual floating card with icon, title, subtitle, and amount.
 ///
@@ -151,11 +152,7 @@ class WalletTransactionCard extends ConsumerWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 16),
         child: Row(
           children: [
             Container(

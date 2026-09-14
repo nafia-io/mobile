@@ -19,6 +19,7 @@ import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 
+import '../widgets/glass_card.dart';
 const _monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -364,11 +365,7 @@ class _GoalHero extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -650,11 +647,7 @@ class _MonthRow extends StatelessWidget {
     final incomplete = entry.incomplete;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

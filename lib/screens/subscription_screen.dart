@@ -9,6 +9,7 @@ import '../providers/subscription_provider.dart';
 import '../utils/currency_format.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
+import '../widgets/glass_card.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
@@ -275,12 +276,17 @@ class _SubscriptionHero extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: bright ? NafiaGradients.brand : null,
-        color: bright ? null : (entitled ? nc.surface : nc.muted),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: bright
+          ? BoxDecoration(
+              gradient: NafiaGradients.brand,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: NafiaShadows.brandGlow(),
+            )
+          : glassSurfaceDecoration(
+              context,
+              radius: 20,
+              base: entitled ? nc.surface : nc.muted,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

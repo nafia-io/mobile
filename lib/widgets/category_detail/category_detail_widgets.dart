@@ -5,6 +5,7 @@ import '../../models/budget.dart';
 import '../../models/transaction.dart';
 import '../stat_chip.dart';
 
+import '../glass_card.dart';
 // ── Budget card widget ────────────────────────────────────────────────────────
 
 class BudgetCard extends StatelessWidget {
@@ -40,11 +41,7 @@ class BudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!hasBudget) {
       return Container(
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 18),
         padding: const EdgeInsets.all(20),
         child: Row(
           children: [
@@ -116,11 +113,7 @@ class BudgetCard extends StatelessWidget {
     final remaining = total - spent;
 
     return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -395,11 +388,7 @@ class CategoryEmptyBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 18),
       padding: const EdgeInsets.symmetric(vertical: 36),
       child: Center(
         child: Column(

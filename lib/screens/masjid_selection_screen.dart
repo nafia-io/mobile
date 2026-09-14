@@ -23,6 +23,7 @@ import '../widgets/transaction_skeletons.dart';
 import '../widgets/zakat_filter_chip.dart';
 import 'donation_success_screen.dart';
 
+import '../widgets/glass_card.dart';
 const _kPhaseLabels = ['Masjid', 'Fund', 'Amount', 'Payment'];
 class MasjidSelectionScreen extends ConsumerStatefulWidget {
   const MasjidSelectionScreen({super.key});
@@ -243,12 +244,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
               const SizedBox(height: 14),
               Container(
                 clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: context.nc.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.nc.border),
-                  boxShadow: NafiaShadows.card,
-                ),
+                decoration: glassSurfaceDecoration(context, radius: 14),
                 child: TextField(
                   controller: _searchController,
                   onChanged: _onSearchChanged,
@@ -363,7 +359,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
           if (funds.isEmpty)
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+              decoration: glassSurfaceDecoration(context, radius: 14),
               child: Text('No funds are configured for this masjid yet.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
             )
           else
@@ -419,10 +415,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: isSelected ? context.nc.brandLight : context.nc.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: NafiaShadows.card,
+                            decoration: glassSurfaceDecoration(
+                              context,
+                              radius: 12,
+                              base: isSelected ? context.nc.brandLight : context.nc.surface,
                               border: Border.all(color: isSelected ? NafiaColors.brand : Colors.transparent, width: 1.5),
                             ),
                             child: Center(
@@ -469,10 +465,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 26),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: NafiaShadows.card,
+        decoration: glassSurfaceDecoration(
+          context,
+          radius: 20,
           border: Border.all(color: hasValue ? NafiaColors.brand.withValues(alpha: 0.35) : context.nc.border, width: hasValue ? 1.5 : 1.0),
         ),
         child: Column(
@@ -528,12 +523,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: NafiaShadows.card,
-        border: Border.all(color: context.nc.border),
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 18),
       child: Column(
         children: [
           Text(
@@ -563,7 +553,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       const SizedBox(height: 10),
       Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+        decoration: glassSurfaceDecoration(context, radius: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -690,12 +680,12 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                 else if (donationState.paymentMethods.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(14), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 14),
                     child: Text('No payment methods on file.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
                   )
                 else
                   Container(
-                    decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+                    decoration: glassSurfaceDecoration(context, radius: 16),
                     clipBehavior: Clip.hardEdge,
                     child: Column(
                       children: donationState.paymentMethods.map((pm) {
@@ -771,10 +761,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _coverFee ? context.nc.brandLight : context.nc.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: NafiaShadows.card,
+                    decoration: glassSurfaceDecoration(
+                      context,
+                      radius: 14,
+                      base: _coverFee ? context.nc.brandLight : context.nc.surface,
                       // Width stays constant: varying it re-lays-out the card's contents
                       // by a fraction of a pixel on each edge, which reads as a jitter.
                       border: Border.all(color: _coverFee ? NafiaColors.brand : context.nc.border, width: 1.4),
@@ -1218,7 +1208,7 @@ class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with Sin
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+            decoration: glassSurfaceDecoration(context, radius: 16),
             child: Row(
               children: [
                 Container(width: 42, height: 28, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
@@ -1558,11 +1548,7 @@ class _MasjidCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: context.nc.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.card,
-          ),
+          decoration: glassSurfaceDecoration(context, radius: 16),
           child: Row(
             children: [
               Container(
@@ -1663,10 +1649,10 @@ class _FundTile extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: selected ? context.nc.brandLight : context.nc.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.card,
+          decoration: glassSurfaceDecoration(
+            context,
+            radius: 16,
+            base: selected ? context.nc.brandLight : context.nc.surface,
             border: Border.all(color: selected ? NafiaColors.brand : context.nc.border, width: selected ? 1.5 : 1.0),
           ),
           child: Row(

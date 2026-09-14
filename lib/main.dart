@@ -12,6 +12,7 @@ import 'services/root_container.dart';
 import 'services/startup_prefetch.dart';
 import 'services/timezone_service.dart';
 import 'services/home_hero_page_pref.dart';
+import 'services/home_bento_order_pref.dart';
 import 'providers/clock_provider.dart';
 import 'services/push/push_service.dart';
 import 'firebase_options.dart';
@@ -47,6 +48,9 @@ Future<void> main() async {
 
   // Restore which Home-hero slide the user last had open.
   await HomeHeroPagePref.prime();
+
+  // Restore the user's drag-to-reorder of the Home overview tiles.
+  await HomeBentoOrderPref.prime();
 
   Stripe.publishableKey = AppConfig.stripePublishableKey;
   Stripe.urlScheme = 'nafia';

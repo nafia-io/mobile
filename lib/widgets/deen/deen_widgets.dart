@@ -29,6 +29,7 @@ import '../transaction_detail_sheet.dart';
 import '../transaction_skeletons.dart';
 import '../wallet_transaction_card.dart';
 
+import '../glass_card.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Sub-tab enum (still public for deen_screen.dart)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -421,11 +422,7 @@ class _AmanaOverview extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -596,11 +593,7 @@ class _AmanaCard extends StatelessWidget {
       onTap: () => _showAmanahActions(context, record),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1807,11 +1800,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: NafiaShadows.card,
-            ),
+            decoration: glassSurfaceDecoration(context, radius: 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2165,11 +2154,7 @@ class _SadaqahFeedItemCard extends ConsumerWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 16),
         child: Row(
           children: [
             Container(

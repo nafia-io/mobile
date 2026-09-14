@@ -7,6 +7,7 @@ import '../../models/app_notification.dart';
 import '../../utils/notification_route.dart';
 import '../../utils/notification_style.dart';
 
+import '../glass_card.dart';
 /// One row of the notifications list.
 ///
 /// Follows the same elevated-card recipe as [WalletTransactionCard] — soft
@@ -56,11 +57,7 @@ class NotificationListTile extends StatelessWidget {
           : null,
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

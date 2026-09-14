@@ -13,6 +13,7 @@ import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/goals/goals_widgets.dart';
 
+import '../widgets/glass_card.dart';
 class GoalsScreen extends ConsumerStatefulWidget {
   /// Opens the create-goal sheet automatically once this screen has loaded
   /// — used when navigating here specifically to add a goal (e.g. the home
@@ -113,11 +114,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                   sliver: SliverToBoxAdapter(
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: context.nc.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: NafiaShadows.card,
-                      ),
+                      decoration: glassSurfaceDecoration(context, radius: 20),
                       child: const Column(
                         children: [
                           GoalCardSkeleton(),
@@ -277,11 +274,7 @@ class _GoalCardGroup extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
         sliver: SliverToBoxAdapter(
           child: Container(
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: NafiaShadows.card,
-            ),
+            decoration: glassSurfaceDecoration(context, radius: 20),
             child: Column(
               children: [
                 for (int i = 0; i < goals.length; i++) ...[

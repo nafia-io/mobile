@@ -20,6 +20,7 @@ import '../fetch_error.dart';
 import 'insights_tag_filter_sheet.dart';
 import 'month_picker.dart';
 
+import '../glass_card.dart';
 class SnapshotsTab extends ConsumerWidget {
   const SnapshotsTab({super.key});
 
@@ -228,16 +229,23 @@ class _HeaderPill extends StatelessWidget {
     return AnimatedContainer(
       duration: _kPillMotion,
       curve: _kPillCurve,
-      decoration: BoxDecoration(
-        color: active
-            ? NafiaColors.brand.withValues(alpha: isDark ? 0.22 : 0.10)
-            : context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        // The active pill is tinted, so it reads as raised by colour — keeping
-        // the card shadow on it as well would float it above the month pill
-        // beside it for no reason.
-        boxShadow: active ? null : NafiaShadows.card,
-      ),
+      decoration: active
+          ? BoxDecoration(
+              color: NafiaColors.brand.withValues(alpha: isDark ? 0.22 : 0.10),
+              borderRadius: BorderRadius.circular(20),
+              // A small brand-tinted glow rather than the flat card shadow —
+              // the active pill is already raised by colour, so this reads as
+              // a glass highlight instead of floating it above its neighbor.
+              boxShadow: [
+                BoxShadow(
+                  color: NafiaColors.brand.withValues(alpha: isDark ? 0.18 : 0.12),
+                  blurRadius: 12,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            )
+          : glassSurfaceDecoration(context, radius: 20),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(20),
@@ -395,11 +403,7 @@ class _NoDataState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -505,11 +509,7 @@ class _BreakdownSkeleton extends StatelessWidget {
     return _SkeletonPulse(
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: context.nc.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: NafiaShadows.card,
-        ),
+        decoration: glassSurfaceDecoration(context, radius: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -549,11 +549,7 @@ class _SnapshotGridSkeleton extends StatelessWidget {
   Widget _tile(BuildContext context) => Expanded(
     child: Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -663,11 +659,7 @@ class _BreakdownContentState extends ConsumerState<_BreakdownContent> {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Stack(
         key: _stackKey,
         clipBehavior: Clip.none,
@@ -1151,11 +1143,7 @@ class _SnapshotTile extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1368,11 +1356,7 @@ class _CashflowCard extends ConsumerWidget {
   static Widget _buildCard(BuildContext context, {required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: child,
     );
   }

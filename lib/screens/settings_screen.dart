@@ -17,6 +17,7 @@ import '../services/api_service.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/islamic_header_background.dart';
 
+import '../widgets/glass_card.dart';
 /// Settings screen — also serves as the app's Profile screen, reached from
 /// the Home header's profile icon (there's no separate nav-bar destination
 /// for it). Styled after the Figma Make prototype's Profile tab
@@ -510,11 +511,7 @@ class _AppearanceCard extends ConsumerWidget {
     final currentMode = ref.watch(themeProvider);
 
     return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -642,11 +639,7 @@ class _ProfileCardGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[

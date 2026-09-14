@@ -26,6 +26,7 @@ import '../widgets/transaction_skeletons.dart';
 import '../widgets/wallet_transaction_card.dart';
 import '../widgets/category_detail/category_detail_widgets.dart';
 
+import '../widgets/glass_card.dart';
 class CategoryDetailScreen extends ConsumerStatefulWidget {
   final SpendingBudgetItem item;
 
@@ -322,11 +323,7 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.nc.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: NafiaShadows.card,
-                      ),
+                      decoration: glassSurfaceDecoration(context, radius: 18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

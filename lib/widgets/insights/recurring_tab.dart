@@ -10,6 +10,7 @@ import '../../providers/recurring_provider.dart';
 import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
 import '../fetch_error.dart';
 
+import '../glass_card.dart';
 class RecurringTab extends ConsumerWidget {
   const RecurringTab({super.key});
 
@@ -186,11 +187,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
                 Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 13),
-                  decoration: BoxDecoration(
-                    color: context.nc.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: NafiaShadows.card,
-                  ),
+                  decoration: glassSurfaceDecoration(context, radius: 16),
                   child: Row(
                     children: [
                       Container(
@@ -350,11 +347,7 @@ class _SubscriptionTile extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Row(
         children: [
           Container(

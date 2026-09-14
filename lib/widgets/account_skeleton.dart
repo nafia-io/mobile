@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+import 'glass_card.dart';
 /// First-load skeleton list for [AccountsScreen] — matches [AccountCard]'s
 /// shape so the swap-in doesn't jump. See `TransactionSkeleton` in
 /// `transaction_skeletons.dart` for the reference pattern this follows.
@@ -73,11 +74,7 @@ class _AccountCardSkeletonState extends State<AccountCardSkeleton>
         builder: (_, __) => Opacity(
           opacity: _opacity.value,
           child: Container(
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: NafiaShadows.card,
-            ),
+            decoration: glassSurfaceDecoration(context, radius: 20),
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

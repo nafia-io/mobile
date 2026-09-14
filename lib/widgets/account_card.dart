@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/account.dart';
 
+import 'glass_card.dart';
 class AccountCard extends StatelessWidget {
   final Account account;
   final bool isSyncing;
@@ -22,11 +23,7 @@ class AccountCard extends StatelessWidget {
         : account.currency.trim().toUpperCase();
 
     return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

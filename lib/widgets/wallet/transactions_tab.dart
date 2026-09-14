@@ -19,6 +19,7 @@ import '../wallet_transaction_card.dart';
 import '../transaction_skeletons.dart';
 import '../subscription/sync_paused_banner.dart';
 
+import '../glass_card.dart';
 class TransactionsTab extends ConsumerStatefulWidget {
   final AccountsState accountsState;
   final TransactionsState txState;
@@ -92,11 +93,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                   child: Container(
                     height: 44,
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: context.nc.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: NafiaShadows.card,
-                    ),
+                    decoration: glassSurfaceDecoration(context, radius: 12),
                     child: Row(
                       children: [
                         const SizedBox(width: 12),
@@ -166,12 +163,12 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: BoxDecoration(
-                          color: activeCount > 0
+                        decoration: glassSurfaceDecoration(
+                          context,
+                          radius: 12,
+                          base: activeCount > 0
                               ? NafiaColors.brand
                               : context.nc.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: NafiaShadows.card,
                         ),
                         child: Icon(
                           Icons.tune_rounded,
@@ -624,9 +621,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               onTap: () => onChanged(o.$1),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: active ? NafiaColors.brand : context.nc.muted,
-                  borderRadius: BorderRadius.circular(12),
+                decoration: glassSurfaceDecoration(
+                  context,
+                  radius: 12,
+                  base: active ? NafiaColors.brand : context.nc.muted,
                 ),
                 child: Text(
                   o.$2,
@@ -651,9 +649,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       child: Container(
         margin: const EdgeInsets.only(right: 8, bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? NafiaColors.brand : context.nc.muted,
-          borderRadius: BorderRadius.circular(20),
+        decoration: glassSurfaceDecoration(
+          context,
+          radius: 20,
+          base: active ? NafiaColors.brand : context.nc.muted,
         ),
         child: Text(
           label,

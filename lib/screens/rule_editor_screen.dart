@@ -12,6 +12,7 @@ import '../providers/categories_provider.dart';
 import '../providers/rules_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
+import '../widgets/glass_card.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/categories/category_picker_sheet.dart';
@@ -644,11 +645,11 @@ class _SegmentedPill<T> extends StatelessWidget {
               widthFactor: 1 / segments.length,
               heightFactor: 1,
               child: Container(
-                decoration: BoxDecoration(
-                  color: context.nc.surface,
-                  borderRadius: BorderRadius.circular(7),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black12, blurRadius: 3, offset: Offset(0, 1)),
+                decoration: glassSurfaceDecoration(
+                  context,
+                  radius: 7,
+                  shadow: const [
+                    BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1)),
                   ],
                 ),
               ),

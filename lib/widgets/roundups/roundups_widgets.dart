@@ -9,6 +9,7 @@ import '../date_section_header.dart';
 import '../transaction_skeletons.dart';
 import 'roundup_breakdown_sheet.dart';
 
+import '../glass_card.dart';
 enum RoundUpsMenuAction { editSetup, toggleSkip, deactivate }
 
 /// The "..." menu on the Round Ups screen — a bottom sheet, not a
@@ -477,7 +478,7 @@ class _AllocationsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -518,7 +519,7 @@ class _TransferHistoryList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(color: context.nc.surface, borderRadius: BorderRadius.circular(16), boxShadow: NafiaShadows.card),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       clipBehavior: Clip.hardEdge,
       child: Column(
         children: [
@@ -644,11 +645,7 @@ class _AccrualSummaryCard extends StatelessWidget {
     final reporting = overview.accumulatedReportingLabel;
     final card = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -762,11 +759,7 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: NafiaShadows.card,
-      ),
+      decoration: glassSurfaceDecoration(context, radius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -836,13 +829,15 @@ class _GroupedRoundUpsHistoryList extends StatelessWidget {
         final isLast = next == null || next is DateTime;
 
         return Container(
-          decoration: BoxDecoration(
-            color: context.nc.surface,
+          decoration: glassSurfaceDecoration(
+            context,
             borderRadius: BorderRadius.vertical(
               top: isFirst ? const Radius.circular(16) : Radius.zero,
               bottom: isLast ? const Radius.circular(16) : Radius.zero,
             ),
-            boxShadow: isFirst ? NafiaShadows.card : null,
+            shadow: isFirst
+                ? null
+                : const [],
           ),
           child: Column(
             children: [

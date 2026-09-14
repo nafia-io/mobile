@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
+import 'glass_card.dart';
 /// Full skeleton list shown while the first page of transactions loads.
 class TransactionSkeletonList extends StatelessWidget {
   final EdgeInsets padding;
@@ -121,11 +122,7 @@ class _TransactionSkeletonState extends State<TransactionSkeleton>
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: context.nc.surface,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: NafiaShadows.card,
-            ),
+            decoration: glassSurfaceDecoration(context, radius: 18),
             child: Row(
               children: [
                 Container(

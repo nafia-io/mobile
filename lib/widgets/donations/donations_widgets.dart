@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
+import '../glass_card.dart';
 // ── Frequency toggle (One-time / Recurring) ───────────────────────────────────
 // Sliding-pill segmented control, matching the same mechanic as the app's tab
 // switchers (see `_SubTabBar` in deen_widgets.dart): an AnimatedPositioned
@@ -54,6 +55,7 @@ class SlidingSegmentedControl extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.nc.muted,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.nc.border),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -68,11 +70,7 @@ class SlidingSegmentedControl extends StatelessWidget {
                 width: segmentWidth,
                 height: constraints.maxHeight,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.nc.surface,
-                    borderRadius: BorderRadius.circular(11),
-                    boxShadow: NafiaShadows.card,
-                  ),
+                  decoration: glassSurfaceDecoration(context, radius: 11),
                 ),
               ),
               Row(
