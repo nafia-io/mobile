@@ -163,7 +163,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // (never dragged) by a swipe: up while expanded starts the collapse
       // immediately regardless of distance/speed; once collapsed the body
       // scrolls normally, and pulling past its own top re-expands the
-      // header. See SnapCollapsingHeader's own doc comment for why.
+      // header. The body stays fully interactive (buttons work) in every
+      // state — SnapCollapsingHeader locks only its scroll physics, never
+      // pointer routing. See its own doc comment for why.
       body: SnapCollapsingHeader(
         expandedExtent: HomeCollapsingHeader.expandedHeight(context),
         collapsedExtent: HomeCollapsingHeader.collapsedHeight(context),
@@ -188,14 +190,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onNotificationTap: () => context.push('/notifications'),
           onProfileTap: () => context.push('/settings'),
         ),
-        bodyBuilder: (context) => Container(
+        bodyBuilder: (context, physics) => Container(
           decoration: BoxDecoration(
             color: context.nc.scaffold,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SingleChildScrollView(
-            // A completely ordinary scroll view — SnapCollapsingHeader only
-            // listens to its scroll notifications, never drives it.
+            // `physics` must be applied here — it's what lets
+            // SnapCollapsingHeader freeze scrolling for the tail end of a
+            // collapse-triggering gesture without blocking pointer events
+            // (and thus buttons) anywhere in this body.
+            physics: physics,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

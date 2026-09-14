@@ -10,39 +10,55 @@ import 'package:flutter/material.dart';
 /// finger and/or velocity-decide the target on release, and that read as
 /// "the user is in control of it," which is exactly what this avoids.
 ///
-/// The interaction: swiping up while expanded starts the collapse
-/// immediately, on the very first bit of upward movement — [_onDragUpdate]
-/// only ever needs to see *which way* the drag first moved, wired up via a
-/// plain [GestureDetector] that's only ever listening while fully expanded.
-/// Once collapsed, the body scrolls completely normally (its own
-/// [Scrollable], untouched) — "the user can swipe up for internal scroll".
+/// The body — [bodyBuilder] — is always a completely ordinary, fully
+/// interactive [Scrollable]. Buttons and other tappable content inside it
+/// work in every header state; nothing here ever blocks pointer events from
+/// reaching it. That's a deliberate design constraint, not an incidental
+/// property: an earlier version wrapped the body in [IgnorePointer] while
+/// expanded (to stop its own [Scrollable] from competing with a separate
+/// swipe-to-collapse [GestureDetector] for the same gesture), and that
+/// blocked every tap in the body — including on-screen buttons — the whole
+/// time the header was expanded. `IgnorePointer` has no way to allow taps
+/// while blocking only drags, so the fix is to not need it: this version
+/// has no separate `GestureDetector` at all. The body's own [Scrollable]
+/// handles every gesture itself, and [_onBodyScroll] only *listens* to what
+/// it reports.
+///
+/// Swiping up while expanded (`t == 0`) is detected on the very first
+/// [ScrollUpdateNotification] the body's own drag produces — which already
+/// carries the [Scrollable]'s own built-in touch-slop, the same "not just a
+/// stray jitter" guarantee a dedicated `GestureDetector` would have given
+/// for free. That triggers [_collapse] and — critically — locks the body's
+/// [ScrollPhysics] via [_physics] for the remainder of that gesture, so the
+/// list can't keep scrolling underneath the header while it animates shut;
+/// the lock releases the instant the collapse animation finishes. Once
+/// collapsed (`t == 1`), the body scrolls completely normally with no lock
+/// at all — "the user can swipe up for internal scroll".
+///
 /// Swiping down scrolls that content back toward its own top first, and
 /// only once it's genuinely *at* its top and pulled a small, deliberate
 /// distance past it does a further downward pull re-expand the header —
-/// tracked via [_updateOverscrollPastTop], which combines
-/// [OverscrollNotification] (what [ClampingScrollPhysics], Android's
-/// platform default, reports) with a plain [ScrollUpdateNotification]
-/// going negative (what [BouncingScrollPhysics], iOS's, reports instead —
-/// see that method's own doc for why relying on `OverscrollNotification`
-/// alone silently never worked on iOS), gated by
+/// tracked via [_updateOverscrollPastTop], which reads the
+/// [OverscrollNotification]s [ClampingScrollPhysics] reports for a rejected
+/// pull, or a [ScrollUpdateNotification] with negative `pixels` for
+/// [BouncingScrollPhysics] (iOS's platform default, which never dispatches
+/// [OverscrollNotification] at all — see that method's own doc), gated by
 /// [_expandOverscrollThreshold] (see its own doc for the on-device bug that
-/// motivated it). Nothing here reads or corrects the body's scroll position
-/// to make either work.
+/// motivated it). This direction is deliberately left completely
+/// unlocked — the native overscroll bounce/glow during that pull is wanted
+/// here, not suppressed.
 ///
-/// That distinction — reacting to a *notification* the body's own
-/// [Scrollable] already emits, versus reaching into it with
-/// [ScrollController.jumpTo] or a custom [ScrollPhysics] — is the whole
-/// reason this version is simple. Three earlier hand-rolled attempts at
-/// this exact widget each shipped a different real, on-device crash: a
-/// `StackOverflowError` from a `jumpTo()` call re-entering its own
-/// `NotificationListener`, a `ScrollDragController` assertion from
-/// `jumpTo()`-ing while a drag was still live, and a stale hold-position
-/// bug that desynced the header from the body's actual scroll offset. All
-/// three came from trying to *drive* the body's scroll position from the
-/// header's state. This version never calls anything on the body's
-/// `ScrollPosition` at all — the header is a completely separate
-/// [Transform]-translated layer that only *listens* to what the body's
-/// already-normal scrolling reports.
+/// [_physics] itself is [_LockableScrollPhysics]: one stable instance that
+/// reads a live `bool Function()` rather than a physics object swapped in
+/// via `setState` (which only takes effect on the *next* rebuild — a real,
+/// felt one-frame delay bug in an earlier version). It only ever blocks
+/// *scroll* input, never pointer/tap routing, which is exactly why it can
+/// replace `IgnorePointer` here without also blocking buttons. It was also
+/// never the source of any of this widget's past on-device crashes — those
+/// all came from calling [ScrollController.jumpTo] to correct the body's
+/// position after the fact, which this version doesn't do at all: nothing
+/// here ever reads or writes the body's scroll position, only physics
+/// (whether to accept new input) and notifications (what already happened).
 class SnapCollapsingHeader extends StatefulWidget {
   const SnapCollapsingHeader({
     super.key,
@@ -67,9 +83,13 @@ class SnapCollapsingHeader extends StatefulWidget {
   final Widget Function(BuildContext context, double t) headerBuilder;
 
   /// Builds the scrollable body's content. Build a completely ordinary
-  /// [Scrollable] here (e.g. a [SingleChildScrollView] or [ListView]) — this
-  /// widget only ever listens to it, never drives its position.
-  final Widget Function(BuildContext context) bodyBuilder;
+  /// [Scrollable] here (e.g. a [SingleChildScrollView] or [ListView]) and
+  /// apply the given `physics` to it — that's what lets this widget freeze
+  /// scrolling for the tail end of a collapse-triggering gesture without
+  /// ever touching pointer routing, so buttons inside the body stay tappable
+  /// in every header state. Omitting it (or overriding it with a physics
+  /// this widget didn't hand you) means that lock silently does nothing.
+  final Widget Function(BuildContext context, ScrollPhysics physics) bodyBuilder;
 
   /// How long a collapse/expand transition takes, once triggered.
   final Duration duration;
@@ -84,6 +104,15 @@ class SnapCollapsingHeader extends StatefulWidget {
 class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+
+  /// One stable instance for the widget's whole lifetime — see the class
+  /// doc for why that (rather than swapping physics objects in and out via
+  /// `setState`) is what makes locking take effect instantly, same-gesture.
+  late final _LockableScrollPhysics _physics = _LockableScrollPhysics(isLocked: () => _locked);
+
+  /// Read live by [_physics]. Set the instant a collapse is triggered,
+  /// cleared once that collapse animation completes — see [_collapse].
+  bool _locked = false;
 
   /// Guards against [OverscrollNotification] re-triggering [_expand] on
   /// every frame of one continued downward pull past the top — it fires
@@ -109,8 +138,8 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// whether the scroll position happened to already be exactly 0, not on
   /// anything about the swipe itself. This threshold gives a small,
   /// deliberate amount of pull before that commits, the same way the
-  /// collapse direction already gets one for free from
-  /// [GestureDetector]'s own built-in touch-slop.
+  /// collapse direction already gets one for free from the body's own
+  /// [Scrollable] touch-slop.
   static const double _expandOverscrollThreshold = 24.0;
 
   @override
@@ -125,28 +154,28 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     super.dispose();
   }
 
-  /// Only ever called while fully expanded (`t == 0`) — see [build], where
-  /// the [GestureDetector] driving this isn't even wired up otherwise.
+  /// Only ever called while fully expanded (`t == 0`) — see [_onBodyScroll].
+  /// Locks the body's scroll physics for the duration of the transition, so
+  /// the rest of the same drag gesture can't keep scrolling the list
+  /// underneath the header while it animates shut.
   void _collapse() {
     if (_controller.value != 0.0) return;
-    _controller.animateTo(1.0, duration: widget.duration, curve: widget.curve);
+    _locked = true;
+    _controller.animateTo(1.0, duration: widget.duration, curve: widget.curve).whenComplete(() {
+      // Plain assignment, not setState: _LockableScrollPhysics reads this
+      // live on its very next call — nothing here needs a rebuild to take
+      // effect.
+      if (mounted) _locked = false;
+    });
   }
 
   /// Only ever called once the body is genuinely at its own scroll top and
   /// the header is fully collapsed (`t == 1`) — see [_onBodyScroll].
+  /// Deliberately never locks: the native overscroll feedback during the
+  /// pull that triggers this is wanted, not suppressed.
   void _expand() {
     if (_controller.value != 1.0) return;
     _controller.animateTo(0.0, duration: widget.duration, curve: widget.curve);
-  }
-
-  void _onDragUpdate(DragUpdateDetails details) {
-    // The very first upward movement decides it — no accumulated distance,
-    // no velocity check on release. GestureDetector's own recognizer has
-    // already absorbed the platform's touch-slop by the time this fires at
-    // all, so this isn't reacting to a stray jitter.
-    if (details.primaryDelta != null && details.primaryDelta! < 0) {
-      _collapse();
-    }
   }
 
   /// Updates [_overscrollPastTop] from [notification] and returns the new
@@ -194,6 +223,20 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     } else if (notification is ScrollEndNotification) {
       _expandArmedThisGesture = false;
     }
+
+    // The very first update of a genuine drag, while fully expanded and not
+    // already mid-transition, commits to collapsing — no accumulated
+    // distance beyond the Scrollable's own built-in touch-slop, no velocity
+    // check. `pixels > 0` confirms it's actually scrolling forward (away
+    // from the top), not a stray notification.
+    if (_controller.value == 0.0 &&
+        !_locked &&
+        notification is ScrollUpdateNotification &&
+        notification.dragDetails != null &&
+        notification.metrics.pixels > 0) {
+      _collapse();
+    }
+
     return false;
   }
 
@@ -212,29 +255,17 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
           bottom: 0,
           child: AnimatedBuilder(
             animation: _controller,
-            // Only the parts that actually depend on the live animation value
-            // go in `builder` (re-run every tick); the body subtree itself is
-            // `child`, built once and reused across ticks.
-            builder: (context, child) => Transform.translate(
-              offset: Offset(0, travel * (1 - _controller.value)),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // Only listens while fully expanded — once collapsed, the
-                // body owns every vertical drag itself (normal scrolling).
-                onVerticalDragUpdate: _controller.value == 0.0 ? _onDragUpdate : null,
-                child: IgnorePointer(
-                  // The body is only interactive once fully collapsed; while
-                  // expanded or mid-transition, the GestureDetector above is
-                  // the only thing that should see touches here.
-                  ignoring: _controller.value != 1.0,
-                  child: child,
-                ),
-              ),
-            ),
+            // Only the translation depends on the live animation value —
+            // the body subtree itself is `child`, built once and reused
+            // across ticks (nothing here needs the body to rebuild per tick
+            // any more, now that there's no per-tick pointer-routing state
+            // to recompute).
+            builder: (context, child) =>
+                Transform.translate(offset: Offset(0, travel * (1 - _controller.value)), child: child),
             child: RepaintBoundary(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onBodyScroll,
-                child: Builder(builder: widget.bodyBuilder),
+                child: Builder(builder: (context) => widget.bodyBuilder(context, _physics)),
               ),
             ),
           ),
@@ -252,5 +283,43 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
         ),
       ],
     );
+  }
+}
+
+/// A [ScrollPhysics] that blocks *all* movement — new drag input, an
+/// in-progress fling, everything — whenever [isLocked] returns true,
+/// re-checked fresh on every single call rather than baked into a physics
+/// object that has to be swapped (and thus rebuilt) to change.
+///
+/// This only ever affects how the [Scrollable] responds to scroll input —
+/// it has no bearing on pointer/tap routing at all, which is exactly why
+/// it can freeze scrolling without also blocking a button press elsewhere
+/// in the same body (see the class doc on [SnapCollapsingHeader]).
+class _LockableScrollPhysics extends ScrollPhysics {
+  const _LockableScrollPhysics({required this.isLocked, super.parent});
+
+  final bool Function() isLocked;
+
+  @override
+  _LockableScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _LockableScrollPhysics(isLocked: isLocked, parent: buildParent(ancestor));
+  }
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) {
+    if (isLocked()) return false;
+    return super.shouldAcceptUserOffset(position);
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (isLocked()) return 0.0;
+    return super.applyPhysicsToUserOffset(position, offset);
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if (isLocked()) return null;
+    return super.createBallisticSimulation(position, velocity);
   }
 }
