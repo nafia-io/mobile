@@ -17,14 +17,17 @@ import 'package:flutter/material.dart';
 /// Once collapsed, the body scrolls completely normally (its own
 /// [Scrollable], untouched) — "the user can swipe up for internal scroll".
 /// Swiping down scrolls that content back toward its own top first, and
-/// only once it's genuinely *at* its top does a further downward pull
-/// re-expand the header — detected via [_pulledPastTop], which combines
+/// only once it's genuinely *at* its top and pulled a small, deliberate
+/// distance past it does a further downward pull re-expand the header —
+/// tracked via [_updateOverscrollPastTop], which combines
 /// [OverscrollNotification] (what [ClampingScrollPhysics], Android's
 /// platform default, reports) with a plain [ScrollUpdateNotification]
 /// going negative (what [BouncingScrollPhysics], iOS's, reports instead —
 /// see that method's own doc for why relying on `OverscrollNotification`
-/// alone silently never worked on iOS). Nothing here reads or corrects the
-/// body's scroll position to make either work.
+/// alone silently never worked on iOS), gated by
+/// [_expandOverscrollThreshold] (see its own doc for the on-device bug that
+/// motivated it). Nothing here reads or corrects the body's scroll position
+/// to make either work.
 ///
 /// That distinction — reacting to a *notification* the body's own
 /// [Scrollable] already emits, versus reaching into it with
@@ -88,6 +91,28 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// the commit itself should only ever happen once per gesture.
   bool _expandArmedThisGesture = false;
 
+  /// How far (px) the current excursion has pulled past the body's own
+  /// scroll top — reset whenever the drag isn't currently past it. See
+  /// [_onBodyScroll] for why this needs to accumulate rather than react to
+  /// a single notification.
+  double _overscrollPastTop = 0;
+
+  /// Minimum accumulated overscroll before a pull past the top commits to
+  /// re-expanding. Without this, the very first sub-pixel of overscroll
+  /// triggered it — which meant *any* downward swipe made while the body
+  /// simply happened to already be resting at pixel 0 (a very ordinary
+  /// state: right after scrolling to the top, or right after the header
+  /// itself just finished collapsing) instantly re-expanded the header,
+  /// with no relation to whether the user meant to pull past the edge at
+  /// all. Reported on-device as "sometimes swiping down while collapsed
+  /// makes it re-expand" — "sometimes" because it depended entirely on
+  /// whether the scroll position happened to already be exactly 0, not on
+  /// anything about the swipe itself. This threshold gives a small,
+  /// deliberate amount of pull before that commits, the same way the
+  /// collapse direction already gets one for free from
+  /// [GestureDetector]'s own built-in touch-slop.
+  static const double _expandOverscrollThreshold = 24.0;
+
   @override
   void initState() {
     super.initState();
@@ -124,33 +149,44 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     }
   }
 
-  /// True when [notification] represents the body's own scroll position
-  /// having been pulled past its top.
+  /// Updates [_overscrollPastTop] from [notification] and returns the new
+  /// value.
   ///
   /// This needs two different checks because [ClampingScrollPhysics]
   /// (Android's platform default) and [BouncingScrollPhysics] (iOS's)
   /// report "past the top" completely differently. Clamping *rejects* the
-  /// excess delta and reports it as [OverscrollNotification] — `pixels`
-  /// itself never goes negative. Bouncing does the opposite: its
+  /// excess delta and reports each rejected increment as an
+  /// [OverscrollNotification] — `pixels` itself never goes negative, so the
+  /// only way to know the *total* distance pulled past the top is to sum
+  /// those increments as they arrive. Bouncing does the opposite: its
   /// `applyBoundaryConditions` always returns `0.0` (see the Flutter SDK's
   /// `scroll_physics.dart`), so it *never* dispatches an
   /// [OverscrollNotification] at all — instead `pixels` is simply allowed
   /// to go negative while the physics' own friction curve eases it, visible
-  /// only as an ordinary [ScrollUpdateNotification]. Relying on
+  /// only as an ordinary [ScrollUpdateNotification]; there `pixels` itself
+  /// already *is* the total distance, no accumulation needed. Relying on
   /// [OverscrollNotification] alone (an earlier version of this check)
   /// worked on Android and silently never fired on iOS — a real bug caught
   /// only by testing on an actual device, not by the widget tests, which
   /// default to Android's physics.
-  bool _pulledPastTop(ScrollNotification notification) {
-    if (notification is OverscrollNotification) return notification.overscroll < 0;
-    if (notification is ScrollUpdateNotification) {
-      return notification.dragDetails != null && notification.metrics.pixels < 0;
+  double _updateOverscrollPastTop(ScrollNotification notification) {
+    if (notification is ScrollStartNotification || notification is ScrollEndNotification) {
+      return _overscrollPastTop = 0;
     }
-    return false;
+    if (notification is OverscrollNotification && notification.overscroll < 0) {
+      return _overscrollPastTop -= notification.overscroll;
+    }
+    if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
+      return _overscrollPastTop = notification.metrics.pixels < 0
+          ? -notification.metrics.pixels
+          : 0;
+    }
+    return _overscrollPastTop;
   }
 
   bool _onBodyScroll(ScrollNotification notification) {
-    if (_pulledPastTop(notification)) {
+    final double overscrollPastTop = _updateOverscrollPastTop(notification);
+    if (overscrollPastTop >= _expandOverscrollThreshold) {
       if (!_expandArmedThisGesture) {
         _expandArmedThisGesture = true;
         _expand();

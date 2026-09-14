@@ -156,6 +156,29 @@ void main() {
     );
 
     testWidgets(
+      'a small downward swipe made while already resting at the top does not '
+      're-expand the header — regression for "sometimes swiping down while '
+      'collapsed makes it re-expand"',
+      (tester) async {
+        await tester.pumpWidget(harness());
+        await drag(tester, const Offset(0, -30));
+        await tester.pumpAndSettle();
+        expect(headerT(tester), 1.0);
+        expect(bodyScrollPixels(tester), 0.0);
+
+        // The body is already resting at pixel 0 — an ordinary small
+        // downward swipe here used to instantly re-expand the header
+        // regardless of intent, since the very first sub-pixel of
+        // overscroll committed. It should now take a genuinely deliberate
+        // pull (see _expandOverscrollThreshold) to do that.
+        await drag(tester, const Offset(0, 10));
+        await tester.pumpAndSettle();
+
+        expect(headerT(tester), 1.0);
+      },
+    );
+
+    testWidgets(
       "pulling down past the body's own top re-expands the header under "
       'BouncingScrollPhysics too (the iOS default, which never dispatches '
       'OverscrollNotification)',
@@ -167,7 +190,10 @@ void main() {
           await tester.pumpAndSettle();
           expect(headerT(tester), 1.0);
 
-          await drag(tester, const Offset(0, 40));
+          // BouncingScrollPhysics applies friction near the boundary, so a
+          // raw drag needs to travel noticeably further than the threshold
+          // to actually accumulate that much *effective* overscroll.
+          await drag(tester, const Offset(0, 120));
           await tester.pumpAndSettle();
 
           expect(headerT(tester), 0.0);
