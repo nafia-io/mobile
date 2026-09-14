@@ -35,13 +35,26 @@ class SnapExtremumResult {
 /// tracking the new extremum, which is what makes small back-and-forth
 /// jitter harmless.
 ///
-/// On a flip, the returned extremum is *not* wherever this call's [pixels]
-/// happens to land — it's the previous extremum offset by exactly the
-/// delta that triggered the flip. A single notification can already report
-/// a position well past the threshold (a fast drag/fling delivers coarse,
-/// not per-pixel, updates), and capturing that overshoot as the hold point
-/// the caller locks onto would just relocate "the body moves further than
-/// intended" to a different number instead of fixing it.
+/// On a flip, the returned extremum is [pixels] itself — wherever the body
+/// actually, physically is the moment enough reverse movement is detected —
+/// never a value computed from the (possibly stale) *previous* extremum.
+/// An earlier version returned `previousExtremum ± delta` instead, reasoning
+/// that a single notification can report a position well past the
+/// threshold (a fast drag/fling delivers coarse, not per-pixel, updates)
+/// and that overshoot shouldn't become the hold point. That reasoning is
+/// right for a jump *just past* the threshold, but it breaks badly once the
+/// ratchet has travelled: scroll deep (extremum ratchets to, say, 100),
+/// then reverse all the way back to the literal top (pixels reaches 0) in
+/// one continuous gesture — the crossing is detected fine, but
+/// `extremum - expandDelta` (`100 - 16 = 84`) has nothing to do with where
+/// the finger actually ended up. The header would animate to fully
+/// expanded while the body got held at pixel 84, not 0 — a real, visible
+/// desync between "header says fully open" and "content still scrolled
+/// partway down". Holding at [pixels] directly is correct precisely
+/// because [_LockableScrollPhysics] (in the widget below) already stops
+/// any *further* movement the instant this flip is detected — there is no
+/// remaining "uncontrolled overshoot" left for a computed hold point to
+/// guard against, only the gesture's actual, already-happened distance.
 SnapExtremumResult trackSnapExtremum({
   required bool collapsed,
   required double extremum,
@@ -52,13 +65,13 @@ SnapExtremumResult trackSnapExtremum({
   if (!collapsed) {
     final double newExtremum = pixels < extremum ? pixels : extremum;
     if (pixels - newExtremum >= collapseDelta) {
-      return SnapExtremumResult(extremum: newExtremum + collapseDelta, collapsed: true);
+      return SnapExtremumResult(extremum: pixels, collapsed: true);
     }
     return SnapExtremumResult(extremum: newExtremum, collapsed: false);
   }
   final double newExtremum = pixels > extremum ? pixels : extremum;
   if (newExtremum - pixels >= expandDelta) {
-    return SnapExtremumResult(extremum: newExtremum - expandDelta, collapsed: false);
+    return SnapExtremumResult(extremum: pixels, collapsed: false);
   }
   return SnapExtremumResult(extremum: newExtremum, collapsed: true);
 }

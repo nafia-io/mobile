@@ -54,8 +54,12 @@ void main() {
         expandDelta: expandDelta,
       );
       expect(result.collapsed, isTrue);
-      // Held at the threshold-crossing point, not at the overshot 20.
-      expect(result.extremum, 16);
+      // Held at the actual current position, not a computed threshold point —
+      // _LockableScrollPhysics has already frozen the scroll offset by the
+      // time this flip is detected, so there's no further overshoot to guard
+      // against, and holding at anything other than `pixels` risks desyncing
+      // from wherever the body's scroll position actually is.
+      expect(result.extremum, 20);
     });
 
     test('moving further up while expanded ratchets the extremum down, no flip', () {
@@ -124,9 +128,11 @@ void main() {
       expect(state.extremum, -5); // 8 isn't a new low, so the ratchet holds.
     });
 
-    test('a big single jump still holds exactly at the threshold, not the overshoot', () {
+    test('a big single jump holds at the actual position, not a computed threshold', () {
       // Simulates a coarse notification (fast drag/fling) reporting a large
-      // jump in one shot rather than incremental per-pixel updates.
+      // jump in one shot rather than incremental per-pixel updates. Holding
+      // at `pixels` (200) rather than a derived `extremum + delta` (16) is
+      // deliberate — see the reversal-after-deep-scroll test below for why.
       final result = trackSnapExtremum(
         collapsed: false,
         extremum: 0,
@@ -135,8 +141,32 @@ void main() {
         expandDelta: expandDelta,
       );
       expect(result.collapsed, isTrue);
-      expect(result.extremum, 16);
+      expect(result.extremum, 200);
     });
+
+    test(
+      'reversing all the way to the top in one gesture after scrolling deep '
+      'holds at the real position, not a stale extremum-derived one',
+      () {
+        // Regression: the ratchet extremum can sit far from the current
+        // position after a deep scroll. If a user then reverses all the way
+        // back to the literal top in one continuous gesture, the hold point
+        // must be the real current position (0) — not `extremum - expandDelta`
+        // (100 - 16 = 84), which would leave the header expanding while the
+        // body's scroll position gets jumped to a value nowhere near 0. That
+        // desync was reported as "swiped up and somehow it closed and stayed
+        // internally scrolled down."
+        final result = trackSnapExtremum(
+          collapsed: true,
+          extremum: 100,
+          pixels: 0,
+          collapseDelta: collapseDelta,
+          expandDelta: expandDelta,
+        );
+        expect(result.collapsed, isFalse);
+        expect(result.extremum, 0);
+      },
+    );
   });
 
   group('SnapCollapsingHeader (widget)', () {
