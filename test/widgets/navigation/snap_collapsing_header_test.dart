@@ -2,59 +2,162 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/widgets/navigation/snap_collapsing_header.dart';
 
+/// Moves the pointer in several discrete steps with a `pump()` after each —
+/// unlike `tester.drag()`/`tester.fling()`, which dispatch every pointer
+/// sample in one synchronous burst with no frame in between. That matters
+/// here specifically: `NeverScrollableScrollPhysics` only takes effect once
+/// the widget tree rebuilds (the same next-frame delay any `setState` has),
+/// so a single-burst drag can already have covered its whole distance
+/// before the lock had any chance to apply — this reproduces how pointer
+/// samples actually arrive on a real device (spread across frames), which
+/// is what lets the lock catch up within a step or two instead of not at
+/// all.
+Future<void> dragInSteps(
+  WidgetTester tester,
+  Finder finder,
+  double totalDy, {
+  int steps = 10,
+}) async {
+  final gesture = await tester.startGesture(tester.getCenter(finder));
+  final double stepDy = totalDy / steps;
+  for (var i = 0; i < steps; i++) {
+    await gesture.moveBy(Offset(0, stepDy));
+    await tester.pump();
+  }
+  await gesture.up();
+  await tester.pump();
+}
+
 void main() {
-  group('shouldSnapCollapsed (pure)', () {
-    test('below both thresholds stays expanded', () {
-      expect(
-        shouldSnapCollapsed(wasCollapsed: false, pixels: 0, collapseAt: 24, expandAt: 4),
-        isFalse,
+  group('trackSnapExtremum (pure)', () {
+    const collapseDelta = 16.0;
+    const expandDelta = 16.0;
+
+    test('small downward movement while expanded neither flips nor ratchets past it', () {
+      final result = trackSnapExtremum(
+        collapsed: false,
+        extremum: 0,
+        pixels: 10,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
       );
+      expect(result.collapsed, isFalse);
+      expect(result.extremum, 0); // pixels (10) isn't a new low, so unchanged.
     });
 
-    test('past collapseAt while expanded targets collapsed', () {
-      expect(
-        shouldSnapCollapsed(wasCollapsed: false, pixels: 40, collapseAt: 24, expandAt: 4),
-        isTrue,
+    test('enough downward movement while expanded flips to collapsed', () {
+      final result = trackSnapExtremum(
+        collapsed: false,
+        extremum: 0,
+        pixels: 20,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
       );
+      expect(result.collapsed, isTrue);
+      // Held at the threshold-crossing point, not at the overshot 20.
+      expect(result.extremum, 16);
     });
 
-    test('below expandAt while collapsed targets expanded', () {
-      expect(
-        shouldSnapCollapsed(wasCollapsed: true, pixels: 2, collapseAt: 24, expandAt: 4),
-        isFalse,
+    test('moving further up while expanded ratchets the extremum down, no flip', () {
+      final result = trackSnapExtremum(
+        collapsed: false,
+        extremum: 5,
+        pixels: -3,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
       );
+      expect(result.collapsed, isFalse);
+      expect(result.extremum, -3);
     });
 
-    test('hysteresis: between expandAt and collapseAt, collapsed stays collapsed', () {
-      expect(
-        shouldSnapCollapsed(wasCollapsed: true, pixels: 15, collapseAt: 24, expandAt: 4),
-        isTrue,
+    test(
+      'reversal from deep in the content flips to expanded just as readily as near the top',
+      () {
+        // The whole point of the ratchet: 300 is nowhere near an absolute
+        // "near zero" threshold, but 16px of net upward movement from the
+        // deepest point reached is still enough.
+        final result = trackSnapExtremum(
+          collapsed: true,
+          extremum: 300,
+          pixels: 284,
+          collapseDelta: collapseDelta,
+          expandDelta: expandDelta,
+        );
+        expect(result.collapsed, isFalse);
+        expect(result.extremum, 284);
+      },
+    );
+
+    test('oscillating without net progress never flips, and the ratchet keeps tracking', () {
+      // Expanded, extremum settled at 0. Move down to 10 (no new low, no
+      // flip), then up past the start to -5 (a new low — the ratchet moves),
+      // then down to 8: only 13px net from the *new* extremum, still short
+      // of collapseDelta.
+      var state = trackSnapExtremum(
+        collapsed: false,
+        extremum: 0,
+        pixels: 10,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
       );
+      expect(state.collapsed, isFalse);
+      expect(state.extremum, 0);
+
+      state = trackSnapExtremum(
+        collapsed: state.collapsed,
+        extremum: state.extremum,
+        pixels: -5,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
+      );
+      expect(state.collapsed, isFalse);
+      expect(state.extremum, -5);
+
+      state = trackSnapExtremum(
+        collapsed: state.collapsed,
+        extremum: state.extremum,
+        pixels: 8,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
+      );
+      expect(state.collapsed, isFalse);
+      expect(state.extremum, -5); // 8 isn't a new low, so the ratchet holds.
     });
 
-    test('hysteresis: between expandAt and collapseAt, expanded stays expanded', () {
-      expect(
-        shouldSnapCollapsed(wasCollapsed: false, pixels: 15, collapseAt: 24, expandAt: 4),
-        isFalse,
+    test('a big single jump still holds exactly at the threshold, not the overshoot', () {
+      // Simulates a coarse notification (fast drag/fling) reporting a large
+      // jump in one shot rather than incremental per-pixel updates.
+      final result = trackSnapExtremum(
+        collapsed: false,
+        extremum: 0,
+        pixels: 200,
+        collapseDelta: collapseDelta,
+        expandDelta: expandDelta,
       );
+      expect(result.collapsed, isTrue);
+      expect(result.extremum, 16);
     });
   });
 
   group('SnapCollapsingHeader (widget)', () {
     const expanded = 300.0;
     const collapsed = 60.0;
-    const collapseAt = 24.0;
-    const expandAt = 4.0;
-    const duration = Duration(milliseconds: 320);
+    const collapseDelta = 16.0;
+    const expandDelta = 16.0;
+    const duration = Duration(milliseconds: 220);
 
-    Widget harness({required GlobalKey childKey, required GlobalKey headerKey}) {
+    Widget harness({
+      required GlobalKey childKey,
+      required GlobalKey headerKey,
+      int itemCount = 60,
+    }) {
       return MaterialApp(
         home: Scaffold(
           body: SnapCollapsingHeader(
             expandedExtent: expanded,
             collapsedExtent: collapsed,
-            collapseAt: collapseAt,
-            expandAt: expandAt,
+            collapseDelta: collapseDelta,
+            expandDelta: expandDelta,
             duration: duration,
             headerBuilder: (context, t) => SizedBox(
               key: headerKey,
@@ -65,7 +168,7 @@ void main() {
               key: childKey,
               controller: controller,
               physics: physics,
-              itemCount: 60,
+              itemCount: itemCount,
               itemBuilder: (_, i) => SizedBox(height: 60, child: Text('row $i')),
             ),
           ),
@@ -84,20 +187,21 @@ void main() {
       expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
     });
 
-    testWidgets('a small drag under collapseAt never starts a collapse', (tester) async {
+    testWidgets('a small drag under collapseDelta never starts a collapse', (tester) async {
       final childKey = GlobalKey();
       final headerKey = GlobalKey();
       await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -15));
+      await dragInSteps(tester, find.byKey(childKey), -10, steps: 4);
       await tester.pump(const Duration(seconds: 1));
 
       expect(tester.getSize(find.byKey(headerKey)).height, expanded);
       expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-      'crossing collapseAt locks the body immediately and animates the header smoothly',
+      'a frame-by-frame drag through collapseDelta locks the body promptly and never throws',
       (tester) async {
         final childKey = GlobalKey();
         final headerKey = GlobalKey();
@@ -109,32 +213,28 @@ void main() {
         );
         final position = tester.state<ScrollableState>(scrollable).position;
 
-        await tester.drag(find.byKey(childKey), const Offset(0, -40));
-        // The body's own scroll position never exceeds where the lock
-        // engaged — a bare NotificationListener could only ever *observe*
-        // that the body had already moved to 40; genuine locking must cap
-        // it at (or very near) the threshold itself.
-        expect(position.pixels, lessThanOrEqualTo(collapseAt + 1));
+        // 10 steps of 4px each: the threshold (16px) is crossed on step 4,
+        // leaving 6 more steps for NeverScrollableScrollPhysics to prove it
+        // actually holds the line for the rest of this same gesture — the
+        // exact scenario that used to crash with
+        // "'activity!.isScrolling': is not true.".
+        await dragInSteps(tester, find.byKey(childKey), -40, steps: 10);
+        expect(tester.takeException(), isNull);
 
-        await tester.pump();
-        // Immediately after crossing, still (near) fully expanded — the
-        // transition takes `duration`, it does not snap in one frame.
-        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(expanded, 5));
+        // Bounded overshoot only — physics takes one rebuild to propagate,
+        // so a little travel past the threshold before it locks is
+        // expected; the whole 40px reaching the body (what an unguarded
+        // NotificationListener would allow) is not.
+        expect(position.pixels, lessThan(30));
 
-        await tester.pump(const Duration(milliseconds: 160));
-        final double midHeaderHeight = tester.getSize(find.byKey(headerKey)).height;
-        expect(midHeaderHeight, greaterThan(collapsed));
-        expect(midHeaderHeight, lessThan(expanded));
-        // The body must not have moved at all while locked, mid-transition.
-        expect(position.pixels, lessThanOrEqualTo(collapseAt + 1));
-
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 260));
         expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
+        expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'a fast fling past collapseAt does not carry the body past where the lock engaged',
+      'a fast fling never throws and does not keep coasting once the ballistic phase is cancelled',
       (tester) async {
         final childKey = GlobalKey();
         final headerKey = GlobalKey();
@@ -146,22 +246,63 @@ void main() {
         );
         final position = tester.state<ScrollableState>(scrollable).position;
 
-        // A hard fling would normally coast well past 24px on momentum alone
-        // — the whole point of this test is that locking (jumpTo cancelling
-        // the ballistic activity) stops that coast dead, rather than merely
-        // preventing *new* drag input while an old fling keeps gliding.
         await tester.fling(find.byKey(childKey), const Offset(0, -40), 3000);
+        expect(tester.takeException(), isNull);
         await tester.pump();
         final double pixelsRightAfterFling = position.pixels;
-        expect(pixelsRightAfterFling, lessThanOrEqualTo(collapseAt + 1));
 
-        // Let plenty of time pass — if the ballistic simulation were still
-        // alive, this is where it would have kept scrolling.
+        // The regression this guards: a fling's momentum used to keep
+        // coasting after the lock engaged, because blocking new drag input
+        // alone doesn't stop a BallisticScrollActivity already in flight.
+        // Whatever position the drag portion itself reached (which, being a
+        // single un-interleaved burst, may already exceed collapseDelta —
+        // see the frame-by-frame test above for that guarantee instead),
+        // it must not continue changing from here.
         await tester.pump(const Duration(milliseconds: 500));
         expect(position.pixels, pixelsRightAfterFling);
+        expect(tester.takeException(), isNull);
 
         await tester.pumpAndSettle();
         expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'reversing near the top and reversing deep in the content both re-expand equally readily',
+      (tester) async {
+        final childKey = GlobalKey();
+        final headerKey = GlobalKey();
+        await tester.pumpWidget(
+          harness(childKey: childKey, headerKey: headerKey, itemCount: 200),
+        );
+
+        // Get deep into the content across separate, settled gestures (each
+        // allowed to fully resolve) so the body actually ends up far from
+        // the top, rather than being caught mid-lock by one giant drag.
+        for (var i = 0; i < 6; i++) {
+          await tester.drag(find.byKey(childKey), const Offset(0, -150));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
+
+        final scrollable = find.descendant(
+          of: find.byKey(childKey),
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(scrollable).position;
+        final deepPosition = position.pixels;
+        expect(deepPosition, greaterThan(500)); // nowhere near the top
+
+        // A modest, frame-by-frame reversal — well short of scrolling
+        // anywhere near 0 — must still trigger re-expansion promptly.
+        await dragInSteps(tester, find.byKey(childKey), 40, steps: 10);
+        expect(tester.takeException(), isNull);
+        expect(position.pixels, lessThan(deepPosition));
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(expanded, 0.5));
+        expect(tester.takeException(), isNull);
       },
     );
 
@@ -172,7 +313,7 @@ void main() {
       final headerKey = GlobalKey();
       await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -40));
+      await dragInSteps(tester, find.byKey(childKey), -40, steps: 10);
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
 
@@ -187,22 +328,37 @@ void main() {
       await tester.pump();
 
       expect(position.pixels, greaterThan(beforeFurtherDrag));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('scrolling back under expandAt re-expands', (tester) async {
-      final childKey = GlobalKey();
-      final headerKey = GlobalKey();
-      await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
+    testWidgets(
+      'regression: a plain drag()-driven collapse then expand never trips a framework assertion',
+      (tester) async {
+        // Reproduces a real crash: calling ScrollController.jumpTo() while a
+        // ScrollDragController is still actively feeding the same position
+        // (i.e. unconditionally, not just for non-drag notifications)
+        // corrupts the position's activity tracking. The *next* onUpdate
+        // from that same drag then trips
+        // "'activity!.isScrolling': is not true." — a real framework
+        // assertion, not a test artifact — reliably reproduced here by a
+        // second plain tester.drag() (collapse, then expand) with no manual
+        // frame interleaving, exactly the shape a normal swipe takes.
+        final childKey = GlobalKey();
+        final headerKey = GlobalKey();
+        await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -40));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
+        await tester.drag(find.byKey(childKey), const Offset(0, -40));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, 40));
-      await tester.pumpAndSettle();
-      expect(tester.getSize(find.byKey(headerKey)).height, closeTo(expanded, 0.5));
-      expect(tester.getTopLeft(find.byKey(childKey)).dy, closeTo(expanded, 0.5));
-    });
+        await tester.drag(find.byKey(childKey), const Offset(0, 40));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(expanded, 0.5));
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('the body viewport never resizes across a full snap cycle', (tester) async {
       final childKey = GlobalKey();
@@ -211,13 +367,14 @@ void main() {
 
       final sizeAtTop = tester.getSize(find.byKey(childKey));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -40));
+      await dragInSteps(tester, find.byKey(childKey), -40, steps: 10);
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(childKey)), sizeAtTop);
 
-      await tester.drag(find.byKey(childKey), const Offset(0, 40));
+      await dragInSteps(tester, find.byKey(childKey), 40, steps: 10);
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(childKey)), sizeAtTop);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('reversing direction mid-animation retargets smoothly, never throws', (
@@ -227,7 +384,7 @@ void main() {
       final headerKey = GlobalKey();
       await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -40));
+      await dragInSteps(tester, find.byKey(childKey), -40, steps: 10);
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();

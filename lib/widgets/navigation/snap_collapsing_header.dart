@@ -1,24 +1,66 @@
 import 'package:flutter/material.dart';
 
-/// True once the header should be heading toward collapsed, given the
-/// current scroll [pixels] and whether it already [wasCollapsed] — pure and
-/// separately unit-testable from the widget below.
+/// The result of one [trackSnapExtremum] step: the (possibly ratcheted)
+/// extremum to store back, and whether the collapsed state should now be
+/// true.
+class SnapExtremumResult {
+  const SnapExtremumResult({required this.extremum, required this.collapsed});
+  final double extremum;
+  final bool collapsed;
+}
+
+/// Ratchet-tracks scroll [pixels] against an [extremum] — the most-settled
+/// position reached since the last flip — and decides whether *relative*
+/// reverse movement from it has now crossed [collapseDelta] (while
+/// expanded) or [expandDelta] (while collapsed). Pure and separately
+/// unit-testable from the widget below.
 ///
-/// [wasCollapsed] is what makes this hysteresis rather than a single
-/// threshold: [collapseAt] and [expandAt] are deliberately different
-/// (`expandAt < collapseAt`), so a scroll position sitting between them
-/// holds whichever state it already had instead of being ambiguous. Without
-/// the gap, a scroll position parked exactly on one shared threshold would
-/// flip the header open/closed on every frame that nudged across it by a
-/// pixel.
-bool shouldSnapCollapsed({
-  required bool wasCollapsed,
+/// This is deliberately relative-to-recent-extremum rather than
+/// relative-to-an-absolute-scroll-position. An absolute "how close to 0"
+/// threshold means opening always costs however much scroll distance
+/// separates wherever the user currently is from the literal top — which
+/// reads as "it's still scrolling" for exactly as long as that costs,
+/// regardless of how small the threshold band itself is tuned to. Tracking
+/// the extremum instead means a reversal feels equally immediate whether it
+/// happens right at the boundary or deep into scrolled content: what's
+/// measured is how far the *current gesture* has walked back from the
+/// deepest/shallowest point it reached, not how far from absolute zero.
+///
+/// While expanded, [extremum] ratchets down to the lowest (closest-to-top)
+/// [pixels] seen; scrolling further down from there accumulates toward
+/// [collapseDelta]. While collapsed, it ratchets up to the highest
+/// (deepest) [pixels] seen; scrolling back up from there accumulates
+/// toward [expandDelta]. Oscillating around one point without committing
+/// past either delta never flips anything — the ratchet just keeps
+/// tracking the new extremum, which is what makes small back-and-forth
+/// jitter harmless.
+///
+/// On a flip, the returned extremum is *not* wherever this call's [pixels]
+/// happens to land — it's the previous extremum offset by exactly the
+/// delta that triggered the flip. A single notification can already report
+/// a position well past the threshold (a fast drag/fling delivers coarse,
+/// not per-pixel, updates), and capturing that overshoot as the hold point
+/// the caller locks onto would just relocate "the body moves further than
+/// intended" to a different number instead of fixing it.
+SnapExtremumResult trackSnapExtremum({
+  required bool collapsed,
+  required double extremum,
   required double pixels,
-  required double collapseAt,
-  required double expandAt,
+  required double collapseDelta,
+  required double expandDelta,
 }) {
-  assert(expandAt < collapseAt, 'expandAt must be below collapseAt, or the state could flicker');
-  return wasCollapsed ? pixels > expandAt : pixels > collapseAt;
+  if (!collapsed) {
+    final double newExtremum = pixels < extremum ? pixels : extremum;
+    if (pixels - newExtremum >= collapseDelta) {
+      return SnapExtremumResult(extremum: newExtremum + collapseDelta, collapsed: true);
+    }
+    return SnapExtremumResult(extremum: newExtremum, collapsed: false);
+  }
+  final double newExtremum = pixels > extremum ? pixels : extremum;
+  if (newExtremum - pixels >= expandDelta) {
+    return SnapExtremumResult(extremum: newExtremum - expandDelta, collapsed: false);
+  }
+  return SnapExtremumResult(extremum: newExtremum, collapsed: true);
 }
 
 /// A header that snaps between exactly two states — expanded or collapsed —
@@ -27,8 +69,8 @@ bool shouldSnapCollapsed({
 /// continuously mid-drag and only *tries* to settle once the gesture ends),
 /// never rests anywhere in between: [t] is driven purely by this widget's
 /// own [AnimationController], never by raw scroll position. Scroll only
-/// ever decides *which* end to head toward, the moment it crosses
-/// [collapseAt] or [expandAt] (see [shouldSnapCollapsed]).
+/// ever decides *which* end to head toward, the moment enough reverse
+/// movement accumulates (see [trackSnapExtremum]).
 ///
 /// The body is genuinely locked — not just visually, but its actual scroll
 /// physics — for the whole transition, via [childBuilder]'s `physics`
@@ -58,8 +100,8 @@ class SnapCollapsingHeader extends StatefulWidget {
     required this.collapsedExtent,
     required this.headerBuilder,
     required this.childBuilder,
-    this.collapseAt = 20.0,
-    this.expandAt = 12.0,
+    this.collapseDelta = 16.0,
+    this.expandDelta = 16.0,
     this.duration = const Duration(milliseconds: 220),
     this.curve = Curves.easeInOutCubic,
   });
@@ -84,17 +126,13 @@ class SnapCollapsingHeader extends StatefulWidget {
   )
   childBuilder;
 
-  /// Scroll-position threshold (pixels), above which the collapsed state is
-  /// targeted.
-  final double collapseAt;
+  /// How far (px), net of any oscillation, the body must scroll down from
+  /// its most-recent settled position before the header starts collapsing.
+  final double collapseDelta;
 
-  /// Scroll-position threshold, below which the expanded state is targeted.
-  /// Must be less than [collapseAt]. Kept close to it deliberately: the gap
-  /// between the two is exactly how far the body scrolls *normally* (unlocked)
-  /// before a reversed-direction drag re-triggers the opposite snap — a wide
-  /// gap reads as "scrolling still happens for a while before it opens",
-  /// which is the thing this widget exists to avoid.
-  final double expandAt;
+  /// How far (px), net of any oscillation, the body must scroll up from its
+  /// deepest recent position before the header starts re-expanding.
+  final double expandDelta;
 
   /// How long a transition between the two states takes.
   final Duration duration;
@@ -113,6 +151,7 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   bool _collapsed = false;
   bool _locked = false;
   double _lockedAt = 0;
+  double _extremum = 0;
 
   @override
   void initState() {
@@ -128,57 +167,64 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     super.dispose();
   }
 
+  /// True when [notification] originated from an actively-held drag — i.e.
+  /// a [ScrollDragController] somewhere is still going to call
+  /// `applyUserOffset` again for this same gesture. Calling
+  /// [ScrollController.jumpTo] while that's true is unsafe: `jumpTo` calls
+  /// `goIdle()`, which swaps the position's current activity out from under
+  /// the still-active drag controller, and the *next* `onUpdate` from that
+  /// same controller then trips a real framework assertion —
+  /// `'activity!.isScrolling': is not true.` — reproduced by a widget test
+  /// that drags straight through a lock. `hold()` has the identical problem
+  /// (it's documented for touching *before* a drag starts, not interrupting
+  /// one already in progress). `NeverScrollableScrollPhysics` (applied in
+  /// build()) is the only thing safe to use while a drag is live — the same
+  /// mechanism `BouncingScrollPhysics` relies on to resist overscroll
+  /// mid-drag with no special-casing — but Flutter only re-reads a
+  /// Scrollable's `physics` on the next rebuild, so an active drag that
+  /// crosses the threshold can still move a small, one-frame-bounded amount
+  /// before it's actually blocked. jumpTo is reserved for the *safe* case:
+  /// once the gesture has actually ended (`dragDetails == null` — a
+  /// ballistic/fling coast, or any other programmatic update), cancelling
+  /// it outright is both safe and necessary, since blocking new input alone
+  /// doesn't stop a `BallisticScrollActivity` already in flight.
+  bool _isActiveDrag(ScrollNotification notification) => switch (notification) {
+    ScrollUpdateNotification(:final dragDetails) => dragDetails != null,
+    ScrollStartNotification(:final dragDetails) => dragDetails != null,
+    ScrollEndNotification(:final dragDetails) => dragDetails != null,
+    _ => false,
+  };
+
   bool _onScroll(ScrollNotification notification) {
     final ScrollMetrics metrics = notification.metrics;
     if (metrics.axis != Axis.vertical) return false;
+    final bool activeDrag = _isActiveDrag(notification);
 
-    // While locked, `physics` alone isn't enough: Flutter only re-reads a
-    // Scrollable's physics on the next rebuild, so the *same* continuous
-    // gesture that just crossed the threshold keeps being driven by the
-    // pre-lock physics for the rest of that gesture (proven by a widget
-    // test — a single tester.drag() covering 40px still landed the body at
-    // 40, not the ~24px threshold, without this). Actively holding the
-    // position here, synchronously, inside the same notification dispatch
-    // that reported the movement, is what makes the lock immediate rather
-    // than "effective next frame". NeverScrollableScrollPhysics (applied in
-    // build()) is still worth keeping — it blocks a brand new drag from
-    // starting at all once a rebuild has landed — but this is the part that
-    // actually holds the line during the gesture that triggered the lock.
     if (_locked) {
-      if (metrics.pixels != _lockedAt && _bodyController.hasClients) {
+      if (!activeDrag && metrics.pixels != _lockedAt && _bodyController.hasClients) {
         _bodyController.jumpTo(_lockedAt);
       }
       return false;
     }
 
-    final bool collapse = shouldSnapCollapsed(
-      wasCollapsed: _collapsed,
+    final SnapExtremumResult result = trackSnapExtremum(
+      collapsed: _collapsed,
+      extremum: _extremum,
       pixels: metrics.pixels,
-      collapseAt: widget.collapseAt,
-      expandAt: widget.expandAt,
+      collapseDelta: widget.collapseDelta,
+      expandDelta: widget.expandDelta,
     );
-    if (collapse == _collapsed) return false;
+    _extremum = result.extremum;
+    if (result.collapsed == _collapsed) return false;
 
-    _collapsed = collapse;
-    // Hold at the declared threshold itself, never at whatever `metrics.pixels`
-    // happens to report here — a single notification can already report a
-    // position well past the threshold (a fast drag/fling delivers coarse,
-    // not per-pixel, updates), and capturing that overshoot as the hold
-    // point would just relocate the "let the body move freely" bug to a
-    // slightly later point instead of fixing it.
-    _lockedAt = collapse ? widget.collapseAt : widget.expandAt;
-    // Cancel any fling already coasting toward wherever it was headed —
-    // NeverScrollableScrollPhysics alone only blocks *new* user-driven
-    // offset changes, it doesn't stop a BallisticScrollActivity already in
-    // flight from continuing to run its own simulation. jumpTo replaces
-    // whatever activity is current with an idle one at the same position,
-    // which the `if (_locked)` branch above then holds.
-    if (_bodyController.hasClients) {
+    _collapsed = result.collapsed;
+    _lockedAt = result.extremum;
+    if (!activeDrag && _bodyController.hasClients) {
       _bodyController.jumpTo(_lockedAt);
     }
     setState(() => _locked = true);
     _controller
-        .animateTo(collapse ? 1.0 : 0.0, duration: widget.duration, curve: widget.curve)
+        .animateTo(_collapsed ? 1.0 : 0.0, duration: widget.duration, curve: widget.curve)
         .whenComplete(() {
           if (mounted) setState(() => _locked = false);
         });
