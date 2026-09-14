@@ -58,9 +58,9 @@ class SnapCollapsingHeader extends StatefulWidget {
     required this.collapsedExtent,
     required this.headerBuilder,
     required this.childBuilder,
-    this.collapseAt = 24.0,
-    this.expandAt = 4.0,
-    this.duration = const Duration(milliseconds: 320),
+    this.collapseAt = 20.0,
+    this.expandAt = 12.0,
+    this.duration = const Duration(milliseconds: 220),
     this.curve = Curves.easeInOutCubic,
   });
 
@@ -89,7 +89,11 @@ class SnapCollapsingHeader extends StatefulWidget {
   final double collapseAt;
 
   /// Scroll-position threshold, below which the expanded state is targeted.
-  /// Must be less than [collapseAt].
+  /// Must be less than [collapseAt]. Kept close to it deliberately: the gap
+  /// between the two is exactly how far the body scrolls *normally* (unlocked)
+  /// before a reversed-direction drag re-triggers the opposite snap — a wide
+  /// gap reads as "scrolling still happens for a while before it opens",
+  /// which is the thing this widget exists to avoid.
   final double expandAt;
 
   /// How long a transition between the two states takes.
