@@ -159,13 +159,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     return Scaffold(
       backgroundColor: headerBottomColor,
-      // The header snaps between exactly expanded and collapsed — never a
-      // scroll-proportional value in between — and the body is genuinely
-      // locked (its own scroll physics, not just a listener) for the whole
-      // transition, so the two can never be seen moving independently. See
-      // SnapCollapsingHeader's own doc comment for why NestedScrollView's
-      // pinned/floating headers and a bare NotificationListener both fell
-      // short of that.
+      // The header collapses/expands on a controlled animation, triggered
+      // (never dragged) by a swipe: up while expanded starts the collapse
+      // immediately regardless of distance/speed; once collapsed the body
+      // scrolls normally, and pulling past its own top re-expands the
+      // header. See SnapCollapsingHeader's own doc comment for why.
       body: SnapCollapsingHeader(
         expandedExtent: HomeCollapsingHeader.expandedHeight(context),
         collapsedExtent: HomeCollapsingHeader.collapsedHeight(context),
@@ -190,14 +188,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onNotificationTap: () => context.push('/notifications'),
           onProfileTap: () => context.push('/settings'),
         ),
-        childBuilder: (context, physics, controller) => Container(
+        bodyBuilder: (context) => Container(
           decoration: BoxDecoration(
             color: context.nc.scaffold,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SingleChildScrollView(
-            controller: controller,
-            physics: physics,
+            // A completely ordinary scroll view — SnapCollapsingHeader only
+            // listens to its scroll notifications, never drives it.
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
