@@ -153,6 +153,20 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   double _lockedAt = 0;
   double _extremum = 0;
 
+  /// True for the duration of a [ScrollController.jumpTo] call we made
+  /// ourselves. `jumpTo` calls `goIdle()`, which — if the activity it's
+  /// replacing was still scrolling (a live drag, a coasting fling) —
+  /// synchronously dispatches a `ScrollEndNotification` as a side effect,
+  /// which bubbles right back through the same `NotificationListener` this
+  /// widget is inside. Without this guard, that reentrant notification
+  /// reaches [_onScroll] again, which (its `dragDetails` can still be
+  /// non-null, inherited from the activity being replaced, so the
+  /// active-drag check alone does not catch it) calls `jumpTo` again,
+  /// which dispatches another `ScrollEndNotification`, forever — a real,
+  /// reproduced `StackOverflowError` inside `performLayout`, not a
+  /// theoretical concern.
+  bool _isJumping = false;
+
   @override
   void initState() {
     super.initState();
@@ -195,14 +209,27 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     _ => false,
   };
 
+  /// The only place [_bodyController.jumpTo] is called — see [_isJumping]
+  /// for why re-entering [_onScroll] while this runs must be a no-op.
+  void _safeJumpTo(double value) {
+    if (!_bodyController.hasClients) return;
+    _isJumping = true;
+    try {
+      _bodyController.jumpTo(value);
+    } finally {
+      _isJumping = false;
+    }
+  }
+
   bool _onScroll(ScrollNotification notification) {
+    if (_isJumping) return false;
     final ScrollMetrics metrics = notification.metrics;
     if (metrics.axis != Axis.vertical) return false;
     final bool activeDrag = _isActiveDrag(notification);
 
     if (_locked) {
-      if (!activeDrag && metrics.pixels != _lockedAt && _bodyController.hasClients) {
-        _bodyController.jumpTo(_lockedAt);
+      if (!activeDrag && metrics.pixels != _lockedAt) {
+        _safeJumpTo(_lockedAt);
       }
       return false;
     }
@@ -219,9 +246,7 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
 
     _collapsed = result.collapsed;
     _lockedAt = result.extremum;
-    if (!activeDrag && _bodyController.hasClients) {
-      _bodyController.jumpTo(_lockedAt);
-    }
+    if (!activeDrag) _safeJumpTo(_lockedAt);
     setState(() => _locked = true);
     _controller
         .animateTo(_collapsed ? 1.0 : 0.0, duration: widget.duration, curve: widget.curve)

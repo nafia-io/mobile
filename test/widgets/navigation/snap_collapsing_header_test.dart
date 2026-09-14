@@ -392,5 +392,38 @@ void main() {
       expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'regression: rapid alternating flings with no settling time never overflow the stack',
+      (tester) async {
+        // Reproduces a real, on-device StackOverflowError: jumpTo()'s
+        // internal goIdle() dispatches a ScrollEndNotification as a side
+        // effect, which bubbles back through the very NotificationListener
+        // that called jumpTo in the first place. That reentrant
+        // notification's own dragDetails can still be non-null (inherited
+        // from whatever activity is being replaced), so the active-drag
+        // check alone doesn't catch it — only an explicit reentrancy guard
+        // does. Impatient, back-to-back flings with no time to settle
+        // between them are the realistic gesture shape this surfaced under.
+        final childKey = GlobalKey();
+        final headerKey = GlobalKey();
+        await tester.pumpWidget(
+          harness(childKey: childKey, headerKey: headerKey, itemCount: 200),
+        );
+
+        for (var i = 0; i < 8; i++) {
+          final Offset offset = i.isEven ? const Offset(0, -60) : const Offset(0, 60);
+          await tester.fling(find.byKey(childKey), offset, 4000);
+          // Deliberately not pumpAndSettle() — the point is to interrupt
+          // whatever's still in flight (drag lock, snap animation,
+          // ballistic coast) with the next gesture immediately.
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.takeException(), isNull);
+        }
+
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
