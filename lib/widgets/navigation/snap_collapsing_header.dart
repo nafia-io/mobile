@@ -63,6 +63,53 @@ SnapExtremumResult trackSnapExtremum({
   return SnapExtremumResult(extremum: newExtremum, collapsed: true);
 }
 
+/// A [ScrollPhysics] that blocks *all* movement — new drag input, an
+/// in-progress fling, everything — whenever [isLocked] returns true,
+/// re-checked fresh on every single call rather than baked into a physics
+/// object that has to be swapped (and thus rebuilt) to change.
+///
+/// This is the fix for a real, felt bug: toggling between
+/// `NeverScrollableScrollPhysics` and unrestricted physics via `setState`
+/// only takes effect on the *next rebuild* — a `ScrollPosition` only
+/// re-reads a `Scrollable`'s `physics` when the widget updates — so an
+/// already-active drag that crosses the snap threshold kept moving the body
+/// for however many more pointer samples arrived before that rebuild
+/// landed, which read as "swiping up still scrolls a little" even after
+/// the lock engaged. A `ScrollPosition` holds a *persistent* reference to
+/// whichever physics object it was given, and consults it fresh on every
+/// `applyUserOffset`/`shouldAcceptUserOffset` call — so if the object
+/// itself never changes and only reads a closure over live state, mutating
+/// that state takes effect on the very next call, same-gesture, no
+/// rebuild, no frame of latency.
+class _LockableScrollPhysics extends ScrollPhysics {
+  const _LockableScrollPhysics({required this.isLocked, super.parent});
+
+  final bool Function() isLocked;
+
+  @override
+  _LockableScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _LockableScrollPhysics(isLocked: isLocked, parent: buildParent(ancestor));
+  }
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) {
+    if (isLocked()) return false;
+    return super.shouldAcceptUserOffset(position);
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (isLocked()) return 0.0;
+    return super.applyPhysicsToUserOffset(position, offset);
+  }
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if (isLocked()) return null;
+    return super.createBallisticSimulation(position, velocity);
+  }
+}
+
 /// A header that snaps between exactly two states — expanded or collapsed —
 /// and, unlike a plain scroll-driven collapsing header (including Flutter's
 /// own floating [SliverPersistentHeader], which still tracks the finger
@@ -73,19 +120,14 @@ SnapExtremumResult trackSnapExtremum({
 /// movement accumulates (see [trackSnapExtremum]).
 ///
 /// The body is genuinely locked — not just visually, but its actual scroll
-/// physics — for the whole transition, via [childBuilder]'s `physics`
-/// argument (the caller must apply it to their own `Scrollable`, e.g.
-/// `SingleChildScrollView(physics: physics, controller: controller, ...)`).
-/// This is what makes "the body doesn't scroll until the header is fully
-/// resolved" an actual guarantee rather than two independently-animating
-/// things that happen to usually agree: a bare `NotificationListener` only
-/// *observes* scroll, it can't stop the body from moving while the header
-/// is still mid-snap, which is exactly what made an earlier version of this
-/// widget feel uncoordinated. [controller] is created and owned here (never
-/// exposed) specifically so locking can also `jumpTo` the body's current
-/// position the instant a snap starts — cancelling any fling already in
-/// flight — since merely swapping in [NeverScrollableScrollPhysics] does
-/// not by itself stop an already-running ballistic scroll simulation.
+/// physics — for the whole transition, via a [_LockableScrollPhysics]
+/// instance handed to [childBuilder] (the caller must apply it to their own
+/// `Scrollable`, e.g. `SingleChildScrollView(physics: physics, controller:
+/// controller, ...)`). This is what makes "the body doesn't scroll until
+/// the header is fully resolved" an actual, *instant* guarantee rather
+/// than two independently-animating things that happen to usually agree —
+/// see [_LockableScrollPhysics]'s own doc for why it has to be one stable
+/// object reading live state rather than a swapped-in-via-setState one.
 ///
 /// Structurally the body still gets a *constant* viewport pinned below the
 /// collapsed header height and is translated, never resized, while more
@@ -148,6 +190,14 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final ScrollController _bodyController;
+
+  // One stable physics instance for the widget's whole lifetime — see
+  // _LockableScrollPhysics's doc for why that (rather than swapping physics
+  // objects in and out) is what makes locking instant.
+  late final _LockableScrollPhysics _physics = _LockableScrollPhysics(
+    isLocked: () => _locked,
+  );
+
   bool _collapsed = false;
   bool _locked = false;
   double _lockedAt = 0;
@@ -191,13 +241,12 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// `'activity!.isScrolling': is not true.` — reproduced by a widget test
   /// that drags straight through a lock. `hold()` has the identical problem
   /// (it's documented for touching *before* a drag starts, not interrupting
-  /// one already in progress). `NeverScrollableScrollPhysics` (applied in
-  /// build()) is the only thing safe to use while a drag is live — the same
-  /// mechanism `BouncingScrollPhysics` relies on to resist overscroll
-  /// mid-drag with no special-casing — but Flutter only re-reads a
-  /// Scrollable's `physics` on the next rebuild, so an active drag that
-  /// crosses the threshold can still move a small, one-frame-bounded amount
-  /// before it's actually blocked. jumpTo is reserved for the *safe* case:
+  /// one already in progress). [_LockableScrollPhysics] is the only thing
+  /// safe to rely on while a drag is live — the same mechanism
+  /// `BouncingScrollPhysics` uses to resist overscroll mid-drag with no
+  /// special-casing, and (being one stable, live-state-reading instance
+  /// rather than a swapped-in one) it takes effect instantly, no rebuild
+  /// needed. jumpTo is reserved for the case physics alone can't handle:
   /// once the gesture has actually ended (`dragDetails == null` — a
   /// ballistic/fling coast, or any other programmatic update), cancelling
   /// it outright is both safe and necessary, since blocking new input alone
@@ -247,11 +296,16 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
     _collapsed = result.collapsed;
     _lockedAt = result.extremum;
     if (!activeDrag) _safeJumpTo(_lockedAt);
-    setState(() => _locked = true);
+    // Plain assignment, not setState: _LockableScrollPhysics reads this
+    // field live on its very next call, same call stack if we're still
+    // mid-gesture — nothing here needs a rebuild to take effect. build()
+    // itself no longer depends on `_locked` at all.
+    _locked = true;
     _controller
         .animateTo(_collapsed ? 1.0 : 0.0, duration: widget.duration, curve: widget.curve)
         .whenComplete(() {
-          if (mounted) setState(() => _locked = false);
+          // Plain assignment here too — see the lock-side comment above.
+          if (mounted) _locked = false;
         });
     return false;
   }
@@ -259,7 +313,6 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   @override
   Widget build(BuildContext context) {
     final double travel = widget.expandedExtent - widget.collapsedExtent;
-    final ScrollPhysics? physics = _locked ? const NeverScrollableScrollPhysics() : null;
 
     return Stack(
       children: [
@@ -278,7 +331,7 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
                   onNotification: _onScroll,
                   child: Builder(
                     builder: (context) =>
-                        widget.childBuilder(context, physics, _bodyController),
+                        widget.childBuilder(context, _physics, _bodyController),
                   ),
                 ),
               ),

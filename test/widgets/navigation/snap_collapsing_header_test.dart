@@ -214,20 +214,57 @@ void main() {
         final position = tester.state<ScrollableState>(scrollable).position;
 
         // 10 steps of 4px each: the threshold (16px) is crossed on step 4,
-        // leaving 6 more steps for NeverScrollableScrollPhysics to prove it
+        // leaving 6 more steps for _LockableScrollPhysics to prove it
         // actually holds the line for the rest of this same gesture — the
         // exact scenario that used to crash with
         // "'activity!.isScrolling': is not true.".
         await dragInSteps(tester, find.byKey(childKey), -40, steps: 10);
         expect(tester.takeException(), isNull);
 
-        // Bounded overshoot only — physics takes one rebuild to propagate,
-        // so a little travel past the threshold before it locks is
-        // expected; the whole 40px reaching the body (what an unguarded
-        // NotificationListener would allow) is not.
-        expect(position.pixels, lessThan(30));
+        // Tight, not just bounded: _LockableScrollPhysics reads live state
+        // on every call rather than requiring a rebuild to propagate a
+        // swapped-in physics object, so once the step that crosses the
+        // threshold lands, every remaining step in this same gesture is
+        // blocked immediately — only that one step's own 4px can overshoot.
+        expect(position.pixels, lessThanOrEqualTo(collapseDelta + 4));
 
         await tester.pump(const Duration(milliseconds: 260));
+        expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a single, realistic plain drag() through the threshold locks tightly, not just eventually',
+      (tester) async {
+        // The gesture shape a real, unhurried swipe actually takes:
+        // tester.drag() dispatches multiple discrete pointer-move samples
+        // for one continuous gesture, same as a real touchscreen would, just
+        // without a rendered frame between them. This is the exact
+        // regression this fix targets: "swiping up causes inner scroll to
+        // happen very little" — a small but real amount of body movement
+        // leaking through before the lock caught up, one rebuild later.
+        // With physics reading live state instead of being swapped in,
+        // there is no rebuild to wait for, so the leak is gone even here.
+        final childKey = GlobalKey();
+        final headerKey = GlobalKey();
+        await tester.pumpWidget(harness(childKey: childKey, headerKey: headerKey));
+
+        final scrollable = find.descendant(
+          of: find.byKey(childKey),
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(scrollable).position;
+
+        await tester.drag(find.byKey(childKey), const Offset(0, -40));
+        expect(tester.takeException(), isNull);
+        // Whatever single pointer-move sample first crossed the threshold
+        // may itself carry more than one pixel of delta, so this isn't
+        // pixel-exact — but it must be dramatically tighter than the full
+        // 40px a leaking lock would let through.
+        expect(position.pixels, lessThan(collapseDelta * 2));
+
+        await tester.pumpAndSettle();
         expect(tester.getSize(find.byKey(headerKey)).height, closeTo(collapsed, 0.5));
         expect(tester.takeException(), isNull);
       },
