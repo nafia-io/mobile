@@ -19,15 +19,12 @@ import 'package:flutter/material.dart';
 /// Swiping down scrolls that content back toward its own top first, and
 /// only once it's genuinely *at* its top and pulled a small, deliberate
 /// distance past it does a further downward pull re-expand the header —
-/// tracked via [_updateOverscrollPastTop], which combines
-/// [OverscrollNotification] (what [ClampingScrollPhysics], Android's
-/// platform default, reports) with a plain [ScrollUpdateNotification]
-/// going negative (what [BouncingScrollPhysics], iOS's, reports instead —
-/// see that method's own doc for why relying on `OverscrollNotification`
-/// alone silently never worked on iOS), gated by
-/// [_expandOverscrollThreshold] (see its own doc for the on-device bug that
-/// motivated it). Nothing here reads or corrects the body's scroll position
-/// to make either work.
+/// tracked via [_updateOverscrollPastTop], which reads the
+/// [OverscrollNotification]s [ClampingScrollPhysics] reports for a rejected
+/// pull (forced regardless of platform — see [_NoOverscrollScrollBehavior]
+/// for why), gated by [_expandOverscrollThreshold] (see its own doc for the
+/// on-device bug that motivated it). Nothing here reads or corrects the
+/// body's scroll position to make it work.
 ///
 /// That distinction — reacting to a *notification* the body's own
 /// [Scrollable] already emits, versus reaching into it with
@@ -67,8 +64,11 @@ class SnapCollapsingHeader extends StatefulWidget {
   final Widget Function(BuildContext context, double t) headerBuilder;
 
   /// Builds the scrollable body's content. Build a completely ordinary
-  /// [Scrollable] here (e.g. a [SingleChildScrollView] or [ListView]) — this
-  /// widget only ever listens to it, never drives its position.
+  /// [Scrollable] here (e.g. a [SingleChildScrollView] or [ListView]) with
+  /// no explicit `physics` of its own — this widget only ever listens to
+  /// it, never drives its position, but it does force a non-bouncing
+  /// [ScrollConfiguration] over it (see [build]) so the pull-past-the-top
+  /// gesture that re-expands the header has no competing visual stretch.
   final Widget Function(BuildContext context) bodyBuilder;
 
   /// How long a collapse/expand transition takes, once triggered.
@@ -152,34 +152,22 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// Updates [_overscrollPastTop] from [notification] and returns the new
   /// value.
   ///
-  /// This needs two different checks because [ClampingScrollPhysics]
-  /// (Android's platform default) and [BouncingScrollPhysics] (iOS's)
-  /// report "past the top" completely differently. Clamping *rejects* the
-  /// excess delta and reports each rejected increment as an
-  /// [OverscrollNotification] — `pixels` itself never goes negative, so the
-  /// only way to know the *total* distance pulled past the top is to sum
-  /// those increments as they arrive. Bouncing does the opposite: its
-  /// `applyBoundaryConditions` always returns `0.0` (see the Flutter SDK's
-  /// `scroll_physics.dart`), so it *never* dispatches an
-  /// [OverscrollNotification] at all — instead `pixels` is simply allowed
-  /// to go negative while the physics' own friction curve eases it, visible
-  /// only as an ordinary [ScrollUpdateNotification]; there `pixels` itself
-  /// already *is* the total distance, no accumulation needed. Relying on
-  /// [OverscrollNotification] alone (an earlier version of this check)
-  /// worked on Android and silently never fired on iOS — a real bug caught
-  /// only by testing on an actual device, not by the widget tests, which
-  /// default to Android's physics.
+  /// The body is forced onto [ClampingScrollPhysics] regardless of platform
+  /// (see [_NoOverscrollScrollBehavior] — a deliberate product choice, not
+  /// an oversight: the alternative, [BouncingScrollPhysics], visibly
+  /// rubber-bands at the top the instant it's pulled past — the exact
+  /// gesture that re-expands the header — which read as the list fighting
+  /// the header's own motion). Clamping *rejects* the excess delta rather
+  /// than letting `pixels` move past the boundary, reporting each rejected
+  /// increment as an [OverscrollNotification] instead — so the only way to
+  /// know the *total* distance pulled past the top is to sum those
+  /// increments as they arrive, which is what this does.
   double _updateOverscrollPastTop(ScrollNotification notification) {
     if (notification is ScrollStartNotification || notification is ScrollEndNotification) {
       return _overscrollPastTop = 0;
     }
     if (notification is OverscrollNotification && notification.overscroll < 0) {
       return _overscrollPastTop -= notification.overscroll;
-    }
-    if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
-      return _overscrollPastTop = notification.metrics.pixels < 0
-          ? -notification.metrics.pixels
-          : 0;
     }
     return _overscrollPastTop;
   }
@@ -234,7 +222,10 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
             child: RepaintBoundary(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onBodyScroll,
-                child: Builder(builder: widget.bodyBuilder),
+                child: ScrollConfiguration(
+                  behavior: const _NoOverscrollScrollBehavior(),
+                  child: Builder(builder: widget.bodyBuilder),
+                ),
               ),
             ),
           ),
@@ -252,5 +243,33 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
         ),
       ],
     );
+  }
+}
+
+/// Forces the body to a non-bouncing, non-glowing scroll feel, regardless of
+/// platform.
+///
+/// On iOS, [BouncingScrollPhysics] rubber-bands visibly at the top the
+/// instant the body is pulled past it — which is precisely the gesture that
+/// re-expands the header (see [_SnapCollapsingHeaderState._onBodyScroll]).
+/// Reported directly: the stretch reads as the list fighting the header's
+/// own motion, two things visibly competing for the same pull. Switching to
+/// [ClampingScrollPhysics] removes it without touching the detection logic
+/// at all — Clamping still rejects the excess delta and reports it via
+/// [OverscrollNotification] (the exact signal
+/// `_SnapCollapsingHeaderState._updateOverscrollPastTop` already reads for
+/// Android), it just never lets `pixels` visibly overshoot the boundary to
+/// do it. [buildOverscrollIndicator] additionally drops Android's glow for
+/// the same reason — Clamping physics alone doesn't suppress that, it's a
+/// separate decoration [ScrollBehavior] applies on top.
+class _NoOverscrollScrollBehavior extends ScrollBehavior {
+  const _NoOverscrollScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const ClampingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    return child;
   }
 }

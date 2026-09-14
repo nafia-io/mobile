@@ -179,9 +179,9 @@ void main() {
     );
 
     testWidgets(
-      "pulling down past the body's own top re-expands the header under "
-      'BouncingScrollPhysics too (the iOS default, which never dispatches '
-      'OverscrollNotification)',
+      'the body never visibly bounces past its top, even on iOS, and the '
+      're-expand still works — regression for the native rubber-band '
+      'visually fighting the header pull-to-expand gesture',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
         try {
@@ -190,10 +190,18 @@ void main() {
           await tester.pumpAndSettle();
           expect(headerT(tester), 1.0);
 
-          // BouncingScrollPhysics applies friction near the boundary, so a
-          // raw drag needs to travel noticeably further than the threshold
-          // to actually accumulate that much *effective* overscroll.
-          await drag(tester, const Offset(0, 120));
+          // A real pull past the top: on unforced iOS physics this would
+          // rubber-band pixels visibly negative. It should stay clamped at
+          // 0 instead, for the whole pull, while still triggering the
+          // re-expand once the threshold's cleared.
+          final gesture = await tester.startGesture(bodyPoint);
+          await gesture.moveBy(const Offset(0, 10)); // resolves the arena
+          for (var i = 0; i < 4; i++) {
+            await gesture.moveBy(const Offset(0, 10));
+            await tester.pump();
+            expect(bodyScrollPixels(tester), 0.0);
+          }
+          await gesture.up();
           await tester.pumpAndSettle();
 
           expect(headerT(tester), 0.0);
