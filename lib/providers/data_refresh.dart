@@ -19,6 +19,16 @@ import 'transactions_provider.dart';
 /// refresh — originally SyncPollerNotifier's post-sync cascade, factored out
 /// so a categorization re-apply job finishing can trigger the exact same
 /// refresh without duplicating the provider list.
+///
+/// Home's own providers (`homeSummaryProvider`, `upcomingBillsProvider`,
+/// `topBudgetsProvider`) are part of this sweep for the same reason
+/// transactions/budgets/goals are: a completed Plaid sync or a categorization
+/// re-apply changes exactly the figures they show (net worth, income/expense,
+/// upcoming bills, top-budget spend), and both of those are demand-driven
+/// screens with no `initState` re-run to catch a plain `invalidate` — see
+/// [refreshAfterCurrencyChange]'s doc comment for why invalidate-vs-refetch is
+/// chosen per provider. Before this, Home only ever got fresh figures from a
+/// full app restart.
 Future<void> refreshAfterDataChange(Ref ref) async {
   // Re-run session check so categoryNames reflects any change.
   await ref.read(authProvider.notifier).onSessionRefresh();
@@ -26,9 +36,13 @@ Future<void> refreshAfterDataChange(Ref ref) async {
     ref.read(transactionsProvider.notifier).fetch(),
     ref.read(budgetsProvider.notifier).fetch(),
     ref.read(goalsProvider.notifier).fetch(),
+    ref.read(homeSummaryProvider.notifier).fetch(),
+    ref.read(upcomingBillsProvider.notifier).fetch(),
   ]);
   ref.invalidate(monthlySummaryApiProvider);
   ref.invalidate(recurringStreamsProvider);
+  // Auto-fetching in build() — invalidate is enough, it repopulates itself.
+  ref.invalidate(topBudgetsProvider);
   // Insights/Snapshots providers are plain FutureProviders (not autoDispose),
   // so they stay cached across navigation — invalidating here is the only
   // thing that makes leaving and reopening Snapshots show fresh data.
