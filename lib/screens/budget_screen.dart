@@ -179,6 +179,7 @@ class _BudgetBody extends ConsumerWidget {
                 totalSpent: board.totalSpent,
                 pace: board.pace,
                 cumulativeSpend: cumulativeSpend,
+                chartLoading: dailyAsync.isLoading,
                 currencyCode: currencyCode,
                 spentIncomplete: board.incomplete,
               ),

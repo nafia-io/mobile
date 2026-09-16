@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
 
-/// The app-wide "nothing here yet" pattern: an icon in a soft tinted badge,
-/// a title, a short description, and (optionally) one outlined call-to-action
-/// button. Omit [buttonLabel] / [onButtonTap] when the screen already surfaces
-/// the action elsewhere (e.g. a floating "+"), so the empty state doesn't
-/// double up on it.
+/// The app-wide "nothing here yet" pattern: an icon in a muted circular
+/// badge, a title, a short description, and (optionally) one outlined
+/// call-to-action button. Omit [buttonLabel] / [onButtonTap] when the screen
+/// already surfaces the action elsewhere (e.g. a floating "+"), so the empty
+/// state doesn't double up on it.
 ///
-/// Use this instead of building a bespoke empty state per screen. Two rules
-/// this widget deliberately follows, so don't reintroduce what it removed:
+/// Use this instead of building a bespoke empty state per screen. Rules this
+/// widget deliberately follows, so don't reintroduce what it removed:
 ///
 /// - **No card.** Earlier per-screen empty states wrapped this content in a
 ///   `Container` with its own surface color/border, which read as a
@@ -16,17 +16,19 @@ import '../config/theme.dart';
 ///   nothing behind itself — it sits directly on whatever background
 ///   (scaffold, sheet, etc.) the caller already has, so drop it straight
 ///   into a `Center` or `NavAwareEmptyState` without adding a box around it.
+/// - **One neutral tone everywhere, not a per-feature accent.** The icon and
+///   its badge always render in the same muted gray (`context.nc.muted` /
+///   `context.nc.textMuted`), matching the Wallet empty states this pattern
+///   was unified against — a red debt icon next to a green loan icon next to
+///   a gray "no accounts" icon reads as three different standards, not one.
+///   [accentColor] is used **only** for the optional CTA button, never for
+///   the icon or badge; leave it unset when there's no button.
 /// - **Outlined button, not a filled/gradient one.** A big saturated CTA is
 ///   appropriate for a handful of primary actions per screen, not for every
 ///   empty state in the app — most of these are secondary, low-frequency
 ///   entry points. The button here is a light tint + border in [accentColor],
 ///   matching the "Add a Fund" / "Add New Card" buttons in the donation and
 ///   round-ups setup flows, not `NafiaGradients.brand`.
-///
-/// [accentColor] drives the icon, its badge tint, and the button — pick
-/// whatever color already represents this feature elsewhere (e.g. gold for
-/// Zakat, the round-ups green) rather than defaulting every empty state in
-/// the app to the same blue.
 class AppEmptyState extends StatelessWidget {
   final IconData icon;
   final Color accentColor;
@@ -61,28 +63,24 @@ class AppEmptyState extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(icon, color: accentColor, size: 30),
+            decoration: BoxDecoration(color: context.nc.muted, shape: BoxShape.circle),
+            child: Icon(icon, color: context.nc.textMuted, size: 28),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
               color: context.nc.textPrimary,
-              letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: context.nc.textSecondary, height: 1.5),
+            style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
           ),
           if (buttonLabel != null) ...[
             const SizedBox(height: 24),

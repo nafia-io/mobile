@@ -1131,15 +1131,6 @@ class ApiService {
     return (jsonDecode(res.body) as Map<String, dynamic>)['purgeQueued'] as bool? ?? false;
   }
 
-  /// Un-hides a previously hidden account — the inverse of [hideAccount].
-  static Future<void> restoreAccount(String accountExternalId) async {
-    final res = await _post(
-      Uri.parse('${AppConfig.baseUrl}/api/finances/accounts/$accountExternalId/restore'),
-      headers: await _authHeaders(),
-    );
-    if (res.statusCode != 200) throw Exception('restoreAccount: ${res.body}');
-  }
-
   static Future<TransactionsDto?> fetchTransactions({
     int page = 0,
     int pageSize = kTransactionPageSize,

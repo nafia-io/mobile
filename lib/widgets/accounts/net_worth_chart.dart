@@ -8,8 +8,8 @@ import '../../config/theme.dart';
 import '../../models/net_worth_history.dart';
 import '../../providers/net_worth_history_provider.dart';
 import '../../utils/currency_format.dart';
+import '../chart_skeleton.dart';
 import '../glass_card.dart';
-import '../skeleton_text.dart';
 
 /// The redesigned Accounts screen's net-worth chart: a range pill row
 /// (1M/3M/6M/1Y/All) plus an fl_chart line, drawn fully axis-free like
@@ -154,7 +154,7 @@ class _NetWorthChartSectionState extends ConsumerState<NetWorthChartSection> {
             ),
             const SizedBox(height: 12),
             historyAsync.when(
-              loading: () => const _ChartSkeleton(),
+              loading: () => const ChartSkeleton(),
               error: (_, __) => SizedBox(
                 height: 140,
                 child: Center(
@@ -815,143 +815,6 @@ class _ChartInfoIcon extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The chart's first-load placeholder — same 140px height as the real
-/// `LineChart` so nothing shifts when the data arrives, per the app's
-/// skeletons-not-spinners convention (a bare `CircularProgressIndicator`
-/// gives no sense of the shape about to appear).
-///
-/// Deliberately not a plain [SkeletonPulse] rectangle: a chart's own shape
-/// (a line, filled below, trending somewhere) is such a recognizable silhouette
-/// that a gray box in its place reads as broken rather than loading. Painted
-/// directly rather than composed from widgets, and pulses on its own
-/// `AnimationController` — matching [SkeletonPulse]'s own 900ms/0.35–0.75/
-/// easeInOut pulse exactly, so it doesn't invent a second skeleton speed.
-class _ChartSkeleton extends StatefulWidget {
-  const _ChartSkeleton();
-
-  @override
-  State<_ChartSkeleton> createState() => _ChartSkeletonState();
-}
-
-class _ChartSkeletonState extends State<_ChartSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(
-      begin: 0.35,
-      end: 0.75,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.nc.borderLight;
-    return RepaintBoundary(
-      child: SizedBox(
-        width: double.infinity,
-        height: 140,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: AnimatedBuilder(
-            animation: _opacity,
-            builder: (_, __) => Opacity(
-              opacity: _opacity.value,
-              // SizedBox.expand imposes tight constraints on the CustomPaint
-              // below it, which is what actually gives it a size — a
-              // CustomPaint with no child and no explicit `size` otherwise
-              // defaults to zero, the exact bug the plain-rectangle version
-              // of this skeleton just shipped with.
-              child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: _ChartSkeletonPainter(color: color),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Paints a generic upward-trending line with a gradient fill below it — the
-/// same visual language [_Chart] itself uses (a stroked line over a
-/// top-to-transparent fill) — over invented points that mean nothing, purely
-/// to read as "a chart is coming" rather than a stand-in shape.
-class _ChartSkeletonPainter extends CustomPainter {
-  final Color color;
-  const _ChartSkeletonPainter({required this.color});
-
-  /// Fractional (x, y) points, y measured from the top — not real data, just
-  /// a shape with enough movement to read as a chart at a glance.
-  static const _points = [
-    Offset(0.00, 0.72),
-    Offset(0.14, 0.60),
-    Offset(0.28, 0.66),
-    Offset(0.42, 0.48),
-    Offset(0.58, 0.55),
-    Offset(0.72, 0.34),
-    Offset(0.86, 0.40),
-    Offset(1.00, 0.20),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final linePath = Path();
-    for (var i = 0; i < _points.length; i++) {
-      final p = Offset(_points[i].dx * size.width, _points[i].dy * size.height);
-      if (i == 0) {
-        linePath.moveTo(p.dx, p.dy);
-      } else {
-        linePath.lineTo(p.dx, p.dy);
-      }
-    }
-
-    final fillPath = Path.from(linePath)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(
-      fillPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.6), color.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
-    );
-
-    canvas.drawPath(
-      linePath,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChartSkeletonPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 String Function(DateTime) _dateFormatFor(String granularity) {

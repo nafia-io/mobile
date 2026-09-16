@@ -35,22 +35,13 @@ class AccountsState {
 
   /// Every live, un-hidden account across every connection, Cash and Credit
   /// alike — what the redesigned Accounts screen's Cash/Credit sections come
-  /// from. A disconnected connection's accounts and a hidden account (Phase 4)
-  /// are both still listed, just in their own separate sections, matching the
-  /// server's own net-worth scoping.
+  /// from. A hidden account (a delete whose purge is still queued) is
+  /// dropped here and rendered nowhere on the Accounts screen — hiding is
+  /// one-way, so there's no separate "Hidden" section to restore it from.
   List<ConnectionAccount> get visibleAccounts => (connections?.connections ?? [])
       .where((c) => c.status != ConnectionStatus.disconnected)
       .expand((c) => c.accounts)
       .where((a) => a.hiddenAt == null)
-      .toList();
-
-  /// Every hidden account (Phase 4) within a still-live connection — the
-  /// Accounts screen's Hidden section. A hidden account within a disconnected
-  /// connection surfaces under Disconnected instead, not doubled up here.
-  List<ConnectionAccount> get hiddenAccounts => (connections?.connections ?? [])
-      .where((c) => c.status != ConnectionStatus.disconnected)
-      .expand((c) => c.accounts)
-      .where((a) => a.hiddenAt != null)
       .toList();
 
   AccountsState copyWith({
@@ -168,12 +159,6 @@ class AccountsNotifier extends Notifier<AccountsState> {
     );
     await fetch();
     return purgeQueued;
-  }
-
-  /// Un-hides a previously hidden account — see [ApiService.restoreAccount].
-  Future<void> restoreAccount(String accountExternalId) async {
-    await ApiService.restoreAccount(accountExternalId);
-    await fetch();
   }
 }
 

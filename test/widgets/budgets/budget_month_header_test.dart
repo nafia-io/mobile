@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/utils/month_pace.dart';
+import 'package:nafia/widgets/budgets/budget_burn_chart.dart';
 import 'package:nafia/widgets/budgets/budget_month_header.dart';
+import 'package:nafia/widgets/chart_skeleton.dart';
 
 Widget _wrap(Widget child) =>
     MaterialApp(theme: NafiaTheme.light, home: Scaffold(body: child));
@@ -98,5 +100,66 @@ void main() {
     )));
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows a chart-shaped skeleton while the daily-spend fetch is still loading', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 150,
+      pace: pace,
+      cumulativeSpend: null,
+      chartLoading: true,
+    )));
+
+    expect(find.byType(ChartSkeleton), findsOneWidget);
+    expect(find.byType(BudgetBurnChart), findsNothing);
+  });
+
+  testWidgets('no skeleton once the real chart data has landed', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 150,
+      pace: pace,
+      cumulativeSpend: List.filled(31, 150.0),
+      chartLoading: false,
+    )));
+
+    expect(find.byType(ChartSkeleton), findsNothing);
+    expect(find.byType(BudgetBurnChart), findsOneWidget);
+  });
+
+  testWidgets('no skeleton for a future month even while chartLoading — BudgetBurnChart never renders one anyway', (tester) async {
+    final futurePace = MonthPace.forMonth(DateTime(2026, 12, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 0,
+      pace: futurePace,
+      cumulativeSpend: null,
+      chartLoading: true,
+    )));
+
+    expect(find.byType(ChartSkeleton), findsNothing);
+    expect(find.byType(BudgetBurnChart), findsNothing);
+  });
+
+  testWidgets('no skeleton when spentIncomplete — the whole chart section is withheld like the real chart', (tester) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+
+    await tester.pumpWidget(_wrap(BudgetMonthHeader(
+      totalBudgeted: 700,
+      totalSpent: 0,
+      pace: pace,
+      cumulativeSpend: null,
+      chartLoading: true,
+      spentIncomplete: true,
+    )));
+
+    expect(find.byType(ChartSkeleton), findsNothing);
+    expect(find.byType(BudgetBurnChart), findsNothing);
   });
 }

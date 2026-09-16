@@ -20,6 +20,7 @@ import '../widgets/budgets/budget_amount_sheet.dart';
 import '../widgets/budgets/budget_history_chart.dart';
 import '../widgets/budgets/budget_options_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../widgets/empty_state_placeholder.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
@@ -408,25 +409,40 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                 )
 
               // ── Error ────────────────────────────────────────────────────
+              // SliverFillRemaining + Center rather than a boxed-in
+              // SliverToBoxAdapter — that left the empty/error card pinned
+              // right under the TRANSACTIONS label instead of centered in
+              // whatever space is actually left below it.
               else if (txState.error != null)
-                SliverToBoxAdapter(
+                SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                    child: CategoryEmptyBox(
-                      icon: Icons.wifi_off_rounded,
-                      message: 'Could not load transactions',
+                    child: Center(
+                      child: CategoryEmptyBox(
+                        icon: Icons.wifi_off_rounded,
+                        message: 'Could not load transactions',
+                      ),
                     ),
                   ),
                 )
 
               // ── Empty ────────────────────────────────────────────────────
+              // The app's shared standard placeholder (icon circle + title +
+              // subtitle — see EmptyStatePlaceholder), not CategoryEmptyBox's
+              // bordered card, matching the same shape used for e.g. the
+              // Accounts screen's "no accounts connected" state.
               else if (txState.transactions.isEmpty)
-                SliverToBoxAdapter(
+                SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                    child: CategoryEmptyBox(
-                      icon: Icons.receipt_long_outlined,
-                      message: 'No transactions yet',
+                    child: const Center(
+                      child: EmptyStatePlaceholder(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No transactions yet',
+                        subtitle: 'Transactions in this category will show up here.',
+                      ),
                     ),
                   ),
                 )

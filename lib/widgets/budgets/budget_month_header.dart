@@ -5,6 +5,7 @@ import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../utils/budget_status.dart';
 import '../../utils/month_pace.dart';
+import '../chart_skeleton.dart';
 import '../stat_chip.dart';
 import 'budget_burn_chart.dart';
 import 'budget_progress_bar.dart';
@@ -26,6 +27,14 @@ class BudgetMonthHeader extends StatelessWidget {
   /// of this header from rendering.
   final List<double>? cumulativeSpend;
 
+  /// True while [cumulativeSpend]'s own fetch (a separate request from the
+  /// budget totals this header otherwise renders from) hasn't resolved yet —
+  /// distinct from `cumulativeSpend == null` meaning "nothing to plot" once
+  /// it has. Drives the chart-shaped [ChartSkeleton] in the gap where the
+  /// real [BudgetBurnChart] will land, so that gap doesn't just render as
+  /// nothing until the data arrives.
+  final bool chartLoading;
+
   /// The user's reporting currency — the API converts spend into it server-side.
   final String? currencyCode;
 
@@ -40,6 +49,7 @@ class BudgetMonthHeader extends StatelessWidget {
     required this.totalSpent,
     required this.pace,
     this.cumulativeSpend,
+    this.chartLoading = false,
     this.currencyCode,
     this.spentIncomplete = false,
   });
@@ -140,6 +150,14 @@ class BudgetMonthHeader extends StatelessWidget {
           if (!spentIncomplete && chart != null && chart.isNotEmpty) ...[
             const SizedBox(height: 16),
             BudgetBurnChart(cumulativeSpend: chart, limit: totalBudgeted, pace: pace),
+          ] else if (!spentIncomplete && !pace.isFutureMonth && chartLoading) ...[
+            // Same 110px height as BudgetBurnChart's own SizedBox, so
+            // nothing shifts once the real chart swaps in. Gated on
+            // `!pace.isFutureMonth` because BudgetBurnChart renders nothing
+            // for a future month regardless of what cumulativeSpend ends up
+            // holding — a skeleton there would never resolve into content.
+            const SizedBox(height: 16),
+            const ChartSkeleton(height: 110),
           ],
           const SizedBox(height: 16),
           Row(children: _statTiles(context, status, remaining, wholeFmt)),

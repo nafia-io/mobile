@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,19 @@ import 'package:nafia/models/net_worth_history.dart';
 import 'package:nafia/providers/accounts_provider.dart';
 import 'package:nafia/providers/net_worth_history_provider.dart';
 import 'package:nafia/widgets/wallet/accounts_tab.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Stands in for [AccountsNotifier.hideAccount] in the delete-in-flight test
+/// below — resolves whenever the test's own [completer] does, instead of
+/// calling the real [ApiService], so the test controls exactly when the
+/// "delete" finishes and can assert on the row mid-flight.
+class _DelayedDeleteNotifier extends AccountsNotifier {
+  final Completer<bool> completer;
+  _DelayedDeleteNotifier(this.completer);
+
+  @override
+  Future<bool> hideAccount(String accountExternalId, {bool purgeHistory = false}) => completer.future;
+}
 
 const _legacyAccount = Account(
   id: 'a1',
@@ -91,6 +106,13 @@ BankConnection _creditConnection() => BankConnection(
     );
 
 void main() {
+  setUp(() {
+    // Both the security banner and the connect-more-accounts banner are
+    // DismissibleInfoBanners — without a mocked store their SharedPreferences
+    // read never resolves in a test environment, so they'd never render.
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('shows the net worth hero with assets and liabilities', (tester) async {
     final state = AccountsState(
       accounts: const [_legacyAccount],
@@ -207,7 +229,7 @@ void main() {
     expect(find.text('Delete account'), findsOneWidget);
   });
 
-  testWidgets('no credit cards shows the connect-a-card CTA instead of an empty section', (tester) async {
+  testWidgets('no credit cards omits the Credit cards section, with no standing placeholder while cash is still linked', (tester) async {
     final state = AccountsState(
       accounts: const [_legacyAccount],
       syncingItemIds: const {},
@@ -217,8 +239,44 @@ void main() {
       ),
     );
     await _pump(tester, state);
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('Connect a credit card'), findsOneWidget);
+    expect(find.text('CREDIT CARDS'), findsNothing);
+    // The combined placeholder is only for the "nothing at all" case — with
+    // a cash account already linked there's nothing left to explain here.
+    expect(find.text('No accounts connected'), findsNothing);
+  });
+
+  testWidgets('neither cash nor credit linked shows the standard empty-state placeholder, no CTA button', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: const ConnectionsSummary(
+        currency: 'USD', netWorth: 0, assets: 0, liabilities: 0, incomplete: false,
+        connections: [],
+      ),
+    );
+    await _pump(tester, state);
+    await tester.pumpAndSettle();
+
+    expect(find.text('CASH'), findsNothing);
+    expect(find.text('CREDIT CARDS'), findsNothing);
+    // Net worth and its trend are meaningless with nothing linked — both are
+    // hidden rather than showing a permanent, misleading $0.00.
+    expect(find.text('NET WORTH'), findsNothing);
+    expect(find.text('NET WORTH TREND'), findsNothing);
+    expect(find.text('No accounts connected'), findsOneWidget);
+    expect(
+      find.textContaining('Connect your checking, savings, and credit card accounts'),
+      findsOneWidget,
+    );
+    // Standard placeholder shape, not a dismissible banner of its own — the
+    // one close/X on screen is still the (always-present) security banner's,
+    // not a second one added by this placeholder, and there's no button
+    // since the screen's own link-account FAB already covers that action.
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byType(ElevatedButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
   });
 
   testWidgets('a disconnected connection is shown in its own section, excluded from the total', (tester) async {
@@ -247,7 +305,7 @@ void main() {
     expect(find.text('Not in net worth'), findsOneWidget);
   });
 
-  testWidgets('a hidden account is shown in its own Hidden section, excluded from Cash', (tester) async {
+  testWidgets('a hidden account is excluded from Cash and rendered nowhere — no Hidden section, no Restore', (tester) async {
     final connWithHidden = BankConnection(
       externalId: 'item-cash',
       institutionName: 'Chase',
@@ -284,9 +342,11 @@ void main() {
     );
     await _pump(tester, state);
 
-    expect(find.text('HIDDEN'), findsOneWidget);
-    expect(find.text('Old Savings'), findsOneWidget);
-    expect(find.text('Restore'), findsOneWidget);
+    // Deleting an account is one-way: a hidden account is dropped entirely,
+    // not surfaced in a "Hidden" list with a Restore action.
+    expect(find.text('HIDDEN'), findsNothing);
+    expect(find.text('Old Savings'), findsNothing);
+    expect(find.text('Restore'), findsNothing);
     // Only the live, un-hidden account renders inside the Cash section's row —
     // the hidden one must not double-count there.
     expect(find.text('Checking'), findsOneWidget);
@@ -445,6 +505,66 @@ void main() {
     expect(find.text('Keep data'), findsNothing);
     expect(find.text('Delete history'), findsNothing);
     expect(find.textContaining('permanently deleted'), findsOneWidget);
+  });
+
+  testWidgets('a row dims and disables while its delete is in flight', (tester) async {
+    final completer = Completer<bool>();
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          netWorthHistoryProvider.overrideWith((ref, range) async => NetWorthHistory.empty()),
+          accountsProvider.overrideWith(() => _DelayedDeleteNotifier(completer)),
+        ],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: Scaffold(
+            body: AccountsTab(accountsState: state, onRefresh: () async {}),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Checking'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account')); // opens the confirmation sheet
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account')); // confirms
+    await tester.pump(); // let the confirmation sheet pop and handleDelete start
+    await tester.pump(const Duration(milliseconds: 300)); // let the pop animation settle
+
+    // The delete is still in flight (completer unresolved): the row shows a
+    // spinner instead of its chevron and no longer accepts taps.
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+    await tester.tap(find.text('Checking'));
+    await tester.pump();
+    expect(find.text('Delete account'), findsNothing); // the actions sheet did not reopen
+
+    completer.complete(false);
+    await tester.pumpAndSettle();
+
+    // Once the delete resolves, the row goes back to its normal, tappable state.
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+
+    // Flush the success toast's own auto-dismiss timer so it doesn't outlive
+    // the test.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('incomplete net worth renders as an em dash, not an understated number', (tester) async {
