@@ -621,6 +621,23 @@ class _CategoryRow extends ConsumerStatefulWidget {
 class _CategoryRowState extends ConsumerState<_CategoryRow> {
   late String? _categoryId = widget.transaction.categoryId;
   bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _CategoryRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The sheet's silent background refresh (`_TransactionDetailSheetState._refresh`)
+    // replaces `_tx` wholesale once the real fetch lands, which is what's supposed
+    // to correct a stale seed (e.g. reopening this sheet from a list — like Deen >
+    // Sadaqah's own cached feed — that wasn't patched after an earlier edit made
+    // elsewhere). Without this, `_categoryId` stays locked to whatever it was
+    // seeded with at construction and never picks up the correction. Skipped while
+    // a local edit is in flight or already committed, so it can't clobber the very
+    // change the user just made in this same sheet.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _categoryId = widget.transaction.categoryId;
+    }
+  }
 
   Future<void> _pick() async {
     if (_busy) return;
@@ -634,13 +651,17 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
     setState(() {
       _categoryId = chosen.id;
       _busy = true;
+      _editedLocally = true;
     });
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
       ref.read(categorizationStatusProvider.notifier).checkNow();
     } catch (_) {
       if (mounted) {
-        setState(() => _categoryId = previous);
+        setState(() {
+          _categoryId = previous;
+          _editedLocally = false;
+        });
         showTopToast(context, message: 'Could not update category.');
       }
     } finally {
@@ -749,6 +770,16 @@ class _SadaqahToggleRow extends ConsumerStatefulWidget {
 class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
   late bool _isSadaqah = widget.transaction.isSadaqah;
   bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _SadaqahToggleRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _isSadaqah = widget.transaction.isSadaqah;
+    }
+  }
 
   Future<void> _toggle(bool value) async {
     if (_busy) return;
@@ -756,6 +787,7 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
     setState(() {
       _isSadaqah = value;
       _busy = true;
+      _editedLocally = true;
     });
     try {
       await ApiService.setTransactionSadaqah(widget.transaction.id, value);
@@ -777,7 +809,10 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
       ref.read(homeSummaryProvider.notifier).fetch();
     } catch (_) {
       if (mounted) {
-        setState(() => _isSadaqah = previous);
+        setState(() {
+          _isSadaqah = previous;
+          _editedLocally = false;
+        });
         showTopToast(context, message: 'Could not update sadaqah status.');
       }
     } finally {
@@ -825,6 +860,16 @@ class _GoalLinkRow extends ConsumerStatefulWidget {
 class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
   late String? _goalId = widget.transaction.goalId;
   bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _GoalLinkRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _goalId = widget.transaction.goalId;
+    }
+  }
 
   Future<void> _setLink(String? goalId) async {
     if (_busy || goalId == _goalId) return;
@@ -832,6 +877,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
     setState(() {
       _goalId = goalId;
       _busy = true;
+      _editedLocally = true;
     });
     try {
       await ApiService.setTransactionGoalLink(widget.transaction.id, goalId);
@@ -843,7 +889,10 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       if (goalId != null) ref.invalidate(goalHistoryProvider(goalId));
     } catch (_) {
       if (mounted) {
-        setState(() => _goalId = previous);
+        setState(() {
+          _goalId = previous;
+          _editedLocally = false;
+        });
         showTopToast(context, message: 'Could not update goal link.');
       }
     } finally {
@@ -1038,6 +1087,16 @@ class _NoteRow extends ConsumerStatefulWidget {
 class _NoteRowState extends ConsumerState<_NoteRow> {
   late String? _note = widget.transaction.notes;
   bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _NoteRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _note = widget.transaction.notes;
+    }
+  }
 
   Future<void> _setNote(String? value) async {
     if (_busy || value == _note) return;
@@ -1045,6 +1104,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
     setState(() {
       _note = value;
       _busy = true;
+      _editedLocally = true;
     });
     try {
       await ApiService.setTransactionNote(widget.transaction.id, value);
@@ -1054,7 +1114,10 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       ref.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
     } catch (_) {
       if (mounted) {
-        setState(() => _note = previous);
+        setState(() {
+          _note = previous;
+          _editedLocally = false;
+        });
         showTopToast(context, message: 'Could not update note.');
       }
     } finally {
@@ -1376,6 +1439,16 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
   // `_future`), and that endpoint now carries `tagIds` inline, exactly for
   // this: a page whose data we already have has nothing left to load.
   late List<String> _tagIds = widget.transaction.tagIds;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _TagsRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _tagIds = widget.transaction.tagIds;
+    }
+  }
 
   /// Called by the picker sheet on every toggle (debounced) — persists to the
   /// server, reflects success into this row, and patches the Wallet list.
@@ -1388,7 +1461,10 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
       tagIds.toList(),
     );
     if (!mounted) return;
-    setState(() => _tagIds = saved);
+    setState(() {
+      _tagIds = saved;
+      _editedLocally = true;
+    });
     // Patches the Wallet list's copy of this row in place — see
     // TransactionsNotifier.onTransactionTagsChanged for why a full refetch
     // isn't needed here the way it is after a category change.
