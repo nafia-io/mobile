@@ -10,6 +10,7 @@ import '../../models/insights_query.dart';
 import '../../models/monthly_snapshot.dart';
 import '../../models/spending_breakdown.dart';
 import '../../models/tag.dart';
+import '../../providers/accounts_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/insights_filter_provider.dart';
@@ -18,15 +19,25 @@ import '../../providers/monthly_summary_provider.dart';
 import '../../utils/cashflow_window.dart';
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
+import 'connect_account_placeholder.dart';
 import 'insights_tag_filter_sheet.dart';
 import 'month_picker.dart';
 
 import '../glass_card.dart';
 class SnapshotsTab extends ConsumerWidget {
-  const SnapshotsTab({super.key});
+  final AccountsState accountsState;
+
+  const SnapshotsTab({super.key, required this.accountsState});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (accountsConfirmedEmpty(accountsState)) {
+      return const ConnectAccountPlaceholder(
+        message: 'Link a bank account in Wallet to see your spending '
+            'insights here.',
+      );
+    }
+
     final selectedMonth = ref.watch(selectedMonthProvider);
     final tagScope = ref.watch(insightsTagScopeProvider);
     final query = InsightsQuery(month: selectedMonth, tags: tagScope);

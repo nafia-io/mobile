@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,6 +11,7 @@ import '../../config/theme.dart';
 import '../../models/account_class.dart';
 import '../../models/bank_connection.dart';
 import '../../providers/accounts_provider.dart';
+import '../../providers/data_refresh.dart';
 import '../../services/plaid_link_flow.dart';
 import '../accounts/credit_card_widgets.dart';
 import '../accounts/net_worth_chart.dart';
@@ -184,6 +186,10 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       setState(() => _deletingIds.add(account.externalId));
       try {
         await ref.read(accountsProvider.notifier).hideAccount(account.externalId, purgeHistory: true);
+        // A deleted account can change recurring subscriptions, net worth, budgets,
+        // goals and every Insights figure — see refreshAfterAccountDeleted's own doc
+        // comment. Fire-and-forget: the toast/row reset below don't need to wait on it.
+        unawaited(ref.read(dataRefreshProvider.notifier).refreshForAccountDeleted());
         if (context.mounted) {
           showTopToast(context, message: '${account.name} deleted.');
         }

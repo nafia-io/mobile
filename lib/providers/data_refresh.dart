@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'amanah_provider.dart';
 import 'goal_history_provider.dart';
+import 'net_worth_history_provider.dart';
 import 'roundups_provider.dart';
 import 'sadaqah_provider.dart';
 import 'accounts_provider.dart';
@@ -94,7 +95,40 @@ class DataRefreshNotifier extends Notifier<void> {
   /// The wider sweep for a reporting-currency change — see
   /// [refreshAfterCurrencyChange].
   Future<void> refreshForCurrencyChange() => refreshAfterCurrencyChange(ref);
+
+  /// The sweep after an account is deleted — see [refreshAfterAccountDeleted].
+  Future<void> refreshForAccountDeleted() => refreshAfterAccountDeleted(ref);
 }
 
 final dataRefreshProvider =
     NotifierProvider<DataRefreshNotifier, void>(DataRefreshNotifier.new);
+
+/// The refresh after an account is deleted (Wallet's "Delete account", which always
+/// purges history — see [[one-destructive-action]]).
+///
+/// Deleting an account can change recurring subscriptions (that account's own),
+/// net worth, budgets, goals and every Insights figure — the same shape of "this
+/// changed under the user's feet" [refreshAfterCurrencyChange] exists for, minus the
+/// reporting-currency-only invalidations (amanah/goalHistory/sadaqah, which a deleted
+/// account never touches) plus [netWorthHistoryProvider], which neither existing sweep
+/// invalidated before this: a deleted account's balance would otherwise keep polluting
+/// the Accounts screen's own net-worth chart. See [refreshAfterCurrencyChange]'s own doc
+/// comment for why the demand-driven providers below are refetched rather than merely
+/// invalidated.
+///
+/// Deliberately placed after [DataRefreshNotifier] rather than beside
+/// [refreshAfterCurrencyChange] — `currency_change_refresh_test.dart` slices that
+/// function's body up to the next doc-comment marker, and sitting between the two
+/// would silently fold this function's text into that slice.
+Future<void> refreshAfterAccountDeleted(Ref ref) async {
+  await refreshAfterDataChange(ref);
+
+  ref.invalidate(netWorthHistoryProvider);
+
+  await Future.wait([
+    ref.read(roundUpsProvider.notifier).fetchOverview(),
+    ref.read(accountsProvider.notifier).fetch(),
+    ref.read(upcomingBillsProvider.notifier).fetch(),
+    ref.read(homeSummaryProvider.notifier).fetch(),
+  ]);
+}

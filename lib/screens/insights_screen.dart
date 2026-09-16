@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
+import '../providers/accounts_provider.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
 import '../widgets/navigation/swipeable_tab_view.dart';
@@ -26,6 +27,22 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   static const _tabs = ['Snapshots', 'Recurring'];
 
   @override
+  void initState() {
+    super.initState();
+    // Both tabs below gate on `accountsState` to decide whether to show a
+    // "connect an account" placeholder — accounts are normally already warm
+    // from StartupPrefetch by the time Insights opens, but a user who lands
+    // here first (never having visited Wallet) needs this fallback, same
+    // reasoning as WalletScreen's own didChangeDependencies fetch.
+    Future.microtask(() {
+      final accts = ref.read(accountsProvider);
+      if (!accts.isLoading && accts.isStale) {
+        ref.read(accountsProvider.notifier).fetch();
+      }
+    });
+  }
+
+  @override
   void didUpdateWidget(covariant InsightsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != oldWidget.initialTab) {
@@ -35,6 +52,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final accountsState = ref.watch(accountsProvider);
+
     return Scaffold(
       backgroundColor: context.nc.headerScaffoldBg,
       body: CollapsingScrollHeader(
@@ -60,7 +79,10 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           child: SwipeableTabView(
             selectedIndex: _tab,
             onChanged: (i) => setState(() => _tab = i),
-            children: const [SnapshotsTab(), RecurringTab()],
+            children: [
+              SnapshotsTab(accountsState: accountsState),
+              RecurringTab(accountsState: accountsState),
+            ],
           ),
         ),
       ),

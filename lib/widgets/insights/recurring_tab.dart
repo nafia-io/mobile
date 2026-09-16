@@ -5,15 +5,19 @@ import 'package:intl/intl.dart';
 import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/recurring_stream.dart';
+import '../../providers/accounts_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/recurring_provider.dart';
 import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
+import 'connect_account_placeholder.dart';
 
 import '../glass_card.dart';
 class RecurringTab extends ConsumerWidget {
-  const RecurringTab({super.key});
+  final AccountsState accountsState;
+
+  const RecurringTab({super.key, required this.accountsState});
 
   static const _avatarColors = [
     Color(0xFF1D4ED8),
@@ -38,6 +42,13 @@ class RecurringTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (accountsConfirmedEmpty(accountsState)) {
+      return const ConnectAccountPlaceholder(
+        message: 'Link a bank account in Wallet to see your recurring '
+            'subscriptions here.',
+      );
+    }
+
     final streamsAsync = ref.watch(recurringStreamsProvider);
     final categoryNames = ref.watch(categoryNamesProvider);
 
