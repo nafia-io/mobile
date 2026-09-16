@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:plaid_flutter/plaid_flutter.dart';
 import '../config/theme.dart';
 import '../providers/accounts_provider.dart';
-import '../providers/sync_poller_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../providers/transactions_provider.dart';
-import '../services/api_service.dart';
+import '../services/plaid_link_flow.dart';
 import '../utils/transaction_page_size.dart';
+import '../widgets/floating_add_button.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
+import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_tab_view.dart';
+import '../widgets/top_toast.dart';
 import '../widgets/wallet/accounts_tab.dart';
 import '../widgets/wallet/transactions_tab.dart';
 
@@ -30,18 +32,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   bool _isLinking = false;
   Timer? _syncPollTimer;
   bool _didInitialFetch = false;
-
-  StreamSubscription<LinkEvent>? _streamEvent;
-  StreamSubscription<LinkExit>? _streamExit;
-  StreamSubscription<LinkSuccess>? _streamSuccess;
-
-  @override
-  void initState() {
-    super.initState();
-    _streamSuccess = PlaidLink.onSuccess.listen(_onPlaidSuccess);
-    _streamEvent = PlaidLink.onEvent.listen(_onPlaidEvent);
-    _streamExit = PlaidLink.onExit.listen(_onPlaidExit);
-  }
 
   @override
   void didChangeDependencies() {
@@ -75,9 +65,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   @override
   void dispose() {
-    _streamSuccess?.cancel();
-    _streamEvent?.cancel();
-    _streamExit?.cancel();
     _syncPollTimer?.cancel();
     super.dispose();
   }
@@ -96,56 +83,22 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     }
   }
 
-  Future<void> _startPlaidLink() async {
+  Future<void> _link() async {
     setState(() => _isLinking = true);
-    try {
-      final linkToken = await ApiService.createLinkToken();
-      final config = LinkTokenConfiguration(token: linkToken);
-      await PlaidLink.create(configuration: config);
-      await PlaidLink.open();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLinking = false);
-    }
-  }
-
-  void _onPlaidSuccess(LinkSuccess event) async {
-    setState(() => _isLinking = true);
-    try {
-      await ApiService.exchangePublicToken(event.publicToken);
-      await ref.read(accountsProvider.notifier).fetch();
-      ref.read(syncPollerProvider.notifier).startPolling();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account linked! Transactions are syncing.'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _isLinking = false);
-    }
-  }
-
-  void _onPlaidEvent(LinkEvent event) =>
-      debugPrint('Plaid Event: ${event.name}');
-
-  void _onPlaidExit(LinkExit event) {
-    if (event.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Plaid exited: ${event.error?.message}')),
-      );
+    final result = await startPlaidLink(ref);
+    if (!mounted) return;
+    setState(() => _isLinking = false);
+    switch (result.outcome) {
+      case PlaidLinkOutcome.linked:
+        showTopToast(context, message: 'Account linked! Transactions are syncing.');
+        break;
+      case PlaidLinkOutcome.cancelled:
+        break;
+      case PlaidLinkOutcome.error:
+        showTopToast(context, message: result.errorMessage ?? 'Could not connect. Try again.');
+        break;
+      case PlaidLinkOutcome.limitReached:
+        showTopToast(context, message: result.errorMessage ?? 'You have reached this month\'s bank connection limit.');
     }
   }
 
@@ -237,59 +190,19 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           ),
           if (_tabIndex == 1)
             Positioned(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              // Wallet is a shell branch under the floating pill, and this
+              // FAB is meant to float beside it at the same height, not
+              // clear above it — navBarSideFabBottom centers it on the
+              // pill's own vertical span.
+              bottom: context.navBarSideFabBottom,
               right: 16,
-              child: _FloatingLinkButton(
-                isLoading: _isLinking,
-                onTap: _startPlaidLink,
+              child: FloatingAddButton(
+                icon: Icons.add_link_rounded,
+                enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
+                onTap: _link,
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Floating link button (Accounts tab)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FloatingLinkButton extends StatelessWidget {
-  final bool isLoading;
-  final VoidCallback onTap;
-
-  const _FloatingLinkButton({required this.isLoading, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: isLoading ? null : onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: NafiaColors.brand,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: NafiaColors.brand.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: isLoading
-            ? const Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                ),
-              )
-            : const Icon(Icons.add_link_rounded, color: Colors.white, size: 24),
       ),
     );
   }

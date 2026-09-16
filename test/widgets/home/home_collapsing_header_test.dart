@@ -28,6 +28,9 @@ HomeCollapsingHeader _header({
   HomePeriodTotals? month = _month,
   HomePeriodTotals? year = _year,
   HomePeriodTotals? allTime = _all,
+  DebtSummary? debtMonth,
+  DebtSummary? debtYear,
+  DebtSummary? debtAllTime,
   ValueChanged<HomePeriod>? onPeriodShown,
   int unreadCount = 0,
 }) =>
@@ -41,6 +44,9 @@ HomeCollapsingHeader _header({
       month: month,
       year: year,
       allTime: allTime,
+      debtMonth: debtMonth,
+      debtYear: debtYear,
+      debtAllTime: debtAllTime,
       monthLabel: 'September 2026',
       yearLabel: '2026',
       onPeriodShown: onPeriodShown ?? (_) {},
@@ -200,6 +206,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_badgeLabel(tester), '9+');
+    });
+  });
+
+  group('the Debt chip', () {
+    testWidgets('is absent from a slide with no liability account', (tester) async {
+      await tester.pumpWidget(_wrap(_header())); // no debt* passed -> null
+      await tester.pumpAndSettle();
+
+      expect(find.text('Debt'), findsNothing);
+    });
+
+    testWidgets('is absent when owed is zero', (tester) async {
+      await tester.pumpWidget(_wrap(_header(
+        debtYear: const DebtSummary(owed: 0, change: null),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Debt'), findsNothing);
+    });
+
+    testWidgets('shows the amount owed and the change since period start', (tester) async {
+      await tester.pumpWidget(_wrap(_header(
+        debtYear: const DebtSummary(owed: 1420, change: 300),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Debt'), findsOneWidget);
+      expect(find.text('\$1.42K'), findsOneWidget);
+      expect(find.text('+\$300.00'), findsOneWidget);
+    });
+
+    testWidgets('a negative change (paid down) renders with a minus sign', (tester) async {
+      await tester.pumpWidget(_wrap(_header(
+        debtYear: const DebtSummary(owed: 700, change: -150),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('-\$150.00'), findsOneWidget);
+    });
+
+    testWidgets('a null change (no snapshot far enough back) shows the owed amount with no caption', (tester) async {
+      await tester.pumpWidget(_wrap(_header(
+        debtYear: const DebtSummary(owed: 900, change: null),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Debt'), findsOneWidget);
+      expect(find.text('\$900.00'), findsOneWidget);
+      expect(find.textContaining('+'), findsNothing);
+    });
+
+    testWidgets('the debt shown is the slide\'s own period, not another slide\'s', (tester) async {
+      await tester.pumpWidget(_wrap(_header(
+        debtYear: const DebtSummary(owed: 1000, change: 50),
+        debtAllTime: const DebtSummary(owed: 1000, change: 900),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('+\$50.00'), findsOneWidget, reason: 'opens on the year slide');
+
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(find.text('Total Net Worth'), findsOneWidget);
+      expect(find.text('+\$900.00'), findsOneWidget, reason: 'now on the all-time slide');
     });
   });
 }

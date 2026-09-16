@@ -41,6 +41,7 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
       case PlaidLinkOutcome.cancelled:
         break;
       case PlaidLinkOutcome.error:
+      case PlaidLinkOutcome.limitReached:
         setState(() => _error = result.errorMessage ?? 'Could not connect. Try again.');
     }
   }

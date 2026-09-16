@@ -1,0 +1,463 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nafia/config/theme.dart';
+import 'package:nafia/models/account.dart';
+import 'package:nafia/models/account_class.dart';
+import 'package:nafia/models/bank_connection.dart';
+import 'package:nafia/models/net_worth_history.dart';
+import 'package:nafia/providers/accounts_provider.dart';
+import 'package:nafia/providers/net_worth_history_provider.dart';
+import 'package:nafia/widgets/wallet/accounts_tab.dart';
+
+const _legacyAccount = Account(
+  id: 'a1',
+  itemId: 'i1',
+  institution: 'Test Bank',
+  name: 'Checking',
+  mask: '0000',
+  balance: 100,
+  currency: 'USD',
+  type: 'depository',
+  color: Colors.blue,
+);
+
+Future<void> _pump(WidgetTester tester, AccountsState state) {
+  // The screen's content (hero + chart + several sections) is taller than
+  // the default 600-logical-pixel test surface, which would leave later
+  // sections un-built inside the ListView's sliver and invisible to
+  // `find.text`. A tall, fixed viewport avoids that without scrolling.
+  tester.view.physicalSize = const Size(400, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  return tester.pumpWidget(
+    ProviderScope(
+      // The Accounts screen's embedded net-worth chart fetches over the
+      // network via a plain FutureProvider — overridden here so widget
+      // tests never make a real HTTP call.
+      overrides: [
+        netWorthHistoryProvider.overrideWith((ref, range) async => NetWorthHistory.empty()),
+      ],
+      child: MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(
+          body: AccountsTab(accountsState: state, onRefresh: () async {}),
+        ),
+      ),
+    ),
+  );
+}
+
+BankConnection _cashConnection() => BankConnection(
+      externalId: 'item-cash',
+      institutionName: 'Chase',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: const [
+        ConnectionAccount(
+          externalId: 'acc-cash',
+          name: 'Checking',
+          mask: '1234',
+          accountClass: AccountClass.cash,
+          isLiability: false,
+          currentBalance: 1000,
+          currencyCode: 'USD',
+        ),
+      ],
+    );
+
+BankConnection _creditConnection() => BankConnection(
+      externalId: 'item-credit',
+      institutionName: 'Amex',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: const [
+        ConnectionAccount(
+          externalId: 'acc-credit',
+          name: 'Card',
+          mask: '9999',
+          accountClass: AccountClass.credit,
+          isLiability: true,
+          currentBalance: 450,
+          creditLimit: 1000,
+          currencyCode: 'USD',
+          creditDetails: CreditCardDetails(
+            lastStatementBalance: 820,
+            minimumPaymentAmount: 35,
+          ),
+        ),
+      ],
+    );
+
+void main() {
+  testWidgets('shows the net worth hero with assets and liabilities', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_cashConnection(), _creditConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.textContaining('550'), findsWidgets);
+  });
+
+  testWidgets('renders a Cash section and a Credit cards section', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_cashConnection(), _creditConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('CASH'), findsOneWidget);
+    expect(find.text('CREDIT CARDS'), findsOneWidget);
+    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Card'), findsOneWidget);
+  });
+
+  testWidgets('a credit row captions its utilization bar rather than leaving a bare line', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_creditConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // The bar now says what it's measuring — $450 drawn against a $1,000 limit.
+    expect(find.textContaining('\$450.00 of \$1,000.00'), findsOneWidget);
+    expect(find.text('45% used'), findsOneWidget);
+    expect(find.textContaining('Min \$35.00'), findsOneWidget);
+  });
+
+  testWidgets('a credit row with a due date shows a countdown pill; one without shows none', (tester) async {
+    final soon = DateTime.now().add(const Duration(days: 4));
+    final dueSoonCard = BankConnection(
+      externalId: 'item-credit-due',
+      institutionName: 'Amex',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: [
+        ConnectionAccount(
+          externalId: 'acc-credit-due',
+          name: 'Card',
+          accountClass: AccountClass.credit,
+          isLiability: true,
+          currentBalance: 450,
+          creditLimit: 1000,
+          currencyCode: 'USD',
+          creditDetails: CreditCardDetails(nextPaymentDueDate: soon),
+        ),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [dueSoonCard],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('Due in 4 days'), findsOneWidget);
+
+    // The fixture card carries no due date at all — nothing to count down to,
+    // so no empty pill.
+    final noDate = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_creditConnection()],
+      ),
+    );
+    await _pump(tester, noDate);
+    expect(find.textContaining('Due'), findsNothing);
+  });
+
+  testWidgets('tapping a credit card opens the sheet with its statement detail, not just actions', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_creditConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    await tester.tap(find.text('Card'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OWED'), findsOneWidget);
+    expect(find.text('AVAILABLE'), findsOneWidget);
+    expect(find.text('Statement balance'), findsOneWidget);
+    expect(find.text('Delete account'), findsOneWidget);
+  });
+
+  testWidgets('no credit cards shows the connect-a-card CTA instead of an empty section', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.textContaining('Connect a credit card'), findsOneWidget);
+  });
+
+  testWidgets('a disconnected connection is shown in its own section, excluded from the total', (tester) async {
+    final disconnected = BankConnection(
+      externalId: 'item-old',
+      institutionName: 'Old Bank',
+      status: ConnectionStatus.disconnected,
+      linkedAt: DateTime(2025, 1, 1),
+      disconnectedAt: DateTime(2026, 1, 1),
+      accounts: const [
+        ConnectionAccount(externalId: 'acc-old', name: 'Old Checking', accountClass: AccountClass.cash, isLiability: false, currentBalance: 500),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection(), disconnected],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('DISCONNECTED'), findsOneWidget);
+    expect(find.text('Old Bank'), findsOneWidget);
+    expect(find.text('Not in net worth'), findsOneWidget);
+  });
+
+  testWidgets('a hidden account is shown in its own Hidden section, excluded from Cash', (tester) async {
+    final connWithHidden = BankConnection(
+      externalId: 'item-cash',
+      institutionName: 'Chase',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: [
+        const ConnectionAccount(
+          externalId: 'acc-cash',
+          name: 'Checking',
+          mask: '1234',
+          accountClass: AccountClass.cash,
+          isLiability: false,
+          currentBalance: 1000,
+          currencyCode: 'USD',
+        ),
+        ConnectionAccount(
+          externalId: 'acc-hidden',
+          name: 'Old Savings',
+          accountClass: AccountClass.cash,
+          isLiability: false,
+          currentBalance: 400,
+          currencyCode: 'USD',
+          hiddenAt: DateTime(2026, 2, 1),
+        ),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [connWithHidden],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('HIDDEN'), findsOneWidget);
+    expect(find.text('Old Savings'), findsOneWidget);
+    expect(find.text('Restore'), findsOneWidget);
+    // Only the live, un-hidden account renders inside the Cash section's row —
+    // the hidden one must not double-count there.
+    expect(find.text('Checking'), findsOneWidget);
+  });
+
+  testWidgets('a NEEDS_ATTENTION connection shows a Fix connection row, its accounts still count', (tester) async {
+    final broken = BankConnection(
+      externalId: 'item-broken',
+      institutionName: 'Broken Bank',
+      status: ConnectionStatus.needsAttention,
+      linkedAt: DateTime(2026, 1, 1),
+      errorCode: 'ITEM_LOGIN_REQUIRED',
+      accounts: const [
+        ConnectionAccount(externalId: 'acc-broken', name: 'Old Checking', accountClass: AccountClass.cash, isLiability: false, currentBalance: 300, currencyCode: 'USD'),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1300, assets: 1300, liabilities: 0, incomplete: false,
+        connections: [_cashConnection(), broken],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('NEEDS ATTENTION'), findsOneWidget);
+    // "Broken Bank" appears both in the warning row and in the account row's
+    // own subtitle beneath it — the account is still shown normally.
+    expect(find.textContaining('Broken Bank'), findsWidgets);
+    expect(find.text('Login needs to be reconnected'), findsOneWidget);
+    expect(find.text('Fix connection'), findsOneWidget);
+    // Its account is still shown in the Cash section, not excluded like a
+    // disconnected connection's would be — only the sync is at risk, not the balance.
+    expect(find.text('Old Checking'), findsOneWidget);
+  });
+
+  testWidgets('no FX info icon on the chart when every account matches the reporting currency', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 550, assets: 1000, liabilities: 450, incomplete: false,
+        connections: [_cashConnection(), _creditConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+  });
+
+  testWidgets('the chart shows an FX info icon once a live account is in another currency', (tester) async {
+    final cadConnection = BankConnection(
+      externalId: 'item-cad',
+      institutionName: 'RBC',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: const [
+        ConnectionAccount(
+          externalId: 'acc-cad',
+          name: 'Canadian Checking',
+          accountClass: AccountClass.cash,
+          isLiability: false,
+          currentBalance: 200,
+          currencyCode: 'CAD',
+        ),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1150, assets: 1150, liabilities: 0, incomplete: false,
+        connections: [_cashConnection(), cadConnection],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('a hidden foreign-currency account does not trigger the FX info icon', (tester) async {
+    final hiddenCad = BankConnection(
+      externalId: 'item-cad-hidden',
+      institutionName: 'RBC',
+      status: ConnectionStatus.active,
+      linkedAt: DateTime(2026, 1, 1),
+      accounts: [
+        ConnectionAccount(
+          externalId: 'acc-cad-hidden',
+          name: 'Old Canadian Savings',
+          accountClass: AccountClass.cash,
+          isLiability: false,
+          currentBalance: 200,
+          currencyCode: 'CAD',
+          hiddenAt: DateTime(2026, 2, 1),
+        ),
+      ],
+    );
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection(), hiddenCad],
+      ),
+    );
+    await _pump(tester, state);
+
+    // The hidden account doesn't count toward net worth, so it shouldn't
+    // trigger a disclosure about how net worth was converted either.
+    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+  });
+
+  testWidgets('tapping an account row opens the actions sheet instead of navigating anywhere', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    await tester.tap(find.text('Checking'));
+    await tester.pumpAndSettle();
+
+    // No route was pushed — the sheet renders over the same screen, and the
+    // old "Hide account"/"keep data or purge" choice is gone in favor of one
+    // "Delete account" action. There's no separate "Disconnect" action here
+    // any more either — delete is the only destructive action offered.
+    expect(find.text('Delete account'), findsOneWidget);
+    expect(find.text('Hide account'), findsNothing);
+    expect(find.textContaining('Disconnect'), findsNothing);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
+  });
+
+  testWidgets('deleting an account asks for one confirmation, with no keep-data option', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 1000, assets: 1000, liabilities: 0, incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    await tester.tap(find.text('Checking'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete Checking?'), findsOneWidget);
+    expect(find.text('Keep data'), findsNothing);
+    expect(find.text('Delete history'), findsNothing);
+    expect(find.textContaining('permanently deleted'), findsOneWidget);
+  });
+
+  testWidgets('incomplete net worth renders as an em dash, not an understated number', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD', netWorth: 0, assets: 0, liabilities: 0, incomplete: true,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text('—'), findsOneWidget);
+  });
+}

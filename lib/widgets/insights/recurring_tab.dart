@@ -9,6 +9,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/recurring_provider.dart';
 import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
 import '../fetch_error.dart';
+import '../navigation/scaffold_with_nav_bar.dart';
 
 import '../glass_card.dart';
 class RecurringTab extends ConsumerWidget {
@@ -64,7 +65,7 @@ class RecurringTab extends ConsumerWidget {
           ..sort((a, b) => b.lastAmount.compareTo(a.lastAmount));
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          padding: EdgeInsets.fromLTRB(16, 20, 16, context.navBarClearance + 20),
           children: [
             _SummaryCard(
               totalMonthlyOutflow: dto.totalMonthlyOutflow,
@@ -148,7 +149,7 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
           opacity: _opacity.value,
           child: ListView(
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, 20, 16, context.navBarClearance + 20),
             children: [
               Container(
                 padding:

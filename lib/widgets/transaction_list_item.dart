@@ -64,18 +64,19 @@ class TransactionListItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesConfigProvider).categories;
     final isIncome = transaction.type == TransactionType.income;
+    final isTransfer = transaction.type == TransactionType.transfer;
     final displayCategory = resolveCategoryDisplayName(
       categories,
       transaction,
       codeNames: ref.watch(categoryNamesProvider),
     );
-    final color = isIncome
-        ? context.nc.positive
-        : _categoryColor(displayCategory);
-    final icon = isIncome
-        ? Icons.account_balance_outlined
-        : _categoryIcon(displayCategory);
-    final iconUrl = transaction.categoryIconUrl;
+    final color = isTransfer
+        ? context.nc.textMuted
+        : (isIncome ? context.nc.positive : _categoryColor(displayCategory));
+    final icon = isTransfer
+        ? Icons.swap_horiz_rounded
+        : (isIncome ? Icons.account_balance_outlined : _categoryIcon(displayCategory));
+    final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -147,15 +148,38 @@ class TransactionListItem extends ConsumerWidget {
             ),
           ),
 
-          // Amount
-          Text(
-            formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: isIncome ? context.nc.positive : context.nc.textPrimary,
-              letterSpacing: -0.3,
-            ),
+          // Amount — a transfer carries no +/- sign, matching WalletTransactionCard.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                isTransfer
+                    ? formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)
+                    : formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: isTransfer ? context.nc.textMuted : (isIncome ? context.nc.positive : context.nc.textPrimary),
+                  letterSpacing: -0.3,
+                ),
+              ),
+              // "$" alone doesn't say whether this is a USD or CAD row — only
+              // worth spelling out when it isn't the currency everything else
+              // on screen already is. See currency_format.dart's currencyCodeLabel.
+              if (currencyCodeLabel(transaction.isoCurrencyCode, ref.watch(primaryCurrencyProvider))
+                  case final code?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  code,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                    color: context.nc.textMuted,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

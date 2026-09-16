@@ -5,7 +5,7 @@ const kMaxTransactionPageSize = 100;
 class TransactionFilter {
   final String? search;
   final String? category;
-  final String? type; // 'income' | 'expense' | 'charity'
+  final String? type; // 'income' | 'expense' | 'charity' | 'transfer'
   final String sortBy; // 'newest' | 'oldest' | 'highest' | 'lowest'
   final int? month; // 1-12
   final int? year;

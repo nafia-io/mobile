@@ -2,7 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'transaction.g.dart';
 
-enum TransactionType { income, expense }
+enum TransactionType { income, expense, transfer }
 
 @JsonSerializable(createToJson: false)
 class Transaction {
@@ -90,6 +90,12 @@ class Transaction {
   /// existed.
   final String? description;
 
+  /// True for a card payment matched to its counterpart purchase-side row
+  /// (`CardPaymentMatcher`, server-side) — an internal transfer under the
+  /// accrual credit-card model, not real income or spending. Renders
+  /// neutrally (no +/-, a swap icon) and can't be linked to a goal.
+  final bool isTransfer;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -153,6 +159,7 @@ class Transaction {
     this.hasNote = false,
     this.merchantName,
     this.description,
+    this.isTransfer = false,
     this.account = '',
     this.itemId = '',
     this.tagIds = const [],
@@ -160,8 +167,9 @@ class Transaction {
     this.reportingAmount,
   });
 
-  TransactionType get type =>
-      amount > 0 ? TransactionType.expense : TransactionType.income;
+  TransactionType get type => isTransfer
+      ? TransactionType.transfer
+      : (amount > 0 ? TransactionType.expense : TransactionType.income);
 
   /// Absolute value — always positive for display.
   double get displayAmount => amount.abs();
@@ -219,6 +227,7 @@ class Transaction {
         hasNote: notes == _keep ? this.hasNote : (notes as String?) != null,
         merchantName: merchantName,
         description: description,
+        isTransfer: isTransfer,
         account: account == _keep ? this.account : account as String,
         itemId: itemId == _keep ? this.itemId : itemId as String,
         tagIds: tagIds == _keep ? this.tagIds : tagIds as List<String>,

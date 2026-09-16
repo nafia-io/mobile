@@ -18,6 +18,7 @@ import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
+import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/snap_collapsing_header.dart';
 import '../widgets/home/subscription_blocked_banner.dart';
 import '../services/subscription_ended_prompt.dart';
@@ -179,6 +180,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           month: homeSummary.summary.month,
           year: homeSummary.summary.year,
           allTime: homeSummary.summary.allTime,
+          debtMonth: homeSummary.summary.debtMonth,
+          debtYear: homeSummary.summary.debtYear,
+          debtAllTime: homeSummary.summary.debtAllTime,
           // Device clock -> the period boundaries the user actually sees;
           // the server buckets the same way from the X-Timezone header.
           monthLabel: DateFormat('MMMM yyyy').format(DateTime.now()),
@@ -282,7 +286,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: HomeOverviewBento(),
                 ),
-                const SizedBox(height: 110),
+                // Was a flat `SizedBox(height: 110)` — close enough on most
+                // devices to clear the floating nav pill, but not derived
+                // from it, so a taller bottom safe-area inset than assumed
+                // could leave the last bento tile sitting behind the bar.
+                SizedBox(height: context.navBarClearance + 20),
               ],
             ),
           ),

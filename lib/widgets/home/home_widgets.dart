@@ -81,6 +81,13 @@ class HomeCollapsingHeader extends StatelessWidget {
   final HomePeriodTotals? year;
   final HomePeriodTotals? allTime;
 
+  /// Debt (owed + change vs. that slide's own period start) — see
+  /// `HomeSummary.debtFor` for why this rides alongside [month]/[year]/[allTime]
+  /// rather than as one shared value.
+  final DebtSummary? debtMonth;
+  final DebtSummary? debtYear;
+  final DebtSummary? debtAllTime;
+
   /// e.g. "September 2026" and "2026" — the current period in the device's zone.
   final String monthLabel;
   final String yearLabel;
@@ -105,6 +112,9 @@ class HomeCollapsingHeader extends StatelessWidget {
     required this.month,
     required this.year,
     required this.allTime,
+    this.debtMonth,
+    this.debtYear,
+    this.debtAllTime,
     required this.monthLabel,
     required this.yearLabel,
     required this.onPeriodShown,
@@ -178,6 +188,9 @@ class HomeCollapsingHeader extends StatelessWidget {
                       month: month,
                       year: year,
                       allTime: allTime,
+                      debtMonth: debtMonth,
+                      debtYear: debtYear,
+                      debtAllTime: debtAllTime,
                       monthLabel: monthLabel,
                       yearLabel: yearLabel,
                       onPeriodShown: onPeriodShown,
@@ -329,6 +342,9 @@ class _HeroPager extends StatefulWidget {
   final HomePeriodTotals? month;
   final HomePeriodTotals? year;
   final HomePeriodTotals? allTime;
+  final DebtSummary? debtMonth;
+  final DebtSummary? debtYear;
+  final DebtSummary? debtAllTime;
   final String monthLabel;
   final String yearLabel;
   final ValueChanged<HomePeriod> onPeriodShown;
@@ -340,6 +356,9 @@ class _HeroPager extends StatefulWidget {
     required this.month,
     required this.year,
     required this.allTime,
+    this.debtMonth,
+    this.debtYear,
+    this.debtAllTime,
     required this.monthLabel,
     required this.yearLabel,
     required this.onPeriodShown,
@@ -399,21 +418,27 @@ class _HeroPagerState extends State<_HeroPager> {
         headline: net(widget.month),
         subtitle: widget.monthLabel,
         totals: widget.month,
+        debt: widget.debtMonth,
         currencyFmt: fmt,
+        currency: widget.currency,
       ),
       _HeroSlide(
         label: 'Net this year',
         headline: net(widget.year),
         subtitle: widget.yearLabel,
         totals: widget.year,
+        debt: widget.debtYear,
         currencyFmt: fmt,
+        currency: widget.currency,
       ),
       _HeroSlide(
         label: 'Total Net Worth',
         headline: widget.netWorthHeadline,
         subtitle: accountsLine,
+        debt: widget.debtAllTime,
         totals: widget.allTime,
         currencyFmt: fmt,
+        currency: widget.currency,
       ),
     ];
 
@@ -470,14 +495,23 @@ class _HeroSlide extends StatelessWidget {
 
   /// Null renders skeleton chips.
   final HomePeriodTotals? totals;
+
+  /// The Debt chip — see `HomeSummary.debtFor` for why this is threaded
+  /// per-slide. Null (still loading, or genuinely never fetched) simply
+  /// omits the chip rather than reserving space for it; [DebtSummary.hasDebt]
+  /// is what actually decides whether it's worth showing once loaded.
+  final DebtSummary? debt;
   final NumberFormat currencyFmt;
+  final String currency;
 
   const _HeroSlide({
     required this.label,
     required this.headline,
     required this.subtitle,
     required this.totals,
+    this.debt,
     required this.currencyFmt,
+    required this.currency,
   });
 
   static final TextStyle _headlineStyle = GoogleFonts.fraunces(
@@ -491,8 +525,10 @@ class _HeroSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final loadingChips = totals == null;
     // "—" when a needed currency conversion failed server-side — see net() above.
+    // Compact (71.08K) rather than the full form, which overflows the chip's
+    // fixed width into an ellipsis for anyone with real income/spend figures.
     String chip(double v) =>
-        loadingChips ? '' : (totals!.incomplete ? '—' : currencyFmt.format(v));
+        loadingChips ? '' : (totals!.incomplete ? '—' : formatCompactAmount(v, currency));
     return Column(
       children: [
         Center(
@@ -566,6 +602,20 @@ class _HeroSlide extends StatelessWidget {
                 isLoading: loadingChips,
               ),
             ),
+            if (debt != null && debt!.hasDebt) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatChip(
+                  label: 'Debt',
+                  value: debt!.incomplete ? '—' : formatCompactAmount(debt!.owed, currency),
+                  valueColor: const Color(0xFFFF9F5A),
+                  caption: (debt!.incomplete || debt!.change == null)
+                      ? null
+                      : '${debt!.change! >= 0 ? '+' : '-'}'
+                            '${formatCompactAmount(debt!.change!.abs(), currency)}',
+                ),
+              ),
+            ],
           ],
         ),
       ],
@@ -579,11 +629,16 @@ class _StatChip extends StatelessWidget {
   final Color valueColor;
   final bool isLoading;
 
+  /// A small line under the label — used only by the Debt chip's "+$300"
+  /// change-since-period-start figure. Null on every other chip.
+  final String? caption;
+
   const _StatChip({
     required this.label,
     required this.value,
     required this.valueColor,
     this.isLoading = false,
+    this.caption,
   });
 
   @override
@@ -627,6 +682,17 @@ class _StatChip extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.65),
             ),
           ),
+          if (caption != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              caption!,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.5),
+              ),
+            ),
+          ],
         ],
       ),
     );

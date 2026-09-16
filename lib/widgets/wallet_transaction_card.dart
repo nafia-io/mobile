@@ -122,14 +122,20 @@ class WalletTransactionCard extends ConsumerWidget {
     // even subscribes its rows to tag-list updates.
     final allTags = showTags ? ref.watch(cachedTagsProvider) : const <Tag>[];
     final isIncome = tx.type == TransactionType.income;
+    final isTransfer = tx.type == TransactionType.transfer;
     final category = resolveCategoryDisplayName(
       categories,
       tx,
       codeNames: ref.watch(categoryNamesProvider),
     );
-    final color = isIncome ? context.nc.brandAccent : categoryColor(category);
-    final icon = isIncome ? Icons.credit_card_outlined : categoryIcon(category);
-    final iconUrl = tx.categoryIconUrl;
+    final color = isTransfer
+        ? context.nc.textMuted
+        : (isIncome ? context.nc.brandAccent : categoryColor(category));
+    final icon = isTransfer
+        ? Icons.swap_horiz_rounded
+        : (isIncome ? Icons.credit_card_outlined : categoryIcon(category));
+    // A matched card payment: no visual merchant icon makes sense for it.
+    final iconUrl = isTransfer ? null : tx.categoryIconUrl;
     // .toLocal(): tx.datetime is parsed as a UTC instant (_instantFromJsonNullable),
     // so formatting it directly printed the wrong wall-clock time for any non-UTC
     // user — the transaction detail sheet already localizes the same field.
@@ -145,8 +151,17 @@ class WalletTransactionCard extends ConsumerWidget {
       subtitle = timeStr;
     }
 
-    final amountDisplay =
-        formatSignedAmount(isIncome ? tx.displayAmount : -tx.displayAmount, tx.isoCurrencyCode);
+    // A transfer is neither income nor spending, so it carries no +/- sign —
+    // the same reasoning `_StatusBadge`/pending rows follow for "this isn't a
+    // settled fact yet", just for "this isn't real money movement" instead.
+    final amountDisplay = isTransfer
+        ? formatAmount(tx.displayAmount, tx.isoCurrencyCode)
+        : formatSignedAmount(isIncome ? tx.displayAmount : -tx.displayAmount, tx.isoCurrencyCode);
+    // "$" alone doesn't say whether this is a USD or CAD row — only worth
+    // spelling out when this transaction's currency isn't the one everything
+    // else on screen is already in. See currency_format.dart's currencyCodeLabel.
+    final foreignCurrencyCode =
+        currencyCodeLabel(tx.isoCurrencyCode, ref.watch(primaryCurrencyProvider));
 
     return GestureDetector(
       onTap: onTap,
@@ -237,11 +252,30 @@ class WalletTransactionCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              amountDisplay,
-              style: _amountStyle.copyWith(
-                color: isIncome ? context.nc.brandAccent : context.nc.textPrimary,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  amountDisplay,
+                  style: _amountStyle.copyWith(
+                    color: isTransfer
+                        ? context.nc.textMuted
+                        : (isIncome ? context.nc.brandAccent : context.nc.textPrimary),
+                  ),
+                ),
+                if (foreignCurrencyCode != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    foreignCurrencyCode,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                      color: context.nc.textMuted,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),

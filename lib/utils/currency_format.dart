@@ -18,11 +18,26 @@ const String kDefaultCurrency = 'USD';
 String _normalize(String? code) =>
     (code == null || code.trim().isEmpty) ? kDefaultCurrency : code.trim().toUpperCase();
 
+/// The normalized (uppercased, USD-defaulted) form of a currency code — the
+/// canonical string every "is this row's currency the same as that one" check
+/// in the app should compare against, e.g. deciding whether [currencyCodeLabel]
+/// has anything to show.
+String normalizeCurrencyCode(String? code) => _normalize(code);
+
 /// `NumberFormat` construction parses a pattern and builds a symbol table, which is
 /// wasteful to redo for every transaction row scrolling into view — so instances are
 /// memoised per (currency, decimalDigits). The set of currencies a user holds is tiny.
 final Map<String, NumberFormat> _cache = {};
 
+/// Every dollar-denominated currency (USD, CAD, AUD, …) renders with the bare
+/// `$` CLDR gives it in the root locale — deliberately, not an oversight. A
+/// prefix like "CA$" disambiguates but reads as noise on every single amount
+/// in the app, most of which aren't ambiguous at all (a user's reporting
+/// currency is always one fixed currency; only a minority hold a
+/// foreign-currency account). Where two dollar amounts really could sit side
+/// by side — an account row, a transaction in a non-primary currency — call
+/// [currencyCodeLabel] and show the ISO code once, near the amount, instead
+/// of baking a symbol variant into every render of `$`.
 NumberFormat _formatFor(String? currencyCode, int? decimalDigits) {
   final code = _normalize(currencyCode);
   return _cache.putIfAbsent(
@@ -83,3 +98,45 @@ String formatMinorUnits(int amountMinorUnits, String? currencyCode) {
 /// Just the symbol (e.g. `$`, `€`) for [currencyCode] — for composing an amount live
 /// in an entry field rather than formatting a finished string.
 String currencySymbolFor(String? currencyCode) => _formatFor(currencyCode, null).currencySymbol;
+
+/// The ISO code to show next to an amount when it's actually ambiguous —
+/// [currencyCode] differs from [referenceCurrencyCode] (a user's reporting
+/// currency, or the currency every other account in the same list is in) —
+/// and `null` otherwise. Pair with a small muted label near the amount (an
+/// account row's balance, a transaction in a non-primary currency) rather
+/// than a symbol prefix baked into every `$`, which stays plain everywhere
+/// nothing is actually ambiguous.
+String? currencyCodeLabel(String? currencyCode, String? referenceCurrencyCode) {
+  final code = _normalize(currencyCode);
+  return code == _normalize(referenceCurrencyCode) ? null : code;
+}
+
+/// A short K/M/B form for a tight fixed-width space (a stat chip) — `$71.08K`
+/// instead of `$71,078.32` overflowing into an ellipsis. Below 1,000 there's
+/// nothing to compact, so it falls back to [formatAmount] at the currency's own
+/// precision. Rounds to 2 decimal places and trims trailing zeros (`$12K`, not
+/// `$12.00K`), so the chip stays as narrow as the figure allows.
+String formatCompactAmount(double amount, String? currencyCode) {
+  final abs = amount.abs();
+  if (abs < 1000) return formatAmount(amount, currencyCode);
+
+  final String suffix;
+  final double divisor;
+  if (abs >= 1e9) {
+    suffix = 'B';
+    divisor = 1e9;
+  } else if (abs >= 1e6) {
+    suffix = 'M';
+    divisor = 1e6;
+  } else {
+    suffix = 'K';
+    divisor = 1e3;
+  }
+
+  var digits = (abs / divisor).toStringAsFixed(2);
+  if (digits.contains('.')) {
+    digits = digits.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+  final sign = amount < 0 ? '-' : '';
+  return '$sign${currencySymbolFor(currencyCode)}$digits$suffix';
+}

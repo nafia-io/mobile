@@ -63,6 +63,19 @@ void main() {
     test('is case-insensitive', () {
       expect(currencySymbolFor('EUR'), '€');
     });
+
+    // Every dollar-denominated currency renders with the bare "$" —
+    // deliberately not disambiguated at the symbol level. Where two dollar
+    // amounts could actually sit side by side, [currencyCodeLabel] is what
+    // surfaces the difference, not a symbol variant baked into every "$".
+    test('does not disambiguate other dollar-denominated currencies from USD', () {
+      expect(currencySymbolFor('CAD'), r'$');
+      expect(currencySymbolFor('AUD'), r'$');
+      expect(currencySymbolFor('NZD'), r'$');
+      expect(currencySymbolFor('HKD'), r'$');
+      expect(currencySymbolFor('SGD'), r'$');
+      expect(currencySymbolFor('MXN'), r'$');
+    });
   });
 
   group('formatAmount', () {
@@ -84,6 +97,32 @@ void main() {
     test('groups thousands', () {
       expect(formatAmount(1234567.89, 'usd'), r'$1,234,567.89');
     });
+
+    test('a CAD amount reads the same as a USD one — no symbol disambiguation', () {
+      expect(formatAmount(500, 'CAD'), r'$500.00');
+      expect(formatAmount(500, 'USD'), r'$500.00');
+    });
+  });
+
+  group('normalizeCurrencyCode', () {
+    test('uppercases and falls back to USD', () {
+      expect(normalizeCurrencyCode('cad'), 'CAD');
+      expect(normalizeCurrencyCode(null), 'USD');
+      expect(normalizeCurrencyCode(''), 'USD');
+      expect(normalizeCurrencyCode('  '), 'USD');
+    });
+  });
+
+  group('currencyCodeLabel', () {
+    test('null when the two currencies match', () {
+      expect(currencyCodeLabel('CAD', 'cad'), null);
+      expect(currencyCodeLabel(null, 'USD'), null); // both default to USD
+    });
+
+    test('the ISO code when they differ', () {
+      expect(currencyCodeLabel('CAD', 'USD'), 'CAD');
+      expect(currencyCodeLabel(null, 'CAD'), 'USD'); // null tx currency defaults to USD
+    });
   });
 
   group('formatSignedAmount', () {
@@ -96,6 +135,37 @@ void main() {
   group('formatMinorUnits null fallback', () {
     test('accepts a null currency', () {
       expect(formatMinorUnits(500, null), r'$5.00');
+    });
+  });
+
+  group('formatCompactAmount', () {
+    test('leaves a sub-1,000 amount at full precision', () {
+      expect(formatCompactAmount(999.99, 'usd'), r'$999.99');
+    });
+
+    test('compacts thousands to K, rounded to 2 decimals', () {
+      expect(formatCompactAmount(71078.32, 'usd'), r'$71.08K');
+    });
+
+    test('compacts millions to M', () {
+      expect(formatCompactAmount(1234567.89, 'usd'), r'$1.23M');
+    });
+
+    test('compacts billions to B', () {
+      expect(formatCompactAmount(2500000000, 'usd'), r'$2.5B');
+    });
+
+    test('trims trailing zeros, including a bare integer', () {
+      expect(formatCompactAmount(12000, 'usd'), r'$12K');
+      expect(formatCompactAmount(12500, 'usd'), r'$12.5K');
+    });
+
+    test('does not disambiguate a dollar-denominated currency', () {
+      expect(formatCompactAmount(71078.32, 'CAD'), r'$71.08K');
+    });
+
+    test('keeps the minus sign in front of the symbol for a negative amount', () {
+      expect(formatCompactAmount(-23016.5, 'usd'), r'-$23.02K');
     });
   });
 }

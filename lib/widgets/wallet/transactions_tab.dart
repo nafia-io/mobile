@@ -387,7 +387,7 @@ class _GroupedTransactionList extends StatelessWidget {
         14,
         8,
         14,
-        MediaQuery.of(context).padding.bottom + 24,
+        context.navBarClearance + 24,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) {
@@ -536,6 +536,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     (null, 'All'),
     ('income', 'Income'),
     ('expense', 'Expenses'),
+    // A card payment matched to its purchase-side counterpart — neither
+    // income nor spending under the accrual credit-card model. See
+    // api/CLAUDE.md's TransferClassifier/CardPaymentMatcher.
+    ('transfer', 'Transfers'),
   ];
 
   /// The entire set — Plaid's `Transaction` model carries exactly one

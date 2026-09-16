@@ -71,6 +71,57 @@ void main() {
     });
   });
 
+  group('HomeSummary debt', () {
+    test('parses debt into the bucket named by "period"', () {
+      final s = HomeSummary.fromJson({
+        ..._resp(period: 'month'),
+        'debt': {'owed': 1420.0, 'change': 300.0, 'incomplete': false},
+      });
+      expect(s.debtMonth?.owed, 1420.0);
+      expect(s.debtMonth?.change, 300.0);
+      expect(s.debtYear, isNull);
+      expect(s.debtAllTime, isNull);
+      expect(s.debtFor(HomePeriod.month)?.owed, 1420.0);
+    });
+
+    test('a null change means no snapshot far enough back — not zero', () {
+      final s = HomeSummary.fromJson({
+        ..._resp(period: 'all'),
+        'debt': {'owed': 500.0, 'change': null, 'incomplete': false},
+      });
+      expect(s.debtAllTime?.owed, 500.0);
+      expect(s.debtAllTime?.change, isNull);
+    });
+
+    test('an account with no liabilities has hasDebt false', () {
+      final s = HomeSummary.fromJson({
+        ..._resp(period: 'month'),
+        'debt': {'owed': 0.0, 'change': null, 'incomplete': false},
+      });
+      expect(s.debtMonth?.hasDebt, isFalse);
+    });
+
+    test('a response with no debt field at all defaults to zero, not a crash', () {
+      final s = HomeSummary.fromJson(_resp(period: 'month'));
+      expect(s.debtMonth?.owed, 0);
+      expect(s.debtMonth?.hasDebt, isFalse);
+    });
+
+    test('mergedWith keeps a previously-fetched period\'s debt and adds the new one', () {
+      final month = HomeSummary.fromJson({
+        ..._resp(period: 'month'),
+        'debt': {'owed': 1000.0, 'change': 50.0, 'incomplete': false},
+      });
+      final withYear = month.mergedWith(HomeSummary.fromJson({
+        ..._resp(period: 'year'),
+        'debt': {'owed': 1000.0, 'change': 400.0, 'incomplete': false},
+      }));
+
+      expect(withYear.debtMonth?.change, 50.0, reason: 'kept from the earlier fetch');
+      expect(withYear.debtYear?.change, 400.0, reason: 'added by this fetch');
+    });
+  });
+
   group('HomePeriod', () {
     test('page <-> period round-trips', () {
       for (final p in HomePeriod.values) {

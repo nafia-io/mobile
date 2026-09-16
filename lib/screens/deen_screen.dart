@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
+import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_tab_view.dart';
 import '../models/amanah.dart';
 import '../widgets/deen/deen_widgets.dart';
@@ -224,7 +225,10 @@ class _DeenScreenState extends State<DeenScreen>
           ),
           if (_headerIndex == 0)
             Positioned(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              // Deen is a shell branch under the floating pill; this FAB
+              // floats beside it at the same height — see
+              // wallet_screen.dart's identical fix.
+              bottom: context.navBarSideFabBottom,
               right: 16,
               child: AnimatedBuilder(
                 animation: _fabColorCurve,
@@ -268,7 +272,7 @@ class _DeenScreenState extends State<DeenScreen>
             ),
           if (_headerIndex == 1)
             Positioned(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              bottom: context.navBarSideFabBottom,
               right: 16,
               child: GestureDetector(
                 onTap: () => showSadaqahMenuSheet(context),

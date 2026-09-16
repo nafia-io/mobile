@@ -124,6 +124,7 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
   @override
   Widget build(BuildContext context) {
     final travel = widget.expandedExtent - widget.collapsedExtent;
+    final mq = MediaQuery.of(context);
 
     return Stack(
       children: [
@@ -139,9 +140,34 @@ class _CollapsingScrollHeaderState extends State<CollapsingScrollHeader>
               // `child` is built once and handed through untouched, so a
               // scroll frame only updates the Transform's offset.
               child: RepaintBoundary(
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: widget.child,
+                // The viewport is a constant height translated *down* by the
+                // remaining travel, so while the header is expanded its bottom
+                // `travel` pixels sit below the clip and simply cannot be seen.
+                // That's invisible on a long list — the user scrolls, the
+                // header collapses, the translate goes to zero — but `_onScroll`
+                // deliberately pins `t` at 0 when there's less content than
+                // [collapseExtent], and *that* list can never claw those pixels
+                // back: its last rows stay clipped at max scroll, behind the
+                // nav bar and the floating FAB.
+                //
+                // So the child is told those pixels are unusable, in the one
+                // vocabulary every scroll view already understands — a bottom
+                // padding inset. It flows straight into `context.navBarClearance`
+                // (which reads `MediaQuery.paddingOf(...).bottom`), so every tab
+                // under this header gets the room without knowing the header
+                // exists. Constant rather than `travel * (1 - t)` on purpose:
+                // a per-frame inset would re-lay-out the list on every scroll
+                // frame, which is exactly what this widget is built to avoid.
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(
+                      bottom: mq.padding.bottom + travel,
+                    ),
+                  ),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: widget.child,
+                  ),
                 ),
               ),
               builder: (context, t, child) => Transform.translate(

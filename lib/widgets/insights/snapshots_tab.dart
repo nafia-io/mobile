@@ -17,6 +17,7 @@ import '../../providers/insights_provider.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../utils/cashflow_window.dart';
 import '../fetch_error.dart';
+import '../navigation/scaffold_with_nav_bar.dart';
 import 'insights_tag_filter_sheet.dart';
 import 'month_picker.dart';
 
@@ -40,7 +41,7 @@ class SnapshotsTab extends ConsumerWidget {
         ref.invalidate(cashflowHistoryProvider(tagScope));
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
+        padding: EdgeInsets.fromLTRB(16, 20, 16, context.navBarClearance + 20),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const ScopeHeader(),

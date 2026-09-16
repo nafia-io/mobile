@@ -11,20 +11,32 @@ import '../../providers/branch_transition_provider.dart';
 /// the transparent margin around it and the bottom safe-area inset.
 const double kNafiaNavPillHeight = 60.0;
 
-/// Transparent gap above and below the pill, inside the space the nav bar
-/// reserves. The pill "hovers" in this padding over the scrolling content.
+/// Transparent gap above the pill, inside the space the nav bar reserves.
+/// The pill "hovers" in this padding over the scrolling content.
 const double kNafiaNavPillVMargin = 12.0;
+
+/// Transparent gap below the pill, between it and the bottom safe-area
+/// inset (which [SafeArea] adds on top of this). Zero — that inset alone
+/// already clears the home indicator on notched devices, so any further
+/// margin here just stacks on top of it and reads as the pill floating
+/// well above the bottom edge rather than resting near it.
+const double kNafiaNavPillVMarginBottom = 0.0;
 
 /// Total vertical space the nav bar reserves, excluding the bottom
 /// safe-area inset (which [SafeArea] adds on top). Kept under this name so
 /// [navBarClearance] and every screen that pads its scroll content by
 /// `MediaQuery.paddingOf(context).bottom + n` keep clearing the bar.
 const double kNafiaNavBarHeight =
-    kNafiaNavPillHeight + kNafiaNavPillVMargin * 2;
+    kNafiaNavPillHeight + kNafiaNavPillVMargin + kNafiaNavPillVMarginBottom;
 
 /// Horizontal inset of the pill from the screen edges — this is what makes
 /// it read as a narrower, floating bar rather than a full-width dock.
 const double kNafiaNavPillHMargin = 20.0;
+
+/// Diameter of the circular floating buttons (Wallet's link-account FAB,
+/// Deen's Amanah/Sadaqah FABs) meant to float *beside* the nav pill at
+/// roughly the same height, not stacked above it clear of the bar.
+const double kNafiaSideFabDiameter = 56.0;
 
 /// [ScaffoldWithNavBar] sets `extendBody: true` so screen content can
 /// visually scroll behind the floating nav bar. That also means every
@@ -34,8 +46,36 @@ const double kNafiaNavPillHMargin = 20.0;
 /// exclude [navBarClearance] before centering, or it will appear centered
 /// in space that's partly behind the bar.
 extension NafiaNavBarClearance on BuildContext {
-  double get navBarClearance =>
-      kNafiaNavBarHeight + MediaQuery.paddingOf(this).bottom;
+  /// Flutter's own `extendBody: true` contract already rewrites the body's
+  /// `MediaQuery.padding.bottom` to the *rendered* height of
+  /// `bottomNavigationBar` — device safe-area inset, pill margins and pill
+  /// height, all folded in by the framework before this context ever sees
+  /// it (confirmed directly against a real `extendBody` Scaffold, not
+  /// assumed). Adding [kNafiaNavBarHeight] on top of it, as this used to,
+  /// double-counted the pill and made every empty state under this shell
+  /// (Home/Wallet/Insights/Deen) center itself a whole pill-height too high.
+  double get navBarClearance => MediaQuery.paddingOf(this).bottom;
+
+  /// Bottom offset for a [kNafiaSideFabDiameter] circular button that
+  /// should float beside the pill, just above it with a small gap, rather
+  /// than clear above it with a large one — the shape Wallet/Deen's FABs
+  /// were designed against before the pill's own margins changed under
+  /// them.
+  ///
+  /// Deliberately *not* derived from the corrected [navBarClearance] the
+  /// way you'd expect from the doc comment above: doing that literally
+  /// centers the FAB on the pill's own vertical span, but the FAB sits at
+  /// `right: 16` while the pill's own margin is [kNafiaNavPillHMargin] (20)
+  /// — so a FAB truly centered on the pill overlaps its footprint by ~52pt
+  /// and renders behind the pill's frosted glass, since `bottomNavigationBar`
+  /// composites on top of `body` under `extendBody`. This keeps reading
+  /// the pre-fix (already-inflated) [MediaQuery.paddingOf] value directly,
+  /// which is what actually produces the small clear-above gap in
+  /// production today — a real, working visual, not a bug to derive away.
+  double get navBarSideFabBottom =>
+      MediaQuery.paddingOf(this).bottom +
+      kNafiaNavPillVMarginBottom +
+      (kNafiaNavPillHeight - kNafiaSideFabDiameter) / 2;
 }
 
 /// Drop-in replacement for `SliverFillRemaining(hasScrollBody: false,
@@ -167,7 +207,7 @@ class _NafiaNavBar extends StatelessWidget {
           kNafiaNavPillHMargin,
           kNafiaNavPillVMargin,
           kNafiaNavPillHMargin,
-          kNafiaNavPillVMargin,
+          kNafiaNavPillVMarginBottom,
         ),
         child: RepaintBoundary(
           // Shadow sits on the outer box (outside the clip); the frosted

@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/amanah.dart';
+import '../models/bank_connection.dart';
 import '../models/budget.dart';
+import '../models/net_worth_history.dart';
 import '../models/category.dart';
 import '../models/charity_organization.dart';
 import '../models/goal.dart';
@@ -90,6 +92,17 @@ class HomeSummary {
   final HomePeriodTotals? year;
   final HomePeriodTotals? allTime;
 
+  /// Debt (owed + change vs. that period's start) per slide — `change` is
+  /// computed server-side against the *requested* period, so it must be
+  /// threaded alongside [month]/[year]/[allTime] rather than kept as one
+  /// top-level value; otherwise swiping to a slide the server hasn't
+  /// answered for yet would show a stale period's change under the wrong
+  /// label. `owed` itself happens to be period-independent (the current
+  /// balance), but the server sends the same shape either way.
+  final DebtSummary? debtMonth;
+  final DebtSummary? debtYear;
+  final DebtSummary? debtAllTime;
+
   const HomeSummary({
     this.currency = 'USD',
     required this.netWorth,
@@ -100,7 +113,16 @@ class HomeSummary {
     this.month,
     this.year,
     this.allTime,
+    this.debtMonth,
+    this.debtYear,
+    this.debtAllTime,
   });
+
+  DebtSummary? debtFor(HomePeriod p) => switch (p) {
+        HomePeriod.month => debtMonth,
+        HomePeriod.year => debtYear,
+        HomePeriod.all => debtAllTime,
+      };
 
   HomePeriodTotals? totalsFor(HomePeriod p) => switch (p) {
         HomePeriod.month => month,
@@ -119,6 +141,9 @@ class HomeSummary {
   /// block plus exactly one period's [totals].
   factory HomeSummary.fromJson(Map<String, dynamic> j) {
     final period = HomePeriod.fromWire(j['period'] as String?);
+    final debt = j['debt'] is Map
+        ? DebtSummary.fromJson(j['debt'] as Map<String, dynamic>)
+        : DebtSummary.zero;
     final t = j['totals'] is Map
         ? HomePeriodTotals.fromJson(j['totals'] as Map<String, dynamic>)
         // Back-compat: an older server sent flat income/expenses/sadaqah.
@@ -135,6 +160,9 @@ class HomeSummary {
       month:   period == HomePeriod.month ? t : null,
       year:    period == HomePeriod.year ? t : null,
       allTime: period == HomePeriod.all ? t : null,
+      debtMonth:   period == HomePeriod.month ? debt : null,
+      debtYear:    period == HomePeriod.year ? debt : null,
+      debtAllTime: period == HomePeriod.all ? debt : null,
     );
   }
 
@@ -151,9 +179,34 @@ class HomeSummary {
         month: fresh.month ?? month,
         year: fresh.year ?? year,
         allTime: fresh.allTime ?? allTime,
+        debtMonth: fresh.debtMonth ?? debtMonth,
+        debtYear: fresh.debtYear ?? debtYear,
+        debtAllTime: fresh.debtAllTime ?? debtAllTime,
       );
 
   static const zero = HomeSummary(netWorth: 0, accountCount: 0);
+}
+
+/// The Home hero's Debt chip — `HomeSummary.debt`. [change] is null when the
+/// server has no balance snapshot far enough back to compare against (a new
+/// account, or the ALL_TIME period, which has no fixed start).
+class DebtSummary {
+  final double owed;
+  final double? change;
+  final bool incomplete;
+
+  const DebtSummary({this.owed = 0, this.change, this.incomplete = false});
+
+  /// The Debt chip only makes sense to show once there is something owed.
+  bool get hasDebt => owed > 0;
+
+  factory DebtSummary.fromJson(Map<String, dynamic> j) => DebtSummary(
+        owed: (j['owed'] as num?)?.toDouble() ?? 0,
+        change: (j['change'] as num?)?.toDouble(),
+        incomplete: j['incomplete'] as bool? ?? false,
+      );
+
+  static const zero = DebtSummary();
 }
 
 /// income / spent / sadaqah for one time span, all in the summary's currency.
@@ -382,6 +435,17 @@ class SubscriptionRequiredException implements Exception {
   String toString() => 'SubscriptionRequiredException: $message';
 }
 
+/// Thrown by [ApiService.createLinkToken]/[ApiService.exchangePublicToken] when
+/// the server refuses a new bank connection for the month — see
+/// `_throwIfLinkLimitReached`. [message] is pre-built server copy, shown
+/// verbatim in a snackbar.
+class LinkLimitReachedException implements Exception {
+  final String message;
+  const LinkLimitReachedException(this.message);
+  @override
+  String toString() => 'LinkLimitReachedException: $message';
+}
+
 /// A 402 means two different things in this API: `SadaqahService` returns a bare 402
 /// for "no payment method on file", and the subscription gate returns 402 with
 /// `code: subscription_required`. The code check is what tells them apart — without it
@@ -398,6 +462,26 @@ void _watchForSubscriptionRequired(http.Response res) {
   if (code != 'subscription_required') return;
   unawaited(SubscriptionExpiryService.handlePaymentRequired());
   throw const SubscriptionRequiredException();
+}
+
+/// `createLinkToken`/`exchangePublicToken` both 409 with `code: LINK_LIMIT_REACHED`
+/// when the monthly bank-connection cap is hit — [LinkQuotaService] server-side.
+/// The `error` field is pre-built, user-facing copy meant to be shown verbatim.
+void _throwIfLinkLimitReached(http.Response res) {
+  if (res.statusCode != 409) return;
+  try {
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (body['code'] == 'LINK_LIMIT_REACHED') {
+      throw LinkLimitReachedException(
+        body['error'] as String? ?? 'You have reached this month\'s bank connection limit.',
+      );
+    }
+  } on LinkLimitReachedException {
+    rethrow;
+  } catch (_) {
+    // Not a LINK_LIMIT_REACHED body — fall through to the caller's own
+    // statusCode != 200 check, same as any other unrecognised 409.
+  }
 }
 
 /// Every body this class sends is `jsonEncode`d, but `_authHeaders` only sets
@@ -944,6 +1028,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'clientName': 'Nafia App'}),
     );
+    _throwIfLinkLimitReached(res);
     if (res.statusCode != 200) throw Exception('createLinkToken: ${res.body}');
     return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken'] as String;
   }
@@ -954,8 +1039,33 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'publicToken': publicToken}),
     );
+    _throwIfLinkLimitReached(res);
     if (res.statusCode != 200) throw Exception('exchangePublicToken: ${res.body}');
     return (jsonDecode(res.body) as Map<String, dynamic>)['externalId'] as String;
+  }
+
+  /// Update-mode Link (Phase 6) — repairs a NEEDS_ATTENTION connection in place rather than
+  /// disconnecting and relinking from scratch, which would create a brand-new Plaid Item
+  /// and lose the old one's sync cursor and account ids. Deliberately never subject to the
+  /// link-limit 409: this repairs an Item that's already linked and billed.
+  static Future<String> createUpdateLinkToken(String connectionExternalId) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/connections/$connectionExternalId/update-link-token'),
+      headers: await _authHeaders(json: true),
+    );
+    if (res.statusCode != 200) throw Exception('createUpdateLinkToken: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken'] as String;
+  }
+
+  /// Confirms update-mode Link completed successfully — the access token itself never
+  /// changes in update mode, so there is no public token to exchange; this just clears the
+  /// connection's error status server-side and kicks off an immediate sync.
+  static Future<void> confirmUpdateLink(String connectionExternalId) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/connections/$connectionExternalId/confirm-update'),
+      headers: await _authHeaders(json: true),
+    );
+    if (res.statusCode != 200) throw Exception('confirmUpdateLink: ${res.body}');
   }
 
   static Future<List<LinkedItemDto>> fetchLinkedItems() async {
@@ -968,6 +1078,66 @@ class ApiService {
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => LinkedItemDto.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// `GET /finances/connections` — the redesigned Accounts screen's single fetch
+  /// (net worth + every connection's accounts, live or disconnected).
+  static Future<ConnectionsSummary> fetchConnections() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/connections'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchConnections: ${res.body}');
+    return ConnectionsSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /finances/net-worth/history` — the redesigned Accounts screen's chart.
+  static Future<NetWorthHistory> fetchNetWorthHistory(NetWorthRange range) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/net-worth/history')
+          .replace(queryParameters: {'range': range.wire}),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchNetWorthHistory: ${res.body}');
+    return NetWorthHistory.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Disconnects a bank — removes the Plaid Item (stops its billing) and, when
+  /// [purgeHistory] is true, also queues a background delete of everything
+  /// derived from it. Returns whether a purge was actually queued.
+  static Future<bool> disconnectConnection(
+    String externalId, {
+    bool purgeHistory = false,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/connections/$externalId')
+        .replace(queryParameters: purgeHistory ? {'purgeHistory': 'true'} : null);
+    final res = await _delete(uri, headers: await _authHeaders());
+    if (res.statusCode != 202) throw Exception('disconnectConnection: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['purgeQueued'] as bool? ?? false;
+  }
+
+  /// Hides a single account within a still-connected institution (Phase 4) —
+  /// distinct from [disconnectConnection], which disconnects the whole
+  /// institution. `purgeHistory` also queues a background delete of just that
+  /// account's data. Returns whether a purge was actually queued.
+  static Future<bool> hideAccount(
+    String accountExternalId, {
+    bool purgeHistory = false,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/accounts/$accountExternalId')
+        .replace(queryParameters: purgeHistory ? {'purgeHistory': 'true'} : null);
+    final res = await _delete(uri, headers: await _authHeaders());
+    if (res.statusCode != 202) throw Exception('hideAccount: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['purgeQueued'] as bool? ?? false;
+  }
+
+  /// Un-hides a previously hidden account — the inverse of [hideAccount].
+  static Future<void> restoreAccount(String accountExternalId) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/accounts/$accountExternalId/restore'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('restoreAccount: ${res.body}');
   }
 
   static Future<TransactionsDto?> fetchTransactions({

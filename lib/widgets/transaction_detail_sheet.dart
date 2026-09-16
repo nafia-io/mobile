@@ -142,6 +142,7 @@ class _TransactionDetailContent extends ConsumerWidget {
     final categories = ref.watch(categoriesConfigProvider).categories;
     final codeNames = ref.watch(categoryNamesProvider);
     final isIncome = transaction.type == TransactionType.income;
+    final isTransfer = transaction.type == TransactionType.transfer;
     // The resolved Category (same lookup _CategoryRow does for its own
     // icon) gives the hero the transaction's *actual* category color/icon
     // — the ones the user themselves picked or customized — rather than
@@ -156,17 +157,21 @@ class _TransactionDetailContent extends ConsumerWidget {
       transaction,
       codeNames: codeNames,
     );
-    final color = isIncome
+    final color = isTransfer
+        ? context.nc.textMuted
+        : isIncome
         ? context.nc.positive
         : resolvedCategory != null
         ? parseCategoryColor(resolvedCategory.color, NafiaColors.brand)
         : TransactionListItem.categoryColor(displayCategory);
-    final icon = isIncome
+    final icon = isTransfer
+        ? Icons.swap_horiz_rounded
+        : isIncome
         ? Icons.account_balance_outlined
         : resolvedCategory != null
         ? iconForSlug(resolvedCategory.icon)
         : TransactionListItem.categoryIcon(displayCategory);
-    final iconUrl = transaction.categoryIconUrl;
+    final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
 
     // Abbreviated ("Mon, Sep 7, 2026") rather than the full
     // "Monday, September 7, 2026" — the long form is ~200px and forced the
@@ -274,6 +279,17 @@ class _TransactionDetailContent extends ConsumerWidget {
                         maxLines: 1,
                       ),
                     ],
+                    if (isTransfer) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Card payment · transfer',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.nc.textMuted,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
 
                     // The approximation sits *beside* the amount, baseline-
@@ -303,16 +319,20 @@ class _TransactionDetailContent extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          formatSignedAmount(
-                            isIncome
-                                ? transaction.displayAmount
-                                : -transaction.displayAmount,
-                            transaction.isoCurrencyCode,
-                          ),
+                          isTransfer
+                              ? formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)
+                              : formatSignedAmount(
+                                  isIncome
+                                      ? transaction.displayAmount
+                                      : -transaction.displayAmount,
+                                  transaction.isoCurrencyCode,
+                                ),
                           style: TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w800,
-                            color: isIncome
+                            color: isTransfer
+                                ? context.nc.textMuted
+                                : isIncome
                                 ? context.nc.positive
                                 : context.nc.textPrimary,
                             letterSpacing: -1.0,
@@ -371,9 +391,10 @@ class _TransactionDetailContent extends ConsumerWidget {
           children: [
             _TagsRow(transaction: transaction),
             _SadaqahToggleRow(transaction: transaction),
-            // Linking only makes sense for money leaving the account —
-            // the backend rejects linking an income transaction to a goal.
-            if (!isIncome) _GoalLinkRow(transaction: transaction),
+            // Linking only makes sense for money leaving the account — the
+            // backend rejects linking an income transaction to a goal, and a
+            // card payment (a transfer) is neither income nor real spending.
+            if (!isIncome && !isTransfer) _GoalLinkRow(transaction: transaction),
             _NoteRow(transaction: transaction),
           ],
         ),
