@@ -13,6 +13,7 @@ import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/categorization_status_provider.dart';
+import '../providers/data_refresh.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/home_summary_provider.dart';
@@ -45,6 +46,10 @@ Future<void> showTransactionDetail(BuildContext context, Transaction seed) {
     useRootNavigator: true,
     backgroundColor: context.nc.surface,
     isScrollControlled: true,
+    // Bounds the sheet by the top safe area (status bar / notch): without it a
+    // scroll-controlled sheet may extend under them. Together with the scroll
+    // view inside, a sheet taller than the screen scrolls instead of clipping.
+    useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -78,6 +83,17 @@ class _TransactionDetailSheetState
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  /// Folds a successful edit made by one of the rows back into [_tx], so the
+  /// parts of the sheet that *summarise* it (the hero's "Excluded" pill, the
+  /// collapsed "More options" line) reflect it without waiting on the next
+  /// fetch. Each row still owns its own optimistic state — this only mirrors
+  /// what already succeeded, and the rows' `_editedLocally` guard is what
+  /// keeps the resulting rebuild from echoing back into them.
+  void _applyEdit(Transaction Function(Transaction current) edit) {
+    if (!mounted) return;
+    setState(() => _tx = edit(_tx));
   }
 
   /// A **silent** background refresh, not a loading gate. It exists for
@@ -118,9 +134,16 @@ class _TransactionDetailSheetState
               ),
             ),
             const SizedBox(height: 16),
+            // Flexible + a scroll view: bounded by the safe area (see
+            // `showTransactionDetail`), so a sheet taller than the screen —
+            // small phone, large text, "More options" open — scrolls inside
+            // instead of running under the status bar.
             Flexible(
               child: SingleChildScrollView(
-                child: _TransactionDetailContent(transaction: _tx),
+                child: _TransactionDetailContent(
+                  transaction: _tx,
+                  onEdit: _applyEdit,
+                ),
               ),
             ),
           ],
@@ -132,10 +155,17 @@ class _TransactionDetailSheetState
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
+/// Applies a successful edit to the sheet's copy of the transaction.
+typedef _TxEdit = void Function(Transaction Function(Transaction current) edit);
+
 class _TransactionDetailContent extends ConsumerWidget {
   final Transaction transaction;
+  final _TxEdit onEdit;
 
-  const _TransactionDetailContent({required this.transaction});
+  const _TransactionDetailContent({
+    required this.transaction,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -175,7 +205,7 @@ class _TransactionDetailContent extends ConsumerWidget {
 
     // Abbreviated ("Mon, Sep 7, 2026") rather than the full
     // "Monday, September 7, 2026" — the long form is ~200px and forced the
-    // Date value onto two lines in this compact metadata row.
+    // Date value onto two lines in the compact metadata strip.
     final dateFmt = DateFormat('EEE, MMM d, yyyy');
     final timeFmt = DateFormat('h:mm a');
 
@@ -330,7 +360,10 @@ class _TransactionDetailContent extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w800,
-                            color: isTransfer
+                            // Muted for anything that isn't counted: a card
+                            // payment (an internal transfer) or a transaction
+                            // the user has excluded from income & expenses.
+                            color: isTransfer || transaction.isExcluded
                                 ? context.nc.textMuted
                                 : isIncome
                                 ? context.nc.positive
@@ -349,53 +382,56 @@ class _TransactionDetailContent extends ConsumerWidget {
                 right: 0,
                 child: _StatusBadge(pending: transaction.pending),
               ),
+              // Mirrors the status pill across the hero. A fade rather than an
+              // in-flow row, for the same reason the status pill floats: it is
+              // metadata about the transaction, and it must not move the amount.
+              Positioned(
+                top: 0,
+                left: 0,
+                child: _ExcludedBadge(excluded: transaction.isExcluded && !isTransfer),
+              ),
             ],
           ),
         ),
 
         const SizedBox(height: 24),
-        // "Details" is what this transaction *is* — category included,
-        // since it's the most important classifying fact after the
-        // amount, not just static metadata like account/date. "Manage" is
-        // what the user has *added* to it (sadaqah, a goal link, a note).
-        const _SectionLabel('Details'),
-        const SizedBox(height: 8),
+
+        // Where and when — read-only, so it is one quiet strip rather than
+        // three full-height rows competing with the things you can act on.
+        _MetaStrip(
+          account: transaction.account.isNotEmpty ? transaction.account : '••••',
+          date: dateFmt.format(effectiveDatetime ?? transaction.date),
+          time: effectiveDatetime != null ? timeFmt.format(effectiveDatetime) : null,
+        ),
+
+        const SizedBox(height: 12),
+
+        // The two things worth acting on at a glance: where the money counted
+        // (category) and how you file it away (tags). Everything else lives
+        // behind "More options".
         _RowCard(
           children: [
             _CategoryRow(transaction: transaction),
-            _InfoRow(
-              icon: Icons.account_balance_outlined,
-              title: 'Account',
-              value: transaction.account.isNotEmpty
-                  ? transaction.account
-                  : '••••',
-            ),
-            _InfoRow(
-              icon: Icons.calendar_today_outlined,
-              title: 'Date',
-              value: dateFmt.format(effectiveDatetime ?? transaction.date),
-            ),
-            if (effectiveDatetime != null)
-              _InfoRow(
-                icon: Icons.access_time_rounded,
-                title: 'Time',
-                value: timeFmt.format(effectiveDatetime),
-              ),
+            _TagsRow(transaction: transaction),
           ],
         ),
 
-        const SizedBox(height: 20),
-        const _SectionLabel('Manage'),
-        const SizedBox(height: 8),
-        _RowCard(
+        const SizedBox(height: 12),
+
+        _MoreOptions(
+          transaction: transaction,
           children: [
-            _TagsRow(transaction: transaction),
-            _SadaqahToggleRow(transaction: transaction),
+            _SadaqahToggleRow(transaction: transaction, onEdit: onEdit),
             // Linking only makes sense for money leaving the account — the
             // backend rejects linking an income transaction to a goal, and a
             // card payment (a transfer) is neither income nor real spending.
-            if (!isIncome && !isTransfer) _GoalLinkRow(transaction: transaction),
-            _NoteRow(transaction: transaction),
+            if (!isIncome && !isTransfer)
+              _GoalLinkRow(transaction: transaction, onEdit: onEdit),
+            _NoteRow(transaction: transaction, onEdit: onEdit),
+            // A matched card payment is already out of income and expenses (it
+            // is an internal transfer), so there is nothing for the user to flip.
+            if (!isTransfer)
+              _ExcludeToggleRow(transaction: transaction, onEdit: onEdit),
           ],
         ),
       ],
@@ -403,35 +439,12 @@ class _TransactionDetailContent extends ConsumerWidget {
   }
 }
 
-/// Small uppercase label above a card, distinguishing "Details" (read-only
-/// metadata) from "Manage" (the actually-editable rows) instead of two
-/// visually-identical unlabeled cards with no cue for why they're split.
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text.toUpperCase(),
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.5,
-        color: context.nc.textMuted,
-      ),
-    );
-  }
-}
-
 // ── Row card ─────────────────────────────────────────────────────────────────
 
-/// One shared grouped-list card for both "Details" and "Manage" — a
-/// surfaceAlt container with dividers auto-inserted between rows, so a
-/// section reads as one continuous card rather than a stack of
-/// individually-bordered rows. Replaces what used to be two near-identical
-/// hand-rolled cards (one for read-only rows, one for actions) each
-/// re-threading its own dividers between children.
+/// One shared grouped-list card — a surfaceAlt container with dividers
+/// auto-inserted between rows, so a section reads as one continuous card
+/// rather than a stack of individually-bordered rows. Used for the primary
+/// (category, tags) rows and for the expanded "More options" rows alike.
 class _RowCard extends StatelessWidget {
   final List<Widget> children;
 
@@ -542,47 +555,6 @@ class _ActionRow extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A read-only [_ActionRow] (no `onTap`, plain trailing text) — Account,
-/// Date, and Time all use this so every row in the sheet, tappable or not,
-/// shares the same icon-badge shape instead of switching between two row
-/// idioms depending on whether the row happens to be editable.
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-
-  const _InfoRow({
-    required this.icon,
-    required this.title,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _ActionRow(
-      icon: icon,
-      iconColor: context.nc.textMuted,
-      title: title,
-      onTap: null,
-      trailing: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 190),
-        child: Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textSecondary,
-            height: 1.2,
-          ),
-          textAlign: TextAlign.end,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
         ),
       ),
     );
@@ -713,7 +685,7 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Bounded + ellipsized, matching `_InfoRow` — the trailing slot
+          // Bounded + ellipsized — the trailing slot
           // sits after an `Expanded` title with no width of its own, so an
           // unconstrained long value (a raw code, or just a long custom
           // category name) pushed the row past its edge ("RIGHT OVERFLOWED").
@@ -760,8 +732,9 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
 
 class _SadaqahToggleRow extends ConsumerStatefulWidget {
   final Transaction transaction;
+  final _TxEdit onEdit;
 
-  const _SadaqahToggleRow({required this.transaction});
+  const _SadaqahToggleRow({required this.transaction, required this.onEdit});
 
   @override
   ConsumerState<_SadaqahToggleRow> createState() => _SadaqahToggleRowState();
@@ -807,6 +780,7 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
       // so the Home screen's sadaqah stat is correct next time it's viewed,
       // rather than showing a stale figure for up to 60s.
       ref.read(homeSummaryProvider.notifier).fetch();
+      widget.onEdit((t) => t.withSadaqah(value));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -850,8 +824,9 @@ const _unlinkGoalMarker = '__unlink_goal__';
 
 class _GoalLinkRow extends ConsumerStatefulWidget {
   final Transaction transaction;
+  final _TxEdit onEdit;
 
-  const _GoalLinkRow({required this.transaction});
+  const _GoalLinkRow({required this.transaction, required this.onEdit});
 
   @override
   ConsumerState<_GoalLinkRow> createState() => _GoalLinkRowState();
@@ -887,6 +862,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       ref.invalidate(goalsProvider);
       if (previous != null) ref.invalidate(goalHistoryProvider(previous));
       if (goalId != null) ref.invalidate(goalHistoryProvider(goalId));
+      widget.onEdit((t) => t.withGoalLink(goalId));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1077,8 +1053,9 @@ const int kTransactionNoteMaxLength = 500;
 
 class _NoteRow extends ConsumerStatefulWidget {
   final Transaction transaction;
+  final _TxEdit onEdit;
 
-  const _NoteRow({required this.transaction});
+  const _NoteRow({required this.transaction, required this.onEdit});
 
   @override
   ConsumerState<_NoteRow> createState() => _NoteRowState();
@@ -1112,6 +1089,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       // TransactionsNotifier.onTransactionNoteChanged for why a full
       // refetch isn't needed here, same as the tags row beside it.
       ref.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
+      widget.onEdit((t) => t.withNotes(value));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1414,6 +1392,407 @@ class _StatusBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The "Excluded" pill in the hero's top-left corner, mirroring [_StatusBadge]
+/// on the right. It fades in and out rather than being inserted into the flow,
+/// so toggling exclusion never moves the amount or anything below it.
+class _ExcludedBadge extends StatelessWidget {
+  final bool excluded;
+  const _ExcludedBadge({required this.excluded});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.nc.textSecondary;
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 200),
+      opacity: excluded ? 1 : 0,
+      child: IgnorePointer(
+        child: Semantics(
+          label: excluded ? 'Excluded from income and expenses' : null,
+          excludeSemantics: !excluded,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.visibility_off_rounded, size: 14, color: color),
+                const SizedBox(width: 5),
+                Text(
+                  'Excluded',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Where & when ─────────────────────────────────────────────────────────────
+
+/// Account and date as one quiet strip: two labelled cells split by a hairline.
+/// It is read-only, so it deliberately doesn't borrow the tappable rows' shape
+/// (icon plate, chevron) — that shape means "you can do something here".
+class _MetaStrip extends StatelessWidget {
+  final String account;
+  final String date;
+  final String? time;
+
+  const _MetaStrip({required this.account, required this.date, this.time});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: context.nc.surfaceAlt,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _MetaCell(
+                icon: Icons.account_balance_outlined,
+                label: 'Account',
+                value: account,
+              ),
+            ),
+            Container(
+              width: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              color: context.nc.border,
+            ),
+            Expanded(
+              child: _MetaCell(
+                icon: Icons.calendar_today_outlined,
+                label: 'Date',
+                value: date,
+                detail: time,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaCell extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? detail;
+
+  const _MetaCell({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.detail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 16, color: context.nc.textMuted),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: context.nc.textMuted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textPrimary,
+                  height: 1.25,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (detail != null) ...[
+                const SizedBox(height: 1),
+                Text(
+                  detail!,
+                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── More options ─────────────────────────────────────────────────────────────
+
+/// The disclosure that holds everything that isn't category or tags: sadaqah,
+/// goal, note, and exclusion.
+///
+/// **Collapsed is the default, and it must still tell the truth.** Hiding
+/// options is only acceptable if hiding them doesn't hide their *state*, so the
+/// collapsed header names whatever is switched on ("Sadaqah · Note · Excluded",
+/// via [moreOptionsSummary]) and falls back to a hint of what is inside when
+/// nothing is. A transaction excluded from your totals must never look
+/// untouched just because the switch is folded away.
+///
+/// The header is one fixed-height line either way, so opening and closing only
+/// ever moves what is below it, never the header itself.
+class _MoreOptions extends StatefulWidget {
+  final Transaction transaction;
+  final List<Widget> children;
+
+  const _MoreOptions({required this.transaction, required this.children});
+
+  @override
+  State<_MoreOptions> createState() => _MoreOptionsState();
+}
+
+class _MoreOptionsState extends State<_MoreOptions> {
+  static const _duration = Duration(milliseconds: 260);
+  bool _open = false;
+
+  /// Someone who expands "More options" wants to see what is in it, so once the
+  /// rows have finished growing the sheet scrolls to the bottom. A no-op when
+  /// everything already fits, and when the animation that just ended was a close.
+  ///
+  /// `AnimatedSize.onEnd` fires *during* the final layout, before the enclosing
+  /// scroll view has taken the finished size, so the extent is read a frame later;
+  /// scrolling to the extent at that instant lands short of the real bottom.
+  void _scrollToBottom() {
+    if (!_open) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_open) return;
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position == null || position.maxScrollExtent <= 0.5) return;
+      position.animateTo(
+        position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = moreOptionsSummary(widget.transaction);
+    final hasActive = active.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          label: 'More options',
+          value: hasActive ? active.join(', ') : null,
+          excludeSemantics: true,
+          onTap: () => setState(() => _open = !_open),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() => _open = !_open),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: context.nc.muted,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          size: 16,
+                          color: context.nc.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'More options',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: context.nc.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              hasActive
+                                  ? active.join(' · ')
+                                  : 'Sadaqah, goal, note, exclusion',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: hasActive
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: hasActive
+                                    ? NafiaColors.brand
+                                    : context.nc.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: _duration,
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 22,
+                          color: context.nc.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: _duration,
+          onEnd: _scrollToBottom,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _RowCard(children: widget.children),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Exclude from totals ──────────────────────────────────────────────────────
+
+/// Takes this transaction out of (or back into) the user's income and
+/// expenses. One switch, no third state: whether a rule or the category would
+/// have excluded it by default is the server's business, and once the user
+/// flips it here their choice is final (`exclude_source = MANUAL`) — no later
+/// rule, category edit or sync revisits it.
+class _ExcludeToggleRow extends ConsumerStatefulWidget {
+  final Transaction transaction;
+  final _TxEdit onEdit;
+
+  const _ExcludeToggleRow({required this.transaction, required this.onEdit});
+
+  @override
+  ConsumerState<_ExcludeToggleRow> createState() => _ExcludeToggleRowState();
+}
+
+class _ExcludeToggleRowState extends ConsumerState<_ExcludeToggleRow> {
+  late bool _excluded = widget.transaction.isExcluded;
+  bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant _ExcludeToggleRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+      _excluded = widget.transaction.isExcluded;
+    }
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    final previous = _excluded;
+    setState(() {
+      _excluded = value;
+      _busy = true;
+      _editedLocally = true;
+    });
+    try {
+      await ApiService.setTransactionExclusion(widget.transaction.id, value);
+      widget.onEdit((t) => t.withExcluded(value));
+      // Patches Wallet's cached list so this row (and a re-opened sheet) shows
+      // the change straight away…
+      ref
+          .read(transactionsProvider.notifier)
+          .onTransactionExclusionChanged(widget.transaction.id, value);
+      // …then the sweep every money figure needs: unlike a tag, this moves
+      // Home, Insights, budgets and goals, and the server has already
+      // refreshed the month before answering, so the refetch sees it. Not
+      // awaited — the switch has already done its job — and a failure here
+      // must not read as a failed toggle, since the write itself succeeded.
+      ref.read(dataRefreshProvider.notifier).refresh().catchError((_) {});
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _excluded = previous;
+          _editedLocally = false;
+        });
+        showTopToast(context, message: 'Could not update exclusion.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _ActionRow(
+      icon: Icons.visibility_off_outlined,
+      iconColor: _excluded ? NafiaColors.brand : context.nc.textMuted,
+      title: 'Exclude from totals',
+      // Short and constant: the row's height must not change with its state,
+      // and this is what tells the user what "totals" means here.
+      subtitle: 'Left out of income & expenses',
+      trailing: IgnorePointer(
+        child: NafiaSwitch(value: _excluded, onChanged: _toggle),
+      ),
+      onTap: () => _toggle(!_excluded),
+      busy: _busy,
     );
   }
 }

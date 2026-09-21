@@ -22,8 +22,9 @@ import 'glass_card.dart';
 /// [subtitleOverride], when provided, replaces the category/time subtitle
 /// entirely (e.g. showing the transaction date on the Sadaqah tab).
 ///
-/// [showTags], [showPendingStatus] and [showNote] are all **off by default**
-/// and are the Wallet transactions tab's own opt-in, not this widget's — see
+/// [showTags], [showPendingStatus], [showNote] and [showExcluded] are all
+/// **off by default** and are the Wallet transactions tab's own opt-in (plus
+/// the category detail screen for [showExcluded]), not this widget's — see
 /// `transactions_tab.dart`. Two different costs are being avoided here, not
 /// one: `showTags` also decides whether this card watches `cachedTagsProvider`
 /// at all, so a screen that leaves it off (category detail) never subscribes
@@ -31,10 +32,17 @@ import 'glass_card.dart';
 /// that screen also asks the server to skip computing tags in the first
 /// place (`TransactionsNotifier`'s `includeTags: true` vs.
 /// `categoryTransactionsProvider`'s default-off — see FinanceService's own
-/// `includeTags` doc). `showPendingStatus`/`showNote` cost nothing extra to
-/// fetch (both are plain columns already on every `Transaction`), so they're
-/// opt-in purely to keep a card that's showing category-scoped or budget-
-/// scoped context from also sprouting icons nobody asked to see there.
+/// `includeTags` doc). `showPendingStatus`/`showNote`/`showExcluded` cost
+/// nothing extra to fetch (all plain columns already on every `Transaction`),
+/// so they're opt-in purely to keep a card that's showing category-scoped or
+/// budget-scoped context from also sprouting icons nobody asked to see there.
+///
+/// [showExcluded] marks a transaction the user has taken out of their income and
+/// expenses: a small "hidden" glyph and a muted amount, so a row that is on the
+/// list but not in the totals reads as exactly that — without it, the
+/// difference between the list and the figures above it looks like a bug.
+/// Category detail turns it on for the same reason: its list includes rows its
+/// own spent figure leaves out.
 class WalletTransactionCard extends ConsumerWidget {
   final Transaction tx;
   final bool showCategory;
@@ -43,6 +51,7 @@ class WalletTransactionCard extends ConsumerWidget {
   final bool showTags;
   final bool showPendingStatus;
   final bool showNote;
+  final bool showExcluded;
 
   const WalletTransactionCard({
     super.key,
@@ -53,7 +62,13 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showTags = false,
     this.showPendingStatus = false,
     this.showNote = false,
+    this.showExcluded = false,
   });
+
+  /// Never for a transfer: a matched card payment is already left out of
+  /// income and expenses by nature, and is styled as such on its own.
+  bool get _showExcludedMark =>
+      showExcluded && tx.isExcluded && tx.type != TransactionType.transfer;
 
   bool get _showPending => showPendingStatus && tx.pending;
 
@@ -206,7 +221,7 @@ class WalletTransactionCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (subtitle != null || showTags && tx.tagIds.isNotEmpty || _showPending || _showNoteGlyph) ...[
+                  if (subtitle != null || showTags && tx.tagIds.isNotEmpty || _showPending || _showNoteGlyph || _showExcludedMark) ...[
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -224,8 +239,8 @@ class WalletTransactionCard extends ConsumerWidget {
                           ),
                         // Status glyphs, then tags, at the tail of the
                         // subtitle line rather than beside the amount, where
-                        // they'd compete with the figure. Pending/note read
-                        // as facts about this row; tags are the user's own
+                        // they'd compete with the figure. Pending/note/excluded
+                        // read as facts about this row; tags are the user's own
                         // labels, so they sit last, closest to the edge.
                         if (_showPending) ...[
                           if (subtitle != null) const SizedBox(width: 6),
@@ -241,8 +256,15 @@ class WalletTransactionCard extends ConsumerWidget {
                             child: Icon(Icons.sticky_note_2_outlined, size: 13, color: context.nc.textMuted),
                           ),
                         ],
+                        if (_showExcludedMark) ...[
+                          if (subtitle != null || _showPending || _showNoteGlyph) const SizedBox(width: 5),
+                          Semantics(
+                            label: 'Excluded from income and expenses',
+                            child: Icon(Icons.visibility_off_outlined, size: 13, color: context.nc.textMuted),
+                          ),
+                        ],
                         if (showTags && tx.tagIds.isNotEmpty) ...[
-                          if (subtitle != null || _showPending || _showNoteGlyph) const SizedBox(width: 6),
+                          if (subtitle != null || _showPending || _showNoteGlyph || _showExcludedMark) const SizedBox(width: 6),
                           TagDots(tagIds: tx.tagIds, allTags: allTags),
                         ],
                       ],
@@ -258,7 +280,7 @@ class WalletTransactionCard extends ConsumerWidget {
                 Text(
                   amountDisplay,
                   style: _amountStyle.copyWith(
-                    color: isTransfer
+                    color: isTransfer || _showExcludedMark
                         ? context.nc.textMuted
                         : (isIncome ? context.nc.brandAccent : context.nc.textPrimary),
                   ),

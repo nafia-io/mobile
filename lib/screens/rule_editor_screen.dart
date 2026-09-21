@@ -125,7 +125,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         _addTags.isEmpty &&
         _excludeFromSpending == null &&
         _goalId == null) {
-      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, or exclude from spending';
+      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, or exclude from totals';
     }
     if (_goalIsStale) return 'That goal is no longer active. Pick another or clear it.';
     return null;
@@ -585,8 +585,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         iconColor: _excludeFromSpending == null
                             ? context.nc.textMuted
                             : NafiaColors.brand,
-                        title: 'Exclude from spending',
-                        subtitle: 'Hidden from budgets and spending totals',
+                        title: 'Exclude from totals',
+                        subtitle: 'Left out of income & expenses',
                         trailing: _SegmentedPill<bool?>(
                           value: _excludeFromSpending,
                           segmentWidth: 52,

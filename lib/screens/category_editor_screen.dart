@@ -318,8 +318,8 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
                   ),
                   const SizedBox(height: 8),
                   SwitchRow(
-                    title: 'Exclude from spending',
-                    subtitle: "Won't count toward budgets or spending totals",
+                    title: 'Exclude from totals',
+                    subtitle: "Left out of income, expenses and budgets",
                     value: _excludeFromSpending,
                     onChanged: (v) => setState(() => _excludeFromSpending = v),
                   ),

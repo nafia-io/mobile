@@ -57,6 +57,16 @@ class Transaction {
   /// categorizer on sync; user-editable from the transaction detail sheet.
   final bool isSadaqah;
 
+  /// Whether this transaction is out of the user's income *and* expenses —
+  /// every figure the server builds from settled rows (Home, Insights,
+  /// budgets, Reports) leaves it out. Set by the user from the detail sheet,
+  /// by a rule's "Exclude from totals" action, or by its
+  /// category's own flag; the server resolves which and a person's own choice
+  /// is final. Read off the wire name `excludeFromSpending`, which predates
+  /// the flag meaning "income too" and is kept for compatibility.
+  @JsonKey(name: 'excludeFromSpending', defaultValue: false)
+  final bool isExcluded;
+
   /// Goal this transaction is manually linked to, as a record of money spent
   /// toward it. Null means unlinked. User-editable from the transaction
   /// detail sheet; never set automatically.
@@ -154,6 +164,7 @@ class Transaction {
     this.pending = false,
     this.isoCurrencyCode,
     this.isSadaqah = false,
+    this.isExcluded = false,
     this.goalId,
     this.notes,
     this.hasNote = false,
@@ -182,8 +193,8 @@ class Transaction {
 
   /// The single copy path. Every `with*` below routes through it.
   ///
-  /// These used to be five methods that each restated all eighteen fields, so
-  /// adding a nineteenth meant five chances to drop it — and dropping one here
+  /// These used to be five methods that each restated all nineteen fields, so
+  /// adding a twentieth meant five chances to drop it — and dropping one here
   /// is invisible until a user toggles sadaqah on a tagged transaction and
   /// watches its tags disappear. A sentinel distinguishes "set this to null"
   /// from "leave it alone" for the nullable fields.
@@ -192,6 +203,7 @@ class Transaction {
   Transaction _copyWith({
     Object? categoryId = _keep,
     Object? isSadaqah = _keep,
+    Object? isExcluded = _keep,
     Object? goalId = _keep,
     Object? notes = _keep,
     Object? account = _keep,
@@ -215,6 +227,7 @@ class Transaction {
         pending: pending,
         isoCurrencyCode: isoCurrencyCode,
         isSadaqah: isSadaqah == _keep ? this.isSadaqah : isSadaqah as bool,
+        isExcluded: isExcluded == _keep ? this.isExcluded : isExcluded as bool,
         goalId: goalId == _keep ? this.goalId : goalId as String?,
         notes: notes == _keep ? this.notes : notes as String?,
         // Deliberately not an independent _copyWith param — see the field's
@@ -244,6 +257,9 @@ class Transaction {
 
   /// Returns a copy with the sadaqah flag changed.
   Transaction withSadaqah(bool value) => _copyWith(isSadaqah: value);
+
+  /// Returns a copy with the exclusion flag changed.
+  Transaction withExcluded(bool value) => _copyWith(isExcluded: value);
 
   /// Returns a copy with the linked goal changed (null unlinks it).
   Transaction withGoalLink(String? goalId) => _copyWith(goalId: goalId);

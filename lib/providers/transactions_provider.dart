@@ -198,6 +198,20 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     );
   }
 
+  /// Patches one row's exclusion flag in the loaded page — the same local-patch
+  /// shape as [onTransactionSadaqahChanged], so the Wallet list shows the change
+  /// (and a re-opened sheet is seeded with it) without waiting on a refetch.
+  /// `TransactionFilter` has no exclusion facet, so a flip never changes whether
+  /// a row belongs on the page.
+  void onTransactionExclusionChanged(String externalId, bool excluded) {
+    state = state.copyWith(
+      transactions: [
+        for (final tx in state.transactions)
+          if (tx.id == externalId) tx.withExcluded(excluded) else tx,
+      ],
+    );
+  }
+
   /// Debounced search — updates filter.search, resets to page 0.
   void onSearchChanged(String query) {
     _debounce?.cancel();

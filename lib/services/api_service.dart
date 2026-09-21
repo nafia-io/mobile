@@ -1201,6 +1201,21 @@ class ApiService {
     if (res.statusCode != 200) throw Exception('setTransactionSadaqah: ${res.body}');
   }
 
+  /// Takes a transaction out of (or puts it back into) the user's income and
+  /// expenses. The server refreshes every figure that was counting it before it
+  /// answers, so a caller that reads totals afterwards sees the change. Throws
+  /// on failure. The body key is `excludeFromSpending` — the flag's wire name,
+  /// which predates it meaning "income too".
+  static Future<void> setTransactionExclusion(String externalId, bool excluded) async {
+    final encoded = Uri.encodeComponent(externalId);
+    final res = await _patch(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/exclusion'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'excludeFromSpending': excluded}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionExclusion'));
+  }
+
   /// Links (or unlinks, when [goalId] is null) a transaction to a goal. Throws on failure.
   static Future<void> setTransactionGoalLink(String externalId, String? goalId) async {
     final encoded = Uri.encodeComponent(externalId);

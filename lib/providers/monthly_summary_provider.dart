@@ -119,6 +119,9 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
   double totalExpenses = 0;
 
   for (final tx in monthTransactions) {
+    // Out of income and expenses, same as the server's totals — this is the
+    // loading/offline stand-in for them, so it must agree.
+    if (tx.isExcluded) continue;
     if (tx.type == TransactionType.income) {
       // Plaid sign convention: income transactions carry a negative amount.
       totalIncome += -tx.amount;

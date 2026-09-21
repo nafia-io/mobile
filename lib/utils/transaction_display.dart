@@ -76,3 +76,21 @@ String resolveCategoryDisplayName(
   final raw = tx.categoryName;
   return codeNames?[raw] ?? raw;
 }
+
+
+/// What is switched on inside the transaction sheet's collapsed "More options"
+/// disclosure, in the order its rows appear, as short display names.
+///
+/// The disclosure hides its rows but must not hide their *state* — an excluded
+/// transaction that looks untouched is a trap — so its header names these.
+/// Empty means nothing is set. Pure, so the wording and order are unit-tested
+/// rather than only visible by opening the sheet.
+///
+/// A transfer (a matched card payment) never lists "Excluded": it is already out
+/// of income and expenses by nature, and the sheet offers no switch for it.
+List<String> moreOptionsSummary(Transaction transaction) => [
+  if (transaction.isSadaqah) 'Sadaqah',
+  if (transaction.goalId != null) 'Goal',
+  if (transaction.hasNote || (transaction.notes?.isNotEmpty ?? false)) 'Note',
+  if (transaction.isExcluded && !transaction.isTransfer) 'Excluded',
+];

@@ -259,8 +259,9 @@ class RuleCondition {
 /// [setSadaqah] is three-state: null = leave it to the category's own default,
 /// true = always count, false = never count (overrides a sadaqah-eligible
 /// category). [excludeFromSpending] is the same shape: null = the category's
-/// own flag, true = always hide this transaction from spending totals, false =
-/// always count it even if its category is itself excluded. At least one
+/// own flag, true = always leave this transaction out of income and expenses,
+/// false = always count it even if its category is itself excluded. (The name
+/// is the wire name and predates the flag also covering income.) At least one
 /// action must be set — [isEmpty] is what the editor gates Save on.
 class RuleActions {
   final String? setCategory;

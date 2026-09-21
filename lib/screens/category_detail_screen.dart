@@ -492,6 +492,9 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                           child: WalletTransactionCard(
                             tx: tx,
                             showCategory: false,
+                            // This list includes rows the category's own spent
+                            // figure above leaves out — say so on the row.
+                            showExcluded: true,
                             onTap: () => showTransactionDetail(context, tx),
                           ),
                         );
