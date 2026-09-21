@@ -7,32 +7,27 @@ void main() {
       RuleCondition(match: match, conditions: leaves);
 
   group('single leaf', () {
-    test('merchant contains', () {
-      expect(
-        ruleSummary(cond(const [ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'starbucks')])),
-        'Merchant contains "starbucks"',
-      );
-    });
-
-    test('merchant does not contain', () {
-      expect(
-        ruleSummary(cond(const [ConditionLeaf(field: RuleField.merchant, op: RuleOp.notContains, value: 'refund')])),
-        'Merchant does not contain "refund"',
-      );
-    });
-
-    test('the shared text field reads as "Merchant or description"', () {
-      expect(
-        ruleSummary(cond(const [ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'costa')])),
-        'Merchant or description contains "costa"',
-      );
-    });
-
     test('description contains', () {
       expect(
-        ruleSummary(cond(const [ConditionLeaf(field: RuleField.description, op: RuleOp.contains, value: 'uber')])),
-        'Description contains "uber"',
+        ruleSummary(cond(const [ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'starbucks')])),
+        'Description contains "starbucks"',
       );
+    });
+
+    test('description does not contain', () {
+      expect(
+        ruleSummary(cond(const [ConditionLeaf(field: RuleField.text, op: RuleOp.notContains, value: 'refund')])),
+        'Description does not contain "refund"',
+      );
+    });
+
+    test('the retired merchant / description wire names read as the one text field', () {
+      // Older servers, and rules stored before the merge, may still send either.
+      for (final wire in ['MERCHANT', 'DESCRIPTION', 'TEXT']) {
+        final leaf = ConditionLeaf.fromJson({'field': wire, 'op': 'CONTAINS', 'value': 'costa'});
+        expect(leaf.field, RuleField.text);
+        expect(ruleSummary(cond([leaf])), 'Description contains "costa"');
+      }
     });
 
     test('amount over / under / between, whole numbers unadorned', () {
@@ -112,10 +107,10 @@ void main() {
     test('two same-field-and-op leaves collapse into one clause (ALL → and)', () {
       expect(
         ruleSummary(cond(const [
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'bp'),
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'shell'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'bp'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'shell'),
         ])),
-        'Merchant contains "bp" and "shell"',
+        'Description contains "bp" and "shell"',
       );
     });
 
@@ -123,22 +118,22 @@ void main() {
       expect(
         ruleSummary(
           cond(const [
-            ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'bp'),
-            ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'shell'),
-            ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'esso'),
+            ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'bp'),
+            ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'shell'),
+            ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'esso'),
           ], match: RuleMatchType.any),
         ),
-        'Merchant contains "bp", "shell" or "esso"',
+        'Description contains "bp", "shell" or "esso"',
       );
     });
 
     test('different ops on the same field are not grouped', () {
       expect(
         ruleSummary(cond(const [
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'bp'),
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.notContains, value: 'refund'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'bp'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.notContains, value: 'refund'),
         ])),
-        'Merchant contains "bp" and Merchant does not contain "refund"',
+        'Description contains "bp" and Description does not contain "refund"',
       );
     });
   });
@@ -147,11 +142,11 @@ void main() {
     test('a grouped text clause joined to an amount clause', () {
       expect(
         ruleSummary(cond(const [
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'amazon'),
-          ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'aws'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'amazon'),
+          ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'aws'),
           ConditionLeaf(field: RuleField.amount, op: RuleOp.greaterThan, min: 100),
         ])),
-        'Merchant contains "amazon" and "aws" and Amount is over 100',
+        'Description contains "amazon" and "aws" and Amount is over 100',
       );
     });
 
@@ -177,21 +172,21 @@ void main() {
   test('a ten-condition rule still produces one coherent run-on sentence', () {
     final leaves = [
       for (var i = 0; i < 10; i++)
-        ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'm$i'),
+        ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'm$i'),
     ];
     final s = ruleSummary(cond(leaves));
     // All ten merchant leaves share field+op, so they collapse to one clause.
-    expect(s, 'Merchant contains "m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8" and "m9"');
+    expect(s, 'Description contains "m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8" and "m9"');
   });
 
   group('condition types', () {
-    test('the editor offers merchant, description, combined-text, amount and account phrases', () {
+    test('the editor offers description, amount, account and category phrases — one text field, not three', () {
       final labels = kConditionTypes.map((t) => t.label).toList();
+      expect(labels.where((l) => l.startsWith('Description')).length, 2);
+      expect(labels.any((l) => l.contains('Merchant')), isFalse);
       expect(labels, containsAll(<String>[
-        'Merchant contains',
-        'Merchant does not contain',
         'Description contains',
-        'Merchant or description contains',
+        'Description does not contain',
         'Amount is over',
         'Amount is under',
         'Amount is between',
@@ -231,8 +226,8 @@ void main() {
 
   group('ConditionLeaf.isComplete', () {
     test('text needs a non-blank value', () {
-      expect(const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: '  ').isComplete, isFalse);
-      expect(const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'x').isComplete, isTrue);
+      expect(const ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: '  ').isComplete, isFalse);
+      expect(const ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'x').isComplete, isTrue);
     });
 
     test('amount over needs min, under needs max', () {

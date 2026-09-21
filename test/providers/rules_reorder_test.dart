@@ -11,7 +11,7 @@ Rule _rule(String id, int priority) => Rule(
       priority: priority,
       enabled: true,
       condition: const RuleCondition(conditions: [
-        ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'x'),
+        ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'x'),
       ]),
       actions: const RuleActions(setCategory: 'dining'),
     );

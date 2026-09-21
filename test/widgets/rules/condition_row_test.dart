@@ -57,7 +57,7 @@ void main() {
   }
 
   testWidgets('the value field renders at 13sp, matching the phrase chip', (tester) async {
-    await pump(tester, leaf: const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains));
+    await pump(tester, leaf: const ConditionLeaf(field: RuleField.text, op: RuleOp.contains));
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.style?.fontSize, 13);
   });
@@ -150,7 +150,7 @@ void main() {
       home: Scaffold(
         body: ConditionRow(
           leadWord: 'WHEN',
-          leaf: const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'starbucks'),
+          leaf: const ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'starbucks'),
           onChanged: (l) => changed = l,
           onRemove: () {},
         ),
@@ -158,7 +158,7 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.text('Merchant contains'));
+    await tester.tap(find.text('Description contains'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amount is over'));
     await tester.pumpAndSettle();
@@ -176,7 +176,7 @@ void main() {
       home: Scaffold(
         body: ConditionRow(
           leadWord: 'WHEN',
-          leaf: const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains, value: 'starbucks'),
+          leaf: const ConditionLeaf(field: RuleField.text, op: RuleOp.contains, value: 'starbucks'),
           onChanged: (l) => changed = l,
           onRemove: () {},
         ),
@@ -184,9 +184,9 @@ void main() {
     ));
     await tester.pump();
 
-    await tester.tap(find.text('Merchant contains'));
+    await tester.tap(find.text('Description contains'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Merchant does not contain'));
+    await tester.tap(find.text('Description does not contain'));
     await tester.pumpAndSettle();
 
     expect(changed!.op, RuleOp.notContains);

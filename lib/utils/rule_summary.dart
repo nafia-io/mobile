@@ -5,7 +5,7 @@ import '../models/rule.dart';
 /// unusable JSON editor.
 ///
 /// Consecutive leaves that share a field and operator are collapsed into one
-/// clause with a list of values (`Merchant contains "a", "b" and "c"`), which
+/// clause with a list of values (`Description contains "a", "b" and "c"`), which
 /// stays exact because the whole condition has a single ALL/ANY. Clauses are
 /// then joined with that same word.
 ///
@@ -42,10 +42,7 @@ String ruleSummary(
 
 /// Only text-field clauses read well as `<field> <op> "a", "b" and "c"`.
 /// Amount and account clauses are left one-per-leaf.
-bool _groupable(ConditionLeaf leaf) =>
-    leaf.field == RuleField.text ||
-    leaf.field == RuleField.merchant ||
-    leaf.field == RuleField.description;
+bool _groupable(ConditionLeaf leaf) => leaf.field == RuleField.text;
 
 String _clause(List<ConditionLeaf> group, String conj, String? Function(RuleField, String)? labelFor) {
   if (group.length == 1) return _leafClause(group.first, labelFor);
@@ -57,8 +54,6 @@ String _clause(List<ConditionLeaf> group, String conj, String? Function(RuleFiel
 String _leafClause(ConditionLeaf leaf, String? Function(RuleField, String)? labelFor) {
   switch (leaf.field) {
     case RuleField.text:
-    case RuleField.merchant:
-    case RuleField.description:
       return '${leaf.field.label} ${leaf.op.label} "${leaf.value ?? ''}"';
     case RuleField.amount:
       switch (leaf.op) {

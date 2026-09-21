@@ -6,14 +6,18 @@
 // A condition is a flat list of leaves combined with ALL/ANY. Each leaf looks
 // at one field:
 //   - text        → merchant name OR raw description (either), substring match
-//   - merchant     → merchant name only, substring match
-//   - description  → raw description only, substring match
 //   - amount       → the transaction's own-currency absolute value, over/under/between
 //   - account      → the linked account the transaction belongs to, is / is not
 //   - category     → where the transaction would land if no rule matched, is / is not
 
 /// What a condition leaf looks at.
-enum RuleField { text, merchant, description, amount, account, category }
+///
+/// [text] is the only text field. It matches the merchant name **or** the raw
+/// description — a user can't know which of the two their bank filled in — and
+/// is labelled "Description". `MERCHANT`/`DESCRIPTION` were single-source
+/// variants that were merged into it; [RuleFieldWire.fromWire] folds both, so a
+/// stored rule or an older server payload still parses.
+enum RuleField { text, amount, account, category }
 
 /// Groups fields that share an operand shape, so the editor knows when a
 /// type-change means the current operand must be cleared.
@@ -22,8 +26,6 @@ enum RuleFieldKind { text, amount, account, category }
 extension RuleFieldWire on RuleField {
   String get wire => switch (this) {
     RuleField.text => 'TEXT',
-    RuleField.merchant => 'MERCHANT',
-    RuleField.description => 'DESCRIPTION',
     RuleField.amount => 'AMOUNT',
     RuleField.account => 'ACCOUNT',
     RuleField.category => 'CATEGORY',
@@ -31,16 +33,14 @@ extension RuleFieldWire on RuleField {
 
   /// User-facing label for the picker and the plain-English rule summary.
   String get label => switch (this) {
-    RuleField.text => 'Merchant or description',
-    RuleField.merchant => 'Merchant',
-    RuleField.description => 'Description',
+    RuleField.text => 'Description',
     RuleField.amount => 'Amount',
     RuleField.account => 'Account',
     RuleField.category => 'Category',
   };
 
   RuleFieldKind get kind => switch (this) {
-    RuleField.text || RuleField.merchant || RuleField.description => RuleFieldKind.text,
+    RuleField.text => RuleFieldKind.text,
     RuleField.amount => RuleFieldKind.amount,
     RuleField.account => RuleFieldKind.account,
     RuleField.category => RuleFieldKind.category,
@@ -50,9 +50,7 @@ extension RuleFieldWire on RuleField {
   /// stale payload (a newer server sending a field this build doesn't know)
   /// must never crash the Rules screen. The server normalises on read.
   static RuleField fromWire(String wire) => switch (wire) {
-    'TEXT' => RuleField.text,
-    'MERCHANT' => RuleField.merchant,
-    'DESCRIPTION' => RuleField.description,
+    'TEXT' || 'MERCHANT' || 'DESCRIPTION' => RuleField.text,
     'AMOUNT' => RuleField.amount,
     'ACCOUNT' => RuleField.account,
     'CATEGORY' => RuleField.category,
@@ -96,7 +94,7 @@ extension RuleOpWire on RuleOp {
 }
 
 /// One human phrase that fixes **both** the field and the operator — the
-/// opening of a sentence, e.g. "Merchant contains …", "Amount is over …".
+/// opening of a sentence, e.g. "Description contains …", "Amount is over …".
 class ConditionType {
   final RuleField field;
   final RuleOp op;
@@ -111,12 +109,8 @@ class ConditionType {
 
 /// Every condition phrase the editor offers, in picker order.
 const kConditionTypes = <ConditionType>[
-  ConditionType(field: RuleField.merchant, op: RuleOp.contains, label: 'Merchant contains'),
-  ConditionType(field: RuleField.merchant, op: RuleOp.notContains, label: 'Merchant does not contain'),
-  ConditionType(field: RuleField.description, op: RuleOp.contains, label: 'Description contains'),
-  ConditionType(field: RuleField.description, op: RuleOp.notContains, label: 'Description does not contain'),
-  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Merchant or description contains'),
-  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Merchant or description does not contain'),
+  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Description contains'),
+  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Description does not contain'),
   ConditionType(field: RuleField.amount, op: RuleOp.greaterThan, label: 'Amount is over'),
   ConditionType(field: RuleField.amount, op: RuleOp.lessThan, label: 'Amount is under'),
   ConditionType(field: RuleField.amount, op: RuleOp.between, label: 'Amount is between'),
@@ -212,8 +206,6 @@ class ConditionLeaf {
   bool get isComplete {
     switch (field) {
       case RuleField.text:
-      case RuleField.merchant:
-      case RuleField.description:
       case RuleField.account:
       case RuleField.category:
         return value != null && value!.trim().isNotEmpty;
@@ -257,6 +249,13 @@ class RuleCondition {
 /// from the first that sets one. So a rule that only marks sadaqah no longer
 /// blocks a lower-priority rule from choosing the category.
 ///
+/// [linkGoal] counts a matching expense as money spent toward a goal. It is the
+/// one action that only ever *adds*: it fills a transaction that has no goal
+/// and never moves or removes one, so deleting the rule (or the goal
+/// completing) leaves everything already attributed exactly where it is. It
+/// can only name an *active* goal — when that goal is completed or deleted the
+/// server strips it from the rule, and deletes a rule that did nothing else.
+///
 /// [setSadaqah] is three-state: null = leave it to the category's own default,
 /// true = always count, false = never count (overrides a sadaqah-eligible
 /// category). [excludeFromSpending] is the same shape: null = the category's
@@ -274,21 +273,30 @@ class RuleActions {
 
   final bool? excludeFromSpending;
 
+  /// The id of the goal a matching expense is counted toward, or null.
+  final String? linkGoal;
+
   const RuleActions({
     this.setCategory,
     this.setSadaqah,
     this.addTags = const [],
     this.excludeFromSpending,
+    this.linkGoal,
   });
 
   bool get isEmpty =>
-      setCategory == null && setSadaqah == null && addTags.isEmpty && excludeFromSpending == null;
+      setCategory == null &&
+      setSadaqah == null &&
+      addTags.isEmpty &&
+      excludeFromSpending == null &&
+      linkGoal == null;
 
   factory RuleActions.fromJson(Map<String, dynamic> json) => RuleActions(
     setCategory: json['setCategory'] as String?,
     setSadaqah: json['setSadaqah'] as bool?,
     addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
     excludeFromSpending: json['excludeFromSpending'] as bool?,
+    linkGoal: json['linkGoal'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -296,6 +304,7 @@ class RuleActions {
     if (setSadaqah != null) 'setSadaqah': setSadaqah,
     if (addTags.isNotEmpty) 'addTags': addTags,
     if (excludeFromSpending != null) 'excludeFromSpending': excludeFromSpending,
+    if (linkGoal != null) 'linkGoal': linkGoal,
   };
 
   RuleActions copyWith({
@@ -303,15 +312,18 @@ class RuleActions {
     bool? setSadaqah,
     List<String>? addTags,
     bool? excludeFromSpending,
+    String? linkGoal,
     bool clearCategory = false,
     bool clearSadaqah = false,
     bool clearExcludeFromSpending = false,
+    bool clearGoal = false,
   }) => RuleActions(
     setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
     setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
     addTags: addTags ?? this.addTags,
     excludeFromSpending:
         clearExcludeFromSpending ? null : (excludeFromSpending ?? this.excludeFromSpending),
+    linkGoal: clearGoal ? null : (linkGoal ?? this.linkGoal),
   );
 }
 

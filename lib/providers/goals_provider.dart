@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/goal.dart';
 import '../services/api_service.dart';
+import 'rules_provider.dart';
 
 class GoalsState {
   final List<Goal> goals;
@@ -111,6 +112,12 @@ class GoalsNotifier extends Notifier<GoalsState> {
   Future<bool> setCompleted(String id, bool completed) async {
     try {
       await ApiService.updateGoal(id, completed: completed);
+      // Completing ends every rule's goal action server-side (a rule that did
+      // nothing else is deleted), so the cached rules are stale. Reopening
+      // changes no rule. Invalidate rather than refetch: rulesProvider's build()
+      // starts its own fetch, and if the Rules screen isn't open nothing is
+      // wasted.
+      if (completed) ref.invalidate(rulesProvider);
       await fetch();
       return true;
     } catch (e) {
@@ -126,6 +133,8 @@ class GoalsNotifier extends Notifier<GoalsState> {
     );
     try {
       await ApiService.deleteGoal(id);
+      // Same as completing: the server strips this goal from every rule.
+      ref.invalidate(rulesProvider);
       // Re-fetch so remaining goals' currentAmount/allocationPercent reflect
       // the recomputed auto-split now that this goal is out of the pool.
       await fetch();

@@ -257,16 +257,32 @@ class GoalDetailScreen extends ConsumerWidget {
     }
   }
 
+  /// Whether any of the user's rules counts spending toward [goalId]. Asked of the
+  /// server rather than read from `rulesProvider`, which may never have been opened
+  /// this session and so would say "no" about a rule that exists. Bounded, and a
+  /// failure just means the warning is left out — it must never block the action.
+  Future<bool> _hasRulesCountingToward(String goalId) async {
+    try {
+      final rules = await ApiService.fetchRules().timeout(const Duration(seconds: 2));
+      return rules.any((r) => r.actions.linkGoal == goalId);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _toggleComplete(BuildContext context, WidgetRef ref, Goal goal) async {
     final completing = !goal.isCompleted;
     if (completing) {
+      final hasRules = await _hasRulesCountingToward(goal.id);
+      if (!context.mounted) return;
       final confirmed = await showConfirmationSheet(
         context,
         title: 'Mark as complete?',
         // Said plainly because it is visible: a goal that hasn't reached its target
         // can see its progress tick down as this month's share moves to its siblings.
         body: '“${goal.name}” will be marked done and stop taking a share of your '
-            'monthly savings. You can reopen it any time.',
+            'monthly savings. You can reopen it any time.'
+            '${hasRules ? _kRulesEndNote : ''}',
         confirmLabel: 'Mark complete',
       );
       if (confirmed != true || !context.mounted) return;
@@ -326,10 +342,13 @@ class GoalDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Goal goal) async {
+    final hasRules = await _hasRulesCountingToward(goal.id);
+    if (!context.mounted) return;
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Delete Goal?',
-      body: 'Remove "${goal.name}"? Any allocated savings will be untracked.',
+      body: 'Remove "${goal.name}"? Any allocated savings will be untracked.'
+          '${hasRules ? _kRulesEndNote : ''}',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -339,6 +358,13 @@ class GoalDetailScreen extends ConsumerWidget {
     }
   }
 }
+
+/// Appended to the complete / delete confirmations when a rule counts spending
+/// toward the goal. A rule is a standing instruction, so it ends with its goal —
+/// and one that did nothing else is removed outright, which is worth saying
+/// before it happens rather than after. What was already counted stays.
+const _kRulesEndNote = ' Rules that count spending toward it will stop, and any that '
+    'did nothing else are removed. What they already counted stays.';
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../models/category.dart';
+import '../../models/goal.dart';
 import '../../models/rule.dart';
 import '../../models/tag.dart';
 import '../../utils/category_color.dart';
@@ -10,7 +11,8 @@ import '../nafia_switch.dart';
 import '../tags/tag_chip.dart';
 
 /// A rule row for the Rules screen list — name, plain-English summary, the
-/// target category, any tags it applies, and an enable/disable switch that
+/// target category, any tags it applies, the goal it counts spending toward,
+/// and an enable/disable switch that
 /// mutates immediately. Tapping the row opens the editor, which is also the
 /// only place a rule is deleted (its AppBar trash icon).
 ///
@@ -22,6 +24,13 @@ class RuleCard extends StatelessWidget {
   final Rule rule;
   final Category? targetCategory;
   final List<Tag> tags;
+
+  /// The goal this rule counts matching spending toward, resolved from
+  /// `rule.actions.linkGoal`. Null while goals haven't loaded (or the goal is
+  /// gone): the card then still shows a neutral "Goal" chip rather than leaving
+  /// the action out, since an absent chip would read as "this rule has no goal
+  /// action" — the same reasoning that gives an unresolved tag a placeholder dot.
+  final Goal? targetGoal;
   final ValueChanged<bool> onToggle;
   final VoidCallback? onTap;
 
@@ -37,6 +46,7 @@ class RuleCard extends StatelessWidget {
     required this.rule,
     required this.targetCategory,
     this.tags = const [],
+    this.targetGoal,
     required this.onToggle,
     this.onTap,
     this.labelFor,
@@ -46,6 +56,7 @@ class RuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dimmed = !rule.enabled;
+    final hasGoal = rule.actions.linkGoal != null;
 
     return Material(
       color: Colors.transparent,
@@ -84,7 +95,7 @@ class RuleCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (targetCategory != null || tags.isNotEmpty) ...[
+                if (targetCategory != null || tags.isNotEmpty || hasGoal) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -104,6 +115,7 @@ class RuleCard extends StatelessWidget {
                           ],
                         ),
                       for (final t in tags) TagChip(tag: t),
+                      if (hasGoal) _GoalChip(goal: targetGoal),
                     ],
                   ),
                 ],
@@ -141,6 +153,44 @@ class _DestinationChip extends StatelessWidget {
           Text(
             category.name,
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The goal a matching expense counts toward — emoji and name, in the quiet
+/// pill weight tags use (a goal, like a tag, "also applies" rather than being
+/// where the money is counted). [goal] null renders a neutral placeholder.
+class _GoalChip extends StatelessWidget {
+  final Goal? goal;
+  const _GoalChip({required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = goal;
+    return Container(
+      key: const Key('rule_goal_chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: NafiaColors.brand.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (g != null)
+            Text(g.emoji, style: const TextStyle(fontSize: 12))
+          else
+            Icon(Icons.flag_outlined, size: 12, color: NafiaColors.brand),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              g?.name ?? 'Goal',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+            ),
           ),
         ],
       ),

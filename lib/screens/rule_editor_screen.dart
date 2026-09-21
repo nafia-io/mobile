@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
+import '../models/goal.dart';
 import '../models/rule.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/tags_provider.dart';
@@ -9,6 +10,7 @@ import '../utils/rule_summary.dart';
 import '../widgets/tags/tag_chip.dart';
 import '../widgets/tags/tag_picker_sheet.dart';
 import '../providers/categories_provider.dart';
+import '../providers/goals_provider.dart';
 import '../providers/rules_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
@@ -19,13 +21,14 @@ import '../widgets/categories/category_picker_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/rules/apply_rule_scope_sheet.dart';
 import '../widgets/rules/condition_row.dart';
+import '../widgets/rules/option_picker_sheet.dart';
 import '../widgets/save_bar.dart';
 import '../widgets/top_toast.dart';
 
 const _kMotion = Duration(milliseconds: 260);
 
 ConditionLeaf _blankLeaf() =>
-    const ConditionLeaf(field: RuleField.merchant, op: RuleOp.contains);
+    const ConditionLeaf(field: RuleField.text, op: RuleOp.contains);
 
 class RuleEditorScreen extends ConsumerStatefulWidget {
   /// Null when creating a new rule.
@@ -52,6 +55,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   bool? _setSadaqah;
   List<String> _addTags = const [];
   bool? _excludeFromSpending;
+  String? _goalId;
   bool _saving = false;
   bool _initialized = false;
 
@@ -97,6 +101,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _setSadaqah = r.actions.setSadaqah;
     _addTags = r.actions.addTags;
     _excludeFromSpending = r.actions.excludeFromSpending;
+    _goalId = r.actions.linkGoal;
   }
 
   @override
@@ -115,9 +120,14 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       if (!c.isComplete) return 'Finish filling in every condition';
     }
     // An explicit Always OR Never both count as "the rule does something".
-    if (_categoryId == null && _setSadaqah == null && _addTags.isEmpty && _excludeFromSpending == null) {
-      return 'Set a category, add a tag, mark as sadaqah, or exclude from spending';
+    if (_categoryId == null &&
+        _setSadaqah == null &&
+        _addTags.isEmpty &&
+        _excludeFromSpending == null &&
+        _goalId == null) {
+      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, or exclude from spending';
     }
+    if (_goalIsStale) return 'That goal is no longer active. Pick another or clear it.';
     return null;
   }
 
@@ -127,7 +137,27 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     return e.actions.setCategory != _categoryId ||
         e.actions.setSadaqah != _setSadaqah ||
         !_listEquals(e.actions.addTags, _addTags) ||
-        e.actions.excludeFromSpending != _excludeFromSpending;
+        e.actions.excludeFromSpending != _excludeFromSpending ||
+        e.actions.linkGoal != _goalId;
+  }
+
+  /// Goals a rule may count spending toward: the ones still open. A completed
+  /// goal is left out because a rule is a standing instruction and would just
+  /// be stripped again — the server refuses it too.
+  List<Goal> get _activeGoals =>
+      ref.read(goalsProvider).goals.where((g) => !g.isCompleted).toList();
+
+  /// The rule names a goal that is no longer active — completed or deleted on
+  /// another device since this rule was loaded. Only judged once goals have
+  /// actually loaded, so a slow fetch never flags a perfectly good goal.
+  bool get _goalIsStale {
+    final id = _goalId;
+    if (id == null) return false;
+    // `read`, not `watch`: this is also reached from `_save`, outside build. `build`
+    // itself watches goalsProvider, so a change still repaints.
+    final state = ref.read(goalsProvider);
+    if (state.isLoading || state.error != null) return false;
+    return !state.goals.any((g) => g.id == id && !g.isCompleted);
   }
 
   bool get _conditionChanged {
@@ -199,6 +229,29 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     );
   }
 
+  Future<void> _pickGoal() async {
+    final goals = _activeGoals;
+    if (goals.isEmpty) {
+      showTopToast(context, message: 'Create a goal first to count spending toward it.');
+      return;
+    }
+    // '' stands for "None": the picker returns null for a dismissal, which must
+    // stay distinguishable from choosing to clear the goal.
+    final chosen = await showOptionPickerSheet<String>(
+      context,
+      title: 'Count toward goal',
+      options: ['', ...goals.map((g) => g.id)],
+      labelOf: (id) {
+        if (id.isEmpty) return 'None';
+        final g = goals.firstWhere((g) => g.id == id);
+        return '${g.emoji} ${g.name}';
+      },
+      selected: _goalId ?? '',
+    );
+    if (chosen == null) return;
+    setState(() => _goalId = chosen.isEmpty ? null : chosen);
+  }
+
   Future<void> _pickCategory() async {
     final chosen = await showCategoryPickerSheet(
       context,
@@ -227,6 +280,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       setSadaqah: _setSadaqah,
       addTags: _addTags,
       excludeFromSpending: _excludeFromSpending,
+      linkGoal: _goalId,
     );
     final ok = _isNew
         ? (await ref.read(rulesProvider.notifier).create(
@@ -263,7 +317,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       context,
       title: 'Delete this rule?',
       body:
-          'Transactions it already categorized keep their category — only future matching stops. This cannot be undone.',
+          'Everything it already did stays as it is — categories, tags, sadaqah, spending settings and goal links on existing transactions. Only future matching stops. This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -282,6 +336,11 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     final targetCategory = _categoryId == null
         ? null
         : categories.where((c) => c.id == _categoryId).firstOrNull;
+    final goalsState = ref.watch(goalsProvider);
+    final targetGoal = _goalId == null
+        ? null
+        : goalsState.goals.where((g) => g.id == _goalId).firstOrNull;
+    final goalStale = _goalIsStale;
     final error = _validationError;
     final showMatchToggle = _conditions.length > 1;
 
@@ -461,6 +520,46 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         ),
                       ),
                       _TagsGroupedRow(tagIds: _addTags, onTap: _pickTags),
+                      GroupedActionRow(
+                        icon: Icons.flag_outlined,
+                        iconColor: goalStale
+                            ? context.nc.negative
+                            : _goalId != null
+                            ? NafiaColors.brand
+                            : context.nc.textMuted,
+                        title: 'Goal',
+                        subtitle: 'Counts as money spent toward it',
+                        onTap: _pickGoal,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                goalStale
+                                    ? 'No longer active'
+                                    : targetGoal != null
+                                    ? '${targetGoal.emoji} ${targetGoal.name}'
+                                    : _goalId != null
+                                    ? 'Goal'
+                                    : 'None',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: goalStale
+                                      ? context.nc.negative
+                                      : _goalId != null
+                                      ? context.nc.textPrimary
+                                      : context.nc.textSecondary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+                          ],
+                        ),
+                      ),
                       GroupedActionRow(
                         icon: Icons.volunteer_activism_outlined,
                         iconColor: switch (_setSadaqah) {

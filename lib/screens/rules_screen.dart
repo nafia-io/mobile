@@ -6,6 +6,7 @@ import '../models/rule.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/categories_provider.dart';
+import '../providers/goals_provider.dart';
 import '../providers/rules_provider.dart';
 import '../providers/tags_provider.dart';
 import '../widgets/categorization_banner.dart';
@@ -51,6 +52,8 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
     final categoriesConfig = ref.watch(categoriesConfigProvider);
     final categories = categoriesConfig.categories;
     final tags = ref.watch(tagsProvider);
+    // Auto-fetches on first watch. Only needed to name the goal chip on a card.
+    final goals = ref.watch(goalsProvider).goals;
     final accounts = ref.watch(accountsProvider).accounts;
     final accountsById = {for (final a in accounts) a.id: a.name};
     final categoriesById = {for (final c in categories) c.id: c.name};
@@ -147,6 +150,9 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                       final target = categories
                           .where((c) => c.id == rule.actions.setCategory)
                           .firstOrNull;
+                      final goal = goals
+                          .where((g) => g.id == rule.actions.linkGoal)
+                          .firstOrNull;
                       return Padding(
                         key: ValueKey(rule.id),
                         padding: const EdgeInsets.only(bottom: _kRuleCardGap),
@@ -160,6 +166,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                             rule: rule,
                             targetCategory: target,
                             tags: tags.resolve(rule.actions.addTags),
+                            targetGoal: goal,
                             labelFor: labelFor,
                             onToggle: (v) => ref
                                 .read(rulesProvider.notifier)
@@ -323,6 +330,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// The editor opens directly on one blank "Merchant contains" row — with the
+/// The editor opens directly on one blank "Description contains" row — with the
 /// DSL reduced to a single condition kind there's nothing to choose up front.
 void _createRule(BuildContext context) => context.push('/rules/new');
