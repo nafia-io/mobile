@@ -6,6 +6,7 @@ import 'package:nafia/models/tag.dart';
 import 'package:nafia/providers/rules_provider.dart';
 import 'package:nafia/providers/tags_provider.dart';
 import 'package:nafia/widgets/tags/tag_editor_sheet.dart';
+import 'package:nafia/widgets/tags/tag_swatches.dart';
 
 const _tag = Tag(id: 't1', name: 'Umrah', color: '#1D4ED8');
 
@@ -64,6 +65,51 @@ void main() {
     await _open(tester);
     expect(find.text('New tag'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Delete tag'), findsNothing);
+  });
+
+  testWidgets('a new tag defaults to a colour no existing tag is wearing', (
+    tester,
+  ) async {
+    final notifier = await _open(tester);
+
+    await tester.enterText(find.byType(TextField), 'Ramadan');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Create tag'));
+    await tester.pumpAndSettle();
+
+    // The one existing tag is blue, the first swatch — not the default.
+    expect(notifier.created?.color, kTagSwatches[1]);
+  });
+
+  testWidgets('a colour picked in the editor is the one that is saved', (
+    tester,
+  ) async {
+    final notifier = await _open(tester);
+
+    await tester.enterText(find.byType(TextField), 'Ramadan');
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is TagSwatch && w.hex == '#DB2777'),
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Create tag'));
+    await tester.pumpAndSettle();
+
+    expect(notifier.created?.color, '#DB2777');
+  });
+
+  testWidgets('editing keeps the tag on its own colour', (tester) async {
+    await _open(tester, tag: _tag);
+
+    // Blue is the tag's own colour, so blue is the selected swatch — the
+    // smart default only applies to a tag that does not exist yet.
+    expect(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is TagSwatch && w.hex == '#1D4ED8',
+        ),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('deleting an existing tag confirms it is irreversible, then deletes', (tester) async {

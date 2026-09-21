@@ -4,26 +4,9 @@ import '../../config/theme.dart';
 import '../../models/tag.dart';
 import '../../providers/rules_provider.dart';
 import '../../providers/tags_provider.dart';
-import '../../utils/category_color.dart';
 import '../confirmation_sheet.dart';
 import '../top_toast.dart';
-
-/// The same curated palette the category editor uses, so a tag's colour reads
-/// as part of the same system.
-const kTagSwatches = [
-  '#1D4ED8',
-  '#C4962A',
-  '#16A34A',
-  '#DC2626',
-  '#7C3AED',
-  '#0891B2',
-  '#EA580C',
-  '#DB2777',
-  '#0D9488',
-  '#4338CA',
-  '#65A30D',
-  '#78716C',
-];
+import 'tag_swatches.dart';
 
 /// Create (when [tag] is null) or edit a tag — name + colour. Does its own
 /// save through [tagsProvider] and resolves to `true` when something changed.
@@ -51,7 +34,11 @@ class _TagEditorSheet extends ConsumerStatefulWidget {
 class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
   late final TextEditingController _name =
       TextEditingController(text: widget.tag?.name ?? '');
-  late String _color = widget.tag?.color ?? kTagSwatches.first;
+  // A new tag starts on the palette colour fewest existing tags wear, not a
+  // fixed one — otherwise everyone who never touches the picker ends up with
+  // a list of identical blue tags.
+  late String _color =
+      widget.tag?.color ?? nextTagSwatch(ref.read(tagsProvider).tags);
   bool _saving = false;
 
   bool get _isNew => widget.tag == null;
@@ -167,30 +154,9 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: kTagSwatches.map((hex) {
-                  final color = parseCategoryColor(hex, NafiaColors.brand);
-                  final isSelected = _color == hex;
-                  return GestureDetector(
-                    onTap: () => setState(() => _color = hex),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        border: isSelected
-                            ? Border.all(color: context.nc.textPrimary, width: 2.5)
-                            : null,
-                      ),
-                      child: isSelected
-                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
-                          : null,
-                    ),
-                  );
-                }).toList(),
+              TagSwatchPicker(
+                selected: _color,
+                onChanged: (hex) => setState(() => _color = hex),
               ),
               const SizedBox(height: 22),
               ElevatedButton(

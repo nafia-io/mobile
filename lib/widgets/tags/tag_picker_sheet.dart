@@ -9,6 +9,7 @@ import '../../providers/tags_provider.dart';
 import '../keyboard_safe_sheet_height.dart';
 import '../top_toast.dart';
 import 'tag_chip.dart';
+import 'tag_swatches.dart';
 
 /// How many tags a user may put on one transaction. Mirrors the backend's
 /// `CategoryConfigValidator.MAX_TAGS_PER_TRANSACTION`.
@@ -86,6 +87,12 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
   String _query = '';
   bool _creating = false;
 
+  /// A colour the user explicitly chose for the tag about to be created. Null
+  /// means "haven't touched it", in which case the tag gets [nextTagSwatch] —
+  /// recomputed each build, so it stays the least-used colour as tags are
+  /// added, and is what the swatch row shows as selected either way.
+  String? _pickedColor;
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -160,12 +167,20 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
     try {
       final created = await ref
           .read(tagsProvider.notifier)
-          .create(name: name.trim());
+          .create(
+            name: name.trim(),
+            color:
+                _pickedColor ?? nextTagSwatch(ref.read(tagsProvider).tags),
+          );
       if (!mounted) return;
       setState(() {
         if (!_atLimit) _selected.add(created.id);
         _controller.clear();
         _query = '';
+        // A colour chosen for this tag is not a preference for the next one:
+        // back to the least-used default, so consecutive creates keep
+        // spreading across the palette instead of repeating the last pick.
+        _pickedColor = null;
       });
       _scheduleSave();
     } catch (_) {
@@ -279,17 +294,29 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
             ),
           ),
           // Cross-fades in/out rather than popping a new row in and pushing
-          // the list down when a query starts/stops being creatable.
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: showCreate
-                ? _CreatePrompt(
-                    key: const ValueKey('create'),
-                    query: q,
-                    busy: _creating,
-                    onCreate: () => _create(q),
-                  )
-                : const SizedBox(key: ValueKey('none'), width: double.infinity),
+          // the list down when a query starts/stops being creatable. The
+          // prompt carries the colour picker, so it is tall enough that its
+          // arrival has to ease the list down too.
+          AnimatedSize(
+            duration: kSheetContentResizeDuration,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: showCreate
+                  ? _CreatePrompt(
+                      key: const ValueKey('create'),
+                      query: q,
+                      busy: _creating,
+                      color: _pickedColor ?? nextTagSwatch(state.tags),
+                      onColor: (hex) => setState(() => _pickedColor = hex),
+                      onCreate: () => _create(q),
+                    )
+                  : const SizedBox(
+                      key: ValueKey('none'),
+                      width: double.infinity,
+                    ),
+            ),
           ),
           Flexible(
             // Without this, an empty result set would otherwise snap the
@@ -352,27 +379,45 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
 class _CreatePrompt extends StatelessWidget {
   final String query;
   final bool busy;
+  final String color;
+  final ValueChanged<String> onColor;
   final VoidCallback onCreate;
 
   const _CreatePrompt({
     super.key,
     required this.query,
     required this.busy,
+    required this.color,
+    required this.onColor,
     required this.onCreate,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: busy ? null : onCreate,
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: Text('Create "$query"'),
-          style: TextButton.styleFrom(foregroundColor: NafiaColors.brand),
-        ),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextButton.icon(
+            onPressed: busy ? null : onCreate,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text('Create "$query"'),
+            style: TextButton.styleFrom(foregroundColor: NafiaColors.brand),
+          ),
+          const SizedBox(height: 4),
+          // Already on a sensible default, so this is optional — one tap on
+          // Create still works — but the colour is chosen here, while the
+          // name is being typed, rather than fixed afterwards in Settings.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TagSwatchPicker(
+              selected: color,
+              onChanged: busy ? (_) {} : onColor,
+              swatchSize: 32,
+            ),
+          ),
+        ],
       ),
     );
   }

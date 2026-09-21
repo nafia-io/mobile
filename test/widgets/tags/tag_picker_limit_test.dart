@@ -6,6 +6,7 @@ import 'package:nafia/models/tag.dart';
 import 'package:nafia/providers/tags_provider.dart';
 import 'package:nafia/widgets/keyboard_safe_sheet_height.dart';
 import 'package:nafia/widgets/tags/tag_picker_sheet.dart';
+import 'package:nafia/widgets/tags/tag_swatches.dart';
 import 'package:nafia/widgets/top_toast.dart';
 
 /// A dismissed toast stays mounted (mid exit-animation) for
@@ -27,6 +28,9 @@ const _tags = [
   Tag(id: 't6', name: 'foxtrot'),
 ];
 
+/// Every colour `create` was called with, in order (null = none sent).
+final _createdColors = <String?>[];
+
 class _FixedTagsNotifier extends TagsNotifier {
   @override
   TagsState build() => const TagsState(tags: _tags);
@@ -36,7 +40,12 @@ class _FixedTagsNotifier extends TagsNotifier {
 
   @override
   Future<Tag> create({required String name, String? color}) async {
-    final created = Tag(id: 't-created-${state.tags.length}', name: name);
+    _createdColors.add(color);
+    final created = Tag(
+      id: 't-created-${state.tags.length}',
+      name: name,
+      color: color,
+    );
     state = state.copyWith(tags: [...state.tags, created]);
     return created;
   }
@@ -91,8 +100,21 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+/// Types [query] and waits out the Create prompt growing in. It arrives
+/// through an `AnimatedSize`, so on the very next frame it is still clipped to
+/// nothing and cannot be tapped — a person cannot tap it that quickly either.
+Future<void> _typeQuery(WidgetTester tester, String query) async {
+  await tester.enterText(find.byType(TextField), query);
+  await tester.pump();
+  await tester.pump(kSheetContentResizeDuration + const Duration(milliseconds: 20));
+}
+
+Finder _swatch(String hex) =>
+    find.byWidgetPredicate((w) => w is TagSwatch && w.hex == hex);
+
 void main() {
   setUp(() {
+    _createdColors.clear();
     // A tall surface so all six tag rows are laid out (the sheet is a ListView).
     final view =
         TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
@@ -214,14 +236,94 @@ void main() {
       final save = _RecordingSave();
       await _open(tester, initial: const {}, onChanged: save.call);
 
-      await tester.enterText(find.byType(TextField), 'brand new');
-      await tester.pump();
+      await _typeQuery(tester, 'brand new');
       await tester.tap(find.textContaining('Create "brand new"'));
       await tester.pump(); // create() resolves via the fake TagsNotifier
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(save.calls, isNotEmpty);
     });
+  });
+
+  group('choosing a colour while creating', () {
+    testWidgets('the Create prompt offers the whole palette', (tester) async {
+      await _open(tester, initial: const {}, onChanged: _RecordingSave().call);
+      expect(find.byType(TagSwatch), findsNothing);
+
+      await _typeQuery(tester, 'umrah');
+
+      expect(find.byType(TagSwatch), findsNWidgets(kTagSwatches.length));
+    });
+
+    testWidgets('an untouched Create uses the least-used colour, not blue', (
+      tester,
+    ) async {
+      await _open(tester, initial: const {}, onChanged: _RecordingSave().call);
+
+      await _typeQuery(tester, 'umrah');
+      await tester.tap(find.textContaining('Create "umrah"'));
+      await tester.pump();
+
+      // Every fixture tag is colourless, i.e. renders as brand blue, so blue
+      // is the most-used colour and the default has to be some other one.
+      expect(_createdColors, [kTagSwatches[1]]);
+    });
+
+    testWidgets('a picked colour is the one that gets sent', (tester) async {
+      await _open(tester, initial: const {}, onChanged: _RecordingSave().call);
+
+      await _typeQuery(tester, 'umrah');
+      await tester.tap(_swatch('#DC2626'));
+      await tester.pump();
+      await tester.tap(find.textContaining('Create "umrah"'));
+      await tester.pump();
+
+      expect(_createdColors, ['#DC2626']);
+    });
+
+    testWidgets('the picked colour is shown as selected', (tester) async {
+      await _open(tester, initial: const {}, onChanged: _RecordingSave().call);
+
+      await _typeQuery(tester, 'umrah');
+      await tester.tap(_swatch('#7C3AED'));
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: _swatch('#7C3AED'),
+          matching: find.byIcon(Icons.check_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    });
+
+    testWidgets(
+      'a chosen colour is not carried over — the next tag rotates on',
+      (tester) async {
+        await _open(
+          tester,
+          initial: const {},
+          onChanged: _RecordingSave().call,
+        );
+
+        await _typeQuery(tester, 'first');
+        await tester.tap(_swatch('#DC2626'));
+        await tester.pump();
+        await tester.tap(find.textContaining('Create "first"'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        await _typeQuery(tester, 'second');
+        await tester.tap(find.textContaining('Create "second"'));
+        await tester.pump();
+
+        // Not red again: the pick applied to that one tag only. Red is now in
+        // use, blue is used six times over, so the default is gold — unused
+        // and first in palette order.
+        expect(_createdColors, ['#DC2626', kTagSwatches[1]]);
+      },
+    );
   });
 
   group('at the limit', () {
@@ -259,8 +361,7 @@ void main() {
           onChanged: save.call,
         );
 
-        await tester.enterText(find.byType(TextField), 'brand new tag');
-        await tester.pump();
+        await _typeQuery(tester, 'brand new tag');
         // The button itself isn't hidden or dead-looking...
         expect(find.textContaining('Create "brand new tag"'), findsOneWidget);
 
@@ -309,11 +410,7 @@ void main() {
             .getSize(find.byType(KeyboardSafeSheetHeight))
             .height;
 
-        await tester.enterText(find.byType(TextField), 'zzz-no-match');
-        await tester.pump();
-        await tester.pump(
-          kSheetContentResizeDuration + const Duration(milliseconds: 20),
-        );
+        await _typeQuery(tester, 'zzz-no-match');
 
         expect(find.text('Nothing matches'), findsOneWidget);
         final heightWithEmptyState = tester
@@ -325,8 +422,12 @@ void main() {
         // jump straight to the sheet's full 0.7 * 3000 = 2100 height cap
         // instead of sizing to its own short line of text — a fraction of
         // what six full tag rows need.
+        //
+        // The bound leaves room for the Create prompt, which a query that
+        // matches nothing always shows and which now carries the colour
+        // swatches — still a fraction of the cap.
         expect(heightWithEmptyState, lessThan(heightWithResults));
-        expect(heightWithEmptyState, lessThan(300));
+        expect(heightWithEmptyState, lessThan(450));
       },
     );
   });
