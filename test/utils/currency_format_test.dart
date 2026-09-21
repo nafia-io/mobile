@@ -139,12 +139,22 @@ void main() {
   });
 
   group('formatCompactAmount', () {
-    test('leaves a sub-1,000 amount at full precision', () {
-      expect(formatCompactAmount(999.99, 'usd'), r'$999.99');
+    test('keeps cents below 100', () {
+      expect(formatCompactAmount(99.5, 'usd'), r'$99.50');
+      expect(formatCompactAmount(0, 'usd'), r'$0.00');
     });
 
-    test('compacts thousands to K, rounded to 2 decimals', () {
-      expect(formatCompactAmount(71078.32, 'usd'), r'$71.08K');
+    test('drops cents from 100 to 999 so it fits a stat chip', () {
+      expect(formatCompactAmount(999.4, 'usd'), r'$999');
+      expect(formatCompactAmount(412.67, 'eur'), '€413');
+      expect(formatCompactAmount(412.4, 'eur'), '€412');
+    });
+
+    test('compacts thousands to K at three significant digits', () {
+      expect(formatCompactAmount(2330, 'usd'), r'$2.33K');
+      expect(formatCompactAmount(25710, 'usd'), r'$25.7K');
+      expect(formatCompactAmount(71078.32, 'usd'), r'$71.1K');
+      expect(formatCompactAmount(412300, 'usd'), r'$412K');
     });
 
     test('compacts millions to M', () {
@@ -160,12 +170,25 @@ void main() {
       expect(formatCompactAmount(12500, 'usd'), r'$12.5K');
     });
 
+    test('carries rounding into the next unit instead of overflowing', () {
+      expect(formatCompactAmount(999.6, 'usd'), r'$1K');
+      expect(formatCompactAmount(999600, 'usd'), r'$1M');
+      expect(formatCompactAmount(999600000, 'usd'), r'$1B');
+    });
+
+    test('never exceeds six characters for a positive amount', () {
+      for (final v in [100.0, 999.0, 1000.0, 9995.0, 25710.0, 99950.0, 412300.0, 999499.0, 5.5e6, 7.7e9]) {
+        final out = formatCompactAmount(v, 'eur');
+        expect(out.length, lessThanOrEqualTo(6), reason: '$v -> $out');
+      }
+    });
+
     test('does not disambiguate a dollar-denominated currency', () {
-      expect(formatCompactAmount(71078.32, 'CAD'), r'$71.08K');
+      expect(formatCompactAmount(71078.32, 'CAD'), r'$71.1K');
     });
 
     test('keeps the minus sign in front of the symbol for a negative amount', () {
-      expect(formatCompactAmount(-23016.5, 'usd'), r'-$23.02K');
+      expect(formatCompactAmount(-23016.5, 'usd'), r'-$23K');
     });
   });
 }

@@ -2,28 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
 
-/// The animated pulse itself — fills whatever box it is given. Colour defaults to
-/// [NafiaThemeExt.borderLight]; pass `Colors.white` (or another light colour) when the
-/// skeleton sits on a dark/branded surface.
-class SkeletonPulse extends StatefulWidget {
-  const SkeletonPulse({
+/// Pulses the opacity of [child] on the app's skeleton rhythm (900 ms, ease in/out) —
+/// the animation behind every skeleton, for a placeholder whose shape isn't a plain
+/// rounded box (a ring, an arc). Two of these mounted in the same frame stay in step, so a
+/// composite skeleton pulses as one.
+class SkeletonOpacityPulse extends StatefulWidget {
+  const SkeletonOpacityPulse({
     super.key,
-    this.borderRadius = 8,
-    this.color,
+    required this.child,
     this.minOpacity = 0.35,
     this.maxOpacity = 0.75,
   });
 
-  final double borderRadius;
-  final Color? color;
+  final Widget child;
   final double minOpacity;
   final double maxOpacity;
 
   @override
-  State<SkeletonPulse> createState() => _SkeletonPulseState();
+  State<SkeletonOpacityPulse> createState() => _SkeletonOpacityPulseState();
 }
 
-class _SkeletonPulseState extends State<SkeletonPulse>
+class _SkeletonOpacityPulseState extends State<SkeletonOpacityPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late Animation<double> _opacity;
@@ -44,7 +43,7 @@ class _SkeletonPulseState extends State<SkeletonPulse>
   }
 
   @override
-  void didUpdateWidget(SkeletonPulse old) {
+  void didUpdateWidget(SkeletonOpacityPulse old) {
     super.didUpdateWidget(old);
     if (old.minOpacity != widget.minOpacity ||
         old.maxOpacity != widget.maxOpacity) {
@@ -63,14 +62,39 @@ class _SkeletonPulseState extends State<SkeletonPulse>
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _opacity,
-        builder: (_, _) => Opacity(
-          opacity: _opacity.value,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: widget.color ?? context.nc.borderLight,
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-            ),
-          ),
+        builder: (_, child) => Opacity(opacity: _opacity.value, child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The animated pulse itself — fills whatever box it is given. Colour defaults to
+/// [NafiaThemeExt.borderLight]; pass `Colors.white` (or another light colour) when the
+/// skeleton sits on a dark/branded surface.
+class SkeletonPulse extends StatelessWidget {
+  const SkeletonPulse({
+    super.key,
+    this.borderRadius = 8,
+    this.color,
+    this.minOpacity = 0.35,
+    this.maxOpacity = 0.75,
+  });
+
+  final double borderRadius;
+  final Color? color;
+  final double minOpacity;
+  final double maxOpacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return SkeletonOpacityPulse(
+      minOpacity: minOpacity,
+      maxOpacity: maxOpacity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color ?? context.nc.borderLight,
+          borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
     );

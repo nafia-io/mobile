@@ -7,10 +7,11 @@ import '../screens/categories_screen.dart';
 import '../screens/subcategories_screen.dart';
 import '../screens/category_editor_screen.dart';
 import '../screens/deen_screen.dart';
-import '../screens/insights_screen.dart';
+import '../screens/reports_screen.dart';
 import '../screens/masjid_selection_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/round_up_setup_screen.dart';
+import '../screens/recurring_screen.dart';
 import '../screens/rule_editor_screen.dart';
 import '../screens/rules_screen.dart';
 import '../screens/tags_screen.dart';
@@ -95,11 +96,7 @@ final goRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/insights',
-              builder: (context, state) => InsightsScreen(
-                initialTab: state.uri.queryParameters['tab'] == 'recurring'
-                    ? 1
-                    : 0,
-              ),
+              builder: (context, state) => const ReportsScreen(),
               routes: [
                 GoRoute(
                   path: 'zakat',
@@ -189,6 +186,11 @@ final goRouter = GoRouter(
       builder: (context, state) => BudgetScreen(
         autoOpenAddSheet: state.uri.queryParameters['action'] == 'add',
       ),
+    ),
+    GoRoute(
+      path: '/recurring',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const RecurringScreen(),
     ),
     GoRoute(
       path: '/categories',

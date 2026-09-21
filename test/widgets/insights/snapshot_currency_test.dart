@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/monthly_snapshot.dart';
-import 'package:nafia/widgets/insights/snapshots_tab.dart';
+import 'package:nafia/widgets/reports/monthly_snapshot_card.dart';
 
 MonthlySummaryData _month({
   double income = 363,

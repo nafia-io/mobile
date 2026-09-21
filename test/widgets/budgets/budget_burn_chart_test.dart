@@ -159,4 +159,22 @@ void main() {
       expect(indicators(), isNotEmpty);
     },
   );
+
+  testWidgets('its tooltip stays inside the chart, so a touch at either end is not half off-screen', (
+    tester,
+  ) async {
+    final pace = MonthPace.forMonth(DateTime(2026, 8, 1), now: DateTime(2026, 8, 12));
+    const daily = DailySpending(year: 2026, month: 8, days: [DailySpendingDay(day: 2, total: 40.0)]);
+
+    await tester.pumpWidget(_wrap(BudgetBurnChart(
+      cumulativeSpend: daily.cumulativeByDay(31),
+      limit: 450,
+      pace: pace,
+    )));
+    await tester.pump();
+
+    final tooltip = tester.widget<LineChart>(find.byType(LineChart)).data.lineTouchData.touchTooltipData;
+    expect(tooltip.fitInsideHorizontally, isTrue);
+    expect(tooltip.fitInsideVertically, isTrue);
+  });
 }

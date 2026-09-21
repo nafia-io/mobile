@@ -111,32 +111,53 @@ String? currencyCodeLabel(String? currencyCode, String? referenceCurrencyCode) {
   return code == _normalize(referenceCurrencyCode) ? null : code;
 }
 
-/// A short K/M/B form for a tight fixed-width space (a stat chip) — `$71.08K`
-/// instead of `$71,078.32` overflowing into an ellipsis. Below 1,000 there's
-/// nothing to compact, so it falls back to [formatAmount] at the currency's own
-/// precision. Rounds to 2 decimal places and trims trailing zeros (`$12K`, not
-/// `$12.00K`), so the chip stays as narrow as the figure allows.
+/// A short form for a tight fixed-width space (a stat chip), sized so the result
+/// never runs past ~6 characters: roughly three significant digits, which is what
+/// actually fits — `€25.7K`, not `€25.71K` (which ellipsised), and `€412`, not
+/// `€412.67`.
+///
+///  * under 100 — full precision (`€99.50`); cents still matter at that scale.
+///  * 100–999 — whole units (`€412`).
+///  * 1,000+ — K/M/B at three significant digits (`€2.33K`, `€25.7K`, `€412K`),
+///    trailing zeros trimmed (`€12K`, not `€12.00K`).
+///
+/// Rounding carries into the next unit rather than overflowing it: 999,600 is
+/// `€1M`, never `€1000K`.
 String formatCompactAmount(double amount, String? currencyCode) {
   final abs = amount.abs();
-  if (abs < 1000) return formatAmount(amount, currencyCode);
-
-  final String suffix;
-  final double divisor;
-  if (abs >= 1e9) {
-    suffix = 'B';
-    divisor = 1e9;
-  } else if (abs >= 1e6) {
-    suffix = 'M';
-    divisor = 1e6;
-  } else {
-    suffix = 'K';
-    divisor = 1e3;
+  if (abs < 100) {
+    return formatAmount(amount, currencyCode);
+  }
+  if (abs.roundToDouble() < 1000) {
+    return formatAmount(amount, currencyCode, decimalDigits: 0);
   }
 
-  var digits = (abs / divisor).toStringAsFixed(2);
-  if (digits.contains('.')) {
-    digits = digits.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  const suffixes = ['K', 'M', 'B'];
+  var unit = 0; // index into suffixes
+  var scaled = abs / 1e3;
+  while (unit < suffixes.length - 1 && scaled >= 1000) {
+    scaled /= 1e3;
+    unit++;
+  }
+
+  String threeSignificant(double v) {
+    final fixed = v < 10
+        ? v.toStringAsFixed(2)
+        : v < 100
+            ? v.toStringAsFixed(1)
+            : v.toStringAsFixed(0);
+    return fixed.contains('.')
+        ? fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+        : fixed;
+  }
+
+  var digits = threeSignificant(scaled);
+  // 999.6K rounds to "1000" — promote it instead of printing 1000K.
+  if (double.parse(digits) >= 1000 && unit < suffixes.length - 1) {
+    scaled /= 1e3;
+    unit++;
+    digits = threeSignificant(scaled);
   }
   final sign = amount < 0 ? '-' : '';
-  return '$sign${currencySymbolFor(currencyCode)}$digits$suffix';
+  return '$sign${currencySymbolFor(currencyCode)}$digits${suffixes[unit]}';
 }

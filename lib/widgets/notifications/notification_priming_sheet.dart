@@ -34,13 +34,14 @@ Future<NotificationPrimingResult> showNotificationPrimingSheet(BuildContext cont
     context: context,
     useRootNavigator: true,
     isDismissible: true,
+    isScrollControlled: true,
     backgroundColor: context.nc.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetCtx) => SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

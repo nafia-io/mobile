@@ -3,7 +3,6 @@ import '../models/insights_query.dart';
 import '../models/monthly_snapshot.dart';
 import '../models/spending_breakdown.dart';
 import '../models/spending_series.dart';
-import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import '../services/api_service.dart';
 
 /// Fetches the pre-computed spending breakdown for the given month, optionally
@@ -16,36 +15,24 @@ import '../services/api_service.dart';
 /// is a const) with the budgets screen, which passes no tags.
 final spendingBreakdownProvider =
     FutureProvider.family<SpendingBreakdown, InsightsQuery>(
-  (ref, query) => ApiService.fetchSpendingBreakdown(
-    year: query.year,
-    month: query.monthNumber,
-    tagIds: query.tags.tagIds,
-  ),
-);
+      (ref, query) => ApiService.fetchSpendingBreakdown(
+        year: query.year,
+        month: query.monthNumber,
+        tagIds: query.tags.tagIds,
+      ),
+    );
 
 /// Fetches the monthly income/expense snapshot with month-over-month comparison,
 /// optionally scoped to a set of tags. Both months take the same scope
 /// server-side, so the delta always compares like with like.
 final monthlySnapshotProvider =
     FutureProvider.family<MonthlySnapshot, InsightsQuery>(
-  (ref, query) => ApiService.fetchMonthlySnapshot(
-    year: query.year,
-    month: query.monthNumber,
-    tagIds: query.tags.tagIds,
-  ),
-);
-
-/// Fetches all monthly summaries for the cashflow history chart.
-///
-/// Keyed on the tag scope **alone**, not on [InsightsQuery]: this is a
-/// whole-history read with no month of its own, so keying it by month would
-/// refetch the identical series every time the user picked a different one.
-/// Under a scope the server still returns every month on record, zeroed where
-/// nothing matched, so the chart's axis doesn't jump as tags are toggled.
-final cashflowHistoryProvider =
-    FutureProvider.family<List<MonthlySummary>, InsightsTagScope>(
-  (ref, tags) => ApiService.fetchCashflowHistory(tagIds: tags.tagIds),
-);
+      (ref, query) => ApiService.fetchMonthlySnapshot(
+        year: query.year,
+        month: query.monthNumber,
+        tagIds: query.tags.tagIds,
+      ),
+    );
 
 /// A dense 6-month per-category spend series ending at [month] — backs the
 /// budgets screen's row trend sparklines and amount-suggestion chips.
@@ -62,8 +49,18 @@ final spendingSeriesProvider = FutureProvider.family<SpendingSeries, DateTime>(
 /// here should never block the header's numbers or the row list from
 /// rendering, only drop the chart itself.
 final dailySpendingProvider = FutureProvider.family<DailySpending, DateTime>(
-  (ref, month) => ApiService.fetchDailySpending(
-    year: month.year,
-    month: month.month,
-  ),
+  (ref, month) =>
+      ApiService.fetchDailySpending(year: month.year, month: month.month),
+);
+
+/// This month's outstanding debt — the same figure as Home's Debt chip
+/// ([DebtSummary.owed]), reused here for the Cash Flow tab's debt-to-income
+/// row. `GET /home/summary` only ever computes debt for the *actual* current
+/// calendar month (there's no arbitrary-month equivalent the way
+/// `/insights/snapshot` has), so the Cash Flow tab only watches this while
+/// its month picker is sitting on that same month.
+final currentMonthDebtProvider = FutureProvider.autoDispose<DebtSummary>(
+  (ref) async =>
+      (await ApiService.fetchHomeSummary(period: HomePeriod.month)).debtMonth ??
+      DebtSummary.zero,
 );

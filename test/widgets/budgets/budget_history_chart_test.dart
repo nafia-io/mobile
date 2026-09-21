@@ -96,4 +96,19 @@ void main() {
       expect(indicatorsFor(1), isNotEmpty);
     },
   );
+
+  testWidgets('its tooltip stays inside the chart, so a touch at either end is not half off-screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const BudgetHistoryChart(
+      byMonth: [300.0, 500.0, 400.0],
+      months: [MonthKey(2026, 6), MonthKey(2026, 7), MonthKey(2026, 8)],
+      limit: 450,
+    )));
+    await tester.pump();
+
+    final tooltip = tester.widget<BarChart>(find.byType(BarChart)).data.barTouchData.touchTooltipData;
+    expect(tooltip.fitInsideHorizontally, isTrue);
+    expect(tooltip.fitInsideVertically, isTrue);
+  });
 }

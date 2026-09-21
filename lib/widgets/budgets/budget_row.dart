@@ -178,8 +178,8 @@ class BudgetRow extends StatelessWidget {
 }
 
 /// A tiny hand-rolled bar-row trend, deliberately not fl_chart — matches the
-/// existing hand-rolled precedent (`_CashflowMonthRow` in
-/// `widgets/insights/snapshots_tab.dart`) rather than instantiating a real
+/// existing hand-rolled precedent (the allocation bar in
+/// `widgets/reports/charts/allocation_section.dart`) rather than instantiating a real
 /// chart per recycled list row.
 class _MiniSparkline extends StatelessWidget {
   final List<double> values;

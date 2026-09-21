@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
 import '../../models/spending_series.dart';
+import '../chart_tooltip.dart';
 
 /// Multi-month spend for one category against its current budget limit —
 /// the canonical budget-vs-actual chart. Lives on the category detail
@@ -23,8 +24,8 @@ import '../../models/spending_series.dart';
 /// mobile, where there's no hover to fall back on. `handleBuiltInTouches:
 /// false` plus a manually held `_selectedIndex` keeps the last-tapped bar's
 /// tooltip visible until a different bar is tapped, matching how the rest
-/// of the app's tap-to-select charts behave (e.g. the cashflow bar row in
-/// `widgets/insights/snapshots_tab.dart`).
+/// of the app's tap-to-select charts behave (e.g. the Reports pie,
+/// `widgets/reports/charts/donut_chart.dart`).
 class BudgetHistoryChart extends StatefulWidget {
   final List<double> byMonth;
   final List<MonthKey> months;
@@ -102,16 +103,18 @@ class _BudgetHistoryChartState extends State<BudgetHistoryChart> {
               setState(() => _selectedIndex = index);
             },
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => context.nc.surface,
-              tooltipBorder: BorderSide(color: context.nc.border),
-              tooltipRoundedRadius: 8,
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipColor: (_) => ChartTooltipStyle.scrim,
+              tooltipBorder: BorderSide.none,
+              tooltipRoundedRadius: ChartTooltipStyle.radius,
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 return BarTooltipItem(
                   '${_monthLabel(groupIndex)} · ${currFmt.format(rod.toY)}',
                   GoogleFonts.dmMono(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: context.nc.textPrimary,
+                    color: Colors.white,
                   ),
                 );
               },

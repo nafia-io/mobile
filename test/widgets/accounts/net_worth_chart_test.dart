@@ -405,4 +405,15 @@ void main() {
 
     expect(tooltipIndicators(tester), isEmpty);
   });
+
+  testWidgets('its tooltip stays inside the chart, so a touch at either end is not half off-screen', (
+    tester,
+  ) async {
+    await _pump(tester, _history());
+    await tester.pumpAndSettle();
+
+    final tooltip = tester.widget<LineChart>(find.byType(LineChart)).data.lineTouchData.touchTooltipData;
+    expect(tooltip.fitInsideHorizontally, isTrue);
+    expect(tooltip.fitInsideVertically, isTrue);
+  });
 }

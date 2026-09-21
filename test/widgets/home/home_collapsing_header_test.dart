@@ -234,7 +234,7 @@ void main() {
 
       expect(find.text('Debt'), findsOneWidget);
       expect(find.text('\$1.42K'), findsOneWidget);
-      expect(find.text('+\$300.00'), findsOneWidget);
+      expect(find.text('+\$300'), findsOneWidget);
     });
 
     testWidgets('a negative change (paid down) renders with a minus sign', (tester) async {
@@ -243,7 +243,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('-\$150.00'), findsOneWidget);
+      expect(find.text('-\$150'), findsOneWidget);
     });
 
     testWidgets('a null change (no snapshot far enough back) shows the owed amount with no caption', (tester) async {
@@ -253,7 +253,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Debt'), findsOneWidget);
-      expect(find.text('\$900.00'), findsOneWidget);
+      expect(find.text('\$900'), findsOneWidget);
       expect(find.textContaining('+'), findsNothing);
     });
 
@@ -268,7 +268,7 @@ void main() {
       await tester.fling(find.byType(PageView), const Offset(-600, 0), 1200);
       await tester.pumpAndSettle();
       expect(find.text('Total Net Worth'), findsOneWidget);
-      expect(find.text('+\$900.00'), findsOneWidget, reason: 'now on the all-time slide');
+      expect(find.text('+\$900'), findsOneWidget, reason: 'now on the all-time slide');
     });
   });
 }

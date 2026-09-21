@@ -151,7 +151,7 @@ class _DeenScreenState extends State<DeenScreen>
       body: Stack(
         children: [
           CollapsingScrollHeader(
-            // See insights_screen.dart's identical constant for why this
+            // See reports_screen.dart's identical constant for why this
             // isn't 90 any more — a short collapse distance made the header
             // snap collapsed almost instantly instead of easing with the
             // scroll.

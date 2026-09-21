@@ -11,8 +11,8 @@ import '../../utils/month_pace.dart';
 /// the actual line crosses above the dashed pace line is the moment
 /// spending went off pace for the month.
 ///
-/// Deliberately austere, matching the house chart style in
-/// `widgets/insights/snapshots_tab.dart`: no gridlines, no axis titles, a
+/// Deliberately austere, matching the house chart style (see the Reports
+/// charts in `widgets/reports/charts/`): no gridlines, no axis titles, a
 /// single touch tooltip rather than bespoke overlay chrome.
 ///
 /// Renders nothing for a future month or an empty series — there is nothing
@@ -154,6 +154,10 @@ class _BudgetBurnChartState extends State<BudgetBurnChart> {
               setState(() => _selectedDay = actualSpot.x.round());
             },
             touchTooltipData: LineTouchTooltipData(
+              // fl_chart lets a tooltip run past the chart's edge by default, which is half
+              // a readout off-screen for a touch near either end — see ChartTooltipStyle.
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => context.nc.surface,
               tooltipBorder: BorderSide(color: context.nc.border),
               tooltipRoundedRadius: 8,

@@ -27,10 +27,10 @@ bool accountsConfirmedEmpty(AccountsState state) =>
     state.visibleAccounts.isEmpty;
 
 /// Shown in place of a tab's real content once accounts are confirmed empty —
-/// see [SnapshotsTab]/[RecurringTab]'s own `noAccountsConfirmed` gate. Both tabs
-/// derive everything they show from bank data, so with zero linked accounts
-/// they would otherwise either sit on stale data left over from a now-deleted
-/// account, or render an empty-but-misleading chart/list.
+/// see [RecurringTab]'s own `noAccountsConfirmed` gate. The tab derives
+/// everything it shows from bank data, so with zero linked accounts it would
+/// otherwise either sit on stale data left over from a now-deleted account, or
+/// render an empty-but-misleading list.
 ///
 /// The CTA hands the user to Wallet rather than starting Plaid Link itself —
 /// Insights deliberately carries no FAB (see mobile/CLAUDE.md's "Never use a

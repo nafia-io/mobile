@@ -14,10 +14,9 @@ import 'package:nafia/providers/recurring_provider.dart';
 import 'package:nafia/services/api_service.dart';
 import 'package:nafia/widgets/insights/connect_account_placeholder.dart';
 import 'package:nafia/widgets/insights/recurring_tab.dart';
-import 'package:nafia/widgets/insights/snapshots_tab.dart';
 
-/// Both tabs must gate on *confirmed* empty accounts (a completed fetch that
-/// found nothing visible) rather than the merely-not-yet-loaded state, and —
+/// The Recurring tab must gate on *confirmed* empty accounts (a completed fetch
+/// that found nothing visible) rather than the merely-not-yet-loaded state, and —
 /// this is the bug report this file pins — **not** on the legacy
 /// [AccountsState.accounts] list, which still carries a hidden/"deleted"
 /// account forever (see api/CLAUDE.md's `AccountLifecycleService` note: hiding
@@ -142,7 +141,6 @@ void main() {
 
   for (final entry in {
     'RecurringTab': (AccountsState s) => RecurringTab(accountsState: s),
-    'SnapshotsTab': (AccountsState s) => SnapshotsTab(accountsState: s),
   }.entries) {
     group(entry.key, () {
       testWidgets('shows the connect-account placeholder once accounts are confirmed empty',

@@ -9,6 +9,7 @@ import '../../models/net_worth_history.dart';
 import '../../providers/net_worth_history_provider.dart';
 import '../../utils/currency_format.dart';
 import '../chart_skeleton.dart';
+import '../chart_tooltip.dart';
 import '../glass_card.dart';
 
 /// The redesigned Accounts screen's net-worth chart: a range pill row
@@ -18,7 +19,7 @@ import '../glass_card.dart';
 /// confusing on its own, and once trimmed down to two sparse labels, the
 /// reserved space those labels needed still visibly pushed the chart's own
 /// content around. Its touch tooltip matches Insights' own chart readout
-/// style (`_PieCalloutBubble` in `snapshots_tab.dart`) rather than Budget's
+/// style (`ChartTooltipStyle`) rather than Budget's
 /// bordered light-card one — see the `touchTooltipData` below.
 ///
 /// Scrubbing requires a deliberate hold (`_kScrubHoldDuration`, 250ms —
@@ -507,18 +508,17 @@ class _Chart extends StatelessWidget {
                                   ),
                                 );
                               }).toList(),
-                          // Matches the dark-scrim callout Insights already
-                          // uses for its own chart readout
-                          // (`_PieCalloutBubble` in snapshots_tab.dart) — a
-                          // fixed dark fill and white text, never
+                          // The shared dark-scrim readout (`ChartTooltipStyle`)
+                          // — a fixed dark fill and white text, never
                           // theme-adaptive, rather than the bordered
                           // light-card tooltip style Budget's own charts
                           // use. One app, one "tooltip" look.
                           touchTooltipData: LineTouchTooltipData(
-                            getTooltipColor: (_) =>
-                                NafiaColors.textPrimary.withValues(alpha: 0.92),
+                            fitInsideHorizontally: true,
+                            fitInsideVertically: true,
+                            getTooltipColor: (_) => ChartTooltipStyle.scrim,
                             tooltipBorder: BorderSide.none,
-                            tooltipRoundedRadius: 8,
+                            tooltipRoundedRadius: ChartTooltipStyle.radius,
                             getTooltipItems: (spots) => spots.map((spot) {
                               final i = spot.x.round().clamp(
                                 0,

@@ -527,8 +527,9 @@ class _HeroSlide extends StatelessWidget {
     // "—" when a needed currency conversion failed server-side — see net() above.
     // Compact (71.08K) rather than the full form, which overflows the chip's
     // fixed width into an ellipsis for anyone with real income/spend figures.
-    String chip(double v) =>
-        loadingChips ? '' : (totals!.incomplete ? '—' : formatCompactAmount(v, currency));
+    String chip(double v) => loadingChips
+        ? ''
+        : (totals!.incomplete ? '—' : formatCompactAmount(v, currency));
     return Column(
       children: [
         Center(
@@ -607,7 +608,9 @@ class _HeroSlide extends StatelessWidget {
               Expanded(
                 child: _StatChip(
                   label: 'Debt',
-                  value: debt!.incomplete ? '—' : formatCompactAmount(debt!.owed, currency),
+                  value: debt!.incomplete
+                      ? '—'
+                      : formatCompactAmount(debt!.owed, currency),
                   valueColor: const Color(0xFFFF9F5A),
                   caption: (debt!.incomplete || debt!.change == null)
                       ? null
@@ -667,11 +670,11 @@ class _StatChip extends StatelessWidget {
               maxOpacity: 0.45,
             )
           else
-            Text(
-              value,
-              style: valueStyle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            // Scale down rather than ellipsise: a figure that doesn't quite fit
+            // (a long currency symbol, a negative) should shrink, never read "€25.7…".
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: valueStyle, maxLines: 1),
             ),
           const SizedBox(height: 6),
           Text(
@@ -1542,7 +1545,7 @@ class _BillsBentoTile extends ConsumerWidget {
     }
 
     return _BentoTile(
-      onTap: () => context.go('/insights?tab=recurring'),
+      onTap: () => context.push('/recurring'),
       icon: Icons.receipt_long_outlined,
       iconColor: NafiaColors.gold,
       label: 'UPCOMING BILLS',
