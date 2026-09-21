@@ -5,10 +5,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
+import '../models/category.dart';
 import '../models/tag.dart';
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
+import '../utils/category_color.dart';
+import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
 import 'tags/tag_dots.dart';
 
@@ -22,7 +25,7 @@ import 'glass_card.dart';
 /// [subtitleOverride], when provided, replaces the category/time subtitle
 /// entirely (e.g. showing the transaction date on the Sadaqah tab).
 ///
-/// [showTags], [showPendingStatus], [showNote] and [showExcluded] are all
+/// [showTags], [showPendingStatus], [showNote], [showSadaqah] and [showExcluded] are all
 /// **off by default** and are the Wallet transactions tab's own opt-in (plus
 /// the category detail screen for [showExcluded]), not this widget's — see
 /// `transactions_tab.dart`. Two different costs are being avoided here, not
@@ -32,10 +35,16 @@ import 'glass_card.dart';
 /// that screen also asks the server to skip computing tags in the first
 /// place (`TransactionsNotifier`'s `includeTags: true` vs.
 /// `categoryTransactionsProvider`'s default-off — see FinanceService's own
-/// `includeTags` doc). `showPendingStatus`/`showNote`/`showExcluded` cost
+/// `includeTags` doc). `showPendingStatus`/`showNote`/`showSadaqah`/`showExcluded` cost
 /// nothing extra to fetch (all plain columns already on every `Transaction`),
 /// so they're opt-in purely to keep a card that's showing category-scoped or
 /// budget-scoped context from also sprouting icons nobody asked to see there.
+///
+/// [showSadaqah] marks a transaction that counts as sadaqah with a gold
+/// volunteer-activism glyph — the same icon and gold as the sheet's "Count as
+/// Sadaqah" row, so the mark on the list and the switch in the sheet read as one
+/// thing. Without it a sadaqah row looks like any other, while an excluded one
+/// (below) is flagged: giving is exactly what this app's users look for.
 ///
 /// [showExcluded] marks a transaction the user has taken out of their income and
 /// expenses: a small "hidden" glyph and a muted amount, so a row that is on the
@@ -51,6 +60,7 @@ class WalletTransactionCard extends ConsumerWidget {
   final bool showTags;
   final bool showPendingStatus;
   final bool showNote;
+  final bool showSadaqah;
   final bool showExcluded;
 
   const WalletTransactionCard({
@@ -62,6 +72,7 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showTags = false,
     this.showPendingStatus = false,
     this.showNote = false,
+    this.showSadaqah = false,
     this.showExcluded = false,
   });
 
@@ -69,6 +80,8 @@ class WalletTransactionCard extends ConsumerWidget {
   /// income and expenses by nature, and is styled as such on its own.
   bool get _showExcludedMark =>
       showExcluded && tx.isExcluded && tx.type != TransactionType.transfer;
+
+  bool get _showSadaqahMark => showSadaqah && tx.isSadaqah;
 
   bool get _showPending => showPendingStatus && tx.pending;
 
@@ -123,9 +136,19 @@ class WalletTransactionCard extends ConsumerWidget {
   /// table) or resolving a Google font per row is pure per-frame waste.
   static final DateFormat _time = DateFormat.jm();
   static final TextStyle _amountStyle = GoogleFonts.dmMono(
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
   );
+
+  /// Plaid's own stand-in for a merchant it has no logo for: a white disc with
+  /// black line art, identical for every transaction in a category (a bare "$"
+  /// for all of "Other"). Fine on a light page, but on the dark theme a column
+  /// of them is a stack of bright coins that says nothing about the row — the
+  /// user's own category icon and colour say more and follow their theme.
+  static bool _isGenericCategoryIcon(String? url) =>
+      url != null && Uri.tryParse(url)?.host == 'plaid-category-icons.plaid.com';
+
+  static const double _plate = 44;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -143,14 +166,36 @@ class WalletTransactionCard extends ConsumerWidget {
       tx,
       codeNames: ref.watch(categoryNamesProvider),
     );
-    final color = isTransfer
+    var color = isTransfer
         ? context.nc.textMuted
         : (isIncome ? context.nc.brandAccent : categoryColor(category));
-    final icon = isTransfer
+    var icon = isTransfer
         ? Icons.swap_horiz_rounded
         : (isIncome ? Icons.credit_card_outlined : categoryIcon(category));
     // A matched card payment: no visual merchant icon makes sense for it.
-    final iconUrl = isTransfer ? null : tx.categoryIconUrl;
+    var iconUrl = isTransfer ? null : tx.categoryIconUrl;
+    // No real merchant logo (none at all, or only Plaid's generic category
+    // disc): draw the user's own category — its icon and colour, tinted — so a
+    // row with nothing better to show still reads as belonging to its category.
+    Color? plateTint;
+    if (!isTransfer && (iconUrl == null || _isGenericCategoryIcon(iconUrl))) {
+      iconUrl = null;
+      Category? own;
+      for (final c in categories) {
+        if (c.id == tx.categoryId) {
+          own = c;
+          break;
+        }
+      }
+      if (own != null) {
+        color = parseCategoryColor(own.color, color);
+        icon = iconForSlug(own.icon);
+        plateTint = tintFor(
+          color,
+          isDark: Theme.of(context).brightness == Brightness.dark,
+        );
+      }
+    }
     // .toLocal(): tx.datetime is parsed as a UTC instant (_instantFromJsonNullable),
     // so formatting it directly printed the wrong wall-clock time for any non-UTC
     // user — the transaction detail sheet already localizes the same field.
@@ -178,35 +223,49 @@ class WalletTransactionCard extends ConsumerWidget {
     final foreignCurrencyCode =
         currencyCodeLabel(tx.isoCurrencyCode, ref.watch(primaryCurrencyProvider));
 
+    // Facts about this row, in reading order. Each is opt-in (see the class doc)
+    // and individually gated on presence, so an opted-in row that has none draws
+    // nothing.
+    final glyphs = <({String label, IconData icon, Color color})>[
+      if (_showPending)
+        (label: 'Pending', icon: Icons.schedule_rounded, color: context.nc.warning),
+      if (_showNoteGlyph)
+        (label: 'Has a note', icon: Icons.sticky_note_2_outlined, color: context.nc.textMuted),
+      if (_showSadaqahMark)
+        (label: 'Counts as sadaqah', icon: Icons.volunteer_activism_outlined, color: NafiaColors.gold),
+      if (_showExcludedMark)
+        (label: 'Excluded from income and expenses', icon: Icons.visibility_off_outlined, color: context.nc.textMuted),
+    ];
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: glassSurfaceDecoration(context, radius: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: glassSurfaceDecoration(context, radius: 18),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: _plate,
+              height: _plate,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
+                color: plateTint ?? color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: iconUrl != null
                   ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       child: CachedNetworkImage(
                         imageUrl: iconUrl,
-                        width: 40,
-                        height: 40,
+                        width: _plate,
+                        height: _plate,
                         fit: BoxFit.cover,
                         errorWidget: (_, __, ___) =>
-                            Icon(icon, color: color, size: 18),
+                            Icon(icon, color: color, size: 22),
                       ),
                     )
-                  : Icon(icon, color: color, size: 18),
+                  : Icon(icon, color: color, size: 22),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,15 +273,15 @@ class WalletTransactionCard extends ConsumerWidget {
                   Text(
                     tx.title,
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       color: context.nc.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (subtitle != null || showTags && tx.tagIds.isNotEmpty || _showPending || _showNoteGlyph || _showExcludedMark) ...[
-                    const SizedBox(height: 2),
+                  if (subtitle != null || glyphs.isNotEmpty || showTags && tx.tagIds.isNotEmpty) ...[
+                    const SizedBox(height: 3),
                     Row(
                       children: [
                         if (subtitle != null)
@@ -230,7 +289,7 @@ class WalletTransactionCard extends ConsumerWidget {
                             child: Text(
                               subtitle,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12.5,
                                 color: context.nc.textMuted,
                               ),
                               maxLines: 1,
@@ -239,32 +298,18 @@ class WalletTransactionCard extends ConsumerWidget {
                           ),
                         // Status glyphs, then tags, at the tail of the
                         // subtitle line rather than beside the amount, where
-                        // they'd compete with the figure. Pending/note/excluded
-                        // read as facts about this row; tags are the user's own
+                        // they'd compete with the figure. The glyphs read as
+                        // facts about this row; tags are the user's own
                         // labels, so they sit last, closest to the edge.
-                        if (_showPending) ...[
-                          if (subtitle != null) const SizedBox(width: 6),
+                        for (var i = 0; i < glyphs.length; i++) ...[
+                          if (i > 0 || subtitle != null) const SizedBox(width: 6),
                           Semantics(
-                            label: 'Pending',
-                            child: Icon(Icons.schedule_rounded, size: 13, color: context.nc.warning),
-                          ),
-                        ],
-                        if (_showNoteGlyph) ...[
-                          if (subtitle != null || _showPending) const SizedBox(width: 5),
-                          Semantics(
-                            label: 'Has a note',
-                            child: Icon(Icons.sticky_note_2_outlined, size: 13, color: context.nc.textMuted),
-                          ),
-                        ],
-                        if (_showExcludedMark) ...[
-                          if (subtitle != null || _showPending || _showNoteGlyph) const SizedBox(width: 5),
-                          Semantics(
-                            label: 'Excluded from income and expenses',
-                            child: Icon(Icons.visibility_off_outlined, size: 13, color: context.nc.textMuted),
+                            label: glyphs[i].label,
+                            child: Icon(glyphs[i].icon, size: 14, color: glyphs[i].color),
                           ),
                         ],
                         if (showTags && tx.tagIds.isNotEmpty) ...[
-                          if (subtitle != null || _showPending || _showNoteGlyph || _showExcludedMark) const SizedBox(width: 6),
+                          if (subtitle != null || glyphs.isNotEmpty) const SizedBox(width: 6),
                           TagDots(tagIds: tx.tagIds, allTags: allTags),
                         ],
                       ],
@@ -290,7 +335,7 @@ class WalletTransactionCard extends ConsumerWidget {
                   Text(
                     foreignCurrencyCode,
                     style: TextStyle(
-                      fontSize: 9.5,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
                       color: context.nc.textMuted,

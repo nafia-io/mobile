@@ -424,6 +424,7 @@ class _GroupedTransactionList extends StatelessWidget {
             showTags: true,
             showPendingStatus: true,
             showNote: true,
+            showSadaqah: true,
             showExcluded: true,
           ),
         );
