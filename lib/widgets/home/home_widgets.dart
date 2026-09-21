@@ -1,5 +1,7 @@
 import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -810,15 +812,115 @@ class _QuickActionItem extends StatelessWidget {
 /// screen's `_kRuleCardGap`.
 const double _kBentoTileGap = 12;
 
+/// A neighbouring tile that moves less than this between two frames counts as
+/// standing still. Flutter eases a displaced tile with `easeInOut`, so its very
+/// first and very last frames crawl; without a floor those would read as the
+/// slide starting or stopping a second time.
+const double _kSlideEpsilon = 0.25;
+
 class HomeOverviewBento extends StatefulWidget {
-  const HomeOverviewBento({super.key});
+  const HomeOverviewBento({super.key, @visibleForTesting this.tileBuilder});
+
+  /// Stands in for the real tiles, which read providers that reach the network.
+  @visibleForTesting
+  final Widget Function(HomeBentoTile tile)? tileBuilder;
 
   @override
   State<HomeOverviewBento> createState() => _HomeOverviewBentoState();
 }
 
-class _HomeOverviewBentoState extends State<HomeOverviewBento> {
+class _HomeOverviewBentoState extends State<HomeOverviewBento>
+    with SingleTickerProviderStateMixin {
   final List<HomeBentoTile> _order = [...HomeBentoOrderPref.current];
+
+  // ── Drag haptics ──────────────────────────────────────────────────────────
+  // A pickup and a drop are just the list's own start/end callbacks. The tick
+  // *between* them — a tile making room as the held one passes over it — has no
+  // callback: the list keeps its insertion slot private. So rather than
+  // re-derive Flutter's slot rule (and drift from it), we watch the effect: when
+  // a neighbouring tile starts sliding, the layout has changed, and that is the
+  // moment to tick. Tiles are found by GlobalKey; the held one lives in the
+  // overlay while it is lifted and is skipped.
+  final GlobalKey _listKey = GlobalKey(debugLabel: 'bento-list');
+  final Map<HomeBentoTile, GlobalKey> _tileKeys = {
+    for (final t in HomeBentoTile.values)
+      t: GlobalKey(debugLabel: 'bento-${t.name}'),
+  };
+  late final Ticker _slideWatcher;
+  HomeBentoTile? _held;
+  final Map<HomeBentoTile, double> _lastTop = {};
+  final Map<HomeBentoTile, int> _lastDirection = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _slideWatcher = createTicker((_) => _watchNeighbours());
+  }
+
+  @override
+  void dispose() {
+    _slideWatcher.dispose();
+    super.dispose();
+  }
+
+  void _onPickup(int index) {
+    HapticFeedback.mediumImpact();
+    _held = _order[index];
+    _lastDirection.clear();
+    _lastTop.clear();
+    for (final tile in _order) {
+      final top = _topOf(tile);
+      if (top != null) _lastTop[tile] = top;
+    }
+    if (!_slideWatcher.isActive) _slideWatcher.start();
+  }
+
+  void _onDrop(int index) {
+    _stopWatching();
+    HapticFeedback.lightImpact();
+  }
+
+  /// Idempotent. Also the only exit for a drag that is cancelled, which the
+  /// list reports through no callback at all — see [_DragProxyLifetime].
+  void _stopWatching() {
+    if (_slideWatcher.isActive) _slideWatcher.stop();
+    _held = null;
+  }
+
+  /// Where [tile]'s top edge sits inside the list, or null if it can't be read
+  /// (not mounted, or currently lifted into the overlay).
+  double? _topOf(HomeBentoTile tile) {
+    final box = _tileKeys[tile]?.currentContext?.findRenderObject();
+    final list = _listKey.currentContext?.findRenderObject();
+    if (box is! RenderBox ||
+        list is! RenderBox ||
+        !box.attached ||
+        !list.attached) {
+      return null;
+    }
+    return box.localToGlobal(Offset.zero, ancestor: list).dy;
+  }
+
+  void _watchNeighbours() {
+    var slid = false;
+    for (final tile in _order) {
+      if (tile == _held) continue;
+      final top = _topOf(tile);
+      if (top == null) continue;
+      final last = _lastTop[tile];
+      _lastTop[tile] = top;
+      if (last == null) continue;
+      final dy = top - last;
+      if (dy.abs() < _kSlideEpsilon) continue;
+      // A tile only ever alternates between resting and one tile-height aside,
+      // so each new slide runs opposite to its last — a change of direction is
+      // a new slide, and steady motion in one direction is the same slide.
+      final direction = dy.sign.toInt();
+      if (direction != _lastDirection[tile]) slid = true;
+      _lastDirection[tile] = direction;
+    }
+    if (slid) HapticFeedback.selectionClick();
+  }
 
   void _reorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
@@ -830,6 +932,8 @@ class _HomeOverviewBentoState extends State<HomeOverviewBento> {
   }
 
   Widget _tileFor(HomeBentoTile tile) {
+    final override = widget.tileBuilder;
+    if (override != null) return override(tile);
     switch (tile) {
       case HomeBentoTile.budgets:
         return const _BudgetsBentoTile();
@@ -843,49 +947,55 @@ class _HomeOverviewBentoState extends State<HomeOverviewBento> {
   @override
   Widget build(BuildContext context) {
     return ReorderableListView.builder(
+      key: _listKey,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       buildDefaultDragHandles: false,
       itemCount: _order.length,
       onReorder: _reorder,
+      onReorderStart: _onPickup,
+      onReorderEnd: _onDrop,
       // Lift the dragged tile onto a shadowed proxy instead of the default
       // bare white Material flash — same treatment as Rules screen's
       // ReorderableListView, just against this screen's own tile radius/gap.
       proxyDecorator: (child, index, animation) {
-        return AnimatedBuilder(
-          animation: animation,
-          child: child,
-          builder: (context, c) {
-            final t = Curves.easeOut.transform(animation.value);
-            return Transform.scale(
-              scale: 1 + 0.02 * t,
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: _kBentoTileGap,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.16 * t),
-                            blurRadius: 18 * t,
-                            offset: Offset(0, 6 * t),
-                          ),
-                        ],
+        return _DragProxyLifetime(
+          onGone: _stopWatching,
+          child: AnimatedBuilder(
+            animation: animation,
+            child: child,
+            builder: (context, c) {
+              final t = Curves.easeOut.transform(animation.value);
+              return Transform.scale(
+                scale: 1 + 0.02 * t,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: _kBentoTileGap,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: context.nc.muted,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.16 * t),
+                              blurRadius: 18 * t,
+                              offset: Offset(0, 6 * t),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  c!,
-                ],
-              ),
-            );
-          },
+                    c!,
+                  ],
+                ),
+              );
+            },
+          ),
         );
       },
       itemBuilder: (context, i) {
@@ -901,11 +1011,39 @@ class _HomeOverviewBentoState extends State<HomeOverviewBento> {
           // only a held touch picks the tile up.
           child: ReorderableDelayedDragStartListener(
             index: i,
-            child: _tileFor(tile),
+            child: KeyedSubtree(key: _tileKeys[tile], child: _tileFor(tile)),
           ),
         );
       },
     );
+  }
+}
+
+/// Reports when a drag's lifted proxy leaves the overlay.
+///
+/// `onReorderEnd` covers a normal release, but a drag that is *cancelled* (the
+/// system takes the touch) reports nothing — the list just drops its overlay
+/// entry. The proxy being disposed is the one signal both endings share, so the
+/// haptic watcher hangs its shutdown on it rather than trusting the callbacks
+/// alone and risking a ticker that burns frames until the screen is closed.
+class _DragProxyLifetime extends StatefulWidget {
+  const _DragProxyLifetime({required this.onGone, required this.child});
+
+  final VoidCallback onGone;
+  final Widget child;
+
+  @override
+  State<_DragProxyLifetime> createState() => _DragProxyLifetimeState();
+}
+
+class _DragProxyLifetimeState extends State<_DragProxyLifetime> {
+  @override
+  Widget build(BuildContext context) => widget.child;
+
+  @override
+  void dispose() {
+    widget.onGone();
+    super.dispose();
   }
 }
 
