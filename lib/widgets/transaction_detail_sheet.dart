@@ -20,6 +20,7 @@ import '../providers/home_summary_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
+import '../services/root_container.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
@@ -616,7 +617,10 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
     });
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
-      ref.read(categorizationStatusProvider.notifier).checkNow();
+      // rootContainer, not `ref` — see _ExcludeToggleRowState._toggle: a
+      // closed sheet must not swallow the categorization-status check that
+      // follows a successful write.
+      rootContainer.read(categorizationStatusProvider.notifier).checkNow();
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -753,14 +757,17 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
     });
     try {
       await ApiService.setTransactionSadaqah(widget.transaction.id, value);
-      ref
+      // rootContainer, not `ref`, for all three calls below — see
+      // _ExcludeToggleRowState._toggle: a closed sheet must not swallow
+      // these after a write that already succeeded.
+      rootContainer
           .read(sadaqahProvider.notifier)
           .onTransactionSadaqahChanged(widget.transaction, value);
       // Patches Wallet's cached list too — otherwise this same transaction
       // re-seeds the sheet with the old flag next time it's opened, even
       // though Deen > Sadaqah already reflects the change (see
       // transactions_provider.dart's onTransactionSadaqahChanged).
-      ref
+      rootContainer
           .read(transactionsProvider.notifier)
           .onTransactionSadaqahChanged(widget.transaction.id, value);
       // homeSummaryProvider is demand-driven (no auto-fetch) and its owning
@@ -768,7 +775,7 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
       // isStale check won't fire again on tab re-entry. Call fetch() directly
       // so the Home screen's sadaqah stat is correct next time it's viewed,
       // rather than showing a stale figure for up to 60s.
-      ref.read(homeSummaryProvider.notifier).fetch();
+      rootContainer.read(homeSummaryProvider.notifier).fetch();
       widget.onEdit((t) => t.withSadaqah(value));
     } catch (_) {
       if (mounted) {
@@ -847,10 +854,12 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       await ApiService.setTransactionGoalLink(widget.transaction.id, goalId);
       // Goal totals are recomputed server-side from linked transactions on
       // next read, so just invalidate rather than patching cached progress —
-      // both the old and new goal's numbers may have changed.
-      ref.invalidate(goalsProvider);
-      if (previous != null) ref.invalidate(goalHistoryProvider(previous));
-      if (goalId != null) ref.invalidate(goalHistoryProvider(goalId));
+      // both the old and new goal's numbers may have changed. rootContainer,
+      // not `ref` — see _ExcludeToggleRowState._toggle: a closed sheet must
+      // not swallow these after a write that already succeeded.
+      rootContainer.invalidate(goalsProvider);
+      if (previous != null) rootContainer.invalidate(goalHistoryProvider(previous));
+      if (goalId != null) rootContainer.invalidate(goalHistoryProvider(goalId));
       widget.onEdit((t) => t.withGoalLink(goalId));
     } catch (_) {
       if (mounted) {
@@ -1077,7 +1086,10 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       // Patches the Wallet list's copy of this row in place — see
       // TransactionsNotifier.onTransactionNoteChanged for why a full
       // refetch isn't needed here, same as the tags row beside it.
-      ref.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
+      // rootContainer, not `ref` — see _ExcludeToggleRowState._toggle: a
+      // closed sheet must not swallow this after a write that already
+      // succeeded.
+      rootContainer.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
       widget.onEdit((t) => t.withNotes(value));
     } catch (_) {
       if (mounted) {
@@ -1744,9 +1756,22 @@ class _ExcludeToggleRowState extends ConsumerState<_ExcludeToggleRow> {
     try {
       await ApiService.setTransactionExclusion(widget.transaction.id, value);
       widget.onEdit((t) => t.withExcluded(value));
+      // `rootContainer`, not `ref`: closing the sheet mid-request disposes
+      // this row before the PATCH above resolves, and `ref.read`/`invalidate`
+      // on a disposed ConsumerState throws StateError (flutter_riverpod's
+      // ConsumerStatefulElement._assertNotDisposed). That throw used to land
+      // in the `catch` below, which is itself gated on `mounted` — so on a
+      // closed sheet it was silently swallowed, and *both* lines beneath it
+      // (the list patch and the sweep) never ran even though the server
+      // write had already succeeded: the Wallet list kept showing the old
+      // value, and every other screen stayed stale too. `rootContainer` is
+      // the same single `ProviderContainer` backing the whole app (see its
+      // doc comment), so reading through it works identically whether or
+      // not this particular row is still mounted.
+      //
       // Patches Wallet's cached list so this row (and a re-opened sheet) shows
       // the change straight away…
-      ref
+      rootContainer
           .read(transactionsProvider.notifier)
           .onTransactionExclusionChanged(widget.transaction.id, value);
       // …then the sweep every money figure needs: unlike a tag, this moves
@@ -1754,7 +1779,7 @@ class _ExcludeToggleRowState extends ConsumerState<_ExcludeToggleRow> {
       // refreshed the month before answering, so the refetch sees it. Not
       // awaited — the switch has already done its job — and a failure here
       // must not read as a failed toggle, since the write itself succeeded.
-      ref.read(dataRefreshProvider.notifier).refresh().catchError((_) {});
+      rootContainer.read(dataRefreshProvider.notifier).refresh().catchError((_) {});
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1828,15 +1853,21 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
       widget.transaction.id,
       tagIds.toList(),
     );
-    if (!mounted) return;
-    setState(() {
-      _tagIds = saved;
-      _editedLocally = true;
-    });
+    // This row's own reflected state needs a live widget; the Wallet-list
+    // patch below does not, and must not be skipped just because the sheet
+    // closed while the save was in flight (previously a bare `if (!mounted)
+    // return` dropped both together — see _ExcludeToggleRowState._toggle for
+    // why `ref` itself can't be used once this row is disposed).
+    if (mounted) {
+      setState(() {
+        _tagIds = saved;
+        _editedLocally = true;
+      });
+    }
     // Patches the Wallet list's copy of this row in place — see
     // TransactionsNotifier.onTransactionTagsChanged for why a full refetch
     // isn't needed here the way it is after a category change.
-    ref
+    rootContainer
         .read(transactionsProvider.notifier)
         .onTransactionTagsChanged(widget.transaction.id, saved);
   }
