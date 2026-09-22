@@ -102,6 +102,13 @@ class HomeCollapsingHeader extends StatelessWidget {
   final int unreadCount;
   final VoidCallback onNotificationTap;
   final VoidCallback onProfileTap;
+  final VoidCallback onQuickSettingsTap;
+
+  /// Whether the Sadaqah/Debt stat chips show on the hero — see
+  /// `HomeDisplayPrefsProvider`/`widgets/home/quick_settings_sheet.dart`.
+  /// Income and Spent are never optional.
+  final bool showSadaqah;
+  final bool showDebt;
 
   const HomeCollapsingHeader({
     super.key,
@@ -124,6 +131,9 @@ class HomeCollapsingHeader extends StatelessWidget {
     this.unreadCount = 0,
     required this.onNotificationTap,
     required this.onProfileTap,
+    required this.onQuickSettingsTap,
+    this.showSadaqah = true,
+    this.showDebt = true,
   });
 
   /// The net worth figure to headline, in the reporting currency the server
@@ -157,7 +167,7 @@ class HomeCollapsingHeader extends StatelessWidget {
                     const Spacer(),
                     _HeaderIconButton(
                       icon: Icons.tune_rounded,
-                      onTap: () {}, // filter — not built yet
+                      onTap: onQuickSettingsTap,
                     ),
                     const SizedBox(width: 10),
                     _HeaderIconButton(
@@ -196,6 +206,8 @@ class HomeCollapsingHeader extends StatelessWidget {
                       monthLabel: monthLabel,
                       yearLabel: yearLabel,
                       onPeriodShown: onPeriodShown,
+                      showSadaqah: showSadaqah,
+                      showDebt: showDebt,
                     ),
                   ),
                 ),
@@ -350,6 +362,8 @@ class _HeroPager extends StatefulWidget {
   final String monthLabel;
   final String yearLabel;
   final ValueChanged<HomePeriod> onPeriodShown;
+  final bool showSadaqah;
+  final bool showDebt;
 
   const _HeroPager({
     required this.currency,
@@ -364,6 +378,8 @@ class _HeroPager extends StatefulWidget {
     required this.monthLabel,
     required this.yearLabel,
     required this.onPeriodShown,
+    this.showSadaqah = true,
+    this.showDebt = true,
   });
 
   @override
@@ -423,6 +439,8 @@ class _HeroPagerState extends State<_HeroPager> {
         debt: widget.debtMonth,
         currencyFmt: fmt,
         currency: widget.currency,
+        showSadaqah: widget.showSadaqah,
+        showDebt: widget.showDebt,
       ),
       _HeroSlide(
         label: 'Net this year',
@@ -432,6 +450,8 @@ class _HeroPagerState extends State<_HeroPager> {
         debt: widget.debtYear,
         currencyFmt: fmt,
         currency: widget.currency,
+        showSadaqah: widget.showSadaqah,
+        showDebt: widget.showDebt,
       ),
       _HeroSlide(
         label: 'Total Net Worth',
@@ -441,6 +461,8 @@ class _HeroPagerState extends State<_HeroPager> {
         totals: widget.allTime,
         currencyFmt: fmt,
         currency: widget.currency,
+        showSadaqah: widget.showSadaqah,
+        showDebt: widget.showDebt,
       ),
     ];
 
@@ -506,6 +528,13 @@ class _HeroSlide extends StatelessWidget {
   final NumberFormat currencyFmt;
   final String currency;
 
+  /// Hides the Sadaqah/Debt chips when false — see
+  /// `HomeDisplayPrefsProvider`. Debt still only ever shows when there's
+  /// actually debt to report (`DebtSummary.hasDebt`); this only adds another
+  /// gate on top.
+  final bool showSadaqah;
+  final bool showDebt;
+
   const _HeroSlide({
     required this.label,
     required this.headline,
@@ -514,6 +543,8 @@ class _HeroSlide extends StatelessWidget {
     this.debt,
     required this.currencyFmt,
     required this.currency,
+    this.showSadaqah = true,
+    this.showDebt = true,
   });
 
   static final TextStyle _headlineStyle = GoogleFonts.fraunces(
@@ -596,16 +627,18 @@ class _HeroSlide extends StatelessWidget {
                 isLoading: loadingChips,
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatChip(
-                label: 'Sadaqah',
-                value: chip(totals?.sadaqah ?? 0),
-                valueColor: const Color(0xFFFF7070),
-                isLoading: loadingChips,
+            if (showSadaqah) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatChip(
+                  label: 'Sadaqah',
+                  value: chip(totals?.sadaqah ?? 0),
+                  valueColor: const Color(0xFFFF7070),
+                  isLoading: loadingChips,
+                ),
               ),
-            ),
-            if (debt != null && debt!.hasDebt) ...[
+            ],
+            if (showDebt && debt != null && debt!.hasDebt) ...[
               const SizedBox(width: 10),
               Expanded(
                 child: _StatChip(

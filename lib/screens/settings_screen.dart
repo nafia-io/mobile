@@ -12,12 +12,12 @@ import '../providers/subscription_provider.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/currency_picker_sheet.dart';
 import '../providers/auth_provider.dart';
-import '../providers/theme_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/islamic_header_background.dart';
 
 import '../widgets/glass_card.dart';
+
 /// Settings screen — also serves as the app's Profile screen, reached from
 /// the Home header's profile icon (there's no separate nav-bar destination
 /// for it). Styled after the Figma Make prototype's Profile tab
@@ -87,8 +87,10 @@ class SettingsScreen extends ConsumerWidget {
                         _ProfileItemData(
                           icon: Icons.credit_card_rounded,
                           label: 'Payment methods',
-                          subtitle: 'Cards for sadaqah & round-ups — not your subscription',
-                          onTap: () => context.push('/settings/payment-methods'),
+                          subtitle:
+                              'Cards for sadaqah & round-ups — not your subscription',
+                          onTap: () =>
+                              context.push('/settings/payment-methods'),
                         ),
                       ],
                     ),
@@ -120,7 +122,8 @@ class SettingsScreen extends ConsumerWidget {
                           subtitle: ref.watch(primaryCurrencySupportedProvider)
                               ? 'Reporting currency for balances & insights'
                               : "We can't convert ${ref.watch(primaryCurrencyProvider)} — tap to choose another",
-                          subtitleColor: ref.watch(primaryCurrencySupportedProvider)
+                          subtitleColor:
+                              ref.watch(primaryCurrencySupportedProvider)
                               ? null
                               : context.nc.negative,
                           trailingValue: ref.watch(primaryCurrencyProvider),
@@ -137,7 +140,9 @@ class SettingsScreen extends ConsumerWidget {
                               // typed, so switching currency has to ask what they
                               // should become rather than silently re-labelling them.
                               final preview =
-                                  await ApiService.previewPrimaryCurrency(picked);
+                                  await ApiService.previewPrimaryCurrency(
+                                    picked,
+                                  );
 
                               var convert = false;
                               if (!preview.nothingToConvert) {
@@ -152,7 +157,9 @@ class SettingsScreen extends ConsumerWidget {
                                 convert = choice;
                               }
 
-                              await ref.read(authProvider.notifier).setPrimaryCurrency(
+                              await ref
+                                  .read(authProvider.notifier)
+                                  .setPrimaryCurrency(
                                     picked,
                                     convert: convert,
                                     expectedCurrentCurrency: preview.from,
@@ -173,7 +180,11 @@ class SettingsScreen extends ConsumerWidget {
                               }
                             } catch (_) {
                               if (context.mounted) {
-                                showTopToast(context, message: "Couldn't update your currency. Try again.");
+                                showTopToast(
+                                  context,
+                                  message:
+                                      "Couldn't update your currency. Try again.",
+                                );
                               }
                             }
                           },
@@ -201,8 +212,6 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    const _AppearanceCard(),
                     const SizedBox(height: 16),
                     _ProfileCardGroup(
                       iconColor: context.nc.negative,
@@ -455,7 +464,9 @@ class _ProfileHeader extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Opacity(
                             opacity: detailsFade,
-                            child: _MembershipChip(sub: ref.watch(subscriptionProvider)),
+                            child: _MembershipChip(
+                              sub: ref.watch(subscriptionProvider),
+                            ),
                           ),
                         ],
                       ],
@@ -498,115 +509,12 @@ class _HeaderBackButton extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Appearance (theme picker) — restyled to match the card-group icon
-// treatment below, but kept as its own card since it needs a custom
-// trailing control (chips) instead of a chevron.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _AppearanceCard extends ConsumerWidget {
-  const _AppearanceCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currentMode = ref.watch(themeProvider);
-
-    return Container(
-      decoration: glassSurfaceDecoration(context, radius: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: context.nc.muted,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.brightness_6_outlined,
-              size: 16,
-              color: NafiaColors.brand,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Theme',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: context.nc.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Choose your preferred appearance',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.nc.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          _ThemeChips(currentMode: currentMode),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThemeChips extends ConsumerWidget {
-  final ThemeMode currentMode;
-
-  const _ThemeChips({required this.currentMode});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: ThemeMode.values.map((mode) {
-        final isSelected = currentMode == mode;
-        final label = switch (mode) {
-          ThemeMode.system => 'Auto',
-          ThemeMode.light => 'Light',
-          ThemeMode.dark => 'Dark',
-        };
-        return Padding(
-          padding: const EdgeInsets.only(left: 6),
-          child: GestureDetector(
-            onTap: () => ref.read(themeProvider.notifier).setTheme(mode),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: isSelected ? NafiaColors.brand : context.nc.muted,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.white : context.nc.textSecondary,
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Grouped card list (Connected Accounts / Notifications / ..., the
 // resources group, and the Sign Out / Delete Account group)
+//
+// Appearance (theme) used to live here as its own card — it's now in the
+// Home header's quick-settings sheet (widgets/home/quick_settings_sheet.dart)
+// instead, reached from the tune icon rather than buried in Profile.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _ProfileItemData {
@@ -614,8 +522,10 @@ class _ProfileItemData {
   final String label;
   final String subtitle;
   final VoidCallback? onTap;
+
   /// Shown right-aligned before the chevron (e.g. the current value of a setting).
   final String? trailingValue;
+
   /// Overrides the subtitle (and trailing value) colour — e.g. a warning state.
   final Color? subtitleColor;
 
@@ -779,12 +689,12 @@ class _MembershipChip extends StatelessWidget {
     final now = DateTime.now().toUtc();
     final (label, gold) = switch (sub.status) {
       SubscriptionStatus.trialing => (
-          () {
-            final d = sub.remainingAt(now)?.inDays;
-            return d == null ? 'Trial' : 'Trial · $d days left';
-          }(),
-          true,
-        ),
+        () {
+          final d = sub.remainingAt(now)?.inDays;
+          return d == null ? 'Trial' : 'Trial · $d days left';
+        }(),
+        true,
+      ),
       SubscriptionStatus.active => ('Subscribed', true),
       SubscriptionStatus.pastDue => ('Payment failed', false),
       SubscriptionStatus.canceled => ('Cancelling', true),

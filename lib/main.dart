@@ -13,6 +13,7 @@ import 'services/startup_prefetch.dart';
 import 'services/timezone_service.dart';
 import 'services/home_hero_page_pref.dart';
 import 'services/home_bento_order_pref.dart';
+import 'services/home_stat_visibility_pref.dart';
 import 'providers/clock_provider.dart';
 import 'services/push/push_service.dart';
 import 'firebase_options.dart';
@@ -33,7 +34,9 @@ Future<void> main() async {
   // must never brick app startup — push notifications are additive, not a
   // hard dependency for the rest of the app to function.
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     FirebaseMessaging.onBackgroundMessage(_firebaseBackgroundHandler);
     await PushService.init();
   } catch (_) {
@@ -52,6 +55,9 @@ Future<void> main() async {
   // Restore the user's drag-to-reorder of the Home overview tiles.
   await HomeBentoOrderPref.prime();
 
+  // Restore which Home-hero stat chips (Sadaqah, Debt) the user has hidden.
+  await HomeStatVisibilityPref.prime();
+
   Stripe.publishableKey = AppConfig.stripePublishableKey;
   Stripe.urlScheme = 'nafia';
   await Stripe.instance.applySettings();
@@ -59,7 +65,12 @@ Future<void> main() async {
   // Uses the explicitly-created rootContainer (rather than the implicit one
   // ProviderScope would create) so SessionExpiryService can read/invalidate
   // providers from the HTTP layer, outside the widget tree.
-  runApp(UncontrolledProviderScope(container: rootContainer, child: const NafiaApp()));
+  runApp(
+    UncontrolledProviderScope(
+      container: rootContainer,
+      child: const NafiaApp(),
+    ),
+  );
 }
 
 class NafiaApp extends ConsumerWidget {

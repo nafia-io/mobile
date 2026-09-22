@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/notifications_provider.dart';
 import '../providers/budgets_provider.dart';
+import '../providers/home_display_prefs_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
 import '../providers/clock_provider.dart';
@@ -18,6 +19,7 @@ import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
+import '../widgets/home/quick_settings_sheet.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/snap_collapsing_header.dart';
 import '../widgets/home/subscription_blocked_banner.dart';
@@ -193,6 +195,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           unreadCount: ref.watch(unreadNotificationCountProvider),
           onNotificationTap: () => context.push('/notifications'),
           onProfileTap: () => context.push('/settings'),
+          onQuickSettingsTap: () => showQuickSettingsSheet(context),
+          showSadaqah: ref.watch(homeDisplayPrefsProvider).showSadaqah,
+          showDebt: ref.watch(homeDisplayPrefsProvider).showDebt,
         ),
         bodyBuilder: (context, physics) => Container(
           decoration: BoxDecoration(
