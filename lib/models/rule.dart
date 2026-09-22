@@ -277,12 +277,20 @@ class RuleActions {
   /// The id of the goal a matching expense is counted toward, or null.
   final String? linkGoal;
 
+  /// Whether a matching transaction goes into the review deck. Three-state
+  /// like [setSadaqah]: null follows the user's review setting, true flags it
+  /// (the only way anything is reviewed under "Only ones my rules flag"),
+  /// false leaves it out of "Every new transaction". Applied once, when a
+  /// transaction first syncs — never to history.
+  final bool? flagForReview;
+
   const RuleActions({
     this.setCategory,
     this.setSadaqah,
     this.addTags = const [],
     this.excludeFromSpending,
     this.linkGoal,
+    this.flagForReview,
   });
 
   bool get isEmpty =>
@@ -290,7 +298,8 @@ class RuleActions {
       setSadaqah == null &&
       addTags.isEmpty &&
       excludeFromSpending == null &&
-      linkGoal == null;
+      linkGoal == null &&
+      flagForReview == null;
 
   factory RuleActions.fromJson(Map<String, dynamic> json) => RuleActions(
     setCategory: json['setCategory'] as String?,
@@ -298,6 +307,7 @@ class RuleActions {
     addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
     excludeFromSpending: json['excludeFromSpending'] as bool?,
     linkGoal: json['linkGoal'] as String?,
+    flagForReview: json['flagForReview'] as bool?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -306,6 +316,7 @@ class RuleActions {
     if (addTags.isNotEmpty) 'addTags': addTags,
     if (excludeFromSpending != null) 'excludeFromSpending': excludeFromSpending,
     if (linkGoal != null) 'linkGoal': linkGoal,
+    if (flagForReview != null) 'flagForReview': flagForReview,
   };
 
   RuleActions copyWith({
@@ -314,10 +325,12 @@ class RuleActions {
     List<String>? addTags,
     bool? excludeFromSpending,
     String? linkGoal,
+    bool? flagForReview,
     bool clearCategory = false,
     bool clearSadaqah = false,
     bool clearExcludeFromSpending = false,
     bool clearGoal = false,
+    bool clearFlagForReview = false,
   }) => RuleActions(
     setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
     setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
@@ -325,6 +338,7 @@ class RuleActions {
     excludeFromSpending:
         clearExcludeFromSpending ? null : (excludeFromSpending ?? this.excludeFromSpending),
     linkGoal: clearGoal ? null : (linkGoal ?? this.linkGoal),
+    flagForReview: clearFlagForReview ? null : (flagForReview ?? this.flagForReview),
   );
 }
 

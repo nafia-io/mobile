@@ -1,17 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../../router/app_router.dart';
+import '../api_service.dart';
 
-/// Routes a notification's `deeplink` (a go_router path, e.g. `/donate`) to
-/// the app's navigator. Used from three call sites in `PushService`: a
-/// foreground local-notification tap, `onMessageOpenedApp` (backgrounded
-/// tap), and `getInitialMessage` (cold-start-from-notification tap) — all
-/// three land here rather than duplicating the navigation call.
+/// Routes a notification tap to the app's navigator, and — when the payload
+/// names one — marks that notification's own card read first.
+///
+/// Used from three call sites in `PushService`: a foreground local-notification
+/// tap, `onMessageOpenedApp` (backgrounded tap), and `getInitialMessage`
+/// (cold-start-from-notification tap) — all three land here rather than
+/// duplicating the navigation call.
 ///
 /// Uses the module-level `goRouter` directly, the same way
 /// `SessionExpiryService` does — this runs from plugin callbacks with no
 /// `BuildContext` of its own to route through.
 class PushRouter {
   PushRouter._();
+
+  /// [data] is a push's `data` payload (or the foreground local notification's
+  /// decoded stand-in for one — see `PushService._showLocalNotification`).
+  /// `deeplink` is required to navigate anywhere; `notificationId`, when
+  /// present, names the in-app card this push was about, and is marked read
+  /// (never dismissed — the card may still have more to say) before the
+  /// navigation, best-effort and fire-and-forget: a slow or failed network
+  /// call must never hold up or block opening the screen the user tapped for.
+  static void handleTap(Map<String, dynamic> data) {
+    final notificationId = data['notificationId'] as String?;
+    if (notificationId != null) {
+      unawaited(markRead(notificationId).catchError((_) {}));
+    }
+    final deeplink = data['deeplink'] as String?;
+    if (deeplink != null) navigateTo(deeplink);
+  }
+
+  /// Test/override seam so a widget or unit test can assert this fired without
+  /// a real network call.
+  @visibleForTesting
+  static Future<void> Function(String id) markRead = ApiService.markNotificationRead;
 
   static void navigateTo(String deeplink) {
     if (deeplink.isEmpty) return;

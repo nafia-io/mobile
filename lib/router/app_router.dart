@@ -28,6 +28,8 @@ import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
 import '../screens/goals_screen.dart';
 import '../screens/goal_detail_screen.dart';
+import '../screens/review_screen.dart';
+import '../screens/review_settings_screen.dart';
 import '../screens/splash_screen.dart';
 import '../services/auth_service.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
@@ -159,6 +161,28 @@ final goRouter = GoRouter(
       path: '/notifications',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/review',
+      parentNavigatorKey: _rootNavigatorKey,
+      // Slides up like a sheet: it is a pass over new things, not a place.
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: const ReviewScreen(),
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 280),
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+              .chain(CurveTween(curve: Curves.easeOutCubic))
+              .animate(animation),
+          child: child,
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/settings/review',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const ReviewSettingsScreen(),
     ),
     GoRoute(
       path: '/notification-settings',

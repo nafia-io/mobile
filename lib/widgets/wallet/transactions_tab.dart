@@ -11,6 +11,8 @@ import '../../providers/tags_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
+import '../../providers/review_provider.dart';
+import '../top_toast.dart';
 import '../date_section_header.dart';
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
@@ -416,17 +418,7 @@ class _GroupedTransactionList extends StatelessWidget {
         final tx = item as Transaction;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: WalletTransactionCard(
-            tx: tx,
-            onTap: () => showTransactionDetail(context, tx),
-            // The one screen these are worth the extra space/backend cost
-            // on — see WalletTransactionCard's own doc comment.
-            showTags: true,
-            showPendingStatus: true,
-            showNote: true,
-            showSadaqah: true,
-            showExcluded: true,
-          ),
+          child: _WalletRow(tx: tx),
         );
       },
     );
@@ -434,6 +426,46 @@ class _GroupedTransactionList extends StatelessWidget {
 }
 
 // ── Error placeholder ─────────────────────────────────────────────────────────
+
+/// One Wallet row. Its own [ConsumerWidget] so only the rows — not the whole
+/// grouped list — watch the review mode, which decides whether seen/unseen is
+/// drawn at all and whether holding the row toggles it.
+class _WalletRow extends ConsumerWidget {
+  final Transaction tx;
+
+  const _WalletRow({required this.tx});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reviewOn = ref.watch(reviewModeProvider).isOn;
+    return WalletTransactionCard(
+      tx: tx,
+      onTap: () => showTransactionDetail(context, tx),
+      // The one screen these are worth the extra space/backend cost
+      // on — see WalletTransactionCard's own doc comment.
+      showTags: true,
+      showPendingStatus: true,
+      showNote: true,
+      showSadaqah: true,
+      showExcluded: true,
+      showSeenState: reviewOn,
+      // A toggle, either direction — the only place in the app a transaction
+      // can be marked back to unseen; the detail sheet has no such control.
+      onLongPress: reviewOn ? () => _toggleSeen(context, ref) : null,
+    );
+  }
+
+  Future<void> _toggleSeen(BuildContext context, WidgetRef ref) async {
+    final nowSeen = !tx.seen;
+    try {
+      // No success toast: the haptic and the wash are the confirmation, and a
+      // power user holding row after row doesn't want a message for each one.
+      await ref.read(reviewQueueProvider.notifier).setSeen(tx, nowSeen);
+    } catch (_) {
+      if (context.mounted) showTopToast(context, message: "Couldn't update that. Try again in a moment.");
+    }
+  }
+}
 
 class _ErrorPlaceholder extends StatelessWidget {
   final Future<void> Function() onRetry;

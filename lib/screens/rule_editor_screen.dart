@@ -24,6 +24,8 @@ import '../widgets/rules/condition_row.dart';
 import '../widgets/rules/option_picker_sheet.dart';
 import '../widgets/save_bar.dart';
 import '../widgets/top_toast.dart';
+import '../models/review.dart';
+import '../providers/review_provider.dart';
 
 const _kMotion = Duration(milliseconds: 260);
 
@@ -55,6 +57,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   bool? _setSadaqah;
   List<String> _addTags = const [];
   bool? _excludeFromSpending;
+  bool? _flagForReview;
   String? _goalId;
   bool _saving = false;
   bool _initialized = false;
@@ -101,6 +104,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _setSadaqah = r.actions.setSadaqah;
     _addTags = r.actions.addTags;
     _excludeFromSpending = r.actions.excludeFromSpending;
+    _flagForReview = r.actions.flagForReview;
     _goalId = r.actions.linkGoal;
   }
 
@@ -124,8 +128,9 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         _setSadaqah == null &&
         _addTags.isEmpty &&
         _excludeFromSpending == null &&
-        _goalId == null) {
-      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, or exclude from totals';
+        _goalId == null &&
+        _flagForReview == null) {
+      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, exclude from totals, or flag for review';
     }
     if (_goalIsStale) return 'That goal is no longer active. Pick another or clear it.';
     return null;
@@ -140,6 +145,17 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         e.actions.excludeFromSpending != _excludeFromSpending ||
         e.actions.linkGoal != _goalId;
   }
+
+  /// Review is applied only when a transaction first syncs, never to history,
+  /// so a rule that does nothing else has no "apply to which transactions?" to
+  /// ask. (A change to review alone never asks either: it is deliberately not
+  /// part of [_actionsChanged].)
+  bool get _reviewIsOnlyAction =>
+      _categoryId == null &&
+      _setSadaqah == null &&
+      _addTags.isEmpty &&
+      _excludeFromSpending == null &&
+      _goalId == null;
 
   /// Goals a rule may count spending toward: the ones still open. A completed
   /// goal is left out because a rule is a standing instruction and would just
@@ -267,7 +283,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     // Skip the scope prompt on a pure rename — nothing about matching changed,
     // so "upcoming only" is the only sensible reading anyway.
     var reapplyAll = false;
-    if (_isNew || _conditionChanged || _actionsChanged) {
+    if ((_isNew || _conditionChanged || _actionsChanged) && !_reviewIsOnlyAction) {
       final scope = await showApplyRuleScopeSheet(context);
       if (scope == null || !mounted) return; // dismissed → abandon the save
       reapplyAll = scope == RuleApplyScope.allHistory;
@@ -281,6 +297,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       addTags: _addTags,
       excludeFromSpending: _excludeFromSpending,
       linkGoal: _goalId,
+      flagForReview: _flagForReview,
     );
     final ok = _isNew
         ? (await ref.read(rulesProvider.notifier).create(
@@ -596,6 +613,30 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             _Segment<bool?>(false, 'Never'),
                           ],
                           onChanged: (v) => setState(() => _excludeFromSpending = v),
+                        ),
+                      ),
+                      GroupedActionRow(
+                        icon: Icons.fact_check_outlined,
+                        iconColor: _flagForReview == null
+                            ? context.nc.textMuted
+                            : NafiaColors.brand,
+                        title: 'Review',
+                        // Says what "Default" follows, since that depends on a
+                        // setting that lives elsewhere.
+                        subtitle: switch (ref.watch(reviewModeProvider)) {
+                          ReviewMode.off => 'Review is off in Settings',
+                          ReviewMode.all => 'New matches — you review everything',
+                          ReviewMode.rules => 'New matches go to your review',
+                        },
+                        trailing: _SegmentedPill<bool?>(
+                          value: _flagForReview,
+                          segmentWidth: 52,
+                          segments: const [
+                            _Segment<bool?>(null, 'Default'),
+                            _Segment<bool?>(true, 'Always'),
+                            _Segment<bool?>(false, 'Never'),
+                          ],
+                          onChanged: (v) => setState(() => _flagForReview = v),
                         ),
                       ),
                     ],

@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/transaction.dart';
+import 'package:nafia/models/review.dart';
 import 'package:nafia/providers/categories_provider.dart';
+import 'package:nafia/providers/review_provider.dart';
+import 'package:nafia/providers/transactions_provider.dart';
+import 'package:nafia/services/root_container.dart';
 import 'package:nafia/widgets/nafia_switch.dart';
 import 'package:nafia/widgets/top_toast.dart';
 import 'package:nafia/widgets/transaction_detail_sheet.dart';
@@ -16,6 +20,11 @@ class _StubCategories extends CategoriesNotifier {
   CategoriesState build() => const CategoriesState();
 }
 
+class _AlwaysOnReviewMode extends ReviewModeNotifier {
+  @override
+  ReviewMode build() => ReviewMode.all;
+}
+
 void main() {
   Transaction seed({
     double amount = 12.5,
@@ -25,6 +34,7 @@ void main() {
     String? goalId,
     bool hasNote = false,
     String? notes,
+    bool seen = true,
   }) =>
       Transaction(
         id: 't-sheet-1',
@@ -41,6 +51,7 @@ void main() {
         notes: notes,
         account: 'Checking',
         itemId: 'item-1',
+        seen: seen,
       );
 
   Future<void> open(
@@ -83,6 +94,69 @@ void main() {
     final pill = find.ancestor(of: find.text('Excluded'), matching: find.byType(AnimatedOpacity));
     return tester.widget<AnimatedOpacity>(pill.first).opacity;
   }
+
+  /// A real, previously-shipped crash: opening an unseen transaction while
+  /// review is on calls `_markSeenOnOpen`, which patches `transactionsProvider`
+  /// (the Wallet list's cache) via `rootContainer`. `rootContainer` is the
+  /// live `ProviderContainer` `main.dart` hands the whole app through
+  /// `UncontrolledProviderScope` (`services/root_container.dart`) — so
+  /// mutating it synchronously from `initState` trips Riverpod's "tried to
+  /// modify a provider while the widget tree was building" assertion exactly
+  /// as `ref` would. The fix defers that call with `Future.microtask`, per
+  /// the assertion's own recommended remedy.
+  ///
+  /// Reproducing this needs two things a naive test misses:
+  ///  1. An `UncontrolledProviderScope` actually mounted — Riverpod's probe
+  ///     for this (`debugCanModifyProviders`, in riverpod's `element.dart`) is
+  ///     a bare process-global callback that only `UncontrolledProviderScope`
+  ///     ever registers; a plain `ProviderScope` (every other test in this
+  ///     file) never wires it up, so it can never reproduce this crash.
+  ///  2. `rootContainer`'s *own* `transactionsProvider` actually holding a
+  ///     transaction with this id — `TransactionsNotifier.onTransactionSeenChanged`
+  ///     is a guarded no-op ("nothing to patch") when it doesn't, which is
+  ///     exactly why an earlier version of this test — built on a fresh,
+  ///     empty `rootContainer` — passed whether or not the fix was applied:
+  ///     the very call the fix defers was never actually reached.
+  testWidgets('opening an unseen transaction while review is on does not throw, '
+      'and still patches the Wallet list', (tester) async {
+    final tx = seed(seen: false);
+    rootContainer.read(transactionsProvider.notifier).state =
+        TransactionsState.initial().copyWith(transactions: [tx]);
+    addTearDown(() => rootContainer.invalidate(transactionsProvider));
+
+    final container = ProviderContainer(
+      overrides: [
+        categoriesConfigProvider.overrideWith(_StubCategories.new),
+        reviewModeProvider.overrideWith(_AlwaysOnReviewMode.new),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: NafiaTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showTransactionDetail(context, tx),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // The deferred call did actually run and correctly patch the real
+    // Wallet-list cache — not just "didn't throw".
+    expect(rootContainer.read(transactionsProvider).transactions.single.seen, isTrue);
+  });
 
   testWidgets('category and tags are in front; the rest is folded away', (tester) async {
     await open(tester, seed());

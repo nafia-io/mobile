@@ -17,6 +17,7 @@ import '../providers/data_refresh.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/home_summary_provider.dart';
+import '../providers/review_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/api_service.dart';
@@ -83,7 +84,37 @@ class _TransactionDetailSheetState
   @override
   void initState() {
     super.initState();
+    _markSeenOnOpen();
     _refresh();
+  }
+
+  /// Opening a transaction is seeing it. Only while review is on (otherwise
+  /// seen/unseen is invisible and there is nothing to record). No API call of
+  /// its own: `_refresh` below fires the transaction detail GET regardless,
+  /// and the server now marks a row seen as a side effect of that same GET
+  /// (see api/CLAUDE.md) — so this only has to reflect it locally, at once,
+  /// in the sheet and in the Wallet list, rather than wait on a round trip.
+  ///
+  /// The Wallet-list patch is deferred with `Future.microtask` — **not**
+  /// merely routed through `rootContainer` instead of `ref`, which was tried
+  /// first and does not work: `rootContainer` (`services/root_container.dart`)
+  /// is handed to the app via `UncontrolledProviderScope`, so it *is* the
+  /// same container the widget tree builds against, and Riverpod's "tried to
+  /// modify a provider while the widget tree was building" assertion is keyed
+  /// off the container's build phase, not off which reference reached it.
+  /// The only real fix — the one the assertion's own message recommends — is
+  /// to run the mutation after this frame finishes, which a microtask does.
+  /// `rootContainer`, not `ref`, is still right for *that* deferred call: by
+  /// the time it runs the sheet may already be closed and disposed, and
+  /// `ref.read` on a disposed `ConsumerState` throws `StateError` where
+  /// `rootContainer.read` does not (see `ExcludeToggleRowState._toggle`).
+  /// `_tx` itself is plain local state, so setting it directly is fine.
+  void _markSeenOnOpen() {
+    if (widget.seed.seen || !ref.read(reviewModeProvider).isOn) return;
+    _tx = _tx.withSeen(true);
+    Future.microtask(() {
+      rootContainer.read(transactionsProvider.notifier).onTransactionSeenChanged(widget.seed.id, true);
+    });
   }
 
   /// Folds a successful edit made by one of the rows back into [_tx], so the
@@ -110,7 +141,9 @@ class _TransactionDetailSheetState
   Future<void> _refresh() async {
     try {
       final fresh = await ApiService.fetchTransaction(widget.seed.id);
-      if (mounted) setState(() => _tx = fresh);
+      // Seen is edited on this sheet (and set by opening it), so the local value
+      // wins over a fetch that may have been answered before that write landed.
+      if (mounted) setState(() => _tx = fresh.withSeen(_tx.seen));
     } catch (_) {
       // Nothing to do — see doc comment above. The seed keeps showing.
     }
@@ -141,7 +174,7 @@ class _TransactionDetailSheetState
             // instead of running under the status bar.
             Flexible(
               child: SingleChildScrollView(
-                child: _TransactionDetailContent(
+                child: TransactionDetailContent(
                   transaction: _tx,
                   onEdit: _applyEdit,
                 ),
@@ -156,14 +189,25 @@ class _TransactionDetailSheetState
 
 // ── Content ───────────────────────────────────────────────────────────────────
 
-/// Applies a successful edit to the sheet's copy of the transaction.
-typedef _TxEdit = void Function(Transaction Function(Transaction current) edit);
+/// Applies a successful edit to the owner's copy of the transaction.
+typedef TxEdit = void Function(Transaction Function(Transaction current) edit);
 
-class _TransactionDetailContent extends ConsumerWidget {
+/// Everything the detail sheet shows and lets you do — public so the review
+/// deck's cards are the very same rows rather than a second copy of them. The
+/// owner holds the [Transaction] and folds successful edits back in through
+/// [onEdit].
+///
+/// There is no manual seen/unseen switch here — opening this sheet at all
+/// already marks the transaction seen (see `_markSeenOnOpen`), and there is no
+/// way to mark one *unseen* again from the UI. Seen is not a setting; it is
+/// simply whether you have looked, and the tap-and-hold in the Wallet list is
+/// the only other place it can be set.
+class TransactionDetailContent extends ConsumerWidget {
   final Transaction transaction;
-  final _TxEdit onEdit;
+  final TxEdit onEdit;
 
-  const _TransactionDetailContent({
+  const TransactionDetailContent({
+    super.key,
     required this.transaction,
     required this.onEdit,
   });
@@ -174,7 +218,7 @@ class _TransactionDetailContent extends ConsumerWidget {
     final codeNames = ref.watch(categoryNamesProvider);
     final isIncome = transaction.type == TransactionType.income;
     final isTransfer = transaction.type == TransactionType.transfer;
-    // The resolved Category (same lookup _CategoryRow does for its own
+    // The resolved Category (same lookup CategoryRow does for its own
     // icon) gives the hero the transaction's *actual* category color/icon
     // — the ones the user themselves picked or customized — rather than
     // the generic hash-derived color TransactionListItem falls back to
@@ -401,8 +445,8 @@ class _TransactionDetailContent extends ConsumerWidget {
         // behind "More options".
         _RowCard(
           children: [
-            _CategoryRow(transaction: transaction),
-            _TagsRow(transaction: transaction),
+            CategoryRow(transaction: transaction),
+            TagsRow(transaction: transaction),
           ],
         ),
 
@@ -411,7 +455,7 @@ class _TransactionDetailContent extends ConsumerWidget {
         _MoreOptions(
           transaction: transaction,
           children: [
-            _SadaqahToggleRow(transaction: transaction, onEdit: onEdit),
+            SadaqahToggleRow(transaction: transaction, onEdit: onEdit),
             // Linking only makes sense for money leaving the account — the
             // backend rejects linking an income transaction to a goal, and a
             // card payment (a transfer) is neither income nor real spending.
@@ -421,7 +465,7 @@ class _TransactionDetailContent extends ConsumerWidget {
             // A matched card payment is already out of income and expenses (it
             // is an internal transfer), so there is nothing for the user to flip.
             if (!isTransfer)
-              _ExcludeToggleRow(transaction: transaction, onEdit: onEdit),
+              ExcludeToggleRow(transaction: transaction, onEdit: onEdit),
           ],
         ),
       ],
@@ -571,22 +615,22 @@ class _RowChevron extends StatelessWidget {
 
 // ── Category ─────────────────────────────────────────────────────────────────
 
-class _CategoryRow extends ConsumerStatefulWidget {
+class CategoryRow extends ConsumerStatefulWidget {
   final Transaction transaction;
 
-  const _CategoryRow({required this.transaction});
+  const CategoryRow({required this.transaction});
 
   @override
-  ConsumerState<_CategoryRow> createState() => _CategoryRowState();
+  ConsumerState<CategoryRow> createState() => CategoryRowState();
 }
 
-class _CategoryRowState extends ConsumerState<_CategoryRow> {
+class CategoryRowState extends ConsumerState<CategoryRow> {
   late String? _categoryId = widget.transaction.categoryId;
   bool _busy = false;
   bool _editedLocally = false;
 
   @override
-  void didUpdateWidget(covariant _CategoryRow oldWidget) {
+  void didUpdateWidget(covariant CategoryRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The sheet's silent background refresh (`_TransactionDetailSheetState._refresh`)
     // replaces `_tx` wholesale once the real fetch lands, which is what's supposed
@@ -617,7 +661,7 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
     });
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
-      // rootContainer, not `ref` — see _ExcludeToggleRowState._toggle: a
+      // rootContainer, not `ref` — see ExcludeToggleRowState._toggle: a
       // closed sheet must not swallow the categorization-status check that
       // follows a successful write.
       rootContainer.read(categorizationStatusProvider.notifier).checkNow();
@@ -723,25 +767,25 @@ class _CategoryRowState extends ConsumerState<_CategoryRow> {
 
 // ── Sadaqah toggle ────────────────────────────────────────────────────────────
 
-class _SadaqahToggleRow extends ConsumerStatefulWidget {
+class SadaqahToggleRow extends ConsumerStatefulWidget {
   final Transaction transaction;
-  final _TxEdit onEdit;
+  final TxEdit onEdit;
 
-  const _SadaqahToggleRow({required this.transaction, required this.onEdit});
+  const SadaqahToggleRow({required this.transaction, required this.onEdit});
 
   @override
-  ConsumerState<_SadaqahToggleRow> createState() => _SadaqahToggleRowState();
+  ConsumerState<SadaqahToggleRow> createState() => SadaqahToggleRowState();
 }
 
-class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
+class SadaqahToggleRowState extends ConsumerState<SadaqahToggleRow> {
   late bool _isSadaqah = widget.transaction.isSadaqah;
   bool _busy = false;
   bool _editedLocally = false;
 
   @override
-  void didUpdateWidget(covariant _SadaqahToggleRow oldWidget) {
+  void didUpdateWidget(covariant SadaqahToggleRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    // See CategoryRowState.didUpdateWidget — same fix, same reason.
     if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
       _isSadaqah = widget.transaction.isSadaqah;
     }
@@ -758,7 +802,7 @@ class _SadaqahToggleRowState extends ConsumerState<_SadaqahToggleRow> {
     try {
       await ApiService.setTransactionSadaqah(widget.transaction.id, value);
       // rootContainer, not `ref`, for all three calls below — see
-      // _ExcludeToggleRowState._toggle: a closed sheet must not swallow
+      // ExcludeToggleRowState._toggle: a closed sheet must not swallow
       // these after a write that already succeeded.
       rootContainer
           .read(sadaqahProvider.notifier)
@@ -820,7 +864,7 @@ const _unlinkGoalMarker = '__unlink_goal__';
 
 class _GoalLinkRow extends ConsumerStatefulWidget {
   final Transaction transaction;
-  final _TxEdit onEdit;
+  final TxEdit onEdit;
 
   const _GoalLinkRow({required this.transaction, required this.onEdit});
 
@@ -836,7 +880,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
   @override
   void didUpdateWidget(covariant _GoalLinkRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    // See CategoryRowState.didUpdateWidget — same fix, same reason.
     if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
       _goalId = widget.transaction.goalId;
     }
@@ -855,7 +899,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       // Goal totals are recomputed server-side from linked transactions on
       // next read, so just invalidate rather than patching cached progress —
       // both the old and new goal's numbers may have changed. rootContainer,
-      // not `ref` — see _ExcludeToggleRowState._toggle: a closed sheet must
+      // not `ref` — see ExcludeToggleRowState._toggle: a closed sheet must
       // not swallow these after a write that already succeeded.
       rootContainer.invalidate(goalsProvider);
       if (previous != null) rootContainer.invalidate(goalHistoryProvider(previous));
@@ -1051,7 +1095,7 @@ const int kTransactionNoteMaxLength = 500;
 
 class _NoteRow extends ConsumerStatefulWidget {
   final Transaction transaction;
-  final _TxEdit onEdit;
+  final TxEdit onEdit;
 
   const _NoteRow({required this.transaction, required this.onEdit});
 
@@ -1067,7 +1111,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
   @override
   void didUpdateWidget(covariant _NoteRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    // See CategoryRowState.didUpdateWidget — same fix, same reason.
     if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
       _note = widget.transaction.notes;
     }
@@ -1086,7 +1130,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       // Patches the Wallet list's copy of this row in place — see
       // TransactionsNotifier.onTransactionNoteChanged for why a full
       // refetch isn't needed here, same as the tags row beside it.
-      // rootContainer, not `ref` — see _ExcludeToggleRowState._toggle: a
+      // rootContainer, not `ref` — see ExcludeToggleRowState._toggle: a
       // closed sheet must not swallow this after a write that already
       // succeeded.
       rootContainer.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
@@ -1721,25 +1765,25 @@ class _MoreOptionsState extends State<_MoreOptions> {
 /// have excluded it by default is the server's business, and once the user
 /// flips it here their choice is final (`exclude_source = MANUAL`) — no later
 /// rule, category edit or sync revisits it.
-class _ExcludeToggleRow extends ConsumerStatefulWidget {
+class ExcludeToggleRow extends ConsumerStatefulWidget {
   final Transaction transaction;
-  final _TxEdit onEdit;
+  final TxEdit onEdit;
 
-  const _ExcludeToggleRow({required this.transaction, required this.onEdit});
+  const ExcludeToggleRow({required this.transaction, required this.onEdit});
 
   @override
-  ConsumerState<_ExcludeToggleRow> createState() => _ExcludeToggleRowState();
+  ConsumerState<ExcludeToggleRow> createState() => ExcludeToggleRowState();
 }
 
-class _ExcludeToggleRowState extends ConsumerState<_ExcludeToggleRow> {
+class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
   late bool _excluded = widget.transaction.isExcluded;
   bool _busy = false;
   bool _editedLocally = false;
 
   @override
-  void didUpdateWidget(covariant _ExcludeToggleRow oldWidget) {
+  void didUpdateWidget(covariant ExcludeToggleRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    // See CategoryRowState.didUpdateWidget — same fix, same reason.
     if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
       _excluded = widget.transaction.isExcluded;
     }
@@ -1811,21 +1855,23 @@ class _ExcludeToggleRowState extends ConsumerState<_ExcludeToggleRow> {
   }
 }
 
+// ── Seen ─────────────────────────────────────────────────────────────────────
+
 /// Tags on this transaction — many, unlike the single Category row above it.
 ///
 /// Editing here only ever writes the user's **manual** tags; anything a rule
 /// applied stays server-side and is not removable from this row, which is why
 /// the chips are read-only and the whole row opens the picker instead.
-class _TagsRow extends ConsumerStatefulWidget {
+class TagsRow extends ConsumerStatefulWidget {
   final Transaction transaction;
 
-  const _TagsRow({required this.transaction});
+  const TagsRow({required this.transaction});
 
   @override
-  ConsumerState<_TagsRow> createState() => _TagsRowState();
+  ConsumerState<TagsRow> createState() => TagsRowState();
 }
 
-class _TagsRowState extends ConsumerState<_TagsRow> {
+class TagsRowState extends ConsumerState<TagsRow> {
   // Seeded synchronously from the already-fetched transaction — no separate
   // `GET .../tags` round trip on open. `widget.transaction` here is the
   // *resolved* detail-endpoint fetch (see `_TransactionDetailSheetState`'s
@@ -1835,9 +1881,9 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
   bool _editedLocally = false;
 
   @override
-  void didUpdateWidget(covariant _TagsRow oldWidget) {
+  void didUpdateWidget(covariant TagsRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // See _CategoryRowState.didUpdateWidget — same fix, same reason.
+    // See CategoryRowState.didUpdateWidget — same fix, same reason.
     if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
       _tagIds = widget.transaction.tagIds;
     }
@@ -1856,7 +1902,7 @@ class _TagsRowState extends ConsumerState<_TagsRow> {
     // This row's own reflected state needs a live widget; the Wallet-list
     // patch below does not, and must not be skipped just because the sheet
     // closed while the save was in flight (previously a bare `if (!mounted)
-    // return` dropped both together — see _ExcludeToggleRowState._toggle for
+    // return` dropped both together — see ExcludeToggleRowState._toggle for
     // why `ref` itself can't be used once this row is disposed).
     if (mounted) {
       setState(() {

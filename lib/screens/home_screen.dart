@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/notifications_provider.dart';
+import '../providers/review_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/home_display_prefs_provider.dart';
 import '../providers/home_summary_provider.dart';
@@ -55,6 +56,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // blocks initial paint. The banner itself stays invisible until this
       // resolves and only then fades/slides in (no skeleton).
       ref.read(roundUpsProvider.notifier).fetchOverview();
+
+      // Joins the splash's request if it is still in flight; a sign-in that
+      // skipped the splash starts it here. Never awaited.
+      unawaited(ref.read(reviewQueueProvider.notifier).warmUp());
 
       // Fire-and-forget, once per signed-in account (see
       // NotificationPrimingService) — never blocks or delays the rest of
@@ -125,6 +130,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    // The review deck is never opened on the app's own initiative — only a tap
+    // on its push notification, or on the server-owned "to review" home card
+    // (see HomeNotificationStack), opens `/review`.
     ref.listen(clockDayProvider, (_, _) {
       if (ref.read(homeSummaryProvider).isStale) {
         ref.read(homeSummaryProvider.notifier).fetch();

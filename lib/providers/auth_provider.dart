@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/config_store.dart';
 import 'branch_transition_provider.dart';
 import 'notifications_provider.dart';
+import 'review_provider.dart';
 import 'subscription_provider.dart';
 import '../services/config_sync.dart';
 import '../utils/jwt_decode.dart';
@@ -154,7 +155,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           inlinedConfig,
           subscription,
           hasLinkedAccounts,
+          reviewMode,
         ) = session;
+        ref.read(reviewModeProvider.notifier).applyFromSession(reviewMode);
 
         // Cheap: this rode a request we were already making. Null (older server /
         // feature off) leaves the subscription "unknown", which blocks nothing.
@@ -299,6 +302,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     // and, via the history, the first account's whole notification log.
     ref.invalidate(notificationsProvider);
     ref.invalidate(notificationHistoryProvider);
+    // A second account must not inherit the first's review deck.
+    ref.invalidate(reviewModeProvider);
+    ref.invalidate(reviewQueueProvider);
     // Same class of bug: a second account on this device must not inherit the first's
     // entitlement while /auth/me is still in flight.
     ref.invalidate(subscriptionProvider);

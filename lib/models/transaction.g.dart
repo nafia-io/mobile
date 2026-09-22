@@ -27,6 +27,7 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   merchantName: json['merchantName'] as String?,
   description: json['description'] as String?,
   isTransfer: json['isTransfer'] as bool? ?? false,
+  seen: json['seen'] as bool? ?? true,
   tagIds:
       (json['tagIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       [],

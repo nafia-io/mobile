@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -78,8 +79,17 @@ class PushService {
         ),
       ),
       onDidReceiveNotificationResponse: (response) {
-        final deeplink = response.payload;
-        if (deeplink != null) PushRouter.navigateTo(deeplink);
+        // The payload is this same message's `data` map, JSON-encoded by
+        // `_showLocalNotification` — carrying `notificationId` alongside
+        // `deeplink` the same way the background/cold-start paths' real
+        // `RemoteMessage.data` does, so all three go through one handler.
+        final payload = response.payload;
+        if (payload == null) return;
+        try {
+          PushRouter.handleTap((jsonDecode(payload) as Map<String, dynamic>));
+        } catch (_) {
+          // A malformed payload must not crash a notification tap.
+        }
       },
     );
 
@@ -101,15 +111,11 @@ class PushService {
 
     // App was backgrounded, not terminated, and the user tapped the
     // notification to bring it to the foreground.
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      final deeplink = message.data['deeplink'];
-      if (deeplink != null) PushRouter.navigateTo(deeplink);
-    });
+    FirebaseMessaging.onMessageOpenedApp.listen((message) => PushRouter.handleTap(message.data));
 
     // App was launched (cold start) by tapping a notification.
     final initialMessage = await _messaging.getInitialMessage();
-    final deeplink = initialMessage?.data['deeplink'];
-    if (deeplink != null) PushRouter.navigateTo(deeplink);
+    if (initialMessage != null) PushRouter.handleTap(initialMessage.data);
 
     // A token can rotate at any time (reinstall, restore, OS-level
     // maintenance) — the backend upserts on (userId, deviceId), so simply
@@ -137,7 +143,10 @@ class PushService {
             ),
             iOS: DarwinNotificationDetails(),
           ),
-          payload: message.data['deeplink'],
+          // Carries the whole data map (deeplink + notificationId, when the
+          // push has one), JSON-encoded — `flutter_local_notifications`'
+          // payload is a single string. Decoded by `onDidReceiveNotificationResponse`.
+          payload: jsonEncode(message.data),
         )
         .catchError((_) {});
   }

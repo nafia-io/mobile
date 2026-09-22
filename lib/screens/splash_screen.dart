@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../providers/review_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/onboarding_service.dart';
@@ -86,6 +87,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               // and nothing on this path ever waits for it. A notification is
               // never worth a frame of splash.
               unawaited(ref.read(notificationsProvider.notifier).warmUp());
+              // Same discipline for the review queue: never awaited, so the
+              // splash never waits on it; Home opens the deck once it lands if
+              // it holds something this device hasn't shown yet.
+              unawaited(ref.read(reviewQueueProvider.notifier).warmUp());
               // Resume the onboarding flow at the right step. authenticated ⇒ past
               // the tour; entitlement + linked-accounts come from the session we
               // just resolved.

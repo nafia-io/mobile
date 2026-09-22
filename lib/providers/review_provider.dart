@@ -1,0 +1,296 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/review.dart';
+import '../models/transaction.dart';
+import '../services/api_service.dart';
+import 'notifications_provider.dart';
+import 'transactions_provider.dart';
+
+// ── Mode ──────────────────────────────────────────────────────────────────────
+
+/// What the user reviews. Seeded from `/auth/me` (so the transaction list
+/// knows whether to draw seen/unseen from the first frame) and written from
+/// Settings. [ReviewMode.off] everywhere means the whole feature is invisible.
+class ReviewModeNotifier extends Notifier<ReviewMode> {
+  @visibleForTesting
+  Future<ReviewMode> Function(ReviewMode) setApi = ApiService.setReviewMode;
+
+  @override
+  ReviewMode build() => ReviewMode.off;
+
+  void applyFromSession(ReviewMode mode) => state = mode;
+
+  /// Optimistic: the Settings choice moves at once and goes back on failure.
+  /// Returns whether the server accepted it.
+  Future<bool> set(ReviewMode mode) async {
+    final previous = state;
+    if (previous == mode) return true;
+    state = mode;
+    try {
+      state = await setApi(mode);
+      // Coming from off the server marks everything seen, and going to off
+      // retires the home card — either way what the deck and the list hold is
+      // stale now.
+      ref.invalidate(reviewQueueProvider);
+      unawaited(ref.read(transactionsProvider.notifier).fetch().catchError((_) {}));
+      unawaited(ref.read(notificationsProvider.notifier).fetch().catchError((_) {}));
+      if (mode.isOn) unawaited(ref.read(reviewQueueProvider.notifier).refresh());
+      return true;
+    } catch (_) {
+      state = previous;
+      return false;
+    }
+  }
+}
+
+final reviewModeProvider = NotifierProvider<ReviewModeNotifier, ReviewMode>(ReviewModeNotifier.new);
+
+// ── Queue ─────────────────────────────────────────────────────────────────────
+///
+/// The deck is never opened on the app's own initiative — only a tap on the
+/// push notification (or the server-owned "to review" home card) opens
+/// `/review`. There is deliberately no "has this device already seen the
+/// newest one" bookkeeping any more: that machinery existed only to drive an
+/// auto-open, and removing the auto-open removed the only reason for it.
+
+class ReviewQueueState {
+  /// Cards still to review, top of the deck first.
+  final List<Transaction> cards;
+  final int remaining;
+  final int? newestId;
+  final int? nextCursor;
+  final bool loaded;
+  final bool isLoading;
+  final bool isLoadingMore;
+  final String? error;
+
+  /// Most recent last. What Undo puts back.
+  final List<Transaction> reviewed;
+
+  /// When the first page last landed — the deck refetches on open when this is
+  /// old (a push tapped hours after the warm-up), and not when it is fresh (the
+  /// deck the warm-up itself just auto-opened).
+  final DateTime? loadedAt;
+
+  const ReviewQueueState({
+    this.cards = const [],
+    this.remaining = 0,
+    this.newestId,
+    this.nextCursor,
+    this.loaded = false,
+    this.isLoading = false,
+    this.isLoadingMore = false,
+    this.error,
+    this.reviewed = const [],
+    this.loadedAt,
+  });
+
+  static const _keep = Object();
+
+  ReviewQueueState copyWith({
+    List<Transaction>? cards,
+    int? remaining,
+    Object? newestId = _keep,
+    Object? nextCursor = _keep,
+    bool? loaded,
+    bool? isLoading,
+    bool? isLoadingMore,
+    Object? error = _keep,
+    List<Transaction>? reviewed,
+    DateTime? loadedAt,
+  }) =>
+      ReviewQueueState(
+        cards: cards ?? this.cards,
+        remaining: remaining ?? this.remaining,
+        newestId: newestId == _keep ? this.newestId : newestId as int?,
+        nextCursor: nextCursor == _keep ? this.nextCursor : nextCursor as int?,
+        loaded: loaded ?? this.loaded,
+        isLoading: isLoading ?? this.isLoading,
+        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+        error: error == _keep ? this.error : error as String?,
+        reviewed: reviewed ?? this.reviewed,
+        loadedAt: loadedAt ?? this.loadedAt,
+      );
+
+  bool get canUndo => reviewed.isNotEmpty;
+
+  bool isFresh(DateTime now) => loaded && loadedAt != null && now.difference(loadedAt!) < const Duration(seconds: 30);
+}
+
+/// The review deck's data: the queue, what has been swiped, and the batch of
+/// "seen" writes on their way to the server.
+///
+/// Swipes are **optimistic and batched**: a card leaves the deck the instant it
+/// is thrown, and the write joins a short-lived batch ([batchDelay]) so a fast
+/// run of swipes costs one request rather than one per card. Undo takes a card
+/// back out of the batch if it hasn't gone yet, and otherwise marks it unseen
+/// again. [flush] sends whatever is waiting and is called when the deck closes.
+class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
+  @visibleForTesting
+  Future<ReviewQueuePage> Function({int? cursor}) fetchApi =
+      ({int? cursor}) => ApiService.fetchReviewQueue(cursor: cursor);
+  @visibleForTesting
+  Future<int> Function(List<String>, {required bool seen}) seenApi = ApiService.setTransactionsSeen;
+  @visibleForTesting
+  Duration batchDelay = const Duration(milliseconds: 600);
+
+  /// Re-reads the home feed — the server retires (or restores) the "to review"
+  /// card, so the home stack has to ask again for it to change.
+  @visibleForTesting
+  late Future<void> Function() refreshHomeCards =
+      () => ref.read(notificationsProvider.notifier).fetch();
+
+  Future<void>? _inFlight;
+  final Set<String> _pendingSeen = {};
+  Timer? _batchTimer;
+
+  @override
+  ReviewQueueState build() {
+    ref.onDispose(() => _batchTimer?.cancel());
+    return const ReviewQueueState();
+  }
+
+  /// Loads once, off the startup path. Fired unawaited from the splash and
+  /// again from Home's `initState` (a second caller joins the in-flight
+  /// request), purely so `/review` opens instantly once a push or the home
+  /// card is actually tapped — it never triggers navigation on its own. With
+  /// review off it costs nothing.
+  Future<void> warmUp() {
+    if (state.loaded || !ref.read(reviewModeProvider).isOn) return Future.value();
+    return _inFlight ??= _load().whenComplete(() => _inFlight = null);
+  }
+
+  /// A fresh first page — what the deck does on open, whichever way it was
+  /// reached (a push tap, the home card, or Settings → Review now).
+  Future<void> refresh() => _inFlight ??= _load().whenComplete(() => _inFlight = null);
+
+  Future<void> _load() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final page = await fetchApi();
+      state = state.copyWith(
+        cards: page.transactions,
+        remaining: page.remaining,
+        newestId: page.newestId,
+        nextCursor: page.nextCursor,
+        loaded: true,
+        isLoading: false,
+        reviewed: const [],
+        loadedAt: DateTime.now(),
+      );
+    } catch (e) {
+      // Loaded stays true, like the notification feed: a queue that failed to
+      // load is not worth an interruption, and the deck shows its own error.
+      state = state.copyWith(isLoading: false, loaded: true, error: e.toString());
+    }
+  }
+
+  Future<void> loadMore() async {
+    final cursor = state.nextCursor;
+    if (cursor == null || state.isLoadingMore) return;
+    state = state.copyWith(isLoadingMore: true);
+    try {
+      final page = await fetchApi(cursor: cursor);
+      final have = {for (final t in state.cards) t.id, ...state.reviewed.map((t) => t.id)};
+      state = state.copyWith(
+        cards: [...state.cards, ...page.transactions.where((t) => !have.contains(t.id))],
+        nextCursor: page.nextCursor,
+        isLoadingMore: false,
+      );
+    } catch (_) {
+      // The deck still has cards; the next swipe past the threshold tries again.
+      state = state.copyWith(isLoadingMore: false);
+    }
+  }
+
+  /// The top card was swiped away (either direction — both mean reviewed).
+  void reviewTop() {
+    if (state.cards.isEmpty) return;
+    final top = state.cards.first;
+    state = state.copyWith(
+      cards: state.cards.sublist(1),
+      remaining: (state.remaining - 1).clamp(0, 1 << 30),
+      reviewed: [...state.reviewed, top],
+    );
+    ref.read(transactionsProvider.notifier).onTransactionSeenChanged(top.id, true);
+    _pendingSeen.add(top.id);
+    _batchTimer?.cancel();
+    _batchTimer = Timer(batchDelay, () => unawaited(flush()));
+    if (state.cards.length <= kReviewPrefetchThreshold) unawaited(loadMore());
+  }
+
+  /// Puts the most recently swiped card back on top.
+  Future<void> undo() async {
+    if (state.reviewed.isEmpty) return;
+    final last = state.reviewed.last;
+    state = state.copyWith(
+      cards: [last, ...state.cards],
+      remaining: state.remaining + 1,
+      reviewed: state.reviewed.sublist(0, state.reviewed.length - 1),
+    );
+    ref.read(transactionsProvider.notifier).onTransactionSeenChanged(last.id, false);
+    // Still waiting in the batch: simply don't send it.
+    if (_pendingSeen.remove(last.id)) return;
+    try {
+      await seenApi([last.id], seen: false);
+    } catch (_) {
+      // It went through as seen and can't be taken back right now. It is still
+      // on the deck, so swiping it again changes nothing server-side.
+    }
+  }
+
+  /// Sends whatever the batch holds. Called by the timer and when the deck closes.
+  Future<void> flush() async {
+    _batchTimer?.cancel();
+    if (_pendingSeen.isEmpty) return;
+    final ids = _pendingSeen.toList();
+    _pendingSeen.clear();
+    try {
+      final remaining = await seenApi(ids, seen: true);
+      if (_pendingSeen.isEmpty) state = state.copyWith(remaining: remaining);
+      // The server retires the "to review" home card when the queue empties.
+      if (remaining == 0) unawaited(refreshHomeCards().catchError((_) {}));
+    } catch (_) {
+      // Put them back for the next flush rather than lose a user's swipes.
+      _pendingSeen.addAll(ids);
+    }
+  }
+
+  /// One transaction marked seen *or back to unseen* from outside the deck —
+  /// the list's tap-and-hold, which is a toggle (there is no equivalent
+  /// control anywhere else; the detail sheet has none). Sent at once (a
+  /// single deliberate action, not a run of swipes). A no-op if [tx] is
+  /// already in the requested state. Throws on failure so the caller can
+  /// revert what it showed.
+  Future<void> setSeen(Transaction tx, bool seen) async {
+    if (tx.seen == seen) return;
+    final txs = ref.read(transactionsProvider.notifier);
+    final before = state;
+    txs.onTransactionSeenChanged(tx.id, seen);
+    if (seen) {
+      state = state.copyWith(
+        cards: state.cards.where((t) => t.id != tx.id).toList(),
+        remaining: (state.remaining - 1).clamp(0, 1 << 30),
+      );
+    } else {
+      // Back in the queue. Not spliced into the middle of a deck the user may
+      // be halfway through reviewing — the next load picks it up in order.
+      state = state.copyWith(remaining: state.remaining + 1, loaded: false);
+    }
+    try {
+      final remaining = await seenApi([tx.id], seen: seen);
+      state = state.copyWith(remaining: remaining);
+      if (remaining == 0 || !seen) unawaited(refreshHomeCards().catchError((_) {}));
+    } catch (_) {
+      txs.onTransactionSeenChanged(tx.id, tx.seen);
+      state = before;
+      rethrow;
+    }
+  }
+}
+
+final reviewQueueProvider =
+    NotifierProvider<ReviewQueueNotifier, ReviewQueueState>(ReviewQueueNotifier.new);

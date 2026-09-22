@@ -31,6 +31,7 @@ import '../models/monthly_snapshot.dart';
 import '../models/app_notification.dart';
 import '../models/notification_preferences.dart';
 import '../models/recurring_stream.dart';
+import '../models/review.dart';
 import '../models/stripe_setup_session.dart';
 import '../models/transaction.dart';
 import '../models/transaction_filter.dart';
@@ -669,6 +670,7 @@ class ApiService {
         CategoryConfigPayload? categoryConfig,
         SubscriptionSummary? subscription,
         bool hasLinkedAccounts,
+        ReviewMode reviewMode,
       )?> validateSession({int? knownCategoriesVersion}) async {
     final query = knownCategoriesVersion == null ? '' : '?categoriesVersion=$knownCategoriesVersion';
     final res = await http
@@ -697,9 +699,11 @@ class ApiService {
     // null (block nothing) and hasLinkedAccounts defaults false.
     final subscription = SubscriptionSummary.tryFrom(body['subscription']);
     final hasLinkedAccounts = body['hasLinkedAccounts'] as bool? ?? false;
+    // Absent on an older server ⇒ off, which is also the default for everyone.
+    final reviewMode = ReviewMode.fromWire(body['reviewMode']);
     return (
       userId, names, revisions, primaryCurrency, supported, primaryCurrencySupported,
-      config, subscription, hasLinkedAccounts,
+      config, subscription, hasLinkedAccounts, reviewMode,
     );
   }
 
@@ -1214,6 +1218,44 @@ class ApiService {
       body: jsonEncode({'excludeFromSpending': excluded}),
     );
     if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionExclusion'));
+  }
+
+  // ── Transaction review ──────────────────────────────────────────────────
+
+  /// One page of the review queue, newest first. [cursor] is the previous
+  /// page's `nextCursor`. The server answers with an empty page when review is
+  /// off, so a caller never has to check the mode first.
+  static Future<ReviewQueuePage> fetchReviewQueue({int? cursor, int limit = kReviewPageSize}) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/review/queue').replace(
+      queryParameters: {'limit': '$limit', if (cursor != null) 'cursor': '$cursor'},
+    );
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchReviewQueue'));
+    return ReviewQueuePage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Marks transactions seen (or back to unseen, which puts them in the review
+  /// queue again). Returns how many are still waiting. Throws on failure.
+  static Future<int> setTransactionsSeen(List<String> externalIds, {required bool seen}) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/review/seen'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'externalIds': externalIds, 'seen': seen}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionsSeen'));
+    return ((jsonDecode(res.body) as Map<String, dynamic>)['remaining'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Sets what the user reviews. Turning it on (from off) marks everything
+  /// already synced as seen server-side — the deck starts from now.
+  static Future<ReviewMode> setReviewMode(ReviewMode mode) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/review/settings'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'mode': mode.wire}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setReviewMode'));
+    return ReviewMode.fromWire((jsonDecode(res.body) as Map<String, dynamic>)['mode']);
   }
 
   /// Links (or unlinks, when [goalId] is null) a transaction to a goal. Throws on failure.
@@ -2199,6 +2241,21 @@ class ApiService {
     );
     if (res.statusCode != 204 && res.statusCode != 404) {
       throw Exception('dismissNotification: ${res.statusCode}');
+    }
+  }
+
+  /// Marks one notification read without dismissing it — what tapping its push
+  /// means: the user engaged with *that* card specifically, so its share of the
+  /// unread badge clears, but it can still have more to say (a review deck that
+  /// isn't empty yet) and stays on the home deck. 404 means it was already read
+  /// or gone, which a push tap treats the same as success — see [PushRouter].
+  static Future<void> markNotificationRead(String id) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/notifications/$id/read'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204 && res.statusCode != 404) {
+      throw Exception('markNotificationRead: ${res.statusCode}');
     }
   }
 

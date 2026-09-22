@@ -106,6 +106,14 @@ class Transaction {
   /// neutrally (no +/-, a swap icon) and can't be linked to a goal.
   final bool isTransfer;
 
+  /// Whether the user has seen this transaction. False means it is waiting in
+  /// the review queue (`seen_at IS NULL` server-side — there is no separate
+  /// "needs review" flag). Defaults to true when absent, so an older server
+  /// and a user with review turned off both read as "nothing unseen". Only
+  /// drawn when review is on (`reviewModeProvider`).
+  @JsonKey(defaultValue: true)
+  final bool seen;
+
   // ── Enriched post-load (not in API response) ──────────────────────────────
   @JsonKey(includeFromJson: false)
   final String account;
@@ -171,6 +179,7 @@ class Transaction {
     this.merchantName,
     this.description,
     this.isTransfer = false,
+    this.seen = true,
     this.account = '',
     this.itemId = '',
     this.tagIds = const [],
@@ -209,6 +218,7 @@ class Transaction {
     Object? account = _keep,
     Object? itemId = _keep,
     Object? tagIds = _keep,
+    Object? seen = _keep,
   }) =>
       Transaction(
         id: id,
@@ -241,6 +251,7 @@ class Transaction {
         merchantName: merchantName,
         description: description,
         isTransfer: isTransfer,
+        seen: seen == _keep ? this.seen : seen as bool,
         account: account == _keep ? this.account : account as String,
         itemId: itemId == _keep ? this.itemId : itemId as String,
         tagIds: tagIds == _keep ? this.tagIds : tagIds as List<String>,
@@ -260,6 +271,9 @@ class Transaction {
 
   /// Returns a copy with the exclusion flag changed.
   Transaction withExcluded(bool value) => _copyWith(isExcluded: value);
+
+  /// Returns a copy with the seen flag changed.
+  Transaction withSeen(bool value) => _copyWith(seen: value);
 
   /// Returns a copy with the linked goal changed (null unlinks it).
   Transaction withGoalLink(String? goalId) => _copyWith(goalId: goalId);

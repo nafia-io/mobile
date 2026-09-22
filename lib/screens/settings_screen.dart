@@ -11,7 +11,9 @@ import '../models/subscription.dart';
 import '../providers/subscription_provider.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/currency_picker_sheet.dart';
+import '../models/review.dart';
 import '../providers/auth_provider.dart';
+import '../providers/review_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/islamic_header_background.dart';
@@ -109,6 +111,16 @@ class SettingsScreen extends ConsumerWidget {
                           label: 'Rules',
                           subtitle: 'Automate how transactions are sorted',
                           onTap: () => context.push('/rules'),
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.fact_check_outlined,
+                          label: 'Transaction review',
+                          subtitle: switch (ref.watch(reviewModeProvider)) {
+                            ReviewMode.off => 'Off',
+                            ReviewMode.all => 'Every new transaction',
+                            ReviewMode.rules => 'Only ones your rules flag',
+                          },
+                          onTap: () => context.push('/settings/review'),
                         ),
                         _ProfileItemData(
                           icon: Icons.sell_outlined,

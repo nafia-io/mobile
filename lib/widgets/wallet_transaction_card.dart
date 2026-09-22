@@ -16,6 +16,7 @@ import '../utils/transaction_display.dart';
 import 'tags/tag_dots.dart';
 
 import 'glass_card.dart';
+import 'press_and_hold.dart';
 /// Transaction card displayed in the wallet-style: each transaction is an
 /// individual floating card with icon, title, subtitle, and amount.
 ///
@@ -52,6 +53,16 @@ import 'glass_card.dart';
 /// difference between the list and the figures above it looks like a bug.
 /// Category detail turns it on for the same reason: its list includes rows its
 /// own spent figure leaves out.
+///
+/// [showSeenState] draws exactly two states, nothing in between: an unseen
+/// row — one still waiting in the review queue — gets a faint blue wash;
+/// a seen one is the card's own plain surface. Only the Wallet tab turns it
+/// on, and only while review is on. [onLongPress] makes the row a
+/// [PressAndHold]: the tap sinks the card, and holding builds haptics and
+/// fills the wash until it fires — the Wallet tab wires this as a **toggle**
+/// (seen ⇄ unseen either way), the only place in the app a transaction can be
+/// marked back to unseen; opening one (the detail sheet) only ever moves it
+/// forward, and the sheet itself has no seen/unseen control at all.
 class WalletTransactionCard extends ConsumerWidget {
   final Transaction tx;
   final bool showCategory;
@@ -62,6 +73,8 @@ class WalletTransactionCard extends ConsumerWidget {
   final bool showNote;
   final bool showSadaqah;
   final bool showExcluded;
+  final bool showSeenState;
+  final VoidCallback? onLongPress;
 
   const WalletTransactionCard({
     super.key,
@@ -74,7 +87,11 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showNote = false,
     this.showSadaqah = false,
     this.showExcluded = false,
+    this.showSeenState = false,
+    this.onLongPress,
   });
+
+  bool get _unseen => showSeenState && !tx.seen;
 
   /// Never for a transfer: a matched card payment is already left out of
   /// income and expenses by nature, and is styled as such on its own.
@@ -237,11 +254,27 @@ class WalletTransactionCard extends ConsumerWidget {
         (label: 'Excluded from income and expenses', icon: Icons.visibility_off_outlined, color: context.nc.textMuted),
     ];
 
-    return GestureDetector(
+    final unseen = _unseen;
+    return RepaintBoundary(
+      child: PressAndHold(
       onTap: onTap,
+      onHold: onLongPress,
+      // A toggle — see _WalletRow — so the label names whichever direction
+      // holding this row will actually take it.
+      holdLabel: onLongPress == null ? null : (tx.seen ? 'Mark as not seen' : 'Mark as seen'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: glassSurfaceDecoration(context, radius: 18),
+        // Exactly two states, nothing gradient or progressive: a faint blue
+        // wash while unseen, and the card's own plain surface (adapts with
+        // dark mode on its own) once seen. The only other visual is the
+        // tap-and-hold fill, which PressAndHold draws itself.
+        foregroundDecoration: unseen
+            ? BoxDecoration(
+                color: context.nc.brandAccent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(18),
+              )
+            : null,
         child: Row(
           children: [
             Container(
@@ -270,15 +303,24 @@ class WalletTransactionCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    tx.title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: context.nc.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      // No visible marker beyond the card's own blue wash — an
+                      // invisible a11y-only signal is all that's left here.
+                      if (unseen) Semantics(label: 'Not yet seen', child: const SizedBox.shrink()),
+                      Flexible(
+                        child: Text(
+                          tx.title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: context.nc.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                   if (subtitle != null || glyphs.isNotEmpty || showTags && tx.tagIds.isNotEmpty) ...[
                     const SizedBox(height: 3),
@@ -346,6 +388,7 @@ class WalletTransactionCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

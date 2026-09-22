@@ -212,6 +212,18 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     );
   }
 
+  /// Patches one row's seen flag in place — a long-press, the detail sheet, or
+  /// a swipe in the review deck. No refetch: nothing about the money moved.
+  void onTransactionSeenChanged(String externalId, bool seen) {
+    if (!state.transactions.any((t) => t.id == externalId && t.seen != seen)) return;
+    state = state.copyWith(
+      transactions: [
+        for (final tx in state.transactions)
+          if (tx.id == externalId) tx.withSeen(seen) else tx,
+      ],
+    );
+  }
+
   /// Debounced search — updates filter.search, resets to page 0.
   void onSearchChanged(String query) {
     _debounce?.cancel();
