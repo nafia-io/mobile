@@ -29,7 +29,6 @@ import '../screens/zakat_screen.dart';
 import '../screens/goals_screen.dart';
 import '../screens/goal_detail_screen.dart';
 import '../screens/review_screen.dart';
-import '../screens/review_settings_screen.dart';
 import '../screens/splash_screen.dart';
 import '../services/auth_service.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
@@ -169,6 +168,14 @@ final goRouter = GoRouter(
       pageBuilder: (context, state) => CustomTransitionPage(
         key: state.pageKey,
         child: const ReviewScreen(),
+        // Without this, the page underneath (wherever Review was opened
+        // from) still runs its own default iOS "reveal" parallax on pop —
+        // sliding back in from the left, which reads as Review closing
+        // sideways even though its own transitionsBuilder is a pure
+        // vertical slide. `fullscreenDialog: true` is what Cupertino's
+        // PageTransitionsBuilder checks to suppress that on the route
+        // below (see CupertinoRouteTransitionMixin in the Flutter SDK).
+        fullscreenDialog: true,
         transitionDuration: const Duration(milliseconds: 380),
         reverseTransitionDuration: const Duration(milliseconds: 280),
         transitionsBuilder: (context, animation, _, child) => SlideTransition(
@@ -178,11 +185,6 @@ final goRouter = GoRouter(
           child: child,
         ),
       ),
-    ),
-    GoRoute(
-      path: '/settings/review',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const ReviewSettingsScreen(),
     ),
     GoRoute(
       path: '/notification-settings',

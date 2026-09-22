@@ -550,6 +550,9 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late String? _account;
   late Set<String> _tagIds;
   late String? _status;
+  late String? _seen;
+  late String? _sadaqah;
+  late String? _excluded;
 
   static const _months = [
     'Jan',
@@ -587,6 +590,27 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     ('pending', 'Pending'),
   ];
 
+  /// Unseen *is* the review queue (see api/CLAUDE.md's "Seen / unseen and
+  /// the review deck" note) — this section only shows when review mode is
+  /// on, since with it off every row is seen and the filter would do nothing.
+  static const _seenOptions = [
+    (null, 'All'),
+    ('seen', 'Seen'),
+    ('unseen', 'Unseen'),
+  ];
+
+  static const _sadaqahOptions = [
+    (null, 'All'),
+    ('sadaqah', 'Sadaqah'),
+    ('not_sadaqah', 'Not sadaqah'),
+  ];
+
+  static const _excludedOptions = [
+    (null, 'All'),
+    ('excluded', 'Excluded'),
+    ('included', 'Included'),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -594,6 +618,9 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     _month = widget.initial.month;
     _type = widget.initial.type;
     _status = widget.initial.status;
+    _seen = widget.initial.seen;
+    _sadaqah = widget.initial.sadaqah;
+    _excluded = widget.initial.excluded;
     _category = widget.initial.category;
     // Drop a stale account selection (e.g. the account was unlinked) so it
     // can't linger invisibly in the applied filter.
@@ -793,37 +820,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  _sectionTitle('TRANSACTION TYPE'),
-                  _segmentedRow(_typeOptions, _type, (v) => setState(() => _type = v)),
-                  const SizedBox(height: 20),
-                  _sectionTitle('STATUS'),
-                  _segmentedRow(_statusOptions, _status, (v) => setState(() => _status = v)),
-                  // Only worth filtering by account when there's more than
-                  // one — a single-account filter is identical to "All".
-                  if (widget.accounts.length > 1) ...[
-                    const SizedBox(height: 20),
-                    _sectionTitle('ACCOUNT'),
-                    Wrap(
-                      children: [
-                        _pill(
-                          'All',
-                          _account == null,
-                          () => setState(() => _account = null),
-                        ),
-                        for (final acc in widget.accounts)
-                          _pill(
-                            _accountLabel(acc),
-                            _account == acc.id,
-                            () => setState(
-                              () => _account = (_account == acc.id)
-                                  ? null
-                                  : acc.id,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
                   if (widget.categories.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     _sectionTitle('CATEGORY'),
@@ -881,6 +877,51 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         ),
                       ),
                   ],
+                  // Only worth filtering by account when there's more than
+                  // one — a single-account filter is identical to "All".
+                  if (widget.accounts.length > 1) ...[
+                    const SizedBox(height: 20),
+                    _sectionTitle('ACCOUNT'),
+                    Wrap(
+                      children: [
+                        _pill(
+                          'All',
+                          _account == null,
+                          () => setState(() => _account = null),
+                        ),
+                        for (final acc in widget.accounts)
+                          _pill(
+                            _accountLabel(acc),
+                            _account == acc.id,
+                            () => setState(
+                              () => _account = (_account == acc.id)
+                                  ? null
+                                  : acc.id,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _sectionTitle('TRANSACTION TYPE'),
+                  _segmentedRow(_typeOptions, _type, (v) => setState(() => _type = v)),
+                  const SizedBox(height: 20),
+                  _sectionTitle('STATUS'),
+                  _segmentedRow(_statusOptions, _status, (v) => setState(() => _status = v)),
+                  // Filtering by seen/unseen only means something once review
+                  // mode is on — with it off every row is seen, so the section
+                  // is hidden rather than offered as a no-op.
+                  if (ref.watch(reviewModeProvider).isOn) ...[
+                    const SizedBox(height: 20),
+                    _sectionTitle('SEEN'),
+                    _segmentedRow(_seenOptions, _seen, (v) => setState(() => _seen = v)),
+                  ],
+                  const SizedBox(height: 20),
+                  _sectionTitle('SADAQAH'),
+                  _segmentedRow(_sadaqahOptions, _sadaqah, (v) => setState(() => _sadaqah = v)),
+                  const SizedBox(height: 20),
+                  _sectionTitle('EXCLUDED FROM TOTALS'),
+                  _segmentedRow(_excludedOptions, _excluded, (v) => setState(() => _excluded = v)),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -925,6 +966,9 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         month: _month,
                         type: _type,
                         status: _status,
+                        seen: ref.read(reviewModeProvider).isOn ? _seen : null,
+                        sadaqah: _sadaqah,
+                        excluded: _excluded,
                         category: _category,
                         accountId: _account,
                         tagIds: _tagIds.toList(),

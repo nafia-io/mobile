@@ -1171,6 +1171,9 @@ class ApiService {
       if (f.accountId != null) 'accountId': f.accountId!,
       if (f.tagIds.isNotEmpty) 'tagIds': f.tagIds.join(','),
       if (f.status != null) 'status': f.status!,
+      if (f.seen != null) 'seen': f.seen!,
+      if (f.sadaqah != null) 'sadaqah': f.sadaqah!,
+      if (f.excluded != null) 'excluded': f.excluded!,
       if (includeTags) 'includeTags': 'true',
     };
     final uri = Uri.parse('${AppConfig.baseUrl}/api/finances/transactions')
@@ -1243,6 +1246,20 @@ class ApiService {
       body: jsonEncode({'externalIds': externalIds, 'seen': seen}),
     );
     if (res.statusCode != 200) throw Exception(_apiError(res, 'setTransactionsSeen'));
+    return ((jsonDecode(res.body) as Map<String, dynamic>)['remaining'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Marks every currently-waiting transaction seen in one call — the deck's
+  /// "acknowledge all" action. Distinct from [setReviewMode]: the mode itself
+  /// is untouched, so future syncs keep queuing for review; this only clears
+  /// what has already piled up. Returns the new `remaining` count (always 0
+  /// on success). Throws on failure.
+  static Future<int> acknowledgeAllReview() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/review/acknowledge-all'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'acknowledgeAllReview'));
     return ((jsonDecode(res.body) as Map<String, dynamic>)['remaining'] as num?)?.toInt() ?? 0;
   }
 

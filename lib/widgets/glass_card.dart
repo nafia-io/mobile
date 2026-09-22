@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
+import 'pressable_scale.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Nafia's glass system, v2.
@@ -82,11 +83,10 @@ class GlassCard extends StatelessWidget {
     );
 
     if (onTap == null) return card;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: card,
-    );
+    // See widgets/pressable_scale.dart — every tappable GlassCard (Home's
+    // bento tiles, the Islamic Tools row) gets the same press-sink feedback
+    // for free.
+    return PressableScale(onTap: onTap, child: card);
   }
 }
 

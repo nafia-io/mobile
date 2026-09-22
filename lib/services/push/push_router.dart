@@ -42,7 +42,20 @@ class PushRouter {
   static void navigateTo(String deeplink) {
     if (deeplink.isEmpty) return;
     try {
-      goRouter.go(deeplink);
+      // `/review` sits on the root navigator, outside every StatefulShellRoute
+      // branch, so — unlike a shell-nested deeplink — pushing it can't collide
+      // with a branch's own Navigator key. Pushing (rather than `go`ing, which
+      // drops whatever was showing from the stack entirely) is what lets
+      // ReviewScreen's close button pop back to it with its own reverse
+      // vertical-slide transition instead of Home's default sideways one.
+      // A cold launch straight into a review push has nothing to push onto
+      // yet, so this can still land with nothing underneath — ReviewScreen's
+      // own `_close()` already falls back to `context.go('/home')` for that.
+      if (deeplink == '/review') {
+        goRouter.push(deeplink);
+      } else {
+        goRouter.go(deeplink);
+      }
     } catch (e, st) {
       // An unknown/malformed deeplink must not crash a notification tap.
       debugPrint('PushRouter: failed to navigate to "$deeplink": $e\n$st');

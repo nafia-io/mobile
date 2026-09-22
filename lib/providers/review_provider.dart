@@ -135,6 +135,8 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   @visibleForTesting
   Future<int> Function(List<String>, {required bool seen}) seenApi = ApiService.setTransactionsSeen;
   @visibleForTesting
+  Future<int> Function() acknowledgeAllApi = ApiService.acknowledgeAllReview;
+  @visibleForTesting
   Duration batchDelay = const Duration(milliseconds: 600);
 
   /// Re-reads the home feed — the server retires (or restores) the "to review"
@@ -146,6 +148,20 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   Future<void>? _inFlight;
   final Set<String> _pendingSeen = {};
   Timer? _batchTimer;
+  /// Bumped by [flush] and by [undo]'s "already sent" path, each right
+  /// before its own `seenApi` call — and checked again when that call
+  /// resolves. Guards against exactly one race: `undo` on an item a flush
+  /// has *already sent* (so it's no longer in [_pendingSeen] for `undo` to
+  /// simply pull back) starts its own request to reverse it, but the
+  /// earlier flush's own response can still land after that — with a
+  /// `remaining` count from *before* the undo. Without this, that stale
+  /// number would silently overwrite the correct one the undo just set,
+  /// and nothing afterward would ever correct it (a real, reported bug: two
+  /// swipes, two undos, and the header stayed one short of where it
+  /// started). [_pendingSeen] alone can't catch this — it only tracks
+  /// writes that haven't been *sent* yet, and this race is about one that
+  /// already has.
+  int _remainingSeq = 0;
 
   @override
   ReviewQueueState build() {
@@ -234,11 +250,46 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     ref.read(transactionsProvider.notifier).onTransactionSeenChanged(last.id, false);
     // Still waiting in the batch: simply don't send it.
     if (_pendingSeen.remove(last.id)) return;
+    // Already sent (or being sent right now) by an earlier flush — see
+    // `_remainingSeq`. This call's own response is authoritative for
+    // `remaining` once it lands, *unless* something even newer (another
+    // undo, another flush) has started since.
+    final seq = ++_remainingSeq;
     try {
-      await seenApi([last.id], seen: false);
+      final remaining = await seenApi([last.id], seen: false);
+      if (seq == _remainingSeq) state = state.copyWith(remaining: remaining);
     } catch (_) {
       // It went through as seen and can't be taken back right now. It is still
       // on the deck, so swiping it again changes nothing server-side.
+    }
+  }
+
+  /// Marks everything currently waiting seen in one call, however many pages
+  /// deep the queue goes — the deck's "acknowledge all" action. Optimistic
+  /// like a swipe: the deck clears at once rather than waiting on the round
+  /// trip, and a failure restores exactly what was showing. Distinct from
+  /// [flush]: this discards the pending batch instead of sending it (the
+  /// bulk write already covers those rows) and never touches [reviewed] —
+  /// Undo still means "put back the one card I actually swiped", not
+  /// anything this cleared in bulk.
+  Future<bool> acknowledgeAll() async {
+    _batchTimer?.cancel();
+    _pendingSeen.clear();
+    final before = state;
+    state = state.copyWith(cards: const [], remaining: 0);
+    final seq = ++_remainingSeq;
+    try {
+      final remaining = await acknowledgeAllApi();
+      if (seq == _remainingSeq) state = state.copyWith(remaining: remaining);
+      // The server retires the "to review" home card; the Wallet list's own
+      // cached rows (anything beyond what this session ever loaded into the
+      // deck) only pick up the change on a real refetch.
+      unawaited(refreshHomeCards().catchError((_) {}));
+      unawaited(ref.read(transactionsProvider.notifier).fetch().catchError((_) {}));
+      return true;
+    } catch (_) {
+      state = before;
+      return false;
     }
   }
 
@@ -248,9 +299,14 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     if (_pendingSeen.isEmpty) return;
     final ids = _pendingSeen.toList();
     _pendingSeen.clear();
+    // See `_remainingSeq`: claimed *before* the request goes out, so an undo
+    // of one of these very ids — which can't use `_pendingSeen` any more,
+    // since these are gone from it now — bumps it and this response's
+    // eventual `remaining` is recognised as stale and skipped.
+    final seq = ++_remainingSeq;
     try {
       final remaining = await seenApi(ids, seen: true);
-      if (_pendingSeen.isEmpty) state = state.copyWith(remaining: remaining);
+      if (_pendingSeen.isEmpty && seq == _remainingSeq) state = state.copyWith(remaining: remaining);
       // The server retires the "to review" home card when the queue empties.
       if (remaining == 0) unawaited(refreshHomeCards().catchError((_) {}));
     } catch (_) {

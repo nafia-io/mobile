@@ -25,6 +25,7 @@ import '../progress_ring.dart';
 import '../skeleton_text.dart';
 import '../nafia_mark.dart';
 import '../glass_card.dart';
+import '../pressable_scale.dart';
 
 // Header value skeletons use the shared SkeletonText (white pulse). See
 // widgets/skeleton_text.dart.
@@ -267,8 +268,11 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // A compact icon button reads its own press feedback most clearly with a
+    // more pronounced sink than a full card gets — see pressable_scale.dart.
+    return PressableScale(
       onTap: onTap,
+      scale: 0.86,
       child: SizedBox(
         width: 40,
         height: 40,
@@ -807,8 +811,9 @@ class _QuickActionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
+      scale: 0.92,
       child: Column(
         children: [
           GlassIconBadge(icon: icon, color: color),

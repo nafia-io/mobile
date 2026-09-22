@@ -13,9 +13,9 @@ class _StubCategories extends CategoriesNotifier {
 
 /// The review card is a compact, purpose-built summary — not the transaction
 /// detail sheet's own hero-plus-collapsed-"More options" layout. It has no
-/// disclosure to tap open: category, tags, and (for an expense) sadaqah /
-/// exclude are all visible immediately, with a plain link out to the full
-/// sheet for anything else.
+/// disclosure to tap open: category and tags are visible immediately as
+/// quick-action chips. Everything else, including sadaqah and exclude, lives
+/// one tap away — and that tap is the card itself, not a separate link.
 void main() {
   Transaction tx({double amount = 12.5, bool pending = false}) => Transaction(
         id: 'rc-1',
@@ -27,14 +27,18 @@ void main() {
         pending: pending,
       );
 
-  Future<void> pump(WidgetTester tester, Transaction t) async {
+  Future<void> pump(WidgetTester tester, Transaction t, {void Function(Transaction Function(Transaction))? onEdit}) async {
+    // The deck always hands a card a bounded, full-slot height
+    // (`Positioned.fill` in `ReviewCardDeck`), which is what
+    // `ReviewCardContent`'s own hero/rows flex split relies on.
     await tester.pumpWidget(ProviderScope(
       overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
       child: MaterialApp(
         theme: NafiaTheme.light,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: ReviewCardContent(transaction: t, onEdit: (_) {}),
+          body: SizedBox(
+            height: 700,
+            child: ReviewCardContent(transaction: t, onEdit: onEdit ?? (_) {}),
           ),
         ),
       ),
@@ -52,18 +56,18 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
   });
 
-  testWidgets('category, tags, sadaqah and exclude rows are all directly visible', (tester) async {
+  testWidgets('category and tags chips are directly visible; sadaqah and exclude are not', (tester) async {
+    // These render via each row widget's `compact: true` branch — a pill,
+    // not the sheet's list row — so the icon is what's stable to assert on;
+    // the label text (a resolved category name, a tag summary) varies with
+    // data the way the sheet's own labels do.
     await pump(tester, tx());
-    expect(find.text('Category'), findsOneWidget);
-    expect(find.text('Tags'), findsOneWidget);
-    expect(find.text('Count as Sadaqah'), findsOneWidget);
-    expect(find.text('Exclude from totals'), findsOneWidget);
-  });
-
-  testWidgets('an income row has no sadaqah row', (tester) async {
-    await pump(tester, tx(amount: -500));
-    expect(find.text('Count as Sadaqah'), findsNothing);
-    expect(find.text('Exclude from totals'), findsOneWidget);
+    expect(find.byIcon(Icons.category_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.sell_outlined), findsOneWidget);
+    // Only the two quickest, most common edits live on the card itself —
+    // sadaqah and exclude are reachable through the full sheet instead.
+    expect(find.byIcon(Icons.volunteer_activism_outlined), findsNothing);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
   });
 
   testWidgets('a pending transaction says so beside the amount', (tester) async {
@@ -71,12 +75,24 @@ void main() {
     expect(find.text('Pending'), findsOneWidget);
   });
 
-  testWidgets('"More details" is the one way to reach the full sheet', (tester) async {
+  testWidgets('tapping the card opens the full detail sheet', (tester) async {
     await pump(tester, tx());
-    expect(find.text('More details'), findsOneWidget);
-    await tester.tap(find.text('More details'));
+    // The card carries no separate "More details" link any more — the whole
+    // card is the tap target.
+    expect(find.text('More details'), findsNothing);
+    await tester.tap(find.byType(ReviewCardContent));
     await tester.pumpAndSettle();
     // The full transaction detail sheet opened on top.
     expect(find.text('More options'), findsOneWidget);
+  });
+
+  testWidgets('tapping a chip opens its own picker, not the detail sheet', (tester) async {
+    await pump(tester, tx());
+    await tester.tap(find.byIcon(Icons.sell_outlined));
+    await tester.pumpAndSettle();
+    // The tags picker sheet opened (its own "Done" button and count), not
+    // the transaction detail sheet ("More options" only exists there).
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('More options'), findsNothing);
   });
 }

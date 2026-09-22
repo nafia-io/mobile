@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
+import 'animated_sliver_list.dart' show kListItemMotion;
 import '../models/goal.dart';
 import '../models/tag.dart';
 import '../providers/tags_provider.dart';
@@ -42,7 +43,14 @@ import 'transaction_list_item.dart';
 /// immediately, full detail, on the very first frame — no skeleton, because
 /// there is nothing here actually unknown. See [_TransactionDetailSheetState]
 /// for the one thing that *is* fetched in the background.
-Future<void> showTransactionDetail(BuildContext context, Transaction seed) {
+/// [onChanged], when given, is told about every edit that succeeds inside the
+/// sheet — the same `Transaction Function(Transaction current)` transform
+/// each row already folds into the sheet's own `_tx` — so a caller holding a
+/// *different* widget over the same transaction (the review deck's card,
+/// which seeds its own copy rather than sharing this sheet's state) can apply
+/// the identical transform to its own copy and stay in sync, without this
+/// sheet needing to know anything about who's listening or why.
+Future<void> showTransactionDetail(BuildContext context, Transaction seed, {TxEdit? onChanged}) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -55,7 +63,7 @@ Future<void> showTransactionDetail(BuildContext context, Transaction seed) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (sheetCtx) => _TransactionDetailSheet(seed: seed),
+    builder: (sheetCtx) => _TransactionDetailSheet(seed: seed, onChanged: onChanged),
   );
 }
 
@@ -63,8 +71,9 @@ Future<void> showTransactionDetail(BuildContext context, Transaction seed) {
 
 class _TransactionDetailSheet extends ConsumerStatefulWidget {
   final Transaction seed;
+  final TxEdit? onChanged;
 
-  const _TransactionDetailSheet({required this.seed});
+  const _TransactionDetailSheet({required this.seed, this.onChanged});
 
   @override
   ConsumerState<_TransactionDetailSheet> createState() =>
@@ -124,6 +133,11 @@ class _TransactionDetailSheetState
   /// what already succeeded, and the rows' `_editedLocally` guard is what
   /// keeps the resulting rebuild from echoing back into them.
   void _applyEdit(Transaction Function(Transaction current) edit) {
+    // Told to the caller regardless of whether this sheet is still mounted —
+    // the edit already succeeded server-side by the time a row calls this,
+    // so a caller mirroring it into its own state (the review card) must not
+    // miss it just because the sheet happened to close first.
+    widget.onChanged?.call(edit);
     if (!mounted) return;
     setState(() => _tx = edit(_tx));
   }
@@ -445,8 +459,8 @@ class TransactionDetailContent extends ConsumerWidget {
         // behind "More options".
         _RowCard(
           children: [
-            CategoryRow(transaction: transaction),
-            TagsRow(transaction: transaction),
+            CategoryRow(transaction: transaction, onEdit: onEdit),
+            TagsRow(transaction: transaction, onEdit: onEdit),
           ],
         ),
 
@@ -613,12 +627,94 @@ class _RowChevron extends StatelessWidget {
   }
 }
 
+/// The compact pill presentation [CategoryRow], [TagsRow], [SadaqahToggleRow]
+/// and [ExcludeToggleRow] switch to when built with `compact: true` — used
+/// by the review deck, which sits its editing controls directly on a
+/// colour-washed card rather than a boxed white list the way the sheet does.
+/// Only the *rendering* differs: every one of those widgets keeps its own
+/// state and network calls untouched, so this is never a second
+/// implementation of "save a category" or "toggle sadaqah" to drift out of
+/// sync with the sheet's — it's the same `State`, a different `build()`
+/// branch. `active` means "filled, in `color`" — the toggle rows pass their
+/// current on/off value; `Category`/`Tags`, which always show *something*
+/// rather than being a switch, always pass `true`.
+class _ChipControl extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final bool active;
+  final VoidCallback? onTap;
+  final bool busy;
+
+  const _ChipControl({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? color : Colors.white;
+    return Opacity(
+      opacity: busy ? 0.6 : 1,
+      // A tap here can change `label` (a picked category, a tag count) to
+      // something a different width — the whole point of quick-action chips
+      // is that they're tapped in place, repeatedly, without the layout
+      // around them jumping. AnimatedSize eases the pill's own size across
+      // that change instead of snapping to it, and — since it's a plain
+      // relayout, not a transform — every sibling in the same Wrap/Row
+      // reflows smoothly alongside it for free.
+      child: AnimatedSize(
+        duration: kListItemMotion,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.center,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(100),
+            onTap: busy ? null : onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: active ? Colors.white : Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(100),
+                border: active ? null : Border.all(color: Colors.white.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 15, color: fg),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 120),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Category ─────────────────────────────────────────────────────────────────
 
 class CategoryRow extends ConsumerStatefulWidget {
   final Transaction transaction;
+  final TxEdit onEdit;
+  final bool compact;
 
-  const CategoryRow({required this.transaction});
+  const CategoryRow({required this.transaction, required this.onEdit, this.compact = false});
 
   @override
   ConsumerState<CategoryRow> createState() => CategoryRowState();
@@ -665,6 +761,7 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
       // closed sheet must not swallow the categorization-status check that
       // follows a successful write.
       rootContainer.read(categorizationStatusProvider.notifier).checkNow();
+      widget.onEdit((t) => t.withCategory(chosen.id));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -709,6 +806,17 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     final subName = _subcategoryName(ref);
     final showSub = subName != null &&
         subName.trim().toLowerCase() != label.trim().toLowerCase();
+
+    if (widget.compact) {
+      return _ChipControl(
+        icon: current != null ? iconForSlug(current.icon) : Icons.category_outlined,
+        color: current != null ? parseCategoryColor(current.color, NafiaColors.brand) : NafiaColors.brand,
+        label: label,
+        active: true,
+        onTap: _pick,
+        busy: _busy,
+      );
+    }
 
     return _ActionRow(
       icon: current != null
@@ -770,8 +878,9 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
 class SadaqahToggleRow extends ConsumerStatefulWidget {
   final Transaction transaction;
   final TxEdit onEdit;
+  final bool compact;
 
-  const SadaqahToggleRow({required this.transaction, required this.onEdit});
+  const SadaqahToggleRow({required this.transaction, required this.onEdit, this.compact = false});
 
   @override
   ConsumerState<SadaqahToggleRow> createState() => SadaqahToggleRowState();
@@ -836,6 +945,16 @@ class SadaqahToggleRowState extends ConsumerState<SadaqahToggleRow> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return _ChipControl(
+        icon: Icons.volunteer_activism_outlined,
+        color: NafiaColors.gold,
+        label: 'Sadaqah',
+        active: _isSadaqah,
+        onTap: () => _toggle(!_isSadaqah),
+        busy: _busy,
+      );
+    }
     return _ActionRow(
       icon: Icons.volunteer_activism_outlined,
       // Gold, not brand blue — sadaqah carries the same gold accent as
@@ -1768,8 +1887,9 @@ class _MoreOptionsState extends State<_MoreOptions> {
 class ExcludeToggleRow extends ConsumerStatefulWidget {
   final Transaction transaction;
   final TxEdit onEdit;
+  final bool compact;
 
-  const ExcludeToggleRow({required this.transaction, required this.onEdit});
+  const ExcludeToggleRow({required this.transaction, required this.onEdit, this.compact = false});
 
   @override
   ConsumerState<ExcludeToggleRow> createState() => ExcludeToggleRowState();
@@ -1839,6 +1959,16 @@ class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return _ChipControl(
+        icon: Icons.visibility_off_outlined,
+        color: NafiaColors.brand,
+        label: 'Exclude',
+        active: _excluded,
+        onTap: () => _toggle(!_excluded),
+        busy: _busy,
+      );
+    }
     return _ActionRow(
       icon: Icons.visibility_off_outlined,
       iconColor: _excluded ? NafiaColors.brand : context.nc.textMuted,
@@ -1864,8 +1994,10 @@ class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
 /// the chips are read-only and the whole row opens the picker instead.
 class TagsRow extends ConsumerStatefulWidget {
   final Transaction transaction;
+  final TxEdit onEdit;
+  final bool compact;
 
-  const TagsRow({required this.transaction});
+  const TagsRow({required this.transaction, required this.onEdit, this.compact = false});
 
   @override
   ConsumerState<TagsRow> createState() => TagsRowState();
@@ -1916,6 +2048,7 @@ class TagsRowState extends ConsumerState<TagsRow> {
     rootContainer
         .read(transactionsProvider.notifier)
         .onTransactionTagsChanged(widget.transaction.id, saved);
+    widget.onEdit((t) => t.withTags(saved));
   }
 
   Future<void> _edit() => showTagPickerSheet(
@@ -1928,6 +2061,20 @@ class TagsRowState extends ConsumerState<TagsRow> {
   Widget build(BuildContext context) {
     final all = ref.watch(tagsProvider);
     final resolved = all.resolve(_tagIds);
+
+    if (widget.compact) {
+      return _ChipControl(
+        icon: Icons.sell_outlined,
+        color: NafiaColors.brand,
+        label: resolved.isEmpty
+            ? 'Tags'
+            : resolved.length == 1
+                ? resolved.first.name
+                : '${resolved.length} tags',
+        active: true,
+        onTap: _edit,
+      );
+    }
 
     return _ActionRow(
       icon: Icons.sell_outlined,

@@ -25,6 +25,18 @@ class TransactionFilter {
   /// server-side and the note in mobile/CLAUDE.md this mirrors.
   final String? status;
 
+  /// 'seen' | 'unseen'; null = both. Unseen *is* the review queue — see
+  /// api/CLAUDE.md's "Seen / unseen and the review deck" note.
+  final String? seen;
+
+  /// 'sadaqah' | 'not_sadaqah'; null = both. Independent of `type` — a
+  /// separate dimension from the income/expense/transfer segmented control.
+  final String? sadaqah;
+
+  /// 'excluded' | 'included'; null = both. Mirrors the per-transaction
+  /// "Exclude from totals" override on the detail sheet.
+  final String? excluded;
+
   const TransactionFilter({
     this.search,
     this.category,
@@ -37,6 +49,9 @@ class TransactionFilter {
     this.accountId,
     this.tagIds = const [],
     this.status,
+    this.seen,
+    this.sadaqah,
+    this.excluded,
   });
 
   int get activeCount => [
@@ -47,6 +62,9 @@ class TransactionFilter {
         accountId != null,
         tagIds.isNotEmpty,
         status != null,
+        seen != null,
+        sadaqah != null,
+        excluded != null,
       ].where((b) => b).length;
 
   TransactionFilter copyWith({
@@ -61,6 +79,9 @@ class TransactionFilter {
     String? accountId,
     List<String>? tagIds,
     String? status,
+    String? seen,
+    String? sadaqah,
+    String? excluded,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
@@ -68,6 +89,9 @@ class TransactionFilter {
     bool clearAccount = false,
     bool clearTags = false,
     bool clearStatus = false,
+    bool clearSeen = false,
+    bool clearSadaqah = false,
+    bool clearExcluded = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -80,6 +104,9 @@ class TransactionFilter {
     accountId: clearAccount ? null : (accountId ?? this.accountId),
     tagIds: clearTags ? const [] : (tagIds ?? this.tagIds),
     status: clearStatus ? null : (status ?? this.status),
+    seen: clearSeen ? null : (seen ?? this.seen),
+    sadaqah: clearSadaqah ? null : (sadaqah ?? this.sadaqah),
+    excluded: clearExcluded ? null : (excluded ?? this.excluded),
   );
 
   static const empty = TransactionFilter();
@@ -99,6 +126,9 @@ class TransactionFilter {
       sinceYear == other.sinceYear &&
       accountId == other.accountId &&
       status == other.status &&
+      seen == other.seen &&
+      sadaqah == other.sadaqah &&
+      excluded == other.excluded &&
       _sameTags(other.tagIds);
 
   bool _sameTags(List<String> other) =>
@@ -116,6 +146,9 @@ class TransactionFilter {
         sinceYear,
         accountId,
         status,
+        seen,
+        sadaqah,
+        excluded,
         Object.hashAllUnordered(tagIds),
       );
 }

@@ -70,4 +70,106 @@ void main() {
       );
     });
   });
+
+  group('TransactionFilter.seen', () {
+    test('copyWith sets and clears seen independently', () {
+      const base = TransactionFilter();
+      final withSeen = base.copyWith(seen: 'unseen');
+      expect(withSeen.seen, 'unseen');
+
+      final keptOnUnrelatedChange = withSeen.copyWith(type: 'expense');
+      expect(keptOnUnrelatedChange.seen, 'unseen');
+
+      final cleared = withSeen.copyWith(clearSeen: true);
+      expect(cleared.seen, isNull);
+    });
+
+    test('participates in equality and hashCode', () {
+      const a = TransactionFilter(seen: 'unseen');
+      const b = TransactionFilter(seen: 'unseen');
+      const c = TransactionFilter(seen: 'seen');
+      const none = TransactionFilter();
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(none)));
+    });
+
+    test('counts toward activeCount', () {
+      expect(const TransactionFilter(seen: 'unseen').activeCount, 1);
+      expect(
+        const TransactionFilter(seen: 'unseen', accountId: 'acc-1').activeCount,
+        2,
+      );
+    });
+  });
+
+  group('TransactionFilter.sadaqah', () {
+    test('copyWith sets and clears sadaqah independently', () {
+      const base = TransactionFilter();
+      final withSadaqah = base.copyWith(sadaqah: 'sadaqah');
+      expect(withSadaqah.sadaqah, 'sadaqah');
+
+      final keptOnUnrelatedChange = withSadaqah.copyWith(type: 'expense');
+      expect(keptOnUnrelatedChange.sadaqah, 'sadaqah');
+
+      final cleared = withSadaqah.copyWith(clearSadaqah: true);
+      expect(cleared.sadaqah, isNull);
+    });
+
+    test('participates in equality and hashCode', () {
+      const a = TransactionFilter(sadaqah: 'sadaqah');
+      const b = TransactionFilter(sadaqah: 'sadaqah');
+      const c = TransactionFilter(sadaqah: 'not_sadaqah');
+      const none = TransactionFilter();
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(none)));
+    });
+
+    test('counts toward activeCount', () {
+      expect(const TransactionFilter(sadaqah: 'sadaqah').activeCount, 1);
+      expect(
+        const TransactionFilter(sadaqah: 'sadaqah', accountId: 'acc-1').activeCount,
+        2,
+      );
+    });
+  });
+
+  group('TransactionFilter.excluded', () {
+    test('copyWith sets and clears excluded independently', () {
+      const base = TransactionFilter();
+      final withExcluded = base.copyWith(excluded: 'excluded');
+      expect(withExcluded.excluded, 'excluded');
+
+      final keptOnUnrelatedChange = withExcluded.copyWith(type: 'expense');
+      expect(keptOnUnrelatedChange.excluded, 'excluded');
+
+      final cleared = withExcluded.copyWith(clearExcluded: true);
+      expect(cleared.excluded, isNull);
+    });
+
+    test('participates in equality and hashCode', () {
+      const a = TransactionFilter(excluded: 'excluded');
+      const b = TransactionFilter(excluded: 'excluded');
+      const c = TransactionFilter(excluded: 'included');
+      const none = TransactionFilter();
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(none)));
+    });
+
+    test('counts toward activeCount', () {
+      expect(const TransactionFilter(excluded: 'excluded').activeCount, 1);
+      expect(
+        const TransactionFilter(excluded: 'excluded', accountId: 'acc-1').activeCount,
+        2,
+      );
+    });
+  });
 }

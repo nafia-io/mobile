@@ -3,10 +3,28 @@ import 'package:nafia/config/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/notification_preferences.dart';
+import 'package:nafia/models/review.dart';
 import 'package:nafia/providers/push_provider.dart';
+import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/screens/notification_settings_screen.dart';
 import 'package:nafia/services/push/push_service.dart';
 import 'package:nafia/widgets/switch_row.dart';
+
+class _FixedReviewModeNotifier extends ReviewModeNotifier {
+  final ReviewMode fixed;
+  final List<ReviewMode> setCalls = [];
+  _FixedReviewModeNotifier(this.fixed);
+
+  @override
+  ReviewMode build() => fixed;
+
+  @override
+  Future<bool> set(ReviewMode mode) async {
+    setCalls.add(mode);
+    state = mode;
+    return true;
+  }
+}
 
 class _FixedPushSettingsNotifier extends PushSettingsNotifier {
   final PushSettingsState fixed;
@@ -19,9 +37,10 @@ class _FixedPushSettingsNotifier extends PushSettingsNotifier {
   Future<void> fetch() async {}
 }
 
-Widget _wrap(PushSettingsState state) => ProviderScope(
+Widget _wrap(PushSettingsState state, {_FixedReviewModeNotifier? reviewMode}) => ProviderScope(
   overrides: [
     pushSettingsProvider.overrideWith(() => _FixedPushSettingsNotifier(state)),
+    if (reviewMode != null) reviewModeProvider.overrideWith(() => reviewMode),
   ],
   child: MaterialApp(theme: NafiaTheme.light, home: const NotificationSettingsScreen()),
 );
@@ -163,6 +182,61 @@ void main() {
     await tester.pump();
 
     expect(notifier.recheckPermissionCalls, 0);
+  });
+
+  testWidgets('the review row sits alongside the topics and reflects the current mode', (tester) async {
+    final state = PushSettingsState(
+      serverPreferences: const NotificationPreferences(),
+      permission: NotificationPermissionResult.granted,
+      isLoading: false,
+    );
+
+    await tester.pumpWidget(_wrap(state, reviewMode: _FixedReviewModeNotifier(ReviewMode.all)));
+    await tester.pumpAndSettle();
+    // It's the last row in the list, below the six topics — off the default
+    // test viewport (the sliver list doesn't build offscreen children).
+    await tester.dragUntilVisible(find.text('Transaction review'), find.byType(Scrollable), const Offset(0, -300));
+
+    expect(find.text('Transaction review'), findsOneWidget);
+    final row = tester.widget<SwitchRow>(find.widgetWithText(SwitchRow, 'Transaction review'));
+    expect(row.value, isTrue);
+    expect(row.enabled, isTrue);
+  });
+
+  testWidgets('turning the review row off asks for ReviewMode.off, not the rules mode', (tester) async {
+    final state = PushSettingsState(
+      serverPreferences: const NotificationPreferences(),
+      permission: NotificationPermissionResult.granted,
+      isLoading: false,
+    );
+    final review = _FixedReviewModeNotifier(ReviewMode.all);
+
+    await tester.pumpWidget(_wrap(state, reviewMode: review));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('Transaction review'), find.byType(Scrollable), const Offset(0, -300));
+
+    await tester.tap(find.widgetWithText(SwitchRow, 'Transaction review'));
+    await tester.pumpAndSettle();
+
+    expect(review.setCalls, [ReviewMode.off]);
+  });
+
+  testWidgets('turning it back on asks for ReviewMode.all', (tester) async {
+    final state = PushSettingsState(
+      serverPreferences: const NotificationPreferences(),
+      permission: NotificationPermissionResult.granted,
+      isLoading: false,
+    );
+    final review = _FixedReviewModeNotifier(ReviewMode.off);
+
+    await tester.pumpWidget(_wrap(state, reviewMode: review));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('Transaction review'), find.byType(Scrollable), const Offset(0, -300));
+
+    await tester.tap(find.widgetWithText(SwitchRow, 'Transaction review'));
+    await tester.pumpAndSettle();
+
+    expect(review.setCalls, [ReviewMode.all]);
   });
 
   testWidgets('a load error shows FetchErrorState with a retry button', (tester) async {

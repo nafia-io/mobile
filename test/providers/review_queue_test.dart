@@ -1,8 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/review.dart';
 import 'package:nafia/models/transaction.dart';
 import 'package:nafia/providers/review_provider.dart';
+import 'package:nafia/providers/transactions_provider.dart';
+
+/// A no-op stand-in so `acknowledgeAll`'s unawaited `transactionsProvider`
+/// refetch never makes a real HTTP call from these tests.
+class _StubTransactions extends TransactionsNotifier {
+  int fetchCalls = 0;
+
+  @override
+  Future<void> fetch({int? pageSize}) async {
+    fetchCalls++;
+  }
+}
 
 Transaction _tx(String id) => Transaction(
       id: id,
@@ -25,6 +39,7 @@ class _Calls {
   final seen = <(List<String>, bool)>[];
   final cursors = <int?>[];
   int homeRefreshes = 0;
+  int acknowledgeAllCalls = 0;
 
   /// `ids:seen` per request — records holding lists don't compare by value.
   List<String> get seenCalls => [for (final (ids, v) in seen) '${ids.join(',')}:$v'];
@@ -39,9 +54,10 @@ void main() {
     _Calls calls, {
     required List<ReviewQueuePage> pages,
     ReviewMode mode = ReviewMode.all,
+    ProviderContainer? container,
   }) {
-    final c = ProviderContainer();
-    addTearDown(c.dispose);
+    final c = container ?? ProviderContainer();
+    if (container == null) addTearDown(c.dispose);
     c.read(reviewModeProvider.notifier).applyFromSession(mode);
     final n = c.read(reviewQueueProvider.notifier)
       ..batchDelay = const Duration(milliseconds: 10)
@@ -53,6 +69,10 @@ void main() {
       ..seenApi = (ids, {required bool seen}) async {
         calls.seen.add((List.of(ids), seen));
         return 99;
+      }
+      ..acknowledgeAllApi = () async {
+        calls.acknowledgeAllCalls++;
+        return 0;
       };
     return (c, n);
   }
@@ -125,6 +145,50 @@ void main() {
     expect(c.read(reviewQueueProvider).cards.first.id, 'a');
   });
 
+  test('an undo racing an already-sent flush is not clobbered by its stale response', () async {
+    // The reported bug: swipe, swipe, undo, undo — the header settled one
+    // short of where it started, correcting itself only on the next full
+    // reload. Root cause: once a flush actually sends an id, `undo` can no
+    // longer find it in `_pendingSeen` to simply pull back, so it fires its
+    // own `seenApi(..., seen: false)` — but the *earlier* flush's own
+    // response for that same id can still land afterward, carrying a
+    // `remaining` count from before the undo. `_pendingSeen` being empty
+    // was previously the only guard, and an undo of an already-sent id
+    // never touches it either way.
+    final calls = _Calls();
+    final (c, n) = setUpQueue(calls, pages: [_page(['a', 'b'], newestId: 2)]);
+    await n.refresh();
+
+    final flushResponse = Completer<int>();
+    var seenApiCalls = 0;
+    n.seenApi = (ids, {required bool seen}) async {
+      calls.seen.add((List.of(ids), seen));
+      seenApiCalls++;
+      // The flush's own request — held open, so it resolves *after* the
+      // undo below, with a stale count (1, as if 'a' were still seen and
+      // nothing had been undone) from before the undo.
+      if (seenApiCalls == 1) return flushResponse.future;
+      // The undo's own request — the true, current count, back to 2 now
+      // that 'a' is unseen again.
+      return 2;
+    };
+
+    n.reviewTop(); // 'a' reviewed
+    final flushDone = n.flush(); // sends seenApi(['a'], seen: true) — still pending
+
+    await n.undo(); // 'a' is no longer in `_pendingSeen`; takes the "already sent" path
+    expect(c.read(reviewQueueProvider).remaining, 2, reason: 'restored by the undo\'s own response');
+
+    flushResponse.complete(1); // the stale flush response finally lands
+    await flushDone;
+
+    expect(
+      c.read(reviewQueueProvider).remaining,
+      2,
+      reason: 'the stale flush response must not overwrite what the undo just set',
+    );
+  });
+
   test('the next page is fetched before the deck runs dry, without duplicates', () async {
     final calls = _Calls();
     final (c, n) = setUpQueue(calls, pages: [
@@ -195,5 +259,68 @@ void main() {
     await n.refresh();
     await n.setSeen(_tx('a'), false); // already unseen per the fixture
     expect(calls.seenCalls, isEmpty);
+  });
+
+  group('acknowledgeAll', () {
+    /// A container with `transactionsProvider` stubbed out, so
+    /// `acknowledgeAll`'s unawaited refetch never makes a real HTTP call.
+    ProviderContainer withStubbedTransactions() {
+      final c = ProviderContainer(overrides: [transactionsProvider.overrideWith(_StubTransactions.new)]);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('clears the deck at once, retires the home card, and reports success', () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [_page(['a', 'b', 'c'], remaining: 5, newestId: 3)],
+        container: withStubbedTransactions(),
+      );
+      await n.refresh();
+
+      final result = n.acknowledgeAll();
+      // Optimistic: cleared before the request even resolves.
+      expect(c.read(reviewQueueProvider).cards, isEmpty);
+      expect(c.read(reviewQueueProvider).remaining, 0);
+
+      expect(await result, isTrue);
+      expect(calls.acknowledgeAllCalls, 1);
+      expect(calls.homeRefreshes, 1);
+      expect(c.read(reviewQueueProvider).remaining, 0);
+    });
+
+    test('discards a still-pending swipe batch rather than sending it separately', () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [_page(['a', 'b', 'c'], remaining: 3, newestId: 3)],
+        container: withStubbedTransactions(),
+      );
+      await n.refresh();
+      n.reviewTop(); // queues a batched seenApi(['a'], seen: true) — not sent yet
+
+      await n.acknowledgeAll();
+
+      expect(calls.seen, isEmpty, reason: 'the bulk write already covers it');
+      expect(c.read(reviewQueueProvider).cards, isEmpty);
+    });
+
+    test('a failure restores exactly what was showing', () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [_page(['a', 'b'], remaining: 4, newestId: 2)],
+        container: withStubbedTransactions(),
+      );
+      await n.refresh();
+      n.acknowledgeAllApi = () async => throw Exception('offline');
+
+      final ok = await n.acknowledgeAll();
+
+      expect(ok, isFalse);
+      expect(c.read(reviewQueueProvider).cards.map((t) => t.id), ['a', 'b']);
+      expect(c.read(reviewQueueProvider).remaining, 4);
+    });
   });
 }
