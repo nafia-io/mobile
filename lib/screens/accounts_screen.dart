@@ -66,6 +66,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       floatingActionButton: FloatingAddButton(
         icon: Icons.add_link_rounded,
         enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
+        subscriptionLocked: ref.watch(isReadOnlyProvider),
         onTap: _link,
       ),
       body: AccountsTab(

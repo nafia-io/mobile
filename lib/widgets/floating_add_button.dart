@@ -15,22 +15,34 @@ class FloatingAddButton extends StatelessWidget {
   final VoidCallback onTap;
   final IconData icon;
 
-  /// When false the button is dimmed and a tap opens the renewal screen instead of
-  /// firing [onTap] — the app is view-only while a subscription is lapsed. Still a real
-  /// tap target (not `IgnorePointer`) so a tap gets an answer rather than silence.
+  /// When false the button is dimmed and [onTap] does not fire.
   final bool enabled;
+
+  /// Whether the disabled state above is specifically a lapsed subscription — only
+  /// then does a tap on the dimmed button open the renewal screen instead of doing
+  /// nothing, so the app stays "answer every tap" while genuinely view-only, without
+  /// also answering a tap that landed on the button for an unrelated, temporary
+  /// reason (e.g. a request already in flight). Defaults to `!enabled`, which is
+  /// correct for every call site whose only reason to disable is a lapsed
+  /// subscription — pass this explicitly wherever [enabled] can also be false for a
+  /// different reason (see `wallet_screen.dart`/`accounts_screen.dart`'s `_isLinking`).
+  final bool? subscriptionLocked;
 
   const FloatingAddButton({
     super.key,
     required this.onTap,
     this.icon = Icons.add_rounded,
     this.enabled = true,
+    this.subscriptionLocked,
   });
 
   @override
   Widget build(BuildContext context) {
+    final locked = subscriptionLocked ?? !enabled;
     return GestureDetector(
-      onTap: enabled ? onTap : () => SubscriptionEndedPrompt.open(context),
+      onTap: enabled
+          ? onTap
+          : (locked ? () => SubscriptionEndedPrompt.open(context) : null),
       child: AnimatedOpacity(
         opacity: enabled ? 1 : 0.4,
         duration: const Duration(milliseconds: 200),

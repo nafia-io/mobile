@@ -199,6 +199,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               child: FloatingAddButton(
                 icon: Icons.add_link_rounded,
                 enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
+                subscriptionLocked: ref.watch(isReadOnlyProvider),
                 onTap: _link,
               ),
             ),
