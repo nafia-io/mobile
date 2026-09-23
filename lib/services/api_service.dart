@@ -1535,9 +1535,13 @@ class ApiService {
 
   // ── Sadaqah ────────────────────────────────────────────────────────────────
 
-  static Future<SadaqahTotal> fetchSadaqahTotal(String period) async {
-    final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/total')
-        .replace(queryParameters: {'period': period});
+  /// [month] is the calendar month to total — the Sadaqah tab filters by a single
+  /// chosen month now, the same month-picker Insights/Budget/Reports use, rather
+  /// than the old preset chips ("This Month"/"Last 3mo"/"This Year"/"All Time").
+  static Future<SadaqahTotal> fetchSadaqahTotal(DateTime month) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/total').replace(
+      queryParameters: {'year': '${month.year}', 'month': '${month.month}'},
+    );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahTotal: ${res.body}');
     return SadaqahTotal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -1546,11 +1550,11 @@ class ApiService {
   /// The unified Sadaqah tab feed: Stripe donations (manual/recurring/round-up)
   /// merged with flagged Plaid transactions the backend hasn't linked to one.
   static Future<SadaqahFeedPage> fetchSadaqahFeed({
-    required String period,
+    required DateTime month,
     int page = 0,
   }) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/sadaqah/feed').replace(
-      queryParameters: {'period': period, 'page': '$page'},
+      queryParameters: {'year': '${month.year}', 'month': '${month.month}', 'page': '$page'},
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) throw Exception('fetchSadaqahFeed: ${res.body}');

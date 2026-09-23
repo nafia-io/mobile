@@ -21,6 +21,8 @@ import '../animated_sliver_list.dart';
 import '../app_empty_state.dart';
 import '../confirmation_sheet.dart';
 import '../dismissible_info_banner.dart';
+import '../insights/month_picker.dart';
+import '../reports/month_pill.dart';
 import '../skeleton_text.dart';
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
@@ -1952,6 +1954,13 @@ class _SadaqahSummaryTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(sadaqahProvider);
+    final selectedMonth = ref.watch(selectedSadaqahMonthProvider);
+
+    ref.listen(selectedSadaqahMonthProvider, (prev, next) {
+      if (prev == null || prev.year != next.year || prev.month != next.month) {
+        ref.read(sadaqahProvider.notifier).onMonthChanged();
+      }
+    });
 
     return RefreshIndicator(
       onRefresh: () => ref.read(sadaqahProvider.notifier).fetch(),
@@ -1964,41 +1973,20 @@ class _SadaqahSummaryTab extends ConsumerWidget {
       },
       child: CustomScrollView(
         slivers: [
-          // ── Period filter chips ──────────────────────────────────────────
+          // ── Month filter ──────────────────────────────────────────────────
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: SadaqahPeriod.values.map((p) {
-                    final isActive = state.period == p;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: GestureDetector(
-                        onTap: () => ref.read(sadaqahProvider.notifier).setPeriod(p),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isActive ? NafiaColors.brand : context.nc.surface,
-                            borderRadius: BorderRadius.circular(50),
-                            border: Border.all(
-                              color: isActive ? NafiaColors.brand : context.nc.border,
-                            ),
-                          ),
-                          child: Text(
-                            p.label,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isActive ? Colors.white : context.nc.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: MonthPill(
+                  month: selectedMonth,
+                  onTap: () => showMonthPicker(
+                    context,
+                    ref,
+                    selectedMonth,
+                    provider: selectedSadaqahMonthProvider,
+                  ),
                 ),
               ),
             ),

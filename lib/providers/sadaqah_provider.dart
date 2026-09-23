@@ -2,38 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
+import 'monthly_summary_provider.dart';
 
-// ── Period enum ───────────────────────────────────────────────────────────────
+// ── Selected month ────────────────────────────────────────────────────────────
 
-enum SadaqahPeriod {
-  allTime,
-  thisMonth,
-  last3Months,
-  thisYear;
-
-  String get label {
-    switch (this) {
-      case SadaqahPeriod.allTime:     return 'All Time';
-      case SadaqahPeriod.thisMonth:   return 'This Month';
-      case SadaqahPeriod.last3Months: return 'Last 3mo';
-      case SadaqahPeriod.thisYear:    return 'This Year';
-    }
-  }
-
-  String get apiKey {
-    switch (this) {
-      case SadaqahPeriod.allTime:     return 'all_time';
-      case SadaqahPeriod.thisMonth:   return 'this_month';
-      case SadaqahPeriod.last3Months: return 'last_3mo';
-      case SadaqahPeriod.thisYear:    return 'this_year';
-    }
-  }
-}
+/// Selected month for the Sadaqah tab — independent of the Budget/Reports tab
+/// month, but built from the same [SelectedMonthNotifier] and driving the same
+/// [showMonthPicker] sheet, so the Sadaqah tab filters exactly the way every
+/// other date-filtered screen in the app does: one chosen month, defaulting to
+/// the current one, changed via the month/year picker — not a row of preset
+/// period chips ("This Month"/"Last 3mo"/"This Year"/"All Time").
+final selectedSadaqahMonthProvider = NotifierProvider<SelectedMonthNotifier, DateTime>(
+  SelectedMonthNotifier.new,
+);
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
 class SadaqahState {
-  final SadaqahPeriod period;
   final double? total;
   /// The currency [total] is expressed in (the user's primary currency).
   final String currency;
@@ -50,7 +35,6 @@ class SadaqahState {
   final String? error;
 
   const SadaqahState({
-    required this.period,
     this.total,
     this.currency = 'USD',
     this.byCurrency = const {},
@@ -64,11 +48,9 @@ class SadaqahState {
     this.error,
   });
 
-  static SadaqahState initial() =>
-      const SadaqahState(period: SadaqahPeriod.allTime);
+  static SadaqahState initial() => const SadaqahState();
 
   SadaqahState copyWith({
-    SadaqahPeriod? period,
     double? total,
     String? currency,
     Map<String, double>? byCurrency,
@@ -83,7 +65,6 @@ class SadaqahState {
     bool clearTotal = false,
   }) =>
       SadaqahState(
-        period: period ?? this.period,
         total: clearTotal ? null : (total ?? this.total),
         currency: currency ?? this.currency,
         byCurrency: byCurrency ?? this.byCurrency,
@@ -107,8 +88,10 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     return SadaqahState.initial();
   }
 
+  DateTime get _month => ref.read(selectedSadaqahMonthProvider);
+
   Future<void> fetch() async {
-    final period = state.period;
+    final month = _month;
     final hasTotal = state.total != null;
     final hasItems = state.items.isNotEmpty;
     state = state.copyWith(
@@ -120,12 +103,12 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
       clearTotal: !hasTotal,
       error: null,
     );
-    await Future.wait([_fetchTotal(period), _fetchFeedPage(0, period)]);
+    await Future.wait([_fetchTotal(month), _fetchFeedPage(0, month)]);
   }
 
-  Future<void> _fetchTotal(SadaqahPeriod period) async {
+  Future<void> _fetchTotal(DateTime month) async {
     try {
-      final res = await ApiService.fetchSadaqahTotal(period.apiKey);
+      final res = await ApiService.fetchSadaqahTotal(month);
       state = state.copyWith(
         total: res.total,
         currency: res.currency,
@@ -138,9 +121,9 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     }
   }
 
-  Future<void> _fetchFeedPage(int page, SadaqahPeriod period) async {
+  Future<void> _fetchFeedPage(int page, DateTime month) async {
     try {
-      final result = await ApiService.fetchSadaqahFeed(period: period.apiKey, page: page);
+      final result = await ApiService.fetchSadaqahFeed(month: month, page: page);
       final combined = page == 0 ? result.items : [...state.items, ...result.items];
       state = state.copyWith(
         items: combined,
@@ -158,14 +141,13 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     }
   }
 
-  void setPeriod(SadaqahPeriod period) {
-    if (state.period == period) return;
-    // A period switch is a *different query*, not a refresh of the same one — so the
-    // old figures are stale, not merely being re-fetched. Clear them here (as the
-    // Insights/Budget month switch does) so `fetch()` shows the total card's and the
-    // feed's skeletons instead of the previous period's numbers until the new data lands.
+  /// Called when [selectedSadaqahMonthProvider] changes — a month switch is a
+  /// *different query*, not a refresh of the same one, so the old figures are
+  /// stale, not merely being re-fetched. Clear them here (as the Insights/Budget
+  /// month switch does) so `fetch()` shows the total card's and the feed's
+  /// skeletons instead of the previous month's numbers until the new data lands.
+  void onMonthChanged() {
     state = state.copyWith(
-      period: period,
       clearTotal: true,
       byCurrency: const {},
       unconvertible: const {},
@@ -212,7 +194,7 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
     if (state.isLoadingMore || !state.hasMore || state.isLoadingItems) return;
     final nextPage = state.page + 1;
     state = state.copyWith(isLoadingMore: true);
-    await _fetchFeedPage(nextPage, state.period);
+    await _fetchFeedPage(nextPage, _month);
   }
 }
 
