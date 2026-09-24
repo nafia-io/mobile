@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:intl/intl.dart';
+
 import '../../utils/currency_format.dart';
 import '../../utils/category_color.dart';
 import '../../utils/credit_card_display.dart';
@@ -10,15 +12,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../models/account_class.dart';
 import '../../models/bank_connection.dart';
+import '../../models/user_asset.dart';
 import '../../providers/accounts_provider.dart';
+import '../../providers/asset_types_provider.dart';
 import '../../providers/data_refresh.dart';
+import '../../providers/net_worth_breakdown_provider.dart';
+import '../../providers/user_assets_provider.dart';
 import '../../services/plaid_link_flow.dart';
 import '../accounts/credit_card_widgets.dart';
 import '../accounts/net_worth_chart.dart';
+import '../animated_sliver_list.dart';
+import '../assets/asset_editor_sheet.dart';
+import '../assets/mark_asset_sold_sheet.dart';
 import '../confirmation_sheet.dart';
 import '../dismissible_info_banner.dart';
 import '../empty_state_placeholder.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
+import '../pressable_scale.dart';
 import '../top_toast.dart';
 
 import '../glass_card.dart';
@@ -54,11 +64,21 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
   // the first is still in the air.
   final Set<String> _deletingIds = {};
 
+  // Same idea as [_deletingIds], but for manual assets — a mark-sold or
+  // delete in flight dims that row and blocks a second tap on it.
+  final Set<String> _busyAssetIds = {};
+
   @override
   Widget build(BuildContext context) {
     final accountsState = widget.accountsState;
     final onRefresh = widget.onRefresh;
     final accounts = accountsState.accounts;
+    final assetsState = ref.watch(userAssetsProvider);
+    final activeAssets = assetsState.active;
+    final soldAssets = assetsState.sold;
+    final assetTypeCatalog = ref
+        .watch(assetTypesProvider)
+        .maybeWhen(data: (v) => v, orElse: () => null);
 
     if (accountsState.isLoading && accounts.isEmpty) {
       return ListView(
@@ -83,9 +103,7 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
         onRefresh: onRefresh,
         child: const CustomScrollView(
           physics: AlwaysScrollableScrollPhysics(),
-          slivers: [
-            NavAwareEmptyState(child: _ErrorPlaceholder()),
-          ],
+          slivers: [NavAwareEmptyState(child: _ErrorPlaceholder())],
         ),
       );
     }
@@ -96,9 +114,7 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
         onRefresh: onRefresh,
         child: const CustomScrollView(
           physics: AlwaysScrollableScrollPhysics(),
-          slivers: [
-            NavAwareEmptyState(child: _NoAccountsPlaceholder()),
-          ],
+          slivers: [NavAwareEmptyState(child: _NoAccountsPlaceholder())],
         ),
       );
     }
@@ -113,16 +129,20 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
         onRefresh: onRefresh,
         child: const CustomScrollView(
           physics: AlwaysScrollableScrollPhysics(),
-          slivers: [
-            NavAwareEmptyState(child: _ErrorPlaceholder()),
-          ],
+          slivers: [NavAwareEmptyState(child: _ErrorPlaceholder())],
         ),
       );
     }
 
-    final liveConnections = summary.connections.where((c) => c.status != ConnectionStatus.disconnected).toList();
-    final disconnected = summary.connections.where((c) => c.status == ConnectionStatus.disconnected).toList();
-    final needsAttention = liveConnections.where((c) => c.status == ConnectionStatus.needsAttention).toList();
+    final liveConnections = summary.connections
+        .where((c) => c.status != ConnectionStatus.disconnected)
+        .toList();
+    final disconnected = summary.connections
+        .where((c) => c.status == ConnectionStatus.disconnected)
+        .toList();
+    final needsAttention = liveConnections
+        .where((c) => c.status == ConnectionStatus.needsAttention)
+        .toList();
 
     // A hidden account (a delete whose purge is still queued, or one hidden
     // without a purge in the past) is excluded here and never rendered
@@ -132,21 +152,31 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
     for (final conn in liveConnections) {
       for (final acct in conn.accounts) {
         if (acct.hiddenAt != null) continue;
-        rowsByClass.putIfAbsent(acct.accountClass, () => []).add(_Row(acct, conn));
+        rowsByClass
+            .putIfAbsent(acct.accountClass, () => [])
+            .add(_Row(acct, conn));
       }
     }
     // Exactly the population the net-worth total (and so its chart) is built
     // from — a null currencyCode defaults to the reporting currency
     // server-side (never a mismatch), matching NetWorthCalculator.summarize.
-    final hasForeignCurrencyAccounts = rowsByClass.values.expand((rows) => rows).any(
-          (row) => row.account.currencyCode != null &&
-              row.account.currencyCode!.toUpperCase() != summary.currency.toUpperCase(),
+    final hasForeignCurrencyAccounts = rowsByClass.values
+        .expand((rows) => rows)
+        .any(
+          (row) =>
+              row.account.currencyCode != null &&
+              row.account.currencyCode!.toUpperCase() !=
+                  summary.currency.toUpperCase(),
         );
-    // Nothing at all is linked (no cash, credit, investment, loan or other),
-    // which is when net worth and its trend are meaningless to show — both
-    // would just be a permanent, misleading $0.00 rather than an actual
-    // empty account's balance.
-    final hasAnyAccounts = rowsByClass.isNotEmpty;
+    // Nothing at all is linked (no cash, credit, investment, loan or other)
+    // and no manual asset has been declared either, which is when net worth
+    // and its trend are meaningless to show — both would just be a
+    // permanent, misleading $0.00 rather than an actual empty account's
+    // balance.
+    final hasAnyAccounts =
+        rowsByClass.isNotEmpty ||
+        activeAssets.isNotEmpty ||
+        soldAssets.isNotEmpty;
     if (!hasAnyAccounts) {
       // A CustomScrollView + NavAwareEmptyState here rather than embedding
       // the placeholder in the ListView below — that only centers content
@@ -176,7 +206,8 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       final confirmed = await showConfirmationSheet(
         context,
         title: 'Delete ${account.name}?',
-        body: '${account.name} stops counting toward your net worth and its transaction '
+        body:
+            '${account.name} stops counting toward your net worth and its transaction '
             'history is permanently deleted. This can\'t be undone — you can add the '
             'account back later, but its history won\'t return.',
         confirmLabel: 'Delete account',
@@ -185,11 +216,15 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       if (confirmed != true) return;
       setState(() => _deletingIds.add(account.externalId));
       try {
-        await ref.read(accountsProvider.notifier).hideAccount(account.externalId, purgeHistory: true);
+        await ref
+            .read(accountsProvider.notifier)
+            .hideAccount(account.externalId, purgeHistory: true);
         // A deleted account can change recurring subscriptions, net worth, budgets,
         // goals and every Insights figure — see refreshAfterAccountDeleted's own doc
         // comment. Fire-and-forget: the toast/row reset below don't need to wait on it.
-        unawaited(ref.read(dataRefreshProvider.notifier).refreshForAccountDeleted());
+        unawaited(
+          ref.read(dataRefreshProvider.notifier).refreshForAccountDeleted(),
+        );
         if (context.mounted) {
           showTopToast(context, message: '${account.name} deleted.');
         }
@@ -209,20 +244,94 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       if (!context.mounted) return;
       switch (result.outcome) {
         case UpdateModeLinkOutcome.fixed:
-          showTopToast(context, message: '${conn.displayName} is reconnected and syncing again.');
+          showTopToast(
+            context,
+            message: '${conn.displayName} is reconnected and syncing again.',
+          );
         case UpdateModeLinkOutcome.cancelled:
           break;
         case UpdateModeLinkOutcome.error:
-          showTopToast(context, message: result.errorMessage ?? 'Could not fix ${conn.displayName}. Try again.');
+          showTopToast(
+            context,
+            message:
+                result.errorMessage ??
+                'Could not fix ${conn.displayName}. Try again.',
+          );
       }
     }
 
     Future<void> openActions(_Row row) => _openAccountActionsSheet(
+      context,
+      row,
+      onFix: handleFixConnection,
+      onDelete: handleDelete,
+    );
+
+    Future<void> handleEditAsset(UserAsset asset) async {
+      await showAssetEditorSheet(context, type: asset.assetType, asset: asset);
+    }
+
+    Future<void> handleMarkAssetSold(UserAsset asset) async {
+      final result = await showMarkAssetSoldSheet(context, asset: asset);
+      if (result == null || !context.mounted) return;
+      setState(() => _busyAssetIds.add(asset.id));
+      final ok = await ref
+          .read(userAssetsProvider.notifier)
+          .dispose(
+            asset.id,
+            disposedOn: result.disposedOn,
+            soldValue: result.soldValue,
+            soldCurrency: result.soldCurrency,
+          );
+      unawaited(
+        ref.read(dataRefreshProvider.notifier).refreshForAssetChanged(),
+      );
+      if (context.mounted) {
+        showTopToast(
           context,
-          row,
-          onFix: handleFixConnection,
-          onDelete: handleDelete,
+          message: ok
+              ? '${asset.displayName} marked as sold.'
+              : "Couldn't update ${asset.displayName}.",
         );
+      }
+      if (mounted) setState(() => _busyAssetIds.remove(asset.id));
+    }
+
+    Future<void> handleDeleteAsset(UserAsset asset) async {
+      final confirmed = await showConfirmationSheet(
+        context,
+        title: 'Delete "${asset.displayName}"?',
+        body:
+            'This removes it entirely, including from your net worth history. This '
+            'can\'t be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
+      if (confirmed != true) return;
+      setState(() => _busyAssetIds.add(asset.id));
+      final ok = await ref.read(userAssetsProvider.notifier).delete(asset.id);
+      unawaited(
+        ref.read(dataRefreshProvider.notifier).refreshForAssetChanged(),
+      );
+      if (context.mounted) {
+        showTopToast(
+          context,
+          message: ok
+              ? '${asset.displayName} deleted.'
+              : "Couldn't delete ${asset.displayName}.",
+        );
+      }
+      if (mounted) setState(() => _busyAssetIds.remove(asset.id));
+    }
+
+    Future<void> openAssetActions(UserAsset asset) => _openAssetActionsSheet(
+      context,
+      asset,
+      typeCatalog: assetTypeCatalog,
+      onEdit: handleEditAsset,
+      onMarkSold: handleMarkAssetSold,
+      onDelete: handleDeleteAsset,
+    );
 
     return RefreshIndicator(
       color: NafiaColors.brand,
@@ -233,10 +342,15 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
           const _SecurityInfoBanner(),
           _NetWorthHero(summary: summary),
           const SizedBox(height: 16),
-          NetWorthChartSection(hasForeignCurrencyAccounts: hasForeignCurrencyAccounts),
+          NetWorthChartSection(
+            hasForeignCurrencyAccounts: hasForeignCurrencyAccounts,
+          ),
           const SizedBox(height: 20),
           if (needsAttention.isNotEmpty) ...[
-            _NeedsAttentionSection(connections: needsAttention, onFix: handleFixConnection),
+            _NeedsAttentionSection(
+              connections: needsAttention,
+              onFix: handleFixConnection,
+            ),
             const SizedBox(height: 20),
           ],
           if (rowsByClass[AccountClass.cash]?.isNotEmpty == true) ...[
@@ -247,6 +361,29 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
               referenceCurrency: summary.currency,
               onOpenActions: openActions,
               deletingIds: _deletingIds,
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (rowsByClass[AccountClass.investment]?.isNotEmpty == true) ...[
+            _SectionLabel('Investments'),
+            const SizedBox(height: 10),
+            _AccountsSection(
+              rows: rowsByClass[AccountClass.investment]!,
+              referenceCurrency: summary.currency,
+              onOpenActions: openActions,
+              deletingIds: _deletingIds,
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (activeAssets.isNotEmpty) ...[
+            _SectionLabel('Assets'),
+            const SizedBox(height: 10),
+            _AssetsSection(
+              assets: activeAssets,
+              referenceCurrency: summary.currency,
+              typeCatalog: assetTypeCatalog,
+              onOpenActions: openAssetActions,
+              busyIds: _busyAssetIds,
             ),
             const SizedBox(height: 20),
           ],
@@ -261,19 +398,7 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
             ),
             const SizedBox(height: 20),
           ],
-          if (rowsByClass[AccountClass.investment]?.isNotEmpty == true) ...[
-            const SizedBox(height: 20),
-            _SectionLabel('Investments'),
-            const SizedBox(height: 10),
-            _AccountsSection(
-              rows: rowsByClass[AccountClass.investment]!,
-              referenceCurrency: summary.currency,
-              onOpenActions: openActions,
-              deletingIds: _deletingIds,
-            ),
-          ],
           if (rowsByClass[AccountClass.loan]?.isNotEmpty == true) ...[
-            const SizedBox(height: 20),
             _SectionLabel('Loans'),
             const SizedBox(height: 10),
             _AccountsSection(
@@ -282,9 +407,9 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
               onOpenActions: openActions,
               deletingIds: _deletingIds,
             ),
+            const SizedBox(height: 20),
           ],
           if (rowsByClass[AccountClass.other]?.isNotEmpty == true) ...[
-            const SizedBox(height: 20),
             _SectionLabel('Other'),
             const SizedBox(height: 10),
             _AccountsSection(
@@ -293,9 +418,20 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
               onOpenActions: openActions,
               deletingIds: _deletingIds,
             ),
+            const SizedBox(height: 20),
+          ],
+          if (soldAssets.isNotEmpty) ...[
+            _SectionLabel('Sold'),
+            const SizedBox(height: 10),
+            _SoldAssetsSection(
+              assets: soldAssets,
+              typeCatalog: assetTypeCatalog,
+              onDelete: handleDeleteAsset,
+              busyIds: _busyAssetIds,
+            ),
+            const SizedBox(height: 20),
           ],
           if (disconnected.isNotEmpty) ...[
-            const SizedBox(height: 20),
             _SectionLabel('Disconnected'),
             const SizedBox(height: 10),
             _DisconnectedSection(connections: disconnected),
@@ -308,12 +444,47 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
 
 // ── Net worth hero ────────────────────────────────────────────────────────────
 
-class _NetWorthHero extends StatelessWidget {
+class _NetWorthHero extends ConsumerWidget {
   final ConnectionsSummary summary;
   const _NetWorthHero({required this.summary});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The Cash/Assets split needs the full breakdown (which groups know
+    // about manually-declared assets separately from linked accounts) — the
+    // plain summary only has a single combined Assets figure. Fall back to
+    // that single figure while the breakdown is loading/unavailable rather
+    // than block the hero on a second fetch it doesn't strictly need.
+    final breakdown = ref.watch(netWorthBreakdownProvider).value;
+    final stats = [
+      if (breakdown == null)
+        _MiniStat(
+          label: 'Assets',
+          value: summary.assets,
+          currency: summary.currency,
+          color: context.nc.positive,
+        )
+      else ...[
+        _MiniStat(
+          label: 'Cash',
+          value: breakdown.cashSubtotal,
+          currency: breakdown.currency,
+          color: context.nc.positive,
+        ),
+        _MiniStat(
+          label: 'Assets',
+          value: breakdown.manualAssetSubtotal,
+          currency: breakdown.currency,
+          color: NafiaColors.gold,
+        ),
+      ],
+      _MiniStat(
+        label: 'Liabilities',
+        value: summary.liabilities,
+        currency: summary.currency,
+        color: context.nc.negative,
+      ),
+    ];
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -331,40 +502,38 @@ class _NetWorthHero extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          // The headline figure and the Assets/Liabilities stats share this
-          // one line instead of the stats sitting on a row of their own below
-          // it — that's what actually shrinks the card's height, since
-          // Assets and Liabilities were already side by side either way.
-          // Wrap, not Row, at both levels: on a typical phone width all three
-          // sit on one line, but "Liabilities" plus a real balance can
-          // genuinely be too wide next to a large net-worth figure on a
-          // narrow device or a bumped text-scale factor — nesting Wrap
-          // inside Wrap lets the layout degrade to two lines (stats below
-          // the figure) or, in the extreme, three, rather than ever hard
-          // RenderFlex-overflowing.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
+          // The headline figure gets a full line to itself — with three
+          // breakdown stats (Cash/Assets/Liabilities) instead of the old
+          // single Assets figure, cramming them beside the figure on one
+          // line got crowded fast, especially on narrower phones or at a
+          // bumped text-scale factor. It now reads top (big number) then
+          // detail (small stat row), like a stat card rather than a wrapped
+          // sentence.
+          Text(
+            summary.incomplete
+                ? '—'
+                : formatAmount(summary.netWorth, summary.currency),
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: context.nc.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: context.nc.border),
+          const SizedBox(height: 14),
+          // Equal-width tiles with a hairline divider between them (the same
+          // shape as MonthlySnapshotCard's Income/Spent/Net/Sadaqah row) —
+          // each stat gets its own fixed slot regardless of how many there
+          // are (2 or 3), so the row never reflows or overflows the way the
+          // old inline Wrap could.
+          Row(
             children: [
-              Text(
-                summary.incomplete ? '—' : formatAmount(summary.netWorth, summary.currency),
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                  color: context.nc.textPrimary,
-                ),
-              ),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 14,
-                runSpacing: 4,
-                children: [
-                  _MiniStat(label: 'Assets', value: summary.assets, currency: summary.currency, color: context.nc.positive),
-                  _MiniStat(label: 'Liabilities', value: summary.liabilities, currency: summary.currency, color: context.nc.negative),
-                ],
-              ),
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) _StatDivider(),
+                Expanded(child: stats[i]),
+              ],
             ],
           ),
         ],
@@ -373,31 +542,67 @@ class _NetWorthHero extends StatelessWidget {
   }
 }
 
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 30, color: context.nc.border);
+}
+
 class _MiniStat extends StatelessWidget {
   final String label;
   final double value;
   final String currency;
   final Color color;
-  const _MiniStat({required this.label, required this.value, required this.currency, required this.color});
+  const _MiniStat({
+    required this.label,
+    required this.value,
+    required this.currency,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Dot, label and value all on one line, sized to its own content
-    // (mainAxisSize.min) rather than an Expanded half-row — it now sits
-    // beside the net worth figure itself, not below it, so it needs to stay
-    // compact rather than stretch to fill a share of the row.
-    return Row(
+    // A compact stat tile: dot + label on top, value below, both centered —
+    // sized to fill its Expanded slot in the row rather than its own
+    // content, so 2 stats and 3 stats each spread evenly across the card's
+    // width.
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: 11, color: context.nc.textMuted)),
-        const SizedBox(width: 6),
-        Flexible(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: context.nc.textMuted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
           child: Text(
             formatAmount(value, currency),
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textPrimary,
+            ),
           ),
         ),
       ],
@@ -411,17 +616,17 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Text(
-          text.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-            color: context.nc.textMuted,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(left: 4),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.6,
+        color: context.nc.textMuted,
+      ),
+    ),
+  );
 }
 
 // ── Accounts section (one GroupedCard-style container) ────────────────────────
@@ -452,21 +657,293 @@ class _AccountsSection extends StatelessWidget {
                     row: rows[i],
                     referenceCurrency: referenceCurrency,
                     onTap: () => onOpenActions(rows[i]),
-                    isDeleting: deletingIds.contains(rows[i].account.externalId),
+                    isDeleting: deletingIds.contains(
+                      rows[i].account.externalId,
+                    ),
                   )
                 : _CashAccountRow(
                     row: rows[i],
                     referenceCurrency: referenceCurrency,
                     onTap: () => onOpenActions(rows[i]),
-                    isDeleting: deletingIds.contains(rows[i].account.externalId),
+                    isDeleting: deletingIds.contains(
+                      rows[i].account.externalId,
+                    ),
                   ),
-            if (i < rows.length - 1) Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.border),
+            if (i < rows.length - 1)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
           ],
         ],
       ),
     );
   }
 }
+
+// ── Assets section (manual, self-reported — gold, property, vehicles, …) ──────
+
+class _AssetsSection extends StatelessWidget {
+  final List<UserAsset> assets;
+  final String referenceCurrency;
+  final List<AssetTypeOption>? typeCatalog;
+  final void Function(UserAsset) onOpenActions;
+  final Set<String> busyIds;
+
+  const _AssetsSection({
+    required this.assets,
+    required this.referenceCurrency,
+    this.typeCatalog,
+    required this.onOpenActions,
+    this.busyIds = const {},
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: glassSurfaceDecoration(context, radius: 18),
+      child: AnimatedItemGroup<UserAsset>(
+        items: assets,
+        keyOf: (asset) => asset.id,
+        itemBuilder: (context, asset, isLast) => Column(
+          children: [
+            _AssetRow(
+              asset: asset,
+              referenceCurrency: referenceCurrency,
+              typeCatalog: typeCatalog,
+              onTap: () => onOpenActions(asset),
+              isBusy: busyIds.contains(asset.id),
+            ),
+            if (!isLast)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AssetRow extends StatelessWidget {
+  final UserAsset asset;
+  final String referenceCurrency;
+  final List<AssetTypeOption>? typeCatalog;
+  final VoidCallback onTap;
+  final bool isBusy;
+  const _AssetRow({
+    required this.asset,
+    required this.referenceCurrency,
+    this.typeCatalog,
+    required this.onTap,
+    this.isBusy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final visual = AssetTypeVisual.resolve(asset.assetType, typeCatalog);
+    final foreignCurrencyCode = currencyCodeLabel(
+      asset.currency,
+      referenceCurrency,
+    );
+    final subtitleParts = <String>[
+      visual.longName,
+      if (asset.purchaseDate != null)
+        'bought ${_shortDate(asset.purchaseDate!)}',
+    ];
+    return AnimatedOpacity(
+      opacity: isBusy ? 0.5 : 1,
+      duration: const Duration(milliseconds: 200),
+      child: PressableScale(
+        onTap: isBusy ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tintFor(
+                    visual.color,
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: Icon(visual.icon, size: 20, color: visual.color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      asset.displayName,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitleParts.join(' · '),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatAmount(asset.value, asset.currency),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                  if (foreignCurrencyCode != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      foreignCurrencyCode,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(width: 4),
+              _RowTrailingIcon(isDeleting: isBusy, color: context.nc.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A muted list of disposed ("sold") assets — mirrors [_DisconnectedSection]'s
+/// look: no tap-to-edit (a sold asset is frozen), only a hard-delete action,
+/// since the whole point of marking sold rather than deleting outright is to
+/// keep it counted in history up to the sale date.
+class _SoldAssetsSection extends StatelessWidget {
+  final List<UserAsset> assets;
+  final List<AssetTypeOption>? typeCatalog;
+  final void Function(UserAsset) onDelete;
+  final Set<String> busyIds;
+  const _SoldAssetsSection({
+    required this.assets,
+    this.typeCatalog,
+    required this.onDelete,
+    this.busyIds = const {},
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < assets.length; i++) ...[
+            AnimatedOpacity(
+              opacity: busyIds.contains(assets[i].id) ? 0.5 : 1,
+              duration: const Duration(milliseconds: 200),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      AssetTypeVisual.resolve(
+                        assets[i].assetType,
+                        typeCatalog,
+                      ).icon,
+                      size: 18,
+                      color: context.nc.textMuted,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            assets[i].displayName,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.nc.textSecondary,
+                            ),
+                          ),
+                          if (assets[i].disposedOn != null)
+                            Text(
+                              assets[i].soldValue != null
+                                  ? 'Sold ${_shortDate(assets[i].disposedOn!)} for '
+                                        '${formatAmount(assets[i].soldValue!, assets[i].soldCurrency ?? assets[i].currency)}'
+                                  : 'Sold ${_shortDate(assets[i].disposedOn!)}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: context.nc.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: busyIds.contains(assets[i].id)
+                          ? null
+                          : () => onDelete(assets[i]),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: context.nc.textMuted,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (i < assets.length - 1)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _shortDate(DateTime d) => DateFormat('MMM d, yyyy').format(d);
 
 // ── Bank icon: the connection's real logo, falling back to an accent-tinted
 // initial when Plaid has none on file or the server hasn't resolved one yet ──
@@ -480,7 +957,10 @@ class _BankIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logoBytes = _decodeLogo(connection.institutionLogo);
-    final accent = parseCategoryColor(connection.institutionPrimaryColor, NafiaColors.brand);
+    final accent = parseCategoryColor(
+      connection.institutionPrimaryColor,
+      NafiaColors.brand,
+    );
     if (logoBytes != null) {
       const radius = _size * 0.3;
       return Container(
@@ -496,17 +976,33 @@ class _BankIcon extends StatelessWidget {
         // margin around the mark instead of filling the tile edge to edge.
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: Image.memory(logoBytes, fit: BoxFit.cover, gaplessPlayback: true),
+          child: Image.memory(
+            logoBytes,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
         ),
       );
     }
-    final initial = connection.displayName.trim().isNotEmpty ? connection.displayName.trim()[0].toUpperCase() : '?';
+    final initial = connection.displayName.trim().isNotEmpty
+        ? connection.displayName.trim()[0].toUpperCase()
+        : '?';
     return Container(
       width: _size,
       height: _size,
-      decoration: BoxDecoration(color: accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(_size * 0.3)),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(_size * 0.3),
+      ),
       alignment: Alignment.center,
-      child: Text(initial, style: TextStyle(fontSize: _size * 0.4, fontWeight: FontWeight.w800, color: accent)),
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: _size * 0.4,
+          fontWeight: FontWeight.w800,
+          color: accent,
+        ),
+      ),
     );
   }
 
@@ -557,13 +1053,23 @@ class _CashAccountRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(account.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                    Text(
+                      account.name,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 3),
                     Text(
                       '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}'
                       '${row.connection.lastSyncedAt != null ? ' · ${_relative(row.connection.lastSyncedAt!)}' : ''}',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -573,19 +1079,30 @@ class _CashAccountRow extends StatelessWidget {
                 children: [
                   Text(
                     formatAmount(account.currentBalance ?? 0, currency),
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
                   ),
                   if (foreignCurrencyCode != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       foreignCurrencyCode,
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ],
               ),
               const SizedBox(width: 4),
-              _RowTrailingIcon(isDeleting: isDeleting, color: context.nc.textMuted),
+              _RowTrailingIcon(
+                isDeleting: isDeleting,
+                color: context.nc.textMuted,
+              ),
             ],
           ),
         ),
@@ -635,7 +1152,10 @@ class _CreditAccountRow extends StatelessWidget {
     final foreignCurrencyCode = currencyCodeLabel(currency, referenceCurrency);
     final owed = account.currentBalance ?? 0;
     final limit = account.creditLimit;
-    final utilization = creditUtilization(balance: account.currentBalance, limit: limit);
+    final utilization = creditUtilization(
+      balance: account.currentBalance,
+      limit: limit,
+    );
     final details = account.creditDetails;
     final due = creditDueInfo(
       dueDate: details?.nextPaymentDueDate,
@@ -661,12 +1181,22 @@ class _CreditAccountRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(account.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                        Text(
+                          account.name,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.nc.textPrimary,
+                          ),
+                        ),
                         const SizedBox(height: 3),
                         Text(
                           '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}',
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.nc.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -676,19 +1206,30 @@ class _CreditAccountRow extends StatelessWidget {
                     children: [
                       Text(
                         formatAmount(owed, currency),
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.nc.textPrimary,
+                        ),
                       ),
                       if (foreignCurrencyCode != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           foreignCurrencyCode,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: context.nc.textMuted),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: context.nc.textMuted,
+                          ),
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(width: 4),
-                  _RowTrailingIcon(isDeleting: isDeleting, color: context.nc.textMuted),
+                  _RowTrailingIcon(
+                    isDeleting: isDeleting,
+                    color: context.nc.textMuted,
+                  ),
                 ],
               ),
               if (utilization != null) ...[
@@ -700,19 +1241,24 @@ class _CreditAccountRow extends StatelessWidget {
                   currency: currency,
                 ),
               ],
-              if (due.label != null || details?.minimumPaymentAmount != null) ...[
+              if (due.label != null ||
+                  details?.minimumPaymentAmount != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
                     if (due.label != null) DueDatePill(info: due),
-                    if (due.label != null && details?.minimumPaymentAmount != null)
+                    if (due.label != null &&
+                        details?.minimumPaymentAmount != null)
                       const SizedBox(width: 8),
                     if (details?.minimumPaymentAmount != null)
                       Flexible(
                         child: Text(
                           'Min ${formatAmount(details!.minimumPaymentAmount!, currency)}',
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: context.nc.textMuted,
+                          ),
                         ),
                       ),
                   ],
@@ -755,7 +1301,9 @@ Future<void> _openAccountActionsSheet(
     context: context,
     useRootNavigator: true,
     backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     // A credit card's detail panel can outgrow the default 9/16 cap on a short
     // device, so the sheet scrolls — but the actions stay pinned below it. The
     // card's numbers are what the user came to read; the actions are what they
@@ -764,7 +1312,9 @@ Future<void> _openAccountActionsSheet(
     builder: (sheetCtx) => SafeArea(
       top: false,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.8),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.8,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -774,7 +1324,10 @@ Future<void> _openAccountActionsSheet(
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(color: sheetCtx.nc.border, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: sheetCtx.nc.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             Padding(
@@ -789,12 +1342,20 @@ Future<void> _openAccountActionsSheet(
                       children: [
                         Text(
                           account.name,
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: sheetCtx.nc.textPrimary),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: sheetCtx.nc.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}',
-                          style: TextStyle(fontSize: 13, color: sheetCtx.nc.textMuted),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: sheetCtx.nc.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -808,7 +1369,10 @@ Future<void> _openAccountActionsSheet(
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
                   children: [
-                    CreditCardDetailPanel(account: account, now: DateTime.now()),
+                    CreditCardDetailPanel(
+                      account: account,
+                      now: DateTime.now(),
+                    ),
                   ],
                 ),
               ),
@@ -848,12 +1412,17 @@ class _ActionRow extends StatelessWidget {
   final String label;
   final bool destructive;
   final VoidCallback onTap;
-  const _ActionRow({required this.icon, required this.label, required this.onTap, this.destructive = false});
+  const _ActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final color = destructive ? context.nc.negative : context.nc.textPrimary;
-    return InkWell(
+    return PressableScale(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -861,11 +1430,124 @@ class _ActionRow extends StatelessWidget {
           children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(width: 16),
-            Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+// ── Asset actions sheet ──────────────────────────────────────────────────────
+
+enum _AssetAction { edit, markSold, delete }
+
+Future<void> _openAssetActionsSheet(
+  BuildContext context,
+  UserAsset asset, {
+  List<AssetTypeOption>? typeCatalog,
+  required Future<void> Function(UserAsset) onEdit,
+  required Future<void> Function(UserAsset) onMarkSold,
+  required Future<void> Function(UserAsset) onDelete,
+}) async {
+  final visual = AssetTypeVisual.resolve(asset.assetType, typeCatalog);
+  final action = await showModalBottomSheet<_AssetAction>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: context.nc.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: sheetCtx.nc.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: tintFor(
+                      visual.color,
+                      isDark: Theme.of(sheetCtx).brightness == Brightness.dark,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(visual.icon, size: 20, color: visual.color),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    asset.displayName,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      color: sheetCtx.nc.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: sheetCtx.nc.border),
+          const SizedBox(height: 6),
+          _ActionRow(
+            icon: Icons.edit_outlined,
+            label: 'Edit',
+            onTap: () => Navigator.pop(sheetCtx, _AssetAction.edit),
+          ),
+          if (asset.sellable)
+            _ActionRow(
+              icon: Icons.sell_outlined,
+              label: 'Mark as sold',
+              onTap: () => Navigator.pop(sheetCtx, _AssetAction.markSold),
+            ),
+          _ActionRow(
+            icon: Icons.delete_outline_rounded,
+            label: 'Delete',
+            destructive: true,
+            onTap: () => Navigator.pop(sheetCtx, _AssetAction.delete),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+
+  if (!context.mounted || action == null) return;
+  switch (action) {
+    case _AssetAction.edit:
+      await onEdit(asset);
+    case _AssetAction.markSold:
+      await onMarkSold(asset);
+    case _AssetAction.delete:
+      await onDelete(asset);
   }
 }
 
@@ -890,7 +1572,10 @@ String _needsAttentionReason(String? errorCode) {
 class _NeedsAttentionSection extends StatelessWidget {
   final List<BankConnection> connections;
   final void Function(BankConnection) onFix;
-  const _NeedsAttentionSection({required this.connections, required this.onFix});
+  const _NeedsAttentionSection({
+    required this.connections,
+    required this.onFix,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -904,24 +1589,46 @@ class _NeedsAttentionSection extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.nc.warningSurface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.nc.warning.withValues(alpha: 0.3)),
+            border: Border.all(
+              color: context.nc.warning.withValues(alpha: 0.3),
+            ),
           ),
           child: Column(
             children: [
               for (var i = 0; i < connections.length; i++) ...[
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, size: 20, color: context.nc.warning),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 20,
+                        color: context.nc.warning,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(connections[i].displayName, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                            Text(
+                              connections[i].displayName,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: context.nc.textPrimary,
+                              ),
+                            ),
                             const SizedBox(height: 2),
-                            Text(_needsAttentionReason(connections[i].errorCode), style: TextStyle(fontSize: 12, color: context.nc.textSecondary)),
+                            Text(
+                              _needsAttentionReason(connections[i].errorCode),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.nc.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -929,16 +1636,31 @@ class _NeedsAttentionSection extends StatelessWidget {
                         onPressed: () => onFix(connections[i]),
                         style: TextButton.styleFrom(
                           foregroundColor: context.nc.warning,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: const Text('Fix connection', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        child: const Text(
+                          'Fix connection',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                if (i < connections.length - 1) Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.warning.withValues(alpha: 0.2)),
+                if (i < connections.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: context.nc.warning.withValues(alpha: 0.2),
+                  ),
               ],
             ],
           ),
@@ -958,7 +1680,10 @@ class _DisconnectedSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         children: [
           for (var i = 0; i < connections.length; i++) ...[
@@ -966,16 +1691,39 @@ class _DisconnectedSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  Icon(Icons.link_off_rounded, size: 18, color: context.nc.textMuted),
+                  Icon(
+                    Icons.link_off_rounded,
+                    size: 18,
+                    color: context.nc.textMuted,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(connections[i].displayName, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: context.nc.textSecondary)),
+                    child: Text(
+                      connections[i].displayName,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textSecondary,
+                      ),
+                    ),
                   ),
-                  Text('Not in net worth', style: TextStyle(fontSize: 11.5, color: context.nc.textMuted)),
+                  Text(
+                    'Not in net worth',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.nc.textMuted,
+                    ),
+                  ),
                 ],
               ),
             ),
-            if (i < connections.length - 1) Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.border),
+            if (i < connections.length - 1)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
           ],
         ],
       ),
@@ -1000,7 +1748,11 @@ class _ErrorPlaceholder extends StatelessWidget {
             color: context.nc.muted,
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.cloud_off_rounded, size: 28, color: context.nc.textMuted),
+          child: Icon(
+            Icons.cloud_off_rounded,
+            size: 28,
+            color: context.nc.textMuted,
+          ),
         ),
         const SizedBox(height: 16),
         Text(
@@ -1016,7 +1768,11 @@ class _ErrorPlaceholder extends StatelessWidget {
         Text(
           'Swipe down and try again, inshaAllah.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+          style: TextStyle(
+            fontSize: 13,
+            color: context.nc.textMuted,
+            height: 1.5,
+          ),
         ),
       ],
     );
@@ -1062,7 +1818,11 @@ class _NoAccountsPlaceholder extends StatelessWidget {
           Text(
             'Tap the link button below to connect your first bank account.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+            style: TextStyle(
+              fontSize: 13,
+              color: context.nc.textMuted,
+              height: 1.5,
+            ),
           ),
         ],
       ),
@@ -1079,15 +1839,22 @@ class _NetWorthHeroSkeleton extends StatefulWidget {
   State<_NetWorthHeroSkeleton> createState() => _NetWorthHeroSkeletonState();
 }
 
-class _NetWorthHeroSkeletonState extends State<_NetWorthHeroSkeleton> with SingleTickerProviderStateMixin {
+class _NetWorthHeroSkeletonState extends State<_NetWorthHeroSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1105,15 +1872,68 @@ class _NetWorthHeroSkeletonState extends State<_NetWorthHeroSkeleton> with Singl
           opacity: _opacity.value,
           child: Container(
             width: double.infinity,
-            height: 108,
+            // Tall enough for the label, the headline figure, the divider
+            // and the 3-stat row below it — matches the real hero's shape
+            // now that the stats sit on their own row instead of beside the
+            // figure.
+            height: 172,
             padding: const EdgeInsets.all(20),
             decoration: glassSurfaceDecoration(context, radius: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 90, height: 11, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: 90,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
                 const SizedBox(height: 10),
-                Container(width: 160, height: 26, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(8))),
+                Container(
+                  width: 160,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Divider(height: 1, color: context.nc.border),
+                const SizedBox(height: 14),
+                Row(
+                  children: List.generate(
+                    3,
+                    (i) => Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: i < 2 ? 16 : 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: context.nc.borderLight,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: 56,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: context.nc.borderLight,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1142,9 +1962,10 @@ class _AccountCardSkeletonState extends State<_AccountCardSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override

@@ -163,6 +163,51 @@ class _Entry<T> {
   bool exiting = false;
 }
 
+/// The matching/diffing rules [AnimatedSliverList] and [AnimatedItemGroup]
+/// both need: new keys are added (animating in, unless this is the first
+/// sync), vanished keys are marked `exiting` and kept in their old slot until
+/// their collapse finishes, survivors have their item refreshed and are
+/// re-ordered to match [items]. Mutates [entries] in place.
+void _resyncEntries<T>({
+  required List<_Entry<T>> entries,
+  required List<T> items,
+  required Object Function(T item) keyOf,
+  required bool firstSync,
+}) {
+  final byKey = {for (final e in entries) e.key: e};
+  final oldIndex = <Object, int>{
+    for (var i = 0; i < entries.length; i++) entries[i].key: i,
+  };
+
+  final nextKeys = <Object>{};
+  final next = <_Entry<T>>[];
+  for (final item in items) {
+    final k = keyOf(item);
+    nextKeys.add(k);
+    final existing = byKey[k];
+    if (existing != null) {
+      existing.item = item;
+      existing.exiting = false;
+      next.add(existing);
+    } else {
+      next.add(_Entry<T>(k, item, entering: !firstSync));
+    }
+  }
+
+  // Rows whose key is gone: keep them, in their old slot, collapsing out.
+  final leaving = entries.where((e) => !nextKeys.contains(e.key)).toList()
+    ..sort((a, b) => (oldIndex[a.key] ?? 0).compareTo(oldIndex[b.key] ?? 0));
+  for (final e in leaving) {
+    e.exiting = true;
+    final at = (oldIndex[e.key] ?? next.length).clamp(0, next.length);
+    next.insert(at, e);
+  }
+
+  entries
+    ..clear()
+    ..addAll(next);
+}
+
 class _AnimatedSliverListState<T> extends State<AnimatedSliverList<T>> {
   final List<_Entry<T>> _entries = [];
   bool _firstSync = true;
@@ -179,44 +224,13 @@ class _AnimatedSliverListState<T> extends State<AnimatedSliverList<T>> {
     _resync();
   }
 
-  /// Diffs [widget.items] against the rows currently on screen: new keys are
-  /// added (animating in, unless this is the first sync), vanished keys are
-  /// marked `exiting` and kept in place until their collapse finishes,
-  /// survivors have their item refreshed and are re-ordered to match.
   void _resync() {
-    final keyOf = widget.keyOf;
-    final byKey = {for (final e in _entries) e.key: e};
-    final oldIndex = <Object, int>{
-      for (var i = 0; i < _entries.length; i++) _entries[i].key: i,
-    };
-
-    final nextKeys = <Object>{};
-    final next = <_Entry<T>>[];
-    for (final item in widget.items) {
-      final k = keyOf(item);
-      nextKeys.add(k);
-      final existing = byKey[k];
-      if (existing != null) {
-        existing.item = item;
-        existing.exiting = false;
-        next.add(existing);
-      } else {
-        next.add(_Entry<T>(k, item, entering: !_firstSync));
-      }
-    }
-
-    // Rows whose key is gone: keep them, in their old slot, collapsing out.
-    final leaving = _entries.where((e) => !nextKeys.contains(e.key)).toList()
-      ..sort((a, b) => (oldIndex[a.key] ?? 0).compareTo(oldIndex[b.key] ?? 0));
-    for (final e in leaving) {
-      e.exiting = true;
-      final at = (oldIndex[e.key] ?? next.length).clamp(0, next.length);
-      next.insert(at, e);
-    }
-
-    _entries
-      ..clear()
-      ..addAll(next);
+    _resyncEntries(
+      entries: _entries,
+      items: widget.items,
+      keyOf: widget.keyOf,
+      firstSync: _firstSync,
+    );
     _firstSync = false;
   }
 
@@ -249,6 +263,90 @@ class _AnimatedSliverListState<T> extends State<AnimatedSliverList<T>> {
           );
         },
       ),
+    );
+  }
+}
+
+/// [AnimatedSliverList]'s counterpart for a plain (non-sliver) group of rows
+/// — a `Column` inside an ordinary container (a glass card, for instance)
+/// rather than a whole screen built as a `CustomScrollView`. Same matching/
+/// diffing rules (see [_resyncEntries]), same per-row motion — just embedded
+/// wherever a `Column` already was, e.g. the Assets section's card so a newly
+/// added asset slides and fades into the list instead of just appearing.
+///
+/// [itemBuilder] is handed `isLast` (true for the row currently at the
+/// bottom of the animated group, including a row that's mid-exit) so a
+/// caller drawing its own inter-row divider can suppress the final one — the
+/// same "divider only between rows" rule [_AccountsSection]/[_AssetsSection]
+/// already follow, now divider and row collapse together on removal instead
+/// of leaving an orphaned line behind.
+class AnimatedItemGroup<T> extends StatefulWidget {
+  final List<T> items;
+  final Object Function(T item) keyOf;
+  final Widget Function(BuildContext context, T item, bool isLast) itemBuilder;
+  final Duration duration;
+
+  const AnimatedItemGroup({
+    super.key,
+    required this.items,
+    required this.keyOf,
+    required this.itemBuilder,
+    this.duration = kListItemMotion,
+  });
+
+  @override
+  State<AnimatedItemGroup<T>> createState() => _AnimatedItemGroupState<T>();
+}
+
+class _AnimatedItemGroupState<T> extends State<AnimatedItemGroup<T>> {
+  final List<_Entry<T>> _entries = [];
+  bool _firstSync = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _resync();
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedItemGroup<T> old) {
+    super.didUpdateWidget(old);
+    _resync();
+  }
+
+  void _resync() {
+    _resyncEntries(
+      entries: _entries,
+      items: widget.items,
+      keyOf: widget.keyOf,
+      firstSync: _firstSync,
+    );
+    _firstSync = false;
+  }
+
+  void _remove(Object key) {
+    if (!mounted) return;
+    setState(() => _entries.removeWhere((e) => e.key == key));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < _entries.length; i++)
+          AnimatedListSlot(
+            key: ValueKey(_entries[i].key),
+            duration: widget.duration,
+            animateIn: _entries[i].entering,
+            removing: _entries[i].exiting,
+            onRemoved: () => _remove(_entries[i].key),
+            child: widget.itemBuilder(
+              context,
+              _entries[i].item,
+              i == _entries.length - 1,
+            ),
+          ),
+      ],
     );
   }
 }

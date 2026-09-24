@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/plaid_link_flow.dart';
+import '../widgets/accounts/add_to_wallet_sheet.dart';
+import '../widgets/assets/asset_editor_sheet.dart';
+import '../widgets/assets/asset_type_picker_sheet.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/wallet/accounts_tab.dart';
 
 /// The standalone `/accounts` route (Settings, Home's net-worth tap) — shares
-/// [AccountsTab] with the Wallet screen's Accounts tab rather than
+/// [AccountsTab] with the Wallet screen's Wallet tab rather than
 /// maintaining a second copy of the net-worth hero / Cash / Credit cards
 /// layout.
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -39,15 +42,44 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     setState(() => _isLinking = false);
     switch (result.outcome) {
       case PlaidLinkOutcome.linked:
-        showTopToast(context, message: 'Account linked! Transactions are syncing.');
+        showTopToast(
+          context,
+          message: 'Account linked! Transactions are syncing.',
+        );
         break;
       case PlaidLinkOutcome.cancelled:
         break;
       case PlaidLinkOutcome.error:
-        showTopToast(context, message: result.errorMessage ?? 'Could not connect. Try again.');
+        showTopToast(
+          context,
+          message: result.errorMessage ?? 'Could not connect. Try again.',
+        );
         break;
       case PlaidLinkOutcome.limitReached:
-        showTopToast(context, message: result.errorMessage ?? 'You have reached this month\'s bank connection limit.');
+        showTopToast(
+          context,
+          message:
+              result.errorMessage ??
+              'You have reached this month\'s bank connection limit.',
+        );
+    }
+  }
+
+  Future<void> _addToWallet() async {
+    final choice = await showAddToWalletSheet(context);
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case AddToWalletChoice.connectBank:
+        await _link();
+        break;
+      case AddToWalletChoice.addAsset:
+        final type = await showAssetTypePickerSheet(context);
+        if (!mounted || type == null) return;
+        final saved = await showAssetEditorSheet(context, type: type);
+        if (mounted && saved == true) {
+          showTopToast(context, message: 'Asset added.');
+        }
+        break;
     }
   }
 
@@ -62,12 +94,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     });
 
     return Scaffold(
-      appBar: const NafiaAppBar(title: 'Accounts'),
+      appBar: const NafiaAppBar(title: 'Wallet'),
       floatingActionButton: FloatingAddButton(
-        icon: Icons.add_link_rounded,
         enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
         subscriptionLocked: ref.watch(isReadOnlyProvider),
-        onTap: _link,
+        onTap: _addToWallet,
       ),
       body: AccountsTab(
         accountsState: accountsState,

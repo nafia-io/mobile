@@ -37,7 +37,7 @@ class StartupPrefetch {
   static void _warm(Ref ref) {
     // Accounts: the Wallet → Transactions search/filter row and the
     // per-account filter both need this, and nothing else fetches it until
-    // the user opens the Accounts tab.
+    // the user opens the Wallet tab.
     unawaited(_swallow(ref.read(accountsProvider.notifier).fetch()));
   }
 

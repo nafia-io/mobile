@@ -7,6 +7,9 @@ import '../providers/subscription_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/plaid_link_flow.dart';
 import '../utils/transaction_page_size.dart';
+import '../widgets/accounts/add_to_wallet_sheet.dart';
+import '../widgets/assets/asset_editor_sheet.dart';
+import '../widgets/assets/asset_type_picker_sheet.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
@@ -28,7 +31,7 @@ class WalletScreen extends ConsumerStatefulWidget {
 }
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
-  int _tabIndex = 0; // 0 = Transactions, 1 = Accounts
+  int _tabIndex = 0; // 0 = Transactions, 1 = Wallet
   bool _isLinking = false;
   Timer? _syncPollTimer;
   bool _didInitialFetch = false;
@@ -90,15 +93,44 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     setState(() => _isLinking = false);
     switch (result.outcome) {
       case PlaidLinkOutcome.linked:
-        showTopToast(context, message: 'Account linked! Transactions are syncing.');
+        showTopToast(
+          context,
+          message: 'Account linked! Transactions are syncing.',
+        );
         break;
       case PlaidLinkOutcome.cancelled:
         break;
       case PlaidLinkOutcome.error:
-        showTopToast(context, message: result.errorMessage ?? 'Could not connect. Try again.');
+        showTopToast(
+          context,
+          message: result.errorMessage ?? 'Could not connect. Try again.',
+        );
         break;
       case PlaidLinkOutcome.limitReached:
-        showTopToast(context, message: result.errorMessage ?? 'You have reached this month\'s bank connection limit.');
+        showTopToast(
+          context,
+          message:
+              result.errorMessage ??
+              'You have reached this month\'s bank connection limit.',
+        );
+    }
+  }
+
+  Future<void> _addToWallet() async {
+    final choice = await showAddToWalletSheet(context);
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case AddToWalletChoice.connectBank:
+        await _link();
+        break;
+      case AddToWalletChoice.addAsset:
+        final type = await showAssetTypePickerSheet(context);
+        if (!mounted || type == null) return;
+        final saved = await showAssetEditorSheet(context, type: type);
+        if (mounted && saved == true) {
+          showTopToast(context, message: 'Asset added.');
+        }
+        break;
     }
   }
 
@@ -144,7 +176,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             resetSignal: _tabIndex,
             headerBuilder: (context, t) => PageTabHeader(
               title: 'Wallet',
-              tabs: const ['Transactions', 'Accounts'],
+              tabs: const ['Transactions', 'Wallet'],
               selectedIndex: _tabIndex,
               t: t,
               onChanged: (i) {
@@ -197,10 +229,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               bottom: context.navBarSideFabBottom,
               right: 16,
               child: FloatingAddButton(
-                icon: Icons.add_link_rounded,
                 enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
                 subscriptionLocked: ref.watch(isReadOnlyProvider),
-                onTap: _link,
+                onTap: _addToWallet,
               ),
             ),
         ],

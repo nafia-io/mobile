@@ -18,6 +18,7 @@ import '../services/push/notification_priming_service.dart';
 import '../services/push/push_service.dart';
 import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
+import '../widgets/accounts/net_worth_breakdown_sheet.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
 import '../widgets/home/quick_settings_sheet.dart';
@@ -206,6 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onQuickSettingsTap: () => showQuickSettingsSheet(context),
           showSadaqah: ref.watch(homeDisplayPrefsProvider).showSadaqah,
           showDebt: ref.watch(homeDisplayPrefsProvider).showDebt,
+          onNetWorthTap: () => showNetWorthBreakdownSheet(context),
         ),
         bodyBuilder: (context, physics) => Container(
           decoration: BoxDecoration(

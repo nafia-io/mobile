@@ -111,6 +111,11 @@ class HomeCollapsingHeader extends StatelessWidget {
   final bool showSadaqah;
   final bool showDebt;
 
+  /// Opens the net-worth breakdown sheet — fired only from the "Total Net
+  /// Worth" slide's headline, the other two slides (month/year) aren't
+  /// tappable.
+  final VoidCallback? onNetWorthTap;
+
   const HomeCollapsingHeader({
     super.key,
     required this.netWorth,
@@ -135,6 +140,7 @@ class HomeCollapsingHeader extends StatelessWidget {
     required this.onQuickSettingsTap,
     this.showSadaqah = true,
     this.showDebt = true,
+    this.onNetWorthTap,
   });
 
   /// The net worth figure to headline, in the reporting currency the server
@@ -209,6 +215,7 @@ class HomeCollapsingHeader extends StatelessWidget {
                       onPeriodShown: onPeriodShown,
                       showSadaqah: showSadaqah,
                       showDebt: showDebt,
+                      onNetWorthTap: onNetWorthTap,
                     ),
                   ),
                 ),
@@ -368,6 +375,7 @@ class _HeroPager extends StatefulWidget {
   final ValueChanged<HomePeriod> onPeriodShown;
   final bool showSadaqah;
   final bool showDebt;
+  final VoidCallback? onNetWorthTap;
 
   const _HeroPager({
     required this.currency,
@@ -384,6 +392,7 @@ class _HeroPager extends StatefulWidget {
     required this.onPeriodShown,
     this.showSadaqah = true,
     this.showDebt = true,
+    this.onNetWorthTap,
   });
 
   @override
@@ -467,6 +476,7 @@ class _HeroPagerState extends State<_HeroPager> {
         currency: widget.currency,
         showSadaqah: widget.showSadaqah,
         showDebt: widget.showDebt,
+        onTap: widget.onNetWorthTap,
       ),
     ];
 
@@ -539,6 +549,10 @@ class _HeroSlide extends StatelessWidget {
   final bool showSadaqah;
   final bool showDebt;
 
+  /// Opens the net-worth breakdown sheet — only set on the "Total Net Worth"
+  /// slide.
+  final VoidCallback? onTap;
+
   const _HeroSlide({
     required this.label,
     required this.headline,
@@ -549,6 +563,7 @@ class _HeroSlide extends StatelessWidget {
     required this.currency,
     this.showSadaqah = true,
     this.showDebt = true,
+    this.onTap,
   });
 
   static final TextStyle _headlineStyle = GoogleFonts.fraunces(
@@ -567,49 +582,69 @@ class _HeroSlide extends StatelessWidget {
     String chip(double v) => loadingChips
         ? ''
         : (totals!.incomplete ? '—' : formatCompactAmount(v, currency));
+    final headlineColumn = Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.white.withValues(alpha: 0.6),
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (headline == null)
+          SkeletonText(
+            style: _headlineStyle,
+            sample: r'$00,000.00',
+            color: Colors.white,
+            align: Alignment.center,
+            widthFactor: 0.68,
+            heightFactor: 0.5,
+            borderRadius: 10,
+            minOpacity: 0.20,
+            maxOpacity: 0.45,
+          )
+        else
+          Text(
+            headline!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _headlineStyle,
+          ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.5),
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 14,
+                color: Colors.white.withValues(alpha: 0.5),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
     return Column(
       children: [
         Center(
-          child: Column(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.6),
-                  fontWeight: FontWeight.w400,
+          child: onTap == null
+              ? headlineColumn
+              : GestureDetector(
+                  onTap: onTap,
+                  behavior: HitTestBehavior.opaque,
+                  child: headlineColumn,
                 ),
-              ),
-              const SizedBox(height: 8),
-              if (headline == null)
-                SkeletonText(
-                  style: _headlineStyle,
-                  sample: r'$00,000.00',
-                  color: Colors.white,
-                  align: Alignment.center,
-                  widthFactor: 0.68,
-                  heightFactor: 0.5,
-                  borderRadius: 10,
-                  minOpacity: 0.20,
-                  maxOpacity: 0.45,
-                )
-              else
-                Text(
-                  headline!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _headlineStyle,
-                ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.5),
-                ),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 24),
         Row(

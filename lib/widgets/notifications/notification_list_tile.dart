@@ -8,6 +8,7 @@ import '../../utils/notification_route.dart';
 import '../../utils/notification_style.dart';
 
 import '../glass_card.dart';
+import '../pressable_scale.dart';
 
 /// One row of the notifications list.
 ///
@@ -55,7 +56,11 @@ class NotificationListTile extends StatelessWidget {
       notification.actionRoute,
     );
 
-    return GestureDetector(
+    // PressableScale rather than a bare GestureDetector — the same sink-and-
+    // spring press feedback every other tappable card/row in the app gives on
+    // tap (see widgets/pressable_scale.dart), instead of this row being the
+    // one silent tap target in the list.
+    return PressableScale(
       onTap: tappable
           ? () => openNotificationRoute(
               context,
@@ -80,13 +85,15 @@ class NotificationListTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    // Top-aligned rather than centered: the title has no line
+                    // cap now (full text, not a 1-line ellipsis), so a long
+                    // title wraps to two-plus lines and a vertically-centered
+                    // time would drift away from the title's own first line.
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
                           notification.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
@@ -113,8 +120,6 @@ class NotificationListTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     notification.listText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.35,

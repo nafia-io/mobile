@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'amanah_provider.dart';
 import 'goal_history_provider.dart';
 import 'net_worth_history_provider.dart';
+import 'net_worth_breakdown_provider.dart';
+import 'user_assets_provider.dart';
 import 'roundups_provider.dart';
 import 'sadaqah_provider.dart';
 import 'accounts_provider.dart';
@@ -111,10 +113,15 @@ class DataRefreshNotifier extends Notifier<void> {
 
   /// The sweep after an account is deleted — see [refreshAfterAccountDeleted].
   Future<void> refreshForAccountDeleted() => refreshAfterAccountDeleted(ref);
+
+  /// The sweep after a manual asset is added/edited/marked-sold/deleted — see
+  /// [refreshAfterAssetChanged].
+  Future<void> refreshForAssetChanged() => refreshAfterAssetChanged(ref);
 }
 
-final dataRefreshProvider =
-    NotifierProvider<DataRefreshNotifier, void>(DataRefreshNotifier.new);
+final dataRefreshProvider = NotifierProvider<DataRefreshNotifier, void>(
+  DataRefreshNotifier.new,
+);
 
 /// The refresh after an account is deleted (Wallet's "Delete account", which always
 /// purges history — see [[one-destructive-action]]).
@@ -137,11 +144,43 @@ Future<void> refreshAfterAccountDeleted(Ref ref) async {
   await refreshAfterDataChange(ref);
 
   ref.invalidate(netWorthHistoryProvider);
+  // The Accounts screen's Cash/Assets mini-stats and the breakdown sheet
+  // both read this — a deleted cash/investment/credit/loan account would
+  // otherwise leave those stale until something else happens to invalidate it.
+  ref.invalidate(netWorthBreakdownProvider);
 
   await Future.wait([
     ref.read(roundUpsProvider.notifier).fetchOverview(),
     ref.read(accountsProvider.notifier).fetch(),
     ref.read(upcomingBillsProvider.notifier).fetch(),
+    ref.read(homeSummaryProvider.notifier).fetch(),
+  ]);
+}
+
+/// The refresh after a manual asset is added, edited, marked sold, or deleted.
+///
+/// A manual asset changes net worth on Home, the Accounts screen (both its
+/// current total and its trend chart, since [UserAssetsService] folds active
+/// assets into all three the same way a Plaid account does), and the
+/// breakdown sheet — so this is [refreshAfterAccountDeleted]'s exact shape
+/// with [netWorthBreakdownProvider] added; assets never touch recurring
+/// streams, budgets, or goals, so no wider sweep is needed.
+///
+/// Deliberately does NOT touch [userAssetsProvider] itself — every mutating
+/// call on it (`create`/`update`/`dispose`/`delete`) already updates its own
+/// state optimistically from the very server response this sweep would
+/// otherwise refetch, so invalidating it here would only add a redundant
+/// round-trip and risk the Assets section's just-played insert animation
+/// getting immediately undone by a rebuild from "fresher" data that is, in
+/// fact, identical.
+Future<void> refreshAfterAssetChanged(Ref ref) async {
+  await refreshAfterDataChange(ref);
+
+  ref.invalidate(netWorthHistoryProvider);
+  ref.invalidate(netWorthBreakdownProvider);
+
+  await Future.wait([
+    ref.read(accountsProvider.notifier).fetch(),
     ref.read(homeSummaryProvider.notifier).fetch(),
   ]);
 }
