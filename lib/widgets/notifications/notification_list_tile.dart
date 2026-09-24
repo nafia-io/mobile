@@ -8,6 +8,7 @@ import '../../utils/notification_route.dart';
 import '../../utils/notification_style.dart';
 
 import '../glass_card.dart';
+
 /// One row of the notifications list.
 ///
 /// Follows the same elevated-card recipe as [WalletTransactionCard] — soft
@@ -49,11 +50,18 @@ class NotificationListTile extends StatelessWidget {
     // Checked before it is offered, not after it is tapped: a row pointing at a
     // screen this build does not have would otherwise push the user onto go_router's
     // error page — a dead end with no way back. Same rule the deck's cards follow.
-    final tappable = isNavigableRoute(GoRouter.of(context), notification.actionRoute);
+    final tappable = isNavigableRoute(
+      GoRouter.of(context),
+      notification.actionRoute,
+    );
 
     return GestureDetector(
       onTap: tappable
-          ? () => openNotificationRoute(context, notification.actionRoute)
+          ? () => openNotificationRoute(
+              context,
+              notification.actionRoute,
+              notificationId: notification.id,
+            )
           : null,
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -90,7 +98,9 @@ class NotificationListTile extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         DateFormat('h:mm a').format(
-                          DateTime.fromMillisecondsSinceEpoch(notification.createdAt),
+                          DateTime.fromMillisecondsSinceEpoch(
+                            notification.createdAt,
+                          ),
                         ),
                         style: TextStyle(
                           fontSize: 11.5,

@@ -13,12 +13,23 @@ import '../providers/auth_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/auth_service.dart';
+import '../services/push/pending_deep_link.dart';
 import '../widgets/nafia_mark.dart';
 
 /// The device locale as a BCP-47 tag (e.g. `en-US`). The backend maps it to a base
 /// currency at registration (Currency.getInstance(Locale)); harmless on login.
 String _deviceLanguageTag() =>
     WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+
+/// Where to send the user right after a successful sign-in: a push tapped while
+/// logged out beats the ordinary onboarding-resume destination, since the user
+/// asked for it explicitly and it would otherwise be lost the moment GoRouter's
+/// auth redirect bounced them here. Pure and one-shot (consumes the stash), so
+/// the decision itself is unit-testable without booting the whole screen.
+String? consumePostAuthRedirect() {
+  final pending = PendingDeepLink.consume();
+  return pending == '/review' ? pending : null;
+}
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -64,6 +75,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context.go(routerRedirectFor(step) ?? '/home');
   }
 
+  /// A stashed push destination (see `PendingDeepLink`) wins over the ordinary
+  /// onboarding-resume route. `push`, matching `PushRouter`'s own convention
+  /// for `/review` — it sits on the root navigator, outside every shell branch.
+  void _postAuthRedirect() {
+    final pending = consumePostAuthRedirect();
+    if (pending != null) {
+      context.push(pending);
+    } else {
+      _resumeOnboarding();
+    }
+  }
+
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -82,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _resumeOnboarding();
+        if (mounted) _postAuthRedirect();
       } else if (response.statusCode == 401 || response.statusCode == 403) {
         _showError('Invalid email or password');
       } else {
@@ -129,7 +152,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _resumeOnboarding();
+        if (mounted) _postAuthRedirect();
       } else if (response.statusCode == 409) {
         _showError('An account with this email already exists');
       } else if (response.statusCode == 400) {
@@ -174,7 +197,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         await AuthService.saveToken(body['token'] as String);
         await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _resumeOnboarding();
+        if (mounted) _postAuthRedirect();
       } else if (response.statusCode == 409) {
         _showError('This email is registered with a password. Please sign in with your password');
       } else {

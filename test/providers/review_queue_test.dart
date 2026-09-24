@@ -6,6 +6,7 @@ import 'package:nafia/models/review.dart';
 import 'package:nafia/models/transaction.dart';
 import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/providers/transactions_provider.dart';
+import 'package:nafia/services/api_service.dart';
 
 /// A no-op stand-in so `acknowledgeAll`'s unawaited `transactionsProvider`
 /// refetch never makes a real HTTP call from these tests.
@@ -187,6 +188,49 @@ void main() {
       2,
       reason: 'the stale flush response must not overwrite what the undo just set',
     );
+  });
+
+  test('a lapsed subscription during flush genuinely undoes the swipes, rather than retrying', () async {
+    // Retrying a blocked write would just fail again forever; the app's own ApiService
+    // already shows the paywall as a side effect of the exception (see
+    // `_watchForSubscriptionRequired`/`SubscriptionExpiryService`), so the notifier's own
+    // job here is only to put the swiped cards back exactly as `undo()` would.
+    final calls = _Calls();
+    final (c, n) = setUpQueue(calls, pages: [_page(['a', 'b', 'c'], newestId: 3)]);
+    await n.refresh();
+    n.seenApi = (ids, {required bool seen}) async => throw const SubscriptionRequiredException();
+
+    n.reviewTop(); // 'a' reviewed
+    n.reviewTop(); // 'b' reviewed
+    expect(c.read(reviewQueueProvider).cards.map((t) => t.id), ['c']);
+    expect(c.read(reviewQueueProvider).remaining, 1);
+
+    await n.flush();
+
+    expect(
+      c.read(reviewQueueProvider).cards.map((t) => t.id),
+      ['a', 'b', 'c'],
+      reason: 'both swiped cards come back — a lapsed subscription blocks the write entirely',
+    );
+    expect(c.read(reviewQueueProvider).remaining, 3);
+  });
+
+  test('an ordinary flush failure still retries on the next flush, unlike a lapsed subscription', () async {
+    final calls = _Calls();
+    final (c, n) = setUpQueue(calls, pages: [_page(['a'], newestId: 1)]);
+    await n.refresh();
+    n.seenApi = (ids, {required bool seen}) async => throw Exception('offline');
+
+    n.reviewTop();
+    await n.flush();
+
+    expect(c.read(reviewQueueProvider).cards, isEmpty, reason: 'still off the deck — only a lapsed subscription undoes it');
+    n.seenApi = (ids, {required bool seen}) async {
+      calls.seen.add((List.of(ids), seen));
+      return 0;
+    };
+    await n.flush();
+    expect(calls.seenCalls, ['a:true'], reason: 'the re-queued id was retried and sent');
   });
 
   test('the next page is fetched before the deck runs dry, without duplicates', () async {

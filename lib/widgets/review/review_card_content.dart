@@ -46,7 +46,11 @@ class ReviewCardContent extends ConsumerWidget {
   final Transaction transaction;
   final TxEdit onEdit;
 
-  const ReviewCardContent({super.key, required this.transaction, required this.onEdit});
+  const ReviewCardContent({
+    super.key,
+    required this.transaction,
+    required this.onEdit,
+  });
 
   static final DateFormat _dateFmt = DateFormat('MMM d');
 
@@ -60,26 +64,32 @@ class ReviewCardContent extends ConsumerWidget {
     final resolvedCategory = transaction.categoryId == null
         ? null
         : categories.where((c) => c.id == transaction.categoryId).firstOrNull;
-    final displayCategory = resolveCategoryDisplayName(categories, transaction, codeNames: codeNames);
+    final displayCategory = resolveCategoryDisplayName(
+      categories,
+      transaction,
+      codeNames: codeNames,
+    );
     final color = isTransfer
         ? context.nc.textMuted
         : isIncome
-            ? context.nc.positive
-            : resolvedCategory != null
-                ? parseCategoryColor(resolvedCategory.color, NafiaColors.brand)
-                : TransactionListItem.categoryColor(displayCategory);
+        ? context.nc.positive
+        : resolvedCategory != null
+        ? parseCategoryColor(resolvedCategory.color, NafiaColors.brand)
+        : TransactionListItem.categoryColor(displayCategory);
     final icon = isTransfer
         ? Icons.swap_horiz_rounded
         : isIncome
-            ? Icons.account_balance_outlined
-            : resolvedCategory != null
-                ? iconForSlug(resolvedCategory.icon)
-                : TransactionListItem.categoryIcon(displayCategory);
+        ? Icons.account_balance_outlined
+        : resolvedCategory != null
+        ? iconForSlug(resolvedCategory.icon)
+        : TransactionListItem.categoryIcon(displayCategory);
     final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
     final displayMerchant = transaction.merchantName ?? transaction.title;
 
     final hsl = HSLColor.fromColor(color);
-    final lightColor = hsl.withLightness((hsl.lightness + 0.12).clamp(0.0, 1.0)).toColor();
+    final lightColor = hsl
+        .withLightness((hsl.lightness + 0.12).clamp(0.0, 1.0))
+        .toColor();
 
     // Material + InkWell wrapping an Ink (not a Container) decoration: a
     // Container's BoxDecoration paints as an ordinary opaque widget, above
@@ -92,7 +102,12 @@ class ReviewCardContent extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => showTransactionDetail(context, transaction, onChanged: onEdit),
+        onTap: () => showTransactionDetail(
+          context,
+          transaction,
+          onChanged: onEdit,
+          markSeenOnOpen: false,
+        ),
         child: Ink(
           width: double.infinity,
           height: double.infinity,
@@ -113,9 +128,14 @@ class ReviewCardContent extends ConsumerWidget {
                     merchant: displayMerchant,
                     subtitle: _subtitle(),
                     amount: isTransfer
-                        ? formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)
+                        ? formatAmount(
+                            transaction.displayAmount,
+                            transaction.isoCurrencyCode,
+                          )
                         : formatSignedAmount(
-                            isIncome ? transaction.displayAmount : -transaction.displayAmount,
+                            isIncome
+                                ? transaction.displayAmount
+                                : -transaction.displayAmount,
                             transaction.isoCurrencyCode,
                           ),
                     pending: transaction.pending,
@@ -129,8 +149,16 @@ class ReviewCardContent extends ConsumerWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    CategoryRow(transaction: transaction, onEdit: onEdit, compact: true),
-                    TagsRow(transaction: transaction, onEdit: onEdit, compact: true),
+                    CategoryRow(
+                      transaction: transaction,
+                      onEdit: onEdit,
+                      compact: true,
+                    ),
+                    TagsRow(
+                      transaction: transaction,
+                      onEdit: onEdit,
+                      compact: true,
+                    ),
                   ],
                 ),
               ),
@@ -222,7 +250,10 @@ class _Hero extends StatelessWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.78)),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Colors.white.withValues(alpha: 0.78),
+            ),
           ),
           if (pending) ...[
             const SizedBox(height: 10),
@@ -234,7 +265,12 @@ class _Hero extends StatelessWidget {
               ),
               child: const Text(
                 'Pending',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.2, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
@@ -244,11 +280,14 @@ class _Hero extends StatelessWidget {
   }
 
   Widget _plate() => Container(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.32), width: 1.2),
-        ),
-        child: Icon(icon, color: Colors.white, size: 28),
-      );
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.22),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: 0.32),
+        width: 1.2,
+      ),
+    ),
+    child: Icon(icon, color: Colors.white, size: 28),
+  );
 }

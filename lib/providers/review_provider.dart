@@ -309,6 +309,22 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       if (_pendingSeen.isEmpty && seq == _remainingSeq) state = state.copyWith(remaining: remaining);
       // The server retires the "to review" home card when the queue empties.
       if (remaining == 0) unawaited(refreshHomeCards().catchError((_) {}));
+    } on SubscriptionRequiredException {
+      // A lapsed subscription blocks the write outright — retrying would just fail again.
+      // ApiService's own handling already shows the paywall as a side effect of this
+      // exception, so the only thing left to do here is genuinely undo the swipe(s):
+      // put the affected cards back on the deck, exactly as `undo()` does for one.
+      final restored = state.reviewed.where((t) => ids.contains(t.id)).toList();
+      if (restored.isEmpty) return;
+      final txs = ref.read(transactionsProvider.notifier);
+      for (final t in restored) {
+        txs.onTransactionSeenChanged(t.id, false);
+      }
+      state = state.copyWith(
+        cards: [...restored, ...state.cards],
+        remaining: state.remaining + restored.length,
+        reviewed: state.reviewed.where((t) => !ids.contains(t.id)).toList(),
+      );
     } catch (_) {
       // Put them back for the next flush rather than lose a user's swipes.
       _pendingSeen.addAll(ids);

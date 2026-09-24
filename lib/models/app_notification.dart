@@ -83,15 +83,37 @@ class AppNotification {
 
   String get listText => feedText ?? body ?? title;
 
-  DateTime? get expiresAtDate =>
-      expiresAt == null ? null : DateTime.fromMillisecondsSinceEpoch(expiresAt!);
+  /// Marking read locally — a push tap or an in-app card tap, ahead of (or
+  /// without waiting on) the server call that makes it durable. Only ever
+  /// moves [readAt] from null to a real instant; there is no un-reading.
+  AppNotification withReadAt(int readAt) => AppNotification(
+    id: id,
+    kind: kind,
+    title: title,
+    icon: icon,
+    style: style,
+    body: body,
+    feedText: feedText,
+    showOnHome: showOnHome,
+    dismissible: dismissible,
+    actionRoute: actionRoute,
+    priority: priority,
+    createdAt: createdAt,
+    expiresAt: expiresAt,
+    readAt: readAt,
+  );
+
+  DateTime? get expiresAtDate => expiresAt == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(expiresAt!);
 
   bool isExpiredAt(DateTime now) {
     final at = expiresAtDate;
     return at != null && !at.isAfter(now);
   }
 
-  factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
         id: json['id'] as String,
         kind: json['kind'] as String? ?? '',
         title: json['title'] as String? ?? '',
@@ -151,7 +173,8 @@ class NotificationFeedDto {
 
   /// Defaults the count to 0 when the key is absent, so a server that predates it
   /// renders exactly as before rather than showing a badge it cannot justify.
-  factory NotificationFeedDto.fromJson(Map<String, dynamic> json) => NotificationFeedDto(
+  factory NotificationFeedDto.fromJson(Map<String, dynamic> json) =>
+      NotificationFeedDto(
         items: ((json['notifications'] as List<dynamic>?) ?? const [])
             .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
             .toList(),
@@ -176,7 +199,8 @@ class NotificationHistoryDto {
   final bool hasMore;
   final int unreadCount;
 
-  factory NotificationHistoryDto.fromJson(Map<String, dynamic> json) => NotificationHistoryDto(
+  factory NotificationHistoryDto.fromJson(Map<String, dynamic> json) =>
+      NotificationHistoryDto(
         items: ((json['notifications'] as List<dynamic>?) ?? const [])
             .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
             .toList(),

@@ -51,7 +51,9 @@ void main() {
         accountsState: AccountsState.initial(), // lastFetchedAt == null
         txState: loading,
       );
-      expect(find.byType(TextField), findsOneWidget);
+      // The search box is collapsed behind its icon by default now — a
+      // TextField appears only once it's tapped open.
+      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     },
   );
@@ -66,7 +68,7 @@ void main() {
       ),
       txState: loading,
     );
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byIcon(Icons.search_rounded), findsNothing);
     expect(find.byIcon(Icons.tune_rounded), findsNothing);
   });
 
@@ -79,6 +81,6 @@ void main() {
       ),
       txState: loading,
     );
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
   });
 }

@@ -6,6 +6,7 @@ import 'categories_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
 import '../models/tag.dart';
+import '../services/push/pending_deep_link.dart';
 import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -297,6 +298,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     await PushService.unregisterCurrentDevice();
     await AuthService.clearAll();
     await ConfigStore.clearAll(_configNamespaces);
+    // A stashed push destination is per-session — must not leak into a
+    // different account's next login.
+    PendingDeepLink.clear();
     // Held in memory for the session like everything else, so a second account
     // signing in on the same device would otherwise inherit the first's cards —
     // and, via the history, the first account's whole notification log.

@@ -36,12 +36,12 @@ class NotificationsState {
     bool? loaded,
     int? unreadCount,
   }) => NotificationsState(
-        isLoading: isLoading ?? this.isLoading,
-        error: error,
-        notifications: notifications ?? this.notifications,
-        loaded: loaded ?? this.loaded,
-        unreadCount: unreadCount ?? this.unreadCount,
-      );
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+    notifications: notifications ?? this.notifications,
+    loaded: loaded ?? this.loaded,
+    unreadCount: unreadCount ?? this.unreadCount,
+  );
 }
 
 /// The server-owned notification feed.
@@ -89,7 +89,11 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       // than sitting in a permanent pending state. A feed that failed to load is
       // not worth an error card on the home screen — there is nothing to retry
       // *for*, and the next app open asks again.
-      state = state.copyWith(isLoading: false, error: e.toString(), loaded: true);
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        loaded: true,
+      );
     }
   }
 
@@ -107,12 +111,17 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       // Dismissing is an answer, and the server marks it read for exactly that
       // reason — so the badge has to drop with the card rather than go on counting
       // something the user has visibly dealt with until the next feed fetch.
-      unreadCount: card.isUnread ? (previousUnread - 1).clamp(0, previousUnread) : previousUnread,
+      unreadCount: card.isUnread
+          ? (previousUnread - 1).clamp(0, previousUnread)
+          : previousUnread,
     );
     try {
       await ApiService.dismissNotification(id);
     } catch (_) {
-      state = state.copyWith(notifications: previous, unreadCount: previousUnread);
+      state = state.copyWith(
+        notifications: previous,
+        unreadCount: previousUnread,
+      );
     }
   }
 
@@ -126,6 +135,26 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
 
   /// Zeroes the badge because the list was opened.
   void onAllRead() => setUnreadCount(0);
+
+  /// One notification read locally — a push tap or an in-app card tap, both of
+  /// which mean the same thing this half of the state cares about: the badge
+  /// should drop by one, once, whichever surface it happened on. A no-op if
+  /// [id] isn't held here or was already read. Local only, like [setUnreadCount]
+  /// and [onAllRead] — telling the server is the caller's job (`PushRouter` and
+  /// `openNotificationRoute` each already do, on their own best-effort terms).
+  void markRead(String id) {
+    final idx = state.notifications.indexWhere((n) => n.id == id);
+    if (idx == -1 || !state.notifications[idx].isUnread) return;
+    final updated = [...state.notifications];
+    updated[idx] = updated[idx].withReadAt(
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    final previousUnread = state.unreadCount;
+    state = state.copyWith(
+      notifications: updated,
+      unreadCount: (previousUnread - 1).clamp(0, previousUnread),
+    );
+  }
 
   /// Live notifications for the home stack, newest-decided first (the server has
   /// already sorted by priority) and with anything past its expiry dropped.
@@ -146,12 +175,17 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
         .map((n) => n.expiresAtDate)
         .whereType<DateTime>()
         .where((d) => d.isAfter(now))
-        .fold<DateTime?>(null, (soonest, d) => soonest == null || d.isBefore(soonest) ? d : soonest);
+        .fold<DateTime?>(
+          null,
+          (soonest, d) => soonest == null || d.isBefore(soonest) ? d : soonest,
+        );
     if (next == null) return;
     _expiryTimer = Timer(next.difference(now) + const Duration(seconds: 1), () {
       final at = DateTime.now();
       state = state.copyWith(
-        notifications: state.notifications.where((n) => !n.isExpiredAt(at)).toList(),
+        notifications: state.notifications
+            .where((n) => !n.isExpiredAt(at))
+            .toList(),
       );
       _scheduleExpirySweep();
     });
@@ -160,8 +194,8 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
 
 final notificationsProvider =
     NotifierProvider<NotificationsNotifier, NotificationsState>(
-  () => NotificationsNotifier(),
-);
+      () => NotificationsNotifier(),
+    );
 
 /// The cards the home screen should show, already filtered and ordered.
 final homeNotificationsProvider = Provider<List<AppNotification>>((ref) {
@@ -229,16 +263,16 @@ class NotificationHistoryState {
     bool? loadMoreFailed,
     Set<String>? unseenIds,
   }) => NotificationHistoryState(
-        items: items ?? this.items,
-        page: page ?? this.page,
-        hasMore: hasMore ?? this.hasMore,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        error: error,
-        loaded: loaded ?? this.loaded,
-        loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
-        unseenIds: unseenIds ?? this.unseenIds,
-      );
+    items: items ?? this.items,
+    page: page ?? this.page,
+    hasMore: hasMore ?? this.hasMore,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    error: error,
+    loaded: loaded ?? this.loaded,
+    loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
+    unseenIds: unseenIds ?? this.unseenIds,
+  );
 }
 
 /// The whole notification history, paged — what the notifications screen lists.
@@ -275,7 +309,11 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
       // pull-to-refresh mid-visit honest when that call never landed.
       ref.read(notificationsProvider.notifier).setUnreadCount(page.unreadCount);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString(), loaded: true);
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        loaded: true,
+      );
     }
   }
 
@@ -313,6 +351,24 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
     return loadMore();
   }
 
+  /// One id marked read somewhere else — a push tap, or a tap on the home
+  /// deck's own copy of this same card — while this list may already be
+  /// loaded and showing it as unread. Clears just that row's dot, without
+  /// disturbing [unseenIds]'s snapshot of every other row, and without a
+  /// refetch. A no-op if the id isn't in this snapshot at all.
+  void markItemRead(String id) {
+    if (!state.unseenIds.contains(id)) return;
+    final unseenIds = {...state.unseenIds}..remove(id);
+    final idx = state.items.indexWhere((n) => n.id == id);
+    if (idx == -1) {
+      state = state.copyWith(unseenIds: unseenIds);
+      return;
+    }
+    final items = [...state.items];
+    items[idx] = items[idx].withReadAt(DateTime.now().millisecondsSinceEpoch);
+    state = state.copyWith(items: items, unseenIds: unseenIds);
+  }
+
   /// What opening the screen means. Fired once the first page has landed, so the
   /// dots are snapshotted from what the user actually arrived to.
   ///
@@ -333,5 +389,5 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
 
 final notificationHistoryProvider =
     NotifierProvider<NotificationHistoryNotifier, NotificationHistoryState>(
-  () => NotificationHistoryNotifier(),
-);
+      () => NotificationHistoryNotifier(),
+    );

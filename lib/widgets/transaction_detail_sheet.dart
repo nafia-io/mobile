@@ -50,7 +50,18 @@ import 'transaction_list_item.dart';
 /// which seeds its own copy rather than sharing this sheet's state) can apply
 /// the identical transform to its own copy and stay in sync, without this
 /// sheet needing to know anything about who's listening or why.
-Future<void> showTransactionDetail(BuildContext context, Transaction seed, {TxEdit? onChanged}) {
+///
+/// [markSeenOnOpen] defaults to true — opening a transaction from the Wallet
+/// list is seeing it (see [_TransactionDetailSheetState._markSeenOnOpen]).
+/// The review deck passes false: a card it merely opens for a closer look
+/// has not been swiped, dismissed, or bulk-acknowledged yet, and none of
+/// those happened just because the sheet was opened over it.
+Future<void> showTransactionDetail(
+  BuildContext context,
+  Transaction seed, {
+  TxEdit? onChanged,
+  bool markSeenOnOpen = true,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -63,7 +74,11 @@ Future<void> showTransactionDetail(BuildContext context, Transaction seed, {TxEd
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (sheetCtx) => _TransactionDetailSheet(seed: seed, onChanged: onChanged),
+    builder: (sheetCtx) => _TransactionDetailSheet(
+      seed: seed,
+      onChanged: onChanged,
+      markSeenOnOpen: markSeenOnOpen,
+    ),
   );
 }
 
@@ -72,8 +87,13 @@ Future<void> showTransactionDetail(BuildContext context, Transaction seed, {TxEd
 class _TransactionDetailSheet extends ConsumerStatefulWidget {
   final Transaction seed;
   final TxEdit? onChanged;
+  final bool markSeenOnOpen;
 
-  const _TransactionDetailSheet({required this.seed, this.onChanged});
+  const _TransactionDetailSheet({
+    required this.seed,
+    this.onChanged,
+    this.markSeenOnOpen = true,
+  });
 
   @override
   ConsumerState<_TransactionDetailSheet> createState() =>
@@ -119,10 +139,15 @@ class _TransactionDetailSheetState
   /// `rootContainer.read` does not (see `ExcludeToggleRowState._toggle`).
   /// `_tx` itself is plain local state, so setting it directly is fine.
   void _markSeenOnOpen() {
-    if (widget.seed.seen || !ref.read(reviewModeProvider).isOn) return;
+    if (!widget.markSeenOnOpen ||
+        widget.seed.seen ||
+        !ref.read(reviewModeProvider).isOn)
+      return;
     _tx = _tx.withSeen(true);
     Future.microtask(() {
-      rootContainer.read(transactionsProvider.notifier).onTransactionSeenChanged(widget.seed.id, true);
+      rootContainer
+          .read(transactionsProvider.notifier)
+          .onTransactionSeenChanged(widget.seed.id, true);
     });
   }
 
@@ -154,7 +179,10 @@ class _TransactionDetailSheetState
   /// complain about something that was never required.
   Future<void> _refresh() async {
     try {
-      final fresh = await ApiService.fetchTransaction(widget.seed.id);
+      final fresh = await ApiService.fetchTransaction(
+        widget.seed.id,
+        markSeen: widget.markSeenOnOpen,
+      );
       // Seen is edited on this sheet (and set by opening it), so the local value
       // wins over a fetch that may have been answered before that write landed.
       if (mounted) setState(() => _tx = fresh.withSeen(_tx.seen));
@@ -398,7 +426,10 @@ class TransactionDetailContent extends ConsumerWidget {
                         ),
                         Text(
                           isTransfer
-                              ? formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)
+                              ? formatAmount(
+                                  transaction.displayAmount,
+                                  transaction.isoCurrencyCode,
+                                )
                               : formatSignedAmount(
                                   isIncome
                                       ? transaction.displayAmount
@@ -436,7 +467,9 @@ class TransactionDetailContent extends ConsumerWidget {
               Positioned(
                 top: 0,
                 left: 0,
-                child: _ExcludedBadge(excluded: transaction.isExcluded && !isTransfer),
+                child: _ExcludedBadge(
+                  excluded: transaction.isExcluded && !isTransfer,
+                ),
               ),
             ],
           ),
@@ -447,9 +480,13 @@ class TransactionDetailContent extends ConsumerWidget {
         // Where and when — read-only, so it is one quiet strip rather than
         // three full-height rows competing with the things you can act on.
         _MetaStrip(
-          account: transaction.account.isNotEmpty ? transaction.account : '••••',
+          account: transaction.account.isNotEmpty
+              ? transaction.account
+              : '••••',
           date: dateFmt.format(effectiveDatetime ?? transaction.date),
-          time: effectiveDatetime != null ? timeFmt.format(effectiveDatetime) : null,
+          time: effectiveDatetime != null
+              ? timeFmt.format(effectiveDatetime)
+              : null,
         ),
 
         const SizedBox(height: 12),
@@ -679,9 +716,13 @@ class _ChipControl extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: active ? Colors.white : Colors.white.withValues(alpha: 0.18),
+                color: active
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(100),
-                border: active ? null : Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                border: active
+                    ? null
+                    : Border.all(color: Colors.white.withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -694,7 +735,11 @@ class _ChipControl extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
                     ),
                   ),
                 ],
@@ -714,7 +759,11 @@ class CategoryRow extends ConsumerStatefulWidget {
   final TxEdit onEdit;
   final bool compact;
 
-  const CategoryRow({required this.transaction, required this.onEdit, this.compact = false});
+  const CategoryRow({
+    required this.transaction,
+    required this.onEdit,
+    this.compact = false,
+  });
 
   @override
   ConsumerState<CategoryRow> createState() => CategoryRowState();
@@ -736,7 +785,8 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     // seeded with at construction and never picks up the correction. Skipped while
     // a local edit is in flight or already committed, so it can't clobber the very
     // change the user just made in this same sheet.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _categoryId = widget.transaction.categoryId;
     }
   }
@@ -804,13 +854,18 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     // transaction detail fetch only, so on a cold open it's null and the
     // subtitle simply isn't there until the silent refresh lands.
     final subName = _subcategoryName(ref);
-    final showSub = subName != null &&
+    final showSub =
+        subName != null &&
         subName.trim().toLowerCase() != label.trim().toLowerCase();
 
     if (widget.compact) {
       return _ChipControl(
-        icon: current != null ? iconForSlug(current.icon) : Icons.category_outlined,
-        color: current != null ? parseCategoryColor(current.color, NafiaColors.brand) : NafiaColors.brand,
+        icon: current != null
+            ? iconForSlug(current.icon)
+            : Icons.category_outlined,
+        color: current != null
+            ? parseCategoryColor(current.color, NafiaColors.brand)
+            : NafiaColors.brand,
         label: label,
         active: true,
         onTap: _pick,
@@ -880,7 +935,11 @@ class SadaqahToggleRow extends ConsumerStatefulWidget {
   final TxEdit onEdit;
   final bool compact;
 
-  const SadaqahToggleRow({required this.transaction, required this.onEdit, this.compact = false});
+  const SadaqahToggleRow({
+    required this.transaction,
+    required this.onEdit,
+    this.compact = false,
+  });
 
   @override
   ConsumerState<SadaqahToggleRow> createState() => SadaqahToggleRowState();
@@ -895,7 +954,8 @@ class SadaqahToggleRowState extends ConsumerState<SadaqahToggleRow> {
   void didUpdateWidget(covariant SadaqahToggleRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _isSadaqah = widget.transaction.isSadaqah;
     }
   }
@@ -1000,7 +1060,8 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
   void didUpdateWidget(covariant _GoalLinkRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _goalId = widget.transaction.goalId;
     }
   }
@@ -1021,7 +1082,8 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       // not `ref` — see ExcludeToggleRowState._toggle: a closed sheet must
       // not swallow these after a write that already succeeded.
       rootContainer.invalidate(goalsProvider);
-      if (previous != null) rootContainer.invalidate(goalHistoryProvider(previous));
+      if (previous != null)
+        rootContainer.invalidate(goalHistoryProvider(previous));
       if (goalId != null) rootContainer.invalidate(goalHistoryProvider(goalId));
       widget.onEdit((t) => t.withGoalLink(goalId));
     } catch (_) {
@@ -1231,7 +1293,8 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
   void didUpdateWidget(covariant _NoteRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _note = widget.transaction.notes;
     }
   }
@@ -1252,7 +1315,9 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       // rootContainer, not `ref` — see ExcludeToggleRowState._toggle: a
       // closed sheet must not swallow this after a write that already
       // succeeded.
-      rootContainer.read(transactionsProvider.notifier).onTransactionNoteChanged(widget.transaction.id, value);
+      rootContainer
+          .read(transactionsProvider.notifier)
+          .onTransactionNoteChanged(widget.transaction.id, value);
       widget.onEdit((t) => t.withNotes(value));
     } catch (_) {
       if (mounted) {
@@ -1793,7 +1858,10 @@ class _MoreOptionsState extends State<_MoreOptions> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 56),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       Container(
@@ -1889,7 +1957,11 @@ class ExcludeToggleRow extends ConsumerStatefulWidget {
   final TxEdit onEdit;
   final bool compact;
 
-  const ExcludeToggleRow({required this.transaction, required this.onEdit, this.compact = false});
+  const ExcludeToggleRow({
+    required this.transaction,
+    required this.onEdit,
+    this.compact = false,
+  });
 
   @override
   ConsumerState<ExcludeToggleRow> createState() => ExcludeToggleRowState();
@@ -1904,7 +1976,8 @@ class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
   void didUpdateWidget(covariant ExcludeToggleRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _excluded = widget.transaction.isExcluded;
     }
   }
@@ -1943,7 +2016,10 @@ class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
       // refreshed the month before answering, so the refetch sees it. Not
       // awaited — the switch has already done its job — and a failure here
       // must not read as a failed toggle, since the write itself succeeded.
-      rootContainer.read(dataRefreshProvider.notifier).refresh().catchError((_) {});
+      rootContainer
+          .read(dataRefreshProvider.notifier)
+          .refresh()
+          .catchError((_) {});
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -1997,7 +2073,11 @@ class TagsRow extends ConsumerStatefulWidget {
   final TxEdit onEdit;
   final bool compact;
 
-  const TagsRow({required this.transaction, required this.onEdit, this.compact = false});
+  const TagsRow({
+    required this.transaction,
+    required this.onEdit,
+    this.compact = false,
+  });
 
   @override
   ConsumerState<TagsRow> createState() => TagsRowState();
@@ -2016,7 +2096,8 @@ class TagsRowState extends ConsumerState<TagsRow> {
   void didUpdateWidget(covariant TagsRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally && !identical(oldWidget.transaction, widget.transaction)) {
+    if (!_editedLocally &&
+        !identical(oldWidget.transaction, widget.transaction)) {
       _tagIds = widget.transaction.tagIds;
     }
   }
@@ -2069,8 +2150,8 @@ class TagsRowState extends ConsumerState<TagsRow> {
         label: resolved.isEmpty
             ? 'Tags'
             : resolved.length == 1
-                ? resolved.first.name
-                : '${resolved.length} tags',
+            ? resolved.first.name
+            : '${resolved.length} tags',
         active: true,
         onTap: _edit,
       );

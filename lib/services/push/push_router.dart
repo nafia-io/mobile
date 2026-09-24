@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import '../../providers/notifications_provider.dart';
 import '../../router/app_router.dart';
 import '../api_service.dart';
+import '../auth_service.dart';
+import '../root_container.dart';
+import 'pending_deep_link.dart';
 
 /// Routes a notification tap to the app's navigator, and — when the payload
 /// names one — marks that notification's own card read first.
@@ -29,17 +33,35 @@ class PushRouter {
     final notificationId = data['notificationId'] as String?;
     if (notificationId != null) {
       unawaited(markRead(notificationId).catchError((_) {}));
+      // Local echo of the same fact, via `rootContainer` — there is no
+      // BuildContext/WidgetRef here (see the class doc) — so the home bell's
+      // count and, if the notifications list happens to already be loaded,
+      // that row's own dot both catch up immediately rather than waiting on
+      // a refetch that may not happen this session.
+      rootContainer
+          .read(notificationsProvider.notifier)
+          .markRead(notificationId);
+      rootContainer
+          .read(notificationHistoryProvider.notifier)
+          .markItemRead(notificationId);
     }
     final deeplink = data['deeplink'] as String?;
-    if (deeplink != null) navigateTo(deeplink);
+    if (deeplink != null) unawaited(navigateTo(deeplink));
   }
 
   /// Test/override seam so a widget or unit test can assert this fired without
   /// a real network call.
   @visibleForTesting
-  static Future<void> Function(String id) markRead = ApiService.markNotificationRead;
+  static Future<void> Function(String id) markRead =
+      ApiService.markNotificationRead;
 
-  static void navigateTo(String deeplink) {
+  /// Test/override seam over `AuthService.getToken` — real secure storage in
+  /// production, reads independently of whether the widget tree has been
+  /// built yet (see the cold-start note below).
+  @visibleForTesting
+  static Future<String?> Function() getToken = AuthService.getToken;
+
+  static Future<void> navigateTo(String deeplink) async {
     if (deeplink.isEmpty) return;
     try {
       // `/review` sits on the root navigator, outside every StatefulShellRoute
@@ -52,10 +74,22 @@ class PushRouter {
       // yet, so this can still land with nothing underneath — ReviewScreen's
       // own `_close()` already falls back to `context.go('/home')` for that.
       if (deeplink == '/review') {
+        // Stashed unconditionally, before the token check: cheap, and it means
+        // a session that turns out to be invalid (the splash's own `/auth/me`
+        // check failing after this point) still leaves the redirect recoverable
+        // on the next real login. `AuthService.getToken` reads secure storage
+        // directly and doesn't depend on `runApp`/Riverpod having started, so
+        // this is safe even when a push is delivered before the widget tree
+        // exists (`PushService.init()` runs before `runApp` in `main.dart`).
+        PendingDeepLink.set('/review');
+        final hasToken = await getToken() != null;
+        if (!hasToken)
+          return; // GoRouter will already be heading to /login on its own
         goRouter.push(deeplink);
-      } else {
-        goRouter.go(deeplink);
+        PendingDeepLink.consume(); // handled live — nothing left to carry forward
+        return;
       }
+      goRouter.go(deeplink);
     } catch (e, st) {
       // An unknown/malformed deeplink must not crash a notification tap.
       debugPrint('PushRouter: failed to navigate to "$deeplink": $e\n$st');

@@ -66,7 +66,8 @@ class HomeNotificationStack extends ConsumerStatefulWidget {
   const HomeNotificationStack({super.key});
 
   @override
-  ConsumerState<HomeNotificationStack> createState() => _HomeNotificationStackState();
+  ConsumerState<HomeNotificationStack> createState() =>
+      _HomeNotificationStackState();
 }
 
 class _HomeNotificationStackState extends ConsumerState<HomeNotificationStack> {
@@ -92,7 +93,8 @@ class _HomeNotificationStackState extends ConsumerState<HomeNotificationStack> {
           ? null
           : _Deck(
               cards: cards,
-              onDismiss: (n) => ref.read(notificationsProvider.notifier).dismiss(n.id),
+              onDismiss: (n) =>
+                  ref.read(notificationsProvider.notifier).dismiss(n.id),
             ),
     );
   }
@@ -187,7 +189,9 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
   bool _dismissing = false;
 
   late final AnimationController _throw = AnimationController(vsync: this)
-    ..addListener(() => setState(() => _drag = _throwTween.transform(_throw.value)));
+    ..addListener(
+      () => setState(() => _drag = _throwTween.transform(_throw.value)),
+    );
 
   /// Fades the card that was just thrown back in at the bottom of the pile. It
   /// left the screen at full opacity, so without this it teleports into the back
@@ -241,7 +245,8 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
     // the pile crooked.
     if (!_dragging && _drag != 0 && !_throw.isAnimating) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_dragging && _drag != 0 && !_throw.isAnimating) _springBack();
+        if (mounted && !_dragging && _drag != 0 && !_throw.isAnimating)
+          _springBack();
       });
     }
   }
@@ -308,29 +313,29 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
   }
 
   void _springBack() => _settleTo(
-        0,
-        duration: kNotificationSpringDuration,
-        // A touch of overshoot: paper let go under tension doesn't stop dead.
-        curve: Curves.easeOutBack,
-        onArrived: () => setState(() => _drag = 0),
-      );
+    0,
+    duration: kNotificationSpringDuration,
+    // A touch of overshoot: paper let go under tension doesn't stop dead.
+    curve: Curves.easeOutBack,
+    onArrived: () => setState(() => _drag = 0),
+  );
 
   void _throwOff(double sign) => _settleTo(
-        sign * _width * 1.25,
-        duration: kNotificationThrowDuration,
-        curve: Curves.easeInCubic,
-        onArrived: () {
-          setState(() {
-            // By now the card behind is sitting at exactly the front card's
-            // resting transform, so advancing the order and zeroing the drag in
-            // the same frame is invisible — there is no cut to see.
-            _top = (_top + 1) % widget.cards.length;
-            _drag = 0;
-            _throwTween = const _Tween(0, 0);
-          });
-          _land.forward(from: 0);
-        },
-      );
+    sign * _width * 1.25,
+    duration: kNotificationThrowDuration,
+    curve: Curves.easeInCubic,
+    onArrived: () {
+      setState(() {
+        // By now the card behind is sitting at exactly the front card's
+        // resting transform, so advancing the order and zeroing the drag in
+        // the same frame is invisible — there is no cut to see.
+        _top = (_top + 1) % widget.cards.length;
+        _drag = 0;
+        _throwTween = const _Tween(0, 0);
+      });
+      _land.forward(from: 0);
+    },
+  );
 
   /// Lifts the top card off the pile and away, then tells the server.
   ///
@@ -399,10 +404,14 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
     final cards = widget.cards;
     final n = cards.length;
     final visibleDepth = math.min(n - 1, _maxDepth);
-    final gutter = visibleDepth == 0 ? 0.0 : _depthY[visibleDepth] + _tiltOverhang;
+    final gutter = visibleDepth == 0
+        ? 0.0
+        : _depthY[visibleDepth] + _tiltOverhang;
     // A dismissal drives the pile through the same depth interpolation a throw
     // does — the cards behind rise identically whichever way the top one leaves.
-    final progress = _dismissing ? Curves.easeOutCubic.transform(_dismiss.value) : _progress;
+    final progress = _dismissing
+        ? Curves.easeOutCubic.transform(_dismiss.value)
+        : _progress;
 
     return Column(
       // min, not the default max: `AnimatedBanner` reveals the deck through a
@@ -420,10 +429,16 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
             return GestureDetector(
               // A drag, never a Dismissible: this moves through the pile and must
               // never destroy a card. See the class doc.
-              onHorizontalDragStart: n > 1 && !_dismissing ? _onDragStart : null,
-              onHorizontalDragUpdate: n > 1 && !_dismissing ? _onDragUpdate : null,
+              onHorizontalDragStart: n > 1 && !_dismissing
+                  ? _onDragStart
+                  : null,
+              onHorizontalDragUpdate: n > 1 && !_dismissing
+                  ? _onDragUpdate
+                  : null,
               onHorizontalDragEnd: n > 1 && !_dismissing ? _onDragEnd : null,
-              onHorizontalDragCancel: n > 1 && !_dismissing ? _onDragCancel : null,
+              onHorizontalDragCancel: n > 1 && !_dismissing
+                  ? _onDragCancel
+                  : null,
               // Closes the gap a departed card leaves. The pile's own height is
               // `tallest card + gutter`, and the gutter steps down as the pile
               // gets shorter (18px behind three cards, 11 behind two, 0 for one)
@@ -489,11 +504,13 @@ class _DeckState extends State<_Deck> with TickerProviderStateMixin {
                           // when one has just been thrown there.
                           landing: slot == visibleDepth ? _land.value : 1,
                           isFront: slot == 0,
-                          dismissT: slot == 0 && _dismissing ? _dismiss.value : 0,
+                          dismissT: slot == 0 && _dismissing
+                              ? _dismiss.value
+                              : 0,
                           onDismiss: _dismissTop,
                         ),
                       ),
-                    ],
+                  ],
                 ),
               ),
             );
@@ -567,8 +584,8 @@ class _StackedCard extends StatelessWidget {
     final tilt = leaving
         ? _dismissTilt * flight
         : isFront
-            ? (width <= 0 ? 0.0 : dragX / width * _dragTilt)
-            : _at(_depthTilt, depth);
+        ? (width <= 0 ? 0.0 : dragX / width * _dragTilt)
+        : _at(_depthTilt, depth);
     final scale = leaving
         ? 1 - _dismissShrink * flight
         : _at(_depthScale, depth.clamp(0.0, _maxDepth.toDouble()));
@@ -581,8 +598,10 @@ class _StackedCard extends StatelessWidget {
     final opacity = leaving
         ? (1 - dismissT * 1.6).clamp(0.0, 1.0)
         : isFront
-            ? (width <= 0 ? 1.0 : (1 - (dragX.abs() / width - 0.45) / 0.35).clamp(0.0, 1.0))
-            : landing;
+        ? (width <= 0
+              ? 1.0
+              : (1 - (dragX.abs() / width - 0.45) / 0.35).clamp(0.0, 1.0))
+        : landing;
 
     return IgnorePointer(
       // Only the top card takes taps. Without this the × of a card two layers
@@ -597,11 +616,15 @@ class _StackedCard extends StatelessWidget {
             ..rotateZ(tilt)
             ..scaleByDouble(scale, scale, 1, 1),
           child: _NotificationCard(
-            key: ValueKey('deck-${isFront ? 'front' : 'behind'}-${notification.id}'),
+            key: ValueKey(
+              'deck-${isFront ? 'front' : 'behind'}-${notification.id}',
+            ),
             notification: notification,
             // Lifted off the pile as it is dragged, so the throw reads as picking
             // the card up rather than sliding it across the one beneath.
-            elevation: isFront ? 1 - depth * 0.5 : (1 - depth * 0.5).clamp(0.0, 1.0),
+            elevation: isFront
+                ? 1 - depth * 0.5
+                : (1 - depth * 0.5).clamp(0.0, 1.0),
             onDismiss: onDismiss,
           ),
         ),
@@ -637,7 +660,9 @@ class _NotificationCard extends StatelessWidget {
     final palette = paletteFor(notification.style, context);
     // Checked up front so a card pointing at a screen this build doesn't have
     // simply isn't tappable, rather than pushing the user onto an error page.
-    final tappable = !measuring && isNavigableRoute(GoRouter.of(context), notification.actionRoute);
+    final tappable =
+        !measuring &&
+        isNavigableRoute(GoRouter.of(context), notification.actionRoute);
     final lift = elevation.clamp(0.0, 1.6);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -650,7 +675,13 @@ class _NotificationCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(_cardRadius),
       child: InkWell(
         borderRadius: BorderRadius.circular(_cardRadius),
-        onTap: tappable ? () => openNotificationRoute(context, notification.actionRoute) : null,
+        onTap: tappable
+            ? () => openNotificationRoute(
+                context,
+                notification.actionRoute,
+                notificationId: notification.id,
+              )
+            : null,
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           decoration: BoxDecoration(
@@ -734,7 +765,11 @@ class _NotificationCard extends StatelessWidget {
                 height: 32,
                 child: notification.dismissible && !measuring
                     ? IconButton(
-                        icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: context.nc.textMuted,
+                        ),
                         padding: EdgeInsets.zero,
                         tooltip: 'Dismiss',
                         onPressed: onDismiss,

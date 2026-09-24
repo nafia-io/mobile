@@ -15,26 +15,25 @@ class _StubCategories extends CategoriesNotifier {
 /// Seen/unseen on a Wallet row, and the press-and-hold that toggles it.
 void main() {
   Transaction tx({bool seen = true}) => Transaction(
-        id: 't-seen-1',
-        accountExternalId: 'acc-1',
-        title: 'Costa',
-        amount: 3.2,
-        date: DateTime(2026, 9, 20),
-        category: 'Coffee',
-        seen: seen,
-      );
+    id: 't-seen-1',
+    accountExternalId: 'acc-1',
+    title: 'Costa',
+    amount: 3.2,
+    date: DateTime(2026, 9, 20),
+    category: 'Coffee',
+    seen: seen,
+  );
 
   final haptics = <String>[];
 
   setUp(() {
     haptics.clear();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments as String);
-        return null;
-      },
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'HapticFeedback.vibrate')
+            haptics.add(call.arguments as String);
+          return null;
+        });
   });
 
   Future<void> pump(
@@ -44,36 +43,90 @@ void main() {
     VoidCallback? onTap,
     VoidCallback? onLongPress,
   }) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
-      child: MaterialApp(
-        theme: NafiaTheme.light,
-        home: Scaffold(
-          body: Center(
-            child: WalletTransactionCard(
-              tx: t,
-              showSeenState: showSeenState,
-              onTap: onTap,
-              onLongPress: onLongPress,
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: Scaffold(
+            body: Center(
+              child: WalletTransactionCard(
+                tx: t,
+                showSeenState: showSeenState,
+                onTap: onTap,
+                onLongPress: onLongPress,
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
-  testWidgets('an unseen row is marked, and says so to screen readers', (tester) async {
+  testWidgets('an unseen row is marked, and says so to screen readers', (
+    tester,
+  ) async {
     await pump(tester, tx(seen: false));
     expect(find.bySemanticsLabel(RegExp('Not yet seen')), findsOneWidget);
   });
 
-  testWidgets('a seen row, or any row with review off, is not marked', (tester) async {
+  testWidgets('a seen row, or any row with review off, is not marked', (
+    tester,
+  ) async {
     await pump(tester, tx(seen: true));
     expect(find.bySemanticsLabel(RegExp('Not yet seen')), findsNothing);
 
     await pump(tester, tx(seen: false), showSeenState: false);
     expect(find.bySemanticsLabel(RegExp('Not yet seen')), findsNothing);
+  });
+
+  testWidgets('an unseen row has no wash, glow, or border on the card itself', (
+    tester,
+  ) async {
+    await pump(tester, tx(seen: false));
+    final hasForegroundDecoration = tester
+        .widgetList<Container>(find.byType(Container))
+        .any((c) => c.foregroundDecoration != null);
+    expect(
+      hasForegroundDecoration,
+      isFalse,
+      reason: 'the only unread signal is the dot on the icon, not the card',
+    );
+  });
+
+  testWidgets('a seen row has no foreground decoration at all', (tester) async {
+    await pump(tester, tx(seen: true));
+    final hasForegroundDecoration = tester
+        .widgetList<Container>(find.byType(Container))
+        .any((c) => c.foregroundDecoration != null);
+    expect(hasForegroundDecoration, isFalse);
+  });
+
+  testWidgets('an unseen row shows a dot tucked into the icon corner', (
+    tester,
+  ) async {
+    await pump(tester, tx(seen: false));
+    final positioned = tester.widget<Positioned>(
+      find.ancestor(
+        of: find.bySemanticsLabel(RegExp('Not yet seen')),
+        matching: find.byType(Positioned),
+      ),
+    );
+    expect(positioned.top, lessThan(0));
+    expect(positioned.left, lessThan(0));
+
+    final dot =
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.bySemanticsLabel(RegExp('Not yet seen')),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(dot.shape, BoxShape.circle);
   });
 
   testWidgets('a quick tap is a tap, and stays silent', (tester) async {
@@ -84,14 +137,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(taps, 1);
     expect(holds, 0);
-    expect(haptics, isEmpty, reason: 'the ramp only starts once a press is clearly a hold');
+    expect(
+      haptics,
+      isEmpty,
+      reason: 'the ramp only starts once a press is clearly a hold',
+    );
   });
 
-  testWidgets('holding builds haptics, then fires the hold and not the tap', (tester) async {
+  testWidgets('holding builds haptics, then fires the hold and not the tap', (
+    tester,
+  ) async {
     var taps = 0;
     var holds = 0;
     await pump(tester, tx(), onTap: () => taps++, onLongPress: () => holds++);
-    final gesture = await tester.startGesture(tester.getCenter(find.text('Costa')));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Costa')),
+    );
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -111,7 +172,9 @@ void main() {
     var taps = 0;
     var holds = 0;
     await pump(tester, tx(), onTap: () => taps++, onLongPress: () => holds++);
-    final gesture = await tester.startGesture(tester.getCenter(find.text('Costa')));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Costa')),
+    );
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.moveBy(const Offset(0, 40));
     for (var i = 0; i < 12; i++) {

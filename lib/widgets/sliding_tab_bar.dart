@@ -50,7 +50,7 @@ class SlidingTabBar extends StatelessWidget {
     // pass at this got wrong and made the track read as a bordered chip
     // laid over the header instead of glass sitting in it.
     return GlassOnColor(
-      borderRadius: BorderRadius.circular(height / 2.75),
+      borderRadius: BorderRadius.circular(height / 2),
       baseAlpha: 0.10,
       child: SizedBox(
         height: height,
@@ -73,7 +73,7 @@ class SlidingTabBar extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.all(
-                            Radius.circular(pillHeight / 3),
+                            Radius.circular(pillHeight / 2),
                           ),
                           // No shadow of its own — same rule the stat chips
                           // follow (one shadow, on the outer glass container,

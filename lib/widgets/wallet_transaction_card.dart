@@ -17,6 +17,7 @@ import 'tags/tag_dots.dart';
 
 import 'glass_card.dart';
 import 'press_and_hold.dart';
+
 /// Transaction card displayed in the wallet-style: each transaction is an
 /// individual floating card with icon, title, subtitle, and amount.
 ///
@@ -55,8 +56,9 @@ import 'press_and_hold.dart';
 /// own spent figure leaves out.
 ///
 /// [showSeenState] draws exactly two states, nothing in between: an unseen
-/// row — one still waiting in the review queue — gets a faint blue wash;
-/// a seen one is the card's own plain surface. Only the Wallet tab turns it
+/// row — one still waiting in the review queue — gets a small dot tucked
+/// into the icon plate's top-left corner; a seen one is the card's own
+/// plain surface, completely untouched. Only the Wallet tab turns it
 /// on, and only while review is on. [onLongPress] makes the row a
 /// [PressAndHold]: the tap sinks the card, and holding builds haptics and
 /// fills the wash until it fires — the Wallet tab wires this as a **toggle**
@@ -163,7 +165,8 @@ class WalletTransactionCard extends ConsumerWidget {
   /// of them is a stack of bright coins that says nothing about the row — the
   /// user's own category icon and colour say more and follow their theme.
   static bool _isGenericCategoryIcon(String? url) =>
-      url != null && Uri.tryParse(url)?.host == 'plaid-category-icons.plaid.com';
+      url != null &&
+      Uri.tryParse(url)?.host == 'plaid-category-icons.plaid.com';
 
   static const double _plate = 44;
 
@@ -233,162 +236,215 @@ class WalletTransactionCard extends ConsumerWidget {
     // settled fact yet", just for "this isn't real money movement" instead.
     final amountDisplay = isTransfer
         ? formatAmount(tx.displayAmount, tx.isoCurrencyCode)
-        : formatSignedAmount(isIncome ? tx.displayAmount : -tx.displayAmount, tx.isoCurrencyCode);
+        : formatSignedAmount(
+            isIncome ? tx.displayAmount : -tx.displayAmount,
+            tx.isoCurrencyCode,
+          );
     // "$" alone doesn't say whether this is a USD or CAD row — only worth
     // spelling out when this transaction's currency isn't the one everything
     // else on screen is already in. See currency_format.dart's currencyCodeLabel.
-    final foreignCurrencyCode =
-        currencyCodeLabel(tx.isoCurrencyCode, ref.watch(primaryCurrencyProvider));
+    final foreignCurrencyCode = currencyCodeLabel(
+      tx.isoCurrencyCode,
+      ref.watch(primaryCurrencyProvider),
+    );
 
     // Facts about this row, in reading order. Each is opt-in (see the class doc)
     // and individually gated on presence, so an opted-in row that has none draws
     // nothing.
     final glyphs = <({String label, IconData icon, Color color})>[
       if (_showPending)
-        (label: 'Pending', icon: Icons.schedule_rounded, color: context.nc.warning),
+        (
+          label: 'Pending',
+          icon: Icons.schedule_rounded,
+          color: context.nc.warning,
+        ),
       if (_showNoteGlyph)
-        (label: 'Has a note', icon: Icons.sticky_note_2_outlined, color: context.nc.textMuted),
+        (
+          label: 'Has a note',
+          icon: Icons.sticky_note_2_outlined,
+          color: context.nc.textMuted,
+        ),
       if (_showSadaqahMark)
-        (label: 'Counts as sadaqah', icon: Icons.volunteer_activism_outlined, color: NafiaColors.gold),
+        (
+          label: 'Counts as sadaqah',
+          icon: Icons.volunteer_activism_outlined,
+          color: NafiaColors.gold,
+        ),
       if (_showExcludedMark)
-        (label: 'Excluded from income and expenses', icon: Icons.visibility_off_outlined, color: context.nc.textMuted),
+        (
+          label: 'Excluded from income and expenses',
+          icon: Icons.visibility_off_outlined,
+          color: context.nc.textMuted,
+        ),
     ];
 
     final unseen = _unseen;
     return RepaintBoundary(
       child: PressAndHold(
-      onTap: onTap,
-      onHold: onLongPress,
-      // A toggle — see _WalletRow — so the label names whichever direction
-      // holding this row will actually take it.
-      holdLabel: onLongPress == null ? null : (tx.seen ? 'Mark as not seen' : 'Mark as seen'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: glassSurfaceDecoration(context, radius: 18),
-        // Exactly two states, nothing gradient or progressive: a faint blue
-        // wash while unseen, and the card's own plain surface (adapts with
-        // dark mode on its own) once seen. The only other visual is the
-        // tap-and-hold fill, which PressAndHold draws itself.
-        foregroundDecoration: unseen
-            ? BoxDecoration(
-                color: context.nc.brandAccent.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(18),
-              )
-            : null,
-        child: Row(
-          children: [
-            Container(
-              width: _plate,
-              height: _plate,
-              decoration: BoxDecoration(
-                color: plateTint ?? color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: iconUrl != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: CachedNetworkImage(
-                        imageUrl: iconUrl,
-                        width: _plate,
-                        height: _plate,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) =>
-                            Icon(icon, color: color, size: 22),
-                      ),
-                    )
-                  : Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        onTap: onTap,
+        onHold: onLongPress,
+        // A toggle — see _WalletRow — so the label names whichever direction
+        // holding this row will actually take it.
+        holdLabel: onLongPress == null
+            ? null
+            : (tx.seen ? 'Mark as not seen' : 'Mark as seen'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: glassSurfaceDecoration(context, radius: 18),
+          child: Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Row(
-                    children: [
-                      // No visible marker beyond the card's own blue wash — an
-                      // invisible a11y-only signal is all that's left here.
-                      if (unseen) Semantics(label: 'Not yet seen', child: const SizedBox.shrink()),
-                      Flexible(
-                        child: Text(
-                          tx.title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: context.nc.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                  Container(
+                    width: _plate,
+                    height: _plate,
+                    decoration: BoxDecoration(
+                      color: plateTint ?? color.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: iconUrl != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: CachedNetworkImage(
+                              imageUrl: iconUrl,
+                              width: _plate,
+                              height: _plate,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) =>
+                                  Icon(icon, color: color, size: 22),
+                            ),
+                          )
+                        : Icon(icon, color: color, size: 22),
                   ),
-                  if (subtitle != null || glyphs.isNotEmpty || showTags && tx.tagIds.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        if (subtitle != null)
-                          Flexible(
-                            child: Text(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: context.nc.textMuted,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                  // The unread signal, full stop: a small dot tucked into
+                  // the icon's own top-left corner — closer to a
+                  // notification dot on an app icon than a flag stuck on
+                  // the row. The card's own surface is otherwise completely
+                  // untouched; no wash, no glow, no border anywhere else on
+                  // the row. A ring in the card's own surface color keeps
+                  // the dot legibly separate from whatever the icon
+                  // underneath it happens to be.
+                  if (unseen)
+                    Positioned(
+                      top: -3,
+                      left: -3,
+                      child: Semantics(
+                        label: 'Not yet seen',
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: context.nc.brandAccent,
+                            border: Border.all(
+                              color: context.nc.surface,
+                              width: 2,
                             ),
                           ),
-                        // Status glyphs, then tags, at the tail of the
-                        // subtitle line rather than beside the amount, where
-                        // they'd compete with the figure. The glyphs read as
-                        // facts about this row; tags are the user's own
-                        // labels, so they sit last, closest to the edge.
-                        for (var i = 0; i < glyphs.length; i++) ...[
-                          if (i > 0 || subtitle != null) const SizedBox(width: 6),
-                          Semantics(
-                            label: glyphs[i].label,
-                            child: Icon(glyphs[i].icon, size: 14, color: glyphs[i].color),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            tx.title,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: context.nc.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
-                        if (showTags && tx.tagIds.isNotEmpty) ...[
-                          if (subtitle != null || glyphs.isNotEmpty) const SizedBox(width: 6),
-                          TagDots(tagIds: tx.tagIds, allTags: allTags),
-                        ],
+                        ),
                       ],
+                    ),
+                    if (subtitle != null ||
+                        glyphs.isNotEmpty ||
+                        showTags && tx.tagIds.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          if (subtitle != null)
+                            Flexible(
+                              child: Text(
+                                subtitle,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: context.nc.textMuted,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          // Status glyphs, then tags, at the tail of the
+                          // subtitle line rather than beside the amount, where
+                          // they'd compete with the figure. The glyphs read as
+                          // facts about this row; tags are the user's own
+                          // labels, so they sit last, closest to the edge.
+                          for (var i = 0; i < glyphs.length; i++) ...[
+                            if (i > 0 || subtitle != null)
+                              const SizedBox(width: 6),
+                            Semantics(
+                              label: glyphs[i].label,
+                              child: Icon(
+                                glyphs[i].icon,
+                                size: 14,
+                                color: glyphs[i].color,
+                              ),
+                            ),
+                          ],
+                          if (showTags && tx.tagIds.isNotEmpty) ...[
+                            if (subtitle != null || glyphs.isNotEmpty)
+                              const SizedBox(width: 6),
+                            TagDots(tagIds: tx.tagIds, allTags: allTags),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    amountDisplay,
+                    style: _amountStyle.copyWith(
+                      color: isTransfer || _showExcludedMark
+                          ? context.nc.textMuted
+                          : (isIncome
+                                ? context.nc.brandAccent
+                                : context.nc.textPrimary),
+                    ),
+                  ),
+                  if (foreignCurrencyCode != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      foreignCurrencyCode,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                        color: context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  amountDisplay,
-                  style: _amountStyle.copyWith(
-                    color: isTransfer || _showExcludedMark
-                        ? context.nc.textMuted
-                        : (isIncome ? context.nc.brandAccent : context.nc.textPrimary),
-                  ),
-                ),
-                if (foreignCurrencyCode != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    foreignCurrencyCode,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.2,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

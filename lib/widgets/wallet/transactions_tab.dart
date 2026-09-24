@@ -20,8 +20,12 @@ import '../transaction_detail_sheet.dart';
 import '../wallet_transaction_card.dart';
 import '../transaction_skeletons.dart';
 import '../subscription/sync_paused_banner.dart';
+import '../tap_scale_button.dart';
+import 'wallet_search_field.dart';
+import 'package:go_router/go_router.dart';
 
 import '../glass_card.dart';
+
 class TransactionsTab extends ConsumerStatefulWidget {
   final AccountsState accountsState;
   final TransactionsState txState;
@@ -38,13 +42,78 @@ class TransactionsTab extends ConsumerStatefulWidget {
   ConsumerState<TransactionsTab> createState() => _TransactionsTabState();
 }
 
-class _TransactionsTabState extends ConsumerState<TransactionsTab> {
+class _TransactionsTabState extends ConsumerState<TransactionsTab>
+    with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
+
+  // ── Scroll-aware search/filter row ──────────────────────────────────────
+  //
+  // The row hides on a downward swipe (more room to browse) and reappears on
+  // the very next upward swipe — it never makes the user scroll all the way
+  // back to the top to get it back. Direction, not absolute position, drives
+  // it (unlike `CollapsingScrollHeader`'s title/tabs, which key off `t`), so
+  // reappearing works from anywhere in a long list.
+  //
+  // A small dead zone in each direction keeps a stray frame of scroll
+  // (a settle, a bounce) from flickering it: hiding needs a little more
+  // sustained downward travel than showing does, since a hidden row should
+  // come back at the first real sign the user wants it, not stay hidden out
+  // of caution.
+  late final AnimationController _searchRowAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  double _pendingHideDelta = 0;
+  static const _hideThreshold = 28.0;
+  static const _showThreshold = 6.0;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchRowAnim.dispose();
     super.dispose();
+  }
+
+  void _showSearchRow() {
+    _pendingHideDelta = 0;
+    if (_searchRowAnim.value != 1 ||
+        _searchRowAnim.status == AnimationStatus.reverse) {
+      _searchRowAnim.animateTo(1, curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _hideSearchRow() {
+    if (_searchRowAnim.value != 0 ||
+        _searchRowAnim.status == AnimationStatus.forward) {
+      _searchRowAnim.animateTo(0, curve: Curves.easeOutCubic);
+    }
+  }
+
+  // Notifications bubble up past the intervening non-scrolling widgets
+  // (Column, Expanded, RefreshIndicator) from whichever ListView/
+  // CustomScrollView is active below, the same trick `CollapsingScrollHeader`
+  // relies on for the title/tabs above this row.
+  bool _onScrollNotification(ScrollNotification notification) {
+    final metrics = notification.metrics;
+    if (metrics.axis != Axis.vertical) return false;
+    if (metrics.pixels <= 0) {
+      // Back at the top: always show, regardless of the last direction.
+      _showSearchRow();
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 0) {
+        // Scrolling further down the list.
+        _pendingHideDelta += delta;
+        if (_pendingHideDelta > _hideThreshold) _hideSearchRow();
+      } else if (delta < -_showThreshold) {
+        // Scrolling back up — reveal immediately, no need to reach the top.
+        _showSearchRow();
+      }
+    }
+    return false;
   }
 
   void _openFilterSheet() async {
@@ -81,234 +150,260 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab> {
     final noAccountsConfirmed =
         accounts.isEmpty && widget.accountsState.lastFetchedAt != null;
 
-    return Column(
-      children: [
-        // Above the search row: while lapsed, Plaid syncing is paused server-side,
-        // so the list below is frozen until the user renews.
-        const SyncPausedBanner(),
-        if (!noAccountsConfirmed)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 44,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: glassSurfaceDecoration(context, radius: 12),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 12),
-                        Icon(
-                          Icons.search_rounded,
-                          color: context.nc.textMuted,
-                          size: 18,
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: Column(
+        children: [
+          // Above the search row: while lapsed, Plaid syncing is paused server-side,
+          // so the list below is frozen until the user renews.
+          const SyncPausedBanner(),
+          if (!noAccountsConfirmed)
+            SizeTransition(
+              sizeFactor: _searchRowAnim,
+              axisAlignment: -1,
+              child: FadeTransition(
+                opacity: _searchRowAnim,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: WalletSearchField(
+                          controller: _searchController,
+                          onChanged: (v) => ref
+                              .read(transactionsProvider.notifier)
+                              .onSearchChanged(v),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (v) => ref
-                                .read(transactionsProvider.notifier)
-                                .onSearchChanged(v),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: context.nc.textPrimary,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Search transactions...',
-                              hintStyle: TextStyle(
-                                fontSize: 14,
-                                color: context.nc.textMuted,
+                      ),
+                      const SizedBox(width: 10),
+                      TapScaleButton(
+                        onTap: _openFilterSheet,
+                        semanticLabel: 'Filter',
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: glassSurfaceDecoration(
+                                context,
+                                radius: 22,
+                                base: activeCount > 0
+                                    ? NafiaColors.brand
+                                    : context.nc.surface,
                               ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                              isDense: true,
+                              child: Icon(
+                                Icons.tune_rounded,
+                                color: activeCount > 0
+                                    ? Colors.white
+                                    : context.nc.textSecondary,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                        ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _searchController,
-                          builder: (_, value, __) => value.text.isNotEmpty
-                              ? GestureDetector(
-                                  onTap: () {
-                                    _searchController.clear();
-                                    ref
-                                        .read(transactionsProvider.notifier)
-                                        .onSearchChanged('');
-                                  },
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                    ),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      size: 16,
-                                      color: context.nc.textMuted,
+                            if (activeCount > 0)
+                              Positioned(
+                                top: -4,
+                                right: -4,
+                                child: Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: const BoxDecoration(
+                                    color: NafiaColors.gold,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '$activeCount',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
-                                )
-                              : const SizedBox(width: 12),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (ref.watch(reviewModeProvider).isOn) ...[
+                        const SizedBox(width: 10),
+                        const _ReviewHeaderButton(),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: txState.isLoading && txState.transactions.isEmpty
+                ? const TransactionSkeletonList()
+                : (txState.error != null ||
+                          widget.accountsState.error != null) &&
+                      txState.transactions.isEmpty
+                ? RefreshIndicator(
+                    color: NafiaColors.brand,
+                    onRefresh: widget.onRefresh,
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        NavAwareEmptyState(
+                          child: _ErrorPlaceholder(onRetry: widget.onRefresh),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: _openFilterSheet,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: glassSurfaceDecoration(
-                          context,
-                          radius: 12,
-                          base: activeCount > 0
-                              ? NafiaColors.brand
-                              : context.nc.surface,
-                        ),
-                        child: Icon(
-                          Icons.tune_rounded,
-                          color: activeCount > 0
-                              ? Colors.white
-                              : context.nc.textSecondary,
-                          size: 20,
-                        ),
-                      ),
-                      if (activeCount > 0)
-                        Positioned(
-                          top: -4,
-                          right: -4,
-                          child: Container(
-                            width: 16,
-                            height: 16,
-                            decoration: const BoxDecoration(
-                              color: NafiaColors.gold,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$activeCount',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                  )
+                : accounts.isEmpty && widget.accountsState.lastFetchedAt != null
+                ? CustomScrollView(
+                    slivers: const [
+                      NavAwareEmptyState(child: _NoAccountsPlaceholder()),
                     ],
+                  )
+                : RefreshIndicator(
+                    color: NafiaColors.brand,
+                    onRefresh: widget.onRefresh,
+                    child: txState.transactions.isEmpty
+                        ? CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              NavAwareEmptyState(
+                                child: txState.syncingItemIds.isNotEmpty
+                                    ? Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const CircularProgressIndicator(
+                                            color: NafiaColors.brand,
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            'Fetching your transactions…',
+                                            style: TextStyle(
+                                              color: context.nc.textSecondary,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 64,
+                                            height: 64,
+                                            decoration: BoxDecoration(
+                                              color: context.nc.muted,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              Icons.receipt_long_outlined,
+                                              size: 28,
+                                              color: context.nc.textMuted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            'No transactions found',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: context.nc.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            'Try adjusting your filters\nor search query',
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 13,
+                                              color: context.nc.textMuted,
+                                              height: 1.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ],
+                          )
+                        : _GroupedTransactionList(
+                            transactions: txState.transactions,
+                            onRefresh: widget.onRefresh,
+                            isLoadingMore: txState.isLoadingMore,
+                            onLoadMore: () => ref
+                                .read(transactionsProvider.notifier)
+                                .loadMore(),
+                          ),
                   ),
-                ),
-              ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the review deck. Visible only while review mode is on (gated by the
+/// caller, matching every other review-gated surface in the app). The badge
+/// mirrors the filter button's own — brand-tinted with a gold count — when
+/// there's something waiting; with nothing queued it deliberately reads as
+/// "nothing to do here" (plain surface, muted icon, no badge) rather than
+/// disappearing outright, since the screen is still worth opening on its own
+/// (e.g. to change review settings).
+class _ReviewHeaderButton extends ConsumerWidget {
+  const _ReviewHeaderButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final remaining = ref.watch(reviewQueueProvider.select((s) => s.remaining));
+    final active = remaining > 0;
+    return TapScaleButton(
+      onTap: () => context.push('/review'),
+      semanticLabel: active
+          ? 'Review $remaining transactions'
+          : 'Review transactions',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: glassSurfaceDecoration(
+              context,
+              radius: 22,
+              base: active ? NafiaColors.brand : context.nc.surface,
+            ),
+            child: Icon(
+              Icons.receipt_long_rounded,
+              color: active ? Colors.white : context.nc.textMuted,
+              size: 20,
             ),
           ),
-        Expanded(
-          child: txState.isLoading && txState.transactions.isEmpty
-              ? const TransactionSkeletonList()
-              : (txState.error != null || widget.accountsState.error != null) &&
-                    txState.transactions.isEmpty
-              ? RefreshIndicator(
-                  color: NafiaColors.brand,
-                  onRefresh: widget.onRefresh,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      NavAwareEmptyState(
-                        child: _ErrorPlaceholder(onRetry: widget.onRefresh),
-                      ),
-                    ],
-                  ),
-                )
-              : accounts.isEmpty && widget.accountsState.lastFetchedAt != null
-              ? CustomScrollView(
-                  slivers: const [
-                    NavAwareEmptyState(child: _NoAccountsPlaceholder()),
-                  ],
-                )
-              : RefreshIndicator(
-                  color: NafiaColors.brand,
-                  onRefresh: widget.onRefresh,
-                  child: txState.transactions.isEmpty
-                      ? CustomScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          slivers: [
-                            NavAwareEmptyState(
-                              child: txState.syncingItemIds.isNotEmpty
-                                  ? Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const CircularProgressIndicator(
-                                          color: NafiaColors.brand,
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Text(
-                                          'Fetching your transactions…',
-                                          style: TextStyle(
-                                            color: context.nc.textSecondary,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: 64,
-                                          height: 64,
-                                          decoration: BoxDecoration(
-                                            color: context.nc.muted,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Icon(
-                                            Icons.receipt_long_outlined,
-                                            size: 28,
-                                            color: context.nc.textMuted,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Text(
-                                          'No transactions found',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                            color: context.nc.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          'Try adjusting your filters\nor search query',
-                                          textAlign: TextAlign.center,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 13,
-                                            color: context.nc.textMuted,
-                                            height: 1.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ],
-                        )
-                      : _GroupedTransactionList(
-                          transactions: txState.transactions,
-                          onRefresh: widget.onRefresh,
-                          isLoadingMore: txState.isLoadingMore,
-                          onLoadMore: () => ref
-                              .read(transactionsProvider.notifier)
-                              .loadMore(),
-                        ),
+          if (active)
+            Positioned(
+              top: -4,
+              right: -4,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: const BoxDecoration(
+                  color: NafiaColors.gold,
+                  shape: BoxShape.circle,
                 ),
-        ),
-      ],
+                child: Center(
+                  child: Text(
+                    // Matches the home bell's own badge cap — display only, the
+                    // count upstream stays exact.
+                    remaining > 9 ? '9+' : '$remaining',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -385,12 +480,7 @@ class _GroupedTransactionList extends StatelessWidget {
       // ahead are already built -- and their itemBuilder call already
       // fired the fetch -- well before the user scrolls that far.
       cacheExtent: 700,
-      padding: EdgeInsets.fromLTRB(
-        14,
-        8,
-        14,
-        context.navBarClearance + 24,
-      ),
+      padding: EdgeInsets.fromLTRB(14, 8, 14, context.navBarClearance + 24),
       itemCount: items.length,
       itemBuilder: (context, i) {
         // Scheduled for after this frame rather than called inline --
@@ -462,7 +552,11 @@ class _WalletRow extends ConsumerWidget {
       // power user holding row after row doesn't want a message for each one.
       await ref.read(reviewQueueProvider.notifier).setSeen(tx, nowSeen);
     } catch (_) {
-      if (context.mounted) showTopToast(context, message: "Couldn't update that. Try again in a moment.");
+      if (context.mounted)
+        showTopToast(
+          context,
+          message: "Couldn't update that. Try again in a moment.",
+        );
     }
   }
 }
@@ -873,7 +967,10 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                           'Showing transactions with all ${_tagIds.length} tags',
-                          style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.nc.textSecondary,
+                          ),
                         ),
                       ),
                   ],
@@ -904,24 +1001,44 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   ],
                   const SizedBox(height: 20),
                   _sectionTitle('TRANSACTION TYPE'),
-                  _segmentedRow(_typeOptions, _type, (v) => setState(() => _type = v)),
+                  _segmentedRow(
+                    _typeOptions,
+                    _type,
+                    (v) => setState(() => _type = v),
+                  ),
                   const SizedBox(height: 20),
                   _sectionTitle('STATUS'),
-                  _segmentedRow(_statusOptions, _status, (v) => setState(() => _status = v)),
+                  _segmentedRow(
+                    _statusOptions,
+                    _status,
+                    (v) => setState(() => _status = v),
+                  ),
                   // Filtering by seen/unseen only means something once review
                   // mode is on — with it off every row is seen, so the section
                   // is hidden rather than offered as a no-op.
                   if (ref.watch(reviewModeProvider).isOn) ...[
                     const SizedBox(height: 20),
                     _sectionTitle('SEEN'),
-                    _segmentedRow(_seenOptions, _seen, (v) => setState(() => _seen = v)),
+                    _segmentedRow(
+                      _seenOptions,
+                      _seen,
+                      (v) => setState(() => _seen = v),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   _sectionTitle('SADAQAH'),
-                  _segmentedRow(_sadaqahOptions, _sadaqah, (v) => setState(() => _sadaqah = v)),
+                  _segmentedRow(
+                    _sadaqahOptions,
+                    _sadaqah,
+                    (v) => setState(() => _sadaqah = v),
+                  ),
                   const SizedBox(height: 20),
                   _sectionTitle('EXCLUDED FROM TOTALS'),
-                  _segmentedRow(_excludedOptions, _excluded, (v) => setState(() => _excluded = v)),
+                  _segmentedRow(
+                    _excludedOptions,
+                    _excluded,
+                    (v) => setState(() => _excluded = v),
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),

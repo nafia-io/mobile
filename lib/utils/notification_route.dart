@@ -1,5 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../providers/notifications_provider.dart';
+import '../services/api_service.dart';
 
 /// Whether [route] resolves to a real screen in [router]'s configuration.
 ///
@@ -35,7 +41,23 @@ bool isNavigableRoute(GoRouter router, String? route) {
 /// scratch underneath.
 const _kPushableRootRoutes = {'/review'};
 
+/// Test/override seam over the network call below — a test that taps a card
+/// or row naming a [notificationId] should not reach the real network, the
+/// same reason `PushRouter.markRead` exists as its own seam for the push side
+/// of this exact same action.
+@visibleForTesting
+Future<void> Function(String id) markNotificationRead =
+    ApiService.markNotificationRead;
+
 /// Navigates to [route] if the app actually has it, and reports whether it did.
+///
+/// [notificationId], when given, means the tap that got here — a home-deck
+/// card or a notifications-list row — is this notification being *seen* for
+/// the first time, not merely re-visited: marked read at once in both
+/// [notificationsProvider] (the home bell's count) and
+/// [notificationHistoryProvider] (that row's own dot, if the list is already
+/// loaded), then told to the server best-effort — a slow or failed call must
+/// never hold up or block opening the screen the user tapped for.
 ///
 /// `go`, deliberately, not `push`, for everything except [_kPushableRootRoutes].
 /// Most `actionRoute`s point into a `StatefulShellRoute` branch (e.g.
@@ -52,9 +74,21 @@ const _kPushableRootRoutes = {'/review'};
 /// tree is the one you land on, not a duplicate of it, which is the right
 /// outcome for a notification tap: "take me there", not "stack another one of
 /// these on top of everything".
-bool openNotificationRoute(BuildContext context, String? route) {
+bool openNotificationRoute(
+  BuildContext context,
+  String? route, {
+  String? notificationId,
+}) {
   final router = GoRouter.of(context);
   if (!isNavigableRoute(router, route)) return false;
+  if (notificationId != null) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    container.read(notificationsProvider.notifier).markRead(notificationId);
+    container
+        .read(notificationHistoryProvider.notifier)
+        .markItemRead(notificationId);
+    unawaited(markNotificationRead(notificationId).catchError((_) {}));
+  }
   if (_kPushableRootRoutes.contains(route)) {
     router.push(route!);
   } else {
