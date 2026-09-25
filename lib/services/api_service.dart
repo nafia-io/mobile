@@ -474,6 +474,23 @@ class LinkLimitReachedException implements Exception {
   String toString() => 'LinkLimitReachedException: $message';
 }
 
+/// `POST /finances/link-precheck`'s response — see [ApiService.linkPrecheck].
+/// [status] is one of `NEW` / `PARTIAL_OVERLAP` / `FULL_DUPLICATE`, mirroring
+/// `FinanceService.LinkPrecheckStatus` server-side.
+class LinkPrecheckResult {
+  final String status;
+  final int duplicateCount;
+  final int totalCount;
+  const LinkPrecheckResult({
+    required this.status,
+    required this.duplicateCount,
+    required this.totalCount,
+  });
+
+  bool get isFullDuplicate => status == 'FULL_DUPLICATE';
+  bool get isPartialOverlap => status == 'PARTIAL_OVERLAP';
+}
+
 /// A 402 means two different things in this API: `SadaqahService` returns a bare 402
 /// for "no payment method on file", and the subscription gate returns 402 with
 /// `code: subscription_required`. The code check is what tells them apart — without it
@@ -1205,6 +1222,63 @@ class ApiService {
     );
     if (res.statusCode != 200)
       throw Exception('confirmUpdateLink: ${res.body}');
+  }
+
+  /// Free (no Item, no bill) duplicate check on Plaid Link's `onSuccess` metadata, called
+  /// before [exchangePublicToken] — mirrors `FinanceService.precheckLink`. [accounts] is
+  /// `LinkSuccessMetadata.accounts` reduced to `(mask, type, subtype)`; deliberately never
+  /// `name` (Plaid's own duplicate-items guidance: users rename accounts, so name-matching
+  /// produces false negatives without adding real precision over mask/type/subtype).
+  static Future<LinkPrecheckResult> linkPrecheck({
+    String? institutionId,
+    required List<Map<String, String?>> accounts,
+  }) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/link-precheck'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'institutionId': institutionId, 'accounts': accounts}),
+    );
+    if (res.statusCode != 200) throw Exception('linkPrecheck: ${res.body}');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return LinkPrecheckResult(
+      status: body['status'] as String,
+      duplicateCount: body['duplicateCount'] as int,
+      totalCount: body['totalCount'] as int,
+    );
+  }
+
+  /// Update mode with Account Select (Plaid's "add an account without a new Item") — the
+  /// same access token, a fresh Link session that lets the user pick additional accounts
+  /// at a bank they've already connected, so a second checking account never becomes a
+  /// second billed Item. Deliberately never subject to the link-limit 409, same rationale
+  /// as [createUpdateLinkToken].
+  static Future<String> createAddAccountLinkToken(
+    String connectionExternalId,
+  ) async {
+    final res = await _post(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/finances/connections/$connectionExternalId/add-account-link-token',
+      ),
+      headers: await _authHeaders(json: true),
+    );
+    if (res.statusCode != 200)
+      throw Exception('createAddAccountLinkToken: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
+        as String;
+  }
+
+  /// Confirms an add-account Link session completed — like [confirmUpdateLink], no public
+  /// token to exchange; refetches the connection's accounts and kicks off a sync for
+  /// whatever the user just added.
+  static Future<void> confirmAddAccountLink(String connectionExternalId) async {
+    final res = await _post(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/finances/connections/$connectionExternalId/confirm-add-account',
+      ),
+      headers: await _authHeaders(json: true),
+    );
+    if (res.statusCode != 200)
+      throw Exception('confirmAddAccountLink: ${res.body}');
   }
 
   static Future<List<LinkedItemDto>> fetchLinkedItems() async {
@@ -2155,7 +2229,9 @@ class ApiService {
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
       throw Exception('fetchCharityOrganization: ${res.body}');
-    return CharityOrganization.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    return CharityOrganization.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
   }
 
   // ── Home Summary ───────────────────────────────────────────────────────────

@@ -38,11 +38,12 @@ class AccountsState {
   /// from. A hidden account (a delete whose purge is still queued) is
   /// dropped here and rendered nowhere on the Accounts screen — hiding is
   /// one-way, so there's no separate "Hidden" section to restore it from.
-  List<ConnectionAccount> get visibleAccounts => (connections?.connections ?? [])
-      .where((c) => c.status != ConnectionStatus.disconnected)
-      .expand((c) => c.accounts)
-      .where((a) => a.hiddenAt == null)
-      .toList();
+  List<ConnectionAccount> get visibleAccounts =>
+      (connections?.connections ?? [])
+          .where((c) => c.status != ConnectionStatus.disconnected)
+          .expand((c) => c.accounts)
+          .where((a) => a.hiddenAt == null)
+          .toList();
 
   AccountsState copyWith({
     List<Account>? accounts,
@@ -140,7 +141,10 @@ class AccountsNotifier extends Notifier<AccountsState> {
   /// Disconnects a bank connection — see [ApiService.disconnectConnection].
   /// Refetches on success so the Accounts screen reflects the new state
   /// (or a queued purge) immediately; the caller shows its own confirmation.
-  Future<bool> disconnect(String externalId, {bool purgeHistory = false}) async {
+  Future<bool> disconnect(
+    String externalId, {
+    bool purgeHistory = false,
+  }) async {
     final purgeQueued = await ApiService.disconnectConnection(
       externalId,
       purgeHistory: purgeHistory,
@@ -152,7 +156,10 @@ class AccountsNotifier extends Notifier<AccountsState> {
   /// Hides a single account within a still-connected institution (Phase 4) —
   /// see [ApiService.hideAccount]. Refetches on success, same reasoning as
   /// [disconnect].
-  Future<bool> hideAccount(String accountExternalId, {bool purgeHistory = false}) async {
+  Future<bool> hideAccount(
+    String accountExternalId, {
+    bool purgeHistory = false,
+  }) async {
     final purgeQueued = await ApiService.hideAccount(
       accountExternalId,
       purgeHistory: purgeHistory,
@@ -165,3 +172,18 @@ class AccountsNotifier extends Notifier<AccountsState> {
 final accountsProvider = NotifierProvider<AccountsNotifier, AccountsState>(
   () => AccountsNotifier(),
 );
+
+/// One connection's live sync status, keyed by its externalId — fetched
+/// fresh from the server rather than read off [AccountsState.connections],
+/// so the account actions sheet (tap an account → see sync status) always
+/// shows the current state (still syncing / just finished / failed) even if
+/// it changed after the Wallet tab's own list was last loaded. `autoDispose`
+/// since it's only needed while that sheet is open.
+final connectionSyncStatusProvider = FutureProvider.autoDispose
+    .family<BankConnection?, String>((ref, externalId) async {
+      final summary = await ApiService.fetchConnections();
+      for (final conn in summary.connections) {
+        if (conn.externalId == externalId) return conn;
+      }
+      return null;
+    });

@@ -36,13 +36,16 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
     setState(() => _linking = false);
     switch (result.outcome) {
       case PlaidLinkOutcome.linked:
+      case PlaidLinkOutcome.addedToExistingBank:
         // The sync poller is now running; the ref.listen below carries us to home.
         break;
       case PlaidLinkOutcome.cancelled:
         break;
       case PlaidLinkOutcome.error:
       case PlaidLinkOutcome.limitReached:
-        setState(() => _error = result.errorMessage ?? 'Could not connect. Try again.');
+        setState(
+          () => _error = result.errorMessage ?? 'Could not connect. Try again.',
+        );
     }
   }
 
@@ -87,8 +90,9 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
               const SizedBox(height: 24),
               Text(
                 'Connect your bank',
-                style: OnboardingText.headline(fontSize: 30)
-                    .copyWith(color: Colors.white),
+                style: OnboardingText.headline(
+                  fontSize: 30,
+                ).copyWith(color: Colors.white),
               ),
               const SizedBox(height: 12),
               Text(
@@ -125,7 +129,10 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
                 const SizedBox(height: 16),
                 Text(
                   _error!,
-                  style: const TextStyle(color: Color(0xFFFECACA), fontSize: 12.5),
+                  style: const TextStyle(
+                    color: Color(0xFFFECACA),
+                    fontSize: 12.5,
+                  ),
                 ),
               ],
               const Spacer(),

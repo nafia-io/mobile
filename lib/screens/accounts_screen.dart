@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/bank_connection.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/plaid_link_flow.dart';
 import '../widgets/accounts/add_to_wallet_sheet.dart';
+import '../widgets/accounts/connect_bank_sheet.dart';
 import '../widgets/assets/asset_editor_sheet.dart';
 import '../widgets/assets/asset_type_picker_sheet.dart';
 import '../widgets/floating_add_button.dart';
@@ -35,7 +37,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     });
   }
 
-  Future<void> _link() async {
+  Future<void> _linkNewBank() async {
     setState(() => _isLinking = true);
     final result = await startPlaidLink(ref);
     if (!mounted) return;
@@ -45,6 +47,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         showTopToast(
           context,
           message: 'Account linked! Transactions are syncing.',
+        );
+        break;
+      case PlaidLinkOutcome.addedToExistingBank:
+        showTopToast(
+          context,
+          message:
+              'You\'re already connected to that bank — added the new account to it.',
         );
         break;
       case PlaidLinkOutcome.cancelled:
@@ -65,12 +74,57 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     }
   }
 
+  Future<void> _addAccountToExistingBank(BankConnection connection) async {
+    setState(() => _isLinking = true);
+    final result = await startAddAccountLink(ref, connection.externalId);
+    if (!mounted) return;
+    setState(() => _isLinking = false);
+    switch (result.outcome) {
+      case AddAccountLinkOutcome.added:
+        showTopToast(
+          context,
+          message: 'Account added to ${connection.displayName}.',
+        );
+        break;
+      case AddAccountLinkOutcome.cancelled:
+        break;
+      case AddAccountLinkOutcome.error:
+        showTopToast(
+          context,
+          message:
+              result.errorMessage ?? 'Could not add the account. Try again.',
+        );
+    }
+  }
+
+  /// "Connect a bank" — if the user has existing live connections, offer to
+  /// reuse one (via update-mode Link, never a new billed Item) before
+  /// falling back to a brand-new bank Link.
+  Future<void> _connectBank() async {
+    final connections =
+        (ref.read(accountsProvider).connections?.connections ?? const [])
+            .where((c) => c.status != ConnectionStatus.disconnected)
+            .toList();
+    if (connections.isEmpty) {
+      await _linkNewBank();
+      return;
+    }
+    final choice = await showConnectBankSheet(context, connections);
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case ConnectBankChoiceExisting():
+        await _addAccountToExistingBank(choice.connection);
+      case ConnectBankChoiceNew():
+        await _linkNewBank();
+    }
+  }
+
   Future<void> _addToWallet() async {
     final choice = await showAddToWalletSheet(context);
     if (!mounted || choice == null) return;
     switch (choice) {
       case AddToWalletChoice.connectBank:
-        await _link();
+        await _connectBank();
         break;
       case AddToWalletChoice.addAsset:
         final type = await showAssetTypePickerSheet(context);

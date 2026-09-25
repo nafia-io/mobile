@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 
@@ -19,6 +17,7 @@ import '../../providers/data_refresh.dart';
 import '../../providers/net_worth_breakdown_provider.dart';
 import '../../providers/user_assets_provider.dart';
 import '../../services/plaid_link_flow.dart';
+import '../accounts/bank_icon.dart';
 import '../accounts/credit_card_widgets.dart';
 import '../accounts/net_worth_chart.dart';
 import '../animated_sliver_list.dart';
@@ -646,36 +645,61 @@ class _AccountsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Grouped by institution id, not by account — a bank with several linked
+    // accounts (or even multiple separate connections to the same bank) gets
+    // one header (icon + name) with its accounts nested below, instead of
+    // repeating the same bank icon on every single row. Falls back to
+    // `externalId` only when `institutionId` is unset (e.g. legacy
+    // connections predating that column), so those don't collide with each
+    // other. Order preserved as a `LinkedHashMap` (Dart's default `{}`), so
+    // groups appear in the same order their first account did.
+    final groups = <String, List<_Row>>{};
+    for (final row in rows) {
+      final key = row.connection.institutionId ?? row.connection.externalId;
+      groups.putIfAbsent(key, () => []).add(row);
+    }
+    final groupEntries = groups.values.toList();
     return Container(
       width: double.infinity,
       decoration: glassSurfaceDecoration(context, radius: 18),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            rows[i].account.accountClass == AccountClass.credit
-                ? _CreditAccountRow(
-                    row: rows[i],
-                    referenceCurrency: referenceCurrency,
-                    onTap: () => onOpenActions(rows[i]),
-                    isDeleting: deletingIds.contains(
-                      rows[i].account.externalId,
+          for (var g = 0; g < groupEntries.length; g++) ...[
+            _InstitutionGroupHeader(
+              connection: groupEntries[g].first.connection,
+            ),
+            for (var i = 0; i < groupEntries[g].length; i++) ...[
+              groupEntries[g][i].account.accountClass == AccountClass.credit
+                  ? _CreditAccountRow(
+                      row: groupEntries[g][i],
+                      referenceCurrency: referenceCurrency,
+                      onTap: () => onOpenActions(groupEntries[g][i]),
+                      isDeleting: deletingIds.contains(
+                        groupEntries[g][i].account.externalId,
+                      ),
+                      showBankIcon: false,
+                    )
+                  : _CashAccountRow(
+                      row: groupEntries[g][i],
+                      referenceCurrency: referenceCurrency,
+                      onTap: () => onOpenActions(groupEntries[g][i]),
+                      isDeleting: deletingIds.contains(
+                        groupEntries[g][i].account.externalId,
+                      ),
+                      showBankIcon: false,
                     ),
-                  )
-                : _CashAccountRow(
-                    row: rows[i],
-                    referenceCurrency: referenceCurrency,
-                    onTap: () => onOpenActions(rows[i]),
-                    isDeleting: deletingIds.contains(
-                      rows[i].account.externalId,
-                    ),
-                  ),
-            if (i < rows.length - 1)
-              Divider(
-                height: 1,
-                indent: 16,
-                endIndent: 16,
-                color: context.nc.border,
-              ),
+              if (i < groupEntries[g].length - 1)
+                Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: context.nc.border,
+                ),
+            ],
+            if (g < groupEntries.length - 1)
+              Divider(height: 1, color: context.nc.border)
+            else
+              const SizedBox(height: 4),
           ],
         ],
       ),
@@ -945,74 +969,37 @@ class _SoldAssetsSection extends StatelessWidget {
 
 String _shortDate(DateTime d) => DateFormat('MMM d, yyyy').format(d);
 
-// ── Bank icon: the connection's real logo, falling back to an accent-tinted
-// initial when Plaid has none on file or the server hasn't resolved one yet ──
-
-class _BankIcon extends StatelessWidget {
-  static const double _size = 44;
-
+/// One institution's header inside a grouped [_AccountsSection] — the bank's
+/// logo/initial + name shown ONCE per bank, with its accounts listed beneath,
+/// rather than every account row repeating its own copy of the same icon.
+/// This is the "group by institution id instead of each account" rule Plaid's
+/// own duplicate-items guidance recommends for account lists.
+class _InstitutionGroupHeader extends StatelessWidget {
   final BankConnection connection;
-  const _BankIcon({required this.connection});
+  const _InstitutionGroupHeader({required this.connection});
 
   @override
   Widget build(BuildContext context) {
-    final logoBytes = _decodeLogo(connection.institutionLogo);
-    final accent = parseCategoryColor(
-      connection.institutionPrimaryColor,
-      NafiaColors.brand,
-    );
-    if (logoBytes != null) {
-      const radius = _size * 0.3;
-      return Container(
-        width: _size,
-        height: _size,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: context.nc.border),
-        ),
-        // No inset padding and BoxFit.cover — Plaid's institution logos are
-        // already tightly cropped, so containing them left visible white
-        // margin around the mark instead of filling the tile edge to edge.
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: Image.memory(
-            logoBytes,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Row(
+        children: [
+          BankIcon(connection: connection, size: 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              connection.displayName,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textSecondary,
+              ),
+            ),
           ),
-        ),
-      );
-    }
-    final initial = connection.displayName.trim().isNotEmpty
-        ? connection.displayName.trim()[0].toUpperCase()
-        : '?';
-    return Container(
-      width: _size,
-      height: _size,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(_size * 0.3),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: _size * 0.4,
-          fontWeight: FontWeight.w800,
-          color: accent,
-        ),
+        ],
       ),
     );
-  }
-
-  static Uint8List? _decodeLogo(String? base64Logo) {
-    if (base64Logo == null || base64Logo.isEmpty) return null;
-    try {
-      return base64Decode(base64Logo);
-    } catch (_) {
-      return null;
-    }
   }
 }
 
@@ -1023,11 +1010,17 @@ class _CashAccountRow extends StatelessWidget {
   final String referenceCurrency;
   final VoidCallback onTap;
   final bool isDeleting;
+
+  /// False when this row is rendered under an [_InstitutionGroupHeader] —
+  /// the bank icon and name already appear once there, so repeating them per
+  /// account would defeat the point of grouping by institution.
+  final bool showBankIcon;
   const _CashAccountRow({
     required this.row,
     required this.referenceCurrency,
     required this.onTap,
     this.isDeleting = false,
+    this.showBankIcon = true,
   });
 
   @override
@@ -1038,6 +1031,11 @@ class _CashAccountRow extends StatelessWidget {
     // spelling out when it isn't the currency the rest of this list (and the
     // net-worth total above it) is already in.
     final foreignCurrencyCode = currencyCodeLabel(currency, referenceCurrency);
+    final subtitle = showBankIcon
+        ? '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}'
+        : account.mask != null
+        ? '···${account.mask}'
+        : '';
     return AnimatedOpacity(
       opacity: isDeleting ? 0.5 : 1,
       duration: const Duration(milliseconds: 200),
@@ -1047,8 +1045,10 @@ class _CashAccountRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              _BankIcon(connection: row.connection),
-              const SizedBox(width: 14),
+              if (showBankIcon) ...[
+                BankIcon(connection: row.connection),
+                const SizedBox(width: 14),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1061,16 +1061,17 @@ class _CashAccountRow extends StatelessWidget {
                         color: context.nc.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}'
-                      '${row.connection.lastSyncedAt != null ? ' · ${_relative(row.connection.lastSyncedAt!)}' : ''}',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.nc.textMuted,
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.nc.textMuted,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -1138,11 +1139,15 @@ class _CreditAccountRow extends StatelessWidget {
   final String referenceCurrency;
   final VoidCallback onTap;
   final bool isDeleting;
+
+  /// See [_CashAccountRow.showBankIcon].
+  final bool showBankIcon;
   const _CreditAccountRow({
     required this.row,
     required this.referenceCurrency,
     required this.onTap,
     this.isDeleting = false,
+    this.showBankIcon = true,
   });
 
   @override
@@ -1162,6 +1167,11 @@ class _CreditAccountRow extends StatelessWidget {
       overdue: details?.isOverdue,
       now: DateTime.now(),
     );
+    final subtitle = showBankIcon
+        ? '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}'
+        : account.mask != null
+        ? '···${account.mask}'
+        : '';
 
     return AnimatedOpacity(
       opacity: isDeleting ? 0.5 : 1,
@@ -1175,8 +1185,10 @@ class _CreditAccountRow extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _BankIcon(connection: row.connection),
-                  const SizedBox(width: 14),
+                  if (showBankIcon) ...[
+                    BankIcon(connection: row.connection),
+                    const SizedBox(width: 14),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1189,15 +1201,17 @@ class _CreditAccountRow extends StatelessWidget {
                             color: context.nc.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${row.connection.displayName}${account.mask != null ? ' ···${account.mask}' : ''}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.nc.textMuted,
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitle,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.nc.textMuted,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -1280,6 +1294,162 @@ String _relative(DateTime at) {
   return '${diff.inDays}d ago';
 }
 
+/// The account actions sheet's sync-status line — fetched fresh via
+/// [connectionSyncStatusProvider] each time the sheet opens (rather than
+/// reusing whatever the Wallet tab's own list already had loaded), so a
+/// sync that's still in flight or that just failed shows accurately. Shows
+/// [_SyncStatusSkeleton] while that fetch is in the air. Pinned to a fixed
+/// height across all three states (loading/data/error) — the skeleton's
+/// bare `Container`s and the real row's `Icon`+`Text` don't naturally lay
+/// out to the exact same height, and without this the sheet visibly grew
+/// by a couple of pixels the instant the fetch resolved.
+class _SyncStatusSection extends StatelessWidget {
+  final String connectionExternalId;
+  const _SyncStatusSection({required this.connectionExternalId});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final asyncConnection = ref.watch(
+          connectionSyncStatusProvider(connectionExternalId),
+        );
+        return SizedBox(
+          height: 18,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: asyncConnection.when(
+              data: (connection) => connection == null
+                  ? const SizedBox.shrink()
+                  : _SyncStatusRow(connection: connection),
+              loading: () => const _SyncStatusSkeleton(),
+              error: (_, _) => Text(
+                "Couldn't load sync status",
+                style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One connection's sync state, however the account actions sheet found it:
+/// still going (Plaid syncing this Item right now), the last sync finished
+/// cleanly, or it failed and needs update-mode Link to fix — mirrors
+/// [_needsAttentionReason] which already renders the same reasons elsewhere.
+class _SyncStatusRow extends StatelessWidget {
+  final BankConnection connection;
+  const _SyncStatusRow({required this.connection});
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, label) = switch (connection.status) {
+      ConnectionStatus.syncing => (
+        Icons.sync_rounded,
+        context.nc.textMuted,
+        'Syncing\u2026',
+      ),
+      ConnectionStatus.needsAttention => (
+        Icons.error_outline_rounded,
+        context.nc.negative,
+        'Sync failed \u00b7 ${_needsAttentionReason(connection.errorCode)}',
+      ),
+      ConnectionStatus.active || ConnectionStatus.disconnected =>
+        connection.lastSyncedAt != null
+            ? (
+                Icons.check_circle_outline_rounded,
+                context.nc.positive,
+                'Synced ${_relative(connection.lastSyncedAt!)}',
+              )
+            : (Icons.schedule_rounded, context.nc.textMuted, 'Not yet synced'),
+    };
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pulsing placeholder for [_SyncStatusRow] while [connectionSyncStatusProvider]
+/// is still fetching — same pulse timing/opacity as [_AccountCardSkeleton].
+class _SyncStatusSkeleton extends StatefulWidget {
+  const _SyncStatusSkeleton();
+
+  @override
+  State<_SyncStatusSkeleton> createState() => _SyncStatusSkeletonState();
+}
+
+class _SyncStatusSkeletonState extends State<_SyncStatusSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _opacity,
+      builder: (context, _) => Opacity(
+        opacity: _opacity.value,
+        child: Row(
+          children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: context.nc.borderLight,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              width: 120,
+              height: 11,
+              decoration: BoxDecoration(
+                color: context.nc.borderLight,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ── Account actions sheet ────────────────────────────────────────────────────
 //
 // Replaces the old `/accounts/:id` detail screen, which just duplicated this
@@ -1334,7 +1504,7 @@ Future<void> _openAccountActionsSheet(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
                 children: [
-                  _BankIcon(connection: connection),
+                  BankIcon(connection: connection),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -1361,6 +1531,13 @@ Future<void> _openAccountActionsSheet(
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: _SyncStatusSection(
+                connectionExternalId: connection.externalId,
               ),
             ),
             if (account.accountClass == AccountClass.credit)

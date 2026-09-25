@@ -6,6 +6,7 @@ import '../../router/app_router.dart';
 import '../api_service.dart';
 import '../auth_service.dart';
 import '../root_container.dart';
+import 'pending_add_account_link.dart';
 import 'pending_deep_link.dart';
 
 /// Routes a notification tap to the app's navigator, and — when the payload
@@ -46,6 +47,16 @@ class PushRouter {
           .markItemRead(notificationId);
     }
     final deeplink = data['deeplink'] as String?;
+    // A `NewAccountsAvailableNotifications` push carries this alongside the
+    // deeplink — see `PendingAddAccountLink`'s doc comment for why the
+    // Wallet screen needs it stashed here rather than just the route.
+    final connectionExternalId = data['connectionExternalId'] as String?;
+    if (connectionExternalId != null) {
+      PendingAddAccountLink.set(
+        connectionExternalId,
+        data['institutionName'] as String?,
+      );
+    }
     if (deeplink != null) unawaited(navigateTo(deeplink));
   }
 

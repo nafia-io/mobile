@@ -106,6 +106,13 @@ Future<void> _pump(
         ),
         userAssetsProvider.overrideWith(() => _FakeUserAssetsNotifier(assets)),
         assetTypesProvider.overrideWith((ref) async => const []),
+        // The account actions sheet fetches this fresh (not off `state`) each
+        // time it opens — overridden so opening it never makes a real HTTP
+        // call, and its skeleton's repeating animation resolves away instead
+        // of leaving `pumpAndSettle()` waiting on it forever.
+        connectionSyncStatusProvider.overrideWith(
+          (ref, externalId) async => null,
+        ),
       ],
       child: MaterialApp(
         theme: NafiaTheme.light,
@@ -209,6 +216,68 @@ void main() {
     expect(find.text('Checking'), findsOneWidget);
     expect(find.text('Card'), findsOneWidget);
   });
+
+  testWidgets(
+    'two separate connections to the same institution collapse into one header',
+    (tester) async {
+      // Two distinct bank_connections rows (different externalId — e.g. the
+      // user relinked after an error and ended up with a second Item) that
+      // share the same institutionId must render as ONE bank group, not two.
+      final first = BankConnection(
+        externalId: 'item-ws-1',
+        institutionId: 'ins_118273',
+        institutionName: 'Wealthsimple (Canada)',
+        status: ConnectionStatus.active,
+        linkedAt: DateTime(2026, 1, 1),
+        accounts: const [
+          ConnectionAccount(
+            externalId: 'acc-ws-checking',
+            name: 'Checking',
+            mask: '0000',
+            accountClass: AccountClass.cash,
+            isLiability: false,
+            currentBalance: 110,
+            currencyCode: 'USD',
+          ),
+        ],
+      );
+      final second = BankConnection(
+        externalId: 'item-ws-2',
+        institutionId: 'ins_118273',
+        institutionName: 'Wealthsimple (Canada)',
+        status: ConnectionStatus.active,
+        linkedAt: DateTime(2026, 1, 2),
+        accounts: const [
+          ConnectionAccount(
+            externalId: 'acc-ws-saving',
+            name: 'Saving',
+            mask: '1111',
+            accountClass: AccountClass.cash,
+            isLiability: false,
+            currentBalance: 210,
+            currencyCode: 'USD',
+          ),
+        ],
+      );
+      final state = AccountsState(
+        accounts: const [_legacyAccount],
+        syncingItemIds: const {},
+        connections: ConnectionsSummary(
+          currency: 'USD',
+          netWorth: 320,
+          assets: 320,
+          liabilities: 0,
+          incomplete: false,
+          connections: [first, second],
+        ),
+      );
+      await _pump(tester, state);
+
+      expect(find.text('Wealthsimple (Canada)'), findsOneWidget);
+      expect(find.text('Checking'), findsOneWidget);
+      expect(find.text('Saving'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'a credit row captions its utilization bar rather than leaving a bare line',
@@ -717,6 +786,9 @@ void main() {
             () => _DelayedDeleteNotifier(completer),
           ),
           assetTypesProvider.overrideWith((ref) async => const []),
+          connectionSyncStatusProvider.overrideWith(
+            (ref, externalId) async => null,
+          ),
         ],
         child: MaterialApp(
           theme: NafiaTheme.light,

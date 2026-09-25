@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../action_sheet_menu.dart';
 
-/// The Wallet/Accounts "+" FAB's choice — connect a bank via Plaid, or
-/// declare a manual asset (gold, property, a vehicle, etc.).
+/// The Wallet/Accounts "+" FAB's choice — connect a bank (which itself may
+/// resolve to either a brand-new Plaid Link or, if the user has existing
+/// connections, a chooser that lets them add an account to one of those via
+/// Update Mode with Account Select instead of minting a new, separately-
+/// billed Item — see `connect_bank_sheet.dart`) or declare a manual asset
+/// (gold, property, a vehicle, etc.).
 enum AddToWalletChoice { connectBank, addAsset }
 
 /// `showAddToWalletSheet(context)` — a small chooser opened by the "+" FAB on
