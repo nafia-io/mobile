@@ -2146,6 +2146,18 @@ class ApiService {
         .toList();
   }
 
+  /// The single-org "profile" fetch — banner photo + description, which the
+  /// list endpoint above deliberately omits (see the backend's `findById`).
+  /// Used by the Fund step's masjid profile header, fetched lazily once an
+  /// org is selected rather than for every row in the picker list.
+  static Future<CharityOrganization> fetchCharityOrganization(int id) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations/$id');
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200)
+      throw Exception('fetchCharityOrganization: ${res.body}');
+    return CharityOrganization.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
   // ── Home Summary ───────────────────────────────────────────────────────────
 
   static Future<HomeSummary> fetchHomeSummary({

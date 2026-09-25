@@ -55,6 +55,8 @@ class CharityOrganization {
   final String name;
   final CharityOrganizationType type;
   final String? logoUrl;
+  final String? bannerUrl;
+  final String? description;
   final String addressLine1;
   final String? addressLine2;
   final String city;
@@ -71,6 +73,8 @@ class CharityOrganization {
     required this.name,
     required this.type,
     this.logoUrl,
+    this.bannerUrl,
+    this.description,
     required this.addressLine1,
     this.addressLine2,
     required this.city,
@@ -88,6 +92,8 @@ class CharityOrganization {
         name: json['name'] as String,
         type: CharityOrganizationType.fromJson(json['type'] as String),
         logoUrl: json['logoUrl'] as String?,
+        bannerUrl: json['bannerUrl'] as String?,
+        description: json['description'] as String?,
         addressLine1: json['addressLine1'] as String,
         addressLine2: json['addressLine2'] as String?,
         city: json['city'] as String,

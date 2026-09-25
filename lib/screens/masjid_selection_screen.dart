@@ -24,12 +24,15 @@ import '../widgets/zakat_filter_chip.dart';
 import 'donation_success_screen.dart';
 
 import '../widgets/glass_card.dart';
+
 const _kPhaseLabels = ['Masjid', 'Fund', 'Amount', 'Payment'];
+
 class MasjidSelectionScreen extends ConsumerStatefulWidget {
   const MasjidSelectionScreen({super.key});
 
   @override
-  ConsumerState<MasjidSelectionScreen> createState() => _MasjidSelectionScreenState();
+  ConsumerState<MasjidSelectionScreen> createState() =>
+      _MasjidSelectionScreenState();
 }
 
 class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
@@ -187,11 +190,18 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-            onPressed: () => _phase == 0 ? Navigator.of(context).maybePop() : _goToPhase(_phase - 1),
+            onPressed: () => _phase == 0
+                ? Navigator.of(context).maybePop()
+                : _goToPhase(_phase - 1),
           ),
           title: Text(
             'Donate',
-            style: TextStyle(color: context.nc.textPrimary, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+            style: TextStyle(
+              color: context.nc.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
         body: SafeArea(
@@ -239,7 +249,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             children: [
               Text(
                 'Select a masjid to donate to',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.nc.textSecondary),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               Container(
@@ -251,34 +265,53 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   style: TextStyle(fontSize: 14, color: context.nc.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Search by name, city, or zip...',
-                    hintStyle: TextStyle(fontSize: 14, color: context.nc.textMuted),
-                    prefixIcon: Icon(Icons.search_rounded, color: context.nc.textMuted, size: 20),
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      color: context.nc.textMuted,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: context.nc.textMuted,
+                      size: 20,
+                    ),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? GestureDetector(
                             onTap: () {
                               _searchController.clear();
                               _onSearchChanged('');
                             },
-                            child: Icon(Icons.close_rounded, color: context.nc.textMuted, size: 18),
+                            child: Icon(
+                              Icons.close_rounded,
+                              color: context.nc.textMuted,
+                              size: 18,
+                            ),
                           )
                         : null,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
               ZakatFilterChip(
                 active: state.zakatOnly,
-                onTap: () => ref.read(charityOrganizationsProvider.notifier).fetch(zakatOnly: !state.zakatOnly),
+                onTap: () => ref
+                    .read(charityOrganizationsProvider.notifier)
+                    .fetch(zakatOnly: !state.zakatOnly),
               ),
-              if (state.locationStatus != null && state.locationStatus != LocationPermissionResult.granted) ...[
+              if (state.locationStatus != null &&
+                  state.locationStatus != LocationPermissionResult.granted) ...[
                 const SizedBox(height: 12),
                 _LocationBanner(
                   status: state.locationStatus!,
-                  onEnable: () => ref.read(charityOrganizationsProvider.notifier).requestLocation(),
+                  onEnable: () => ref
+                      .read(charityOrganizationsProvider.notifier)
+                      .requestLocation(),
                 ),
               ],
             ],
@@ -289,7 +322,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
     );
   }
 
-  Widget _buildMasjidList(BuildContext context, CharityOrganizationsState state) {
+  Widget _buildMasjidList(
+    BuildContext context,
+    CharityOrganizationsState state,
+  ) {
     if (state.isLoading && state.orgs.isEmpty) {
       return ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -309,8 +345,8 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             state.error != null
                 ? 'Something went wrong. Pull to refresh.'
                 : state.zakatOnly
-                    ? 'No masjids with a zakat fund found'
-                    : 'No masjids found',
+                ? 'No masjids with a zakat fund found'
+                : 'No masjids found',
             textAlign: TextAlign.center,
             style: TextStyle(color: context.nc.textMuted, fontSize: 14),
           ),
@@ -346,32 +382,46 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (org != null)
-            ContextPill(icon: Icons.mosque_rounded, label: org.name, onTap: () => _goToPhase(0)),
-          const SizedBox(height: 14),
+          if (org != null) ...[
+            _MasjidProfileHeader(org: org, onChangeMasjid: () => _goToPhase(0)),
+            const SizedBox(height: 20),
+          ],
           Text(
             'Where should it go?',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: context.nc.textPrimary,
+              letterSpacing: -0.6,
+            ),
           ),
           const SizedBox(height: 4),
-          Text('Choose the fund that matters most to you', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+          Text(
+            'Choose the fund that matters most to you',
+            style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+          ),
           const SizedBox(height: 18),
           if (funds.isEmpty)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: glassSurfaceDecoration(context, radius: 14),
-              child: Text('No funds are configured for this masjid yet.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+              child: Text(
+                'No funds are configured for this masjid yet.',
+                style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+              ),
             )
           else
-            ...funds.map((fund) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _FundTile(
-                    fund: fund,
-                    selected: _selectedFund?.id == fund.id,
-                    onTap: () => _selectFundAndContinue(fund),
-                    onUnavailableTap: _showFundUnavailable,
-                  ),
-                )),
+            ...funds.map(
+              (fund) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _FundTile(
+                  fund: fund,
+                  selected: _selectedFund?.id == fund.id,
+                  onTap: () => _selectFundAndContinue(fund),
+                  onUnavailableTap: _showFundUnavailable,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -392,14 +442,38 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (_selectedOrg != null) ContextPill(icon: Icons.mosque_rounded, label: _selectedOrg!.name, onTap: () => _goToPhase(0)),
-                    if (_selectedFund != null) ContextPill(icon: _selectedFund!.icon, label: _selectedFund!.label, onTap: () => _goToPhase(1)),
+                    if (_selectedOrg != null)
+                      ContextPill(
+                        icon: Icons.mosque_rounded,
+                        label: _selectedOrg!.name,
+                        onTap: () => _goToPhase(0),
+                      ),
+                    if (_selectedFund != null)
+                      ContextPill(
+                        icon: _selectedFund!.icon,
+                        label: _selectedFund!.label,
+                        onTap: () => _goToPhase(1),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text('Your donation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6)),
+                Text(
+                  'Your donation',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.6,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text('Every amount makes a difference', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+                Text(
+                  'Every amount makes a difference',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 20),
                 _buildAmountHero(context),
                 const SizedBox(height: 14),
@@ -410,7 +484,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: GestureDetector(
-                          onTap: () => setState(() => _amountController.text = amt.toString()),
+                          onTap: () => setState(
+                            () => _amountController.text = amt.toString(),
+                          ),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
@@ -418,13 +494,26 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                             decoration: glassSurfaceDecoration(
                               context,
                               radius: 12,
-                              base: isSelected ? context.nc.brandLight : context.nc.surface,
-                              border: Border.all(color: isSelected ? NafiaColors.brand : Colors.transparent, width: 1.5),
+                              base: isSelected
+                                  ? context.nc.brandLight
+                                  : context.nc.surface,
+                              border: Border.all(
+                                color: isSelected
+                                    ? NafiaColors.brand
+                                    : Colors.transparent,
+                                width: 1.5,
+                              ),
                             ),
                             child: Center(
                               child: Text(
                                 '${currencySymbolFor(_selectedFund?.currency ?? 'usd')}$amt',
-                                style: NafiaNumberText.style(fontSize: 15, fontWeight: FontWeight.w600, color: isSelected ? NafiaColors.brand : context.nc.textSecondary),
+                                style: NafiaNumberText.style(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? NafiaColors.brand
+                                      : context.nc.textSecondary,
+                                ),
                               ),
                             ),
                           ),
@@ -436,14 +525,25 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                 const SizedBox(height: 26),
                 Text(
                   'How often?',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 2),
-                Text('Give once, or set up a recurring donation', style: TextStyle(fontSize: 13, color: context.nc.textSecondary)),
+                Text(
+                  'Give once, or set up a recurring donation',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 FrequencyToggle(
                   isRecurring: _isRecurring,
-                  onChanged: (recurring) => setState(() => _isRecurring = recurring),
+                  onChanged: (recurring) =>
+                      setState(() => _isRecurring = recurring),
                 ),
                 if (_isRecurring) ..._buildRecurringOptions(context),
                 const SizedBox(height: 16),
@@ -458,7 +558,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   }
 
   Widget _buildAmountHero(BuildContext context) {
-    final hasValue = _amountController.text.isNotEmpty && double.tryParse(_amountController.text) != null && double.parse(_amountController.text) > 0;
+    final hasValue =
+        _amountController.text.isNotEmpty &&
+        double.tryParse(_amountController.text) != null &&
+        double.parse(_amountController.text) > 0;
     final currency = _selectedFund?.currency ?? 'usd';
     return GestureDetector(
       onTap: () => FocusScope.of(context).requestFocus(_amountFocusNode),
@@ -468,7 +571,12 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
         decoration: glassSurfaceDecoration(
           context,
           radius: 20,
-          border: Border.all(color: hasValue ? NafiaColors.brand.withValues(alpha: 0.35) : context.nc.border, width: hasValue ? 1.5 : 1.0),
+          border: Border.all(
+            color: hasValue
+                ? NafiaColors.brand.withValues(alpha: 0.35)
+                : context.nc.border,
+            width: hasValue ? 1.5 : 1.0,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -481,7 +589,13 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     currencySymbolFor(currency),
-                    style: NafiaNumberText.style(fontSize: 30, fontWeight: FontWeight.w600, color: hasValue ? NafiaColors.brand : context.nc.textMuted),
+                    style: NafiaNumberText.style(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w600,
+                      color: hasValue
+                          ? NafiaColors.brand
+                          : context.nc.textMuted,
+                    ),
                   ),
                 ),
                 ConstrainedBox(
@@ -491,10 +605,20 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                       controller: _amountController,
                       focusNode: _amountFocusNode,
                       textAlign: TextAlign.center,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                      ],
                       onChanged: (_) => setState(() {}),
-                      style: NafiaNumberText.style(fontSize: 54, fontWeight: FontWeight.w600, color: context.nc.textPrimary, letterSpacing: -1.4, height: 1.1),
+                      style: NafiaNumberText.style(
+                        fontSize: 54,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textPrimary,
+                        letterSpacing: -1.4,
+                        height: 1.1,
+                      ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -502,7 +626,12 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                         errorBorder: InputBorder.none,
                         disabledBorder: InputBorder.none,
                         hintText: '0',
-                        hintStyle: NafiaNumberText.style(fontSize: 54, fontWeight: FontWeight.w600, color: context.nc.textMuted, height: 1.1),
+                        hintStyle: NafiaNumberText.style(
+                          fontSize: 54,
+                          fontWeight: FontWeight.w600,
+                          color: context.nc.textMuted,
+                          height: 1.1,
+                        ),
                         contentPadding: EdgeInsets.zero,
                         isDense: true,
                       ),
@@ -512,7 +641,15 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(currency.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.textMuted, letterSpacing: 1.4)),
+            Text(
+              currency.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textMuted,
+                letterSpacing: 1.4,
+              ),
+            ),
           ],
         ),
       ),
@@ -529,18 +666,31 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
           Text(
             'مَا نَقَصَتْ صَدَقَةٌ مِنْ مَالٍ',
             textDirection: TextDirection.rtl,
-            style: NafiaArabicText.style(fontSize: 19, color: NafiaColors.brand, height: 1.4),
+            style: NafiaArabicText.style(
+              fontSize: 19,
+              color: NafiaColors.brand,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             '"Charity does not decrease wealth."',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: context.nc.textSecondary, height: 1.5),
+            style: TextStyle(
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+              color: context.nc.textSecondary,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             '— Prophet Muhammad ﷺ, Sahih Muslim',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.nc.textMuted),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textMuted,
+            ),
           ),
         ],
       ),
@@ -560,13 +710,22 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             SlidingSegmentedControl(
               labels: const ['Weekly', 'Monthly'],
               selectedIndex: _recurringInterval == 'weekly' ? 0 : 1,
-              onChanged: (i) => setState(() => _recurringInterval = i == 0 ? 'weekly' : 'monthly'),
+              onChanged: (i) => setState(
+                () => _recurringInterval = i == 0 ? 'weekly' : 'monthly',
+              ),
               height: 46,
               fontSize: 13,
             ),
             const SizedBox(height: 14),
             if (_recurringInterval == 'weekly') ...[
-              Text('Which day?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textMuted)),
+              Text(
+                'Which day?',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textMuted,
+                ),
+              ),
               const SizedBox(height: 8),
               SlidingSegmentedControl(
                 labels: days,
@@ -576,13 +735,25 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                 fontSize: 11.5,
               ),
             ] else ...[
-              Text('When in the month?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textMuted)),
+              Text(
+                'When in the month?',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textMuted,
+                ),
+              ),
               const SizedBox(height: 8),
               SlidingSegmentedControl(
                 labels: const ['Beginning', 'End'],
-                icons: const [Icons.first_page_rounded, Icons.last_page_rounded],
+                icons: const [
+                  Icons.first_page_rounded,
+                  Icons.last_page_rounded,
+                ],
                 selectedIndex: _monthlyTiming == 'beginning' ? 0 : 1,
-                onChanged: (i) => setState(() => _monthlyTiming = i == 0 ? 'beginning' : 'end'),
+                onChanged: (i) => setState(
+                  () => _monthlyTiming = i == 0 ? 'beginning' : 'end',
+                ),
                 height: 44,
                 fontSize: 13,
               ),
@@ -599,7 +770,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        decoration: BoxDecoration(color: context.nc.scaffold, border: Border(top: BorderSide(color: context.nc.border, width: 0.5))),
+        decoration: BoxDecoration(
+          color: context.nc.scaffold,
+          border: Border(top: BorderSide(color: context.nc.border, width: 0.5)),
+        ),
         child: SizedBox(
           width: double.infinity,
           height: 54,
@@ -620,7 +794,13 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   child: Center(
                     child: Text(
                       'Continue',
-                      style: TextStyle(color: canContinue ? Colors.white : context.nc.textMuted, fontSize: 16, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: canContinue
+                            ? Colors.white
+                            : context.nc.textMuted,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -650,26 +830,60 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (_selectedOrg != null) ContextPill(icon: Icons.mosque_rounded, label: _selectedOrg!.name, onTap: () => _goToPhase(0)),
-                    if (_selectedFund != null) ContextPill(icon: _selectedFund!.icon, label: _selectedFund!.label, onTap: () => _goToPhase(1)),
+                    if (_selectedOrg != null)
+                      ContextPill(
+                        icon: Icons.mosque_rounded,
+                        label: _selectedOrg!.name,
+                        onTap: () => _goToPhase(0),
+                      ),
+                    if (_selectedFund != null)
+                      ContextPill(
+                        icon: _selectedFund!.icon,
+                        label: _selectedFund!.label,
+                        onTap: () => _goToPhase(1),
+                      ),
                     ContextPill(
-                      icon: _isRecurring ? Icons.autorenew_rounded : Icons.bolt_rounded,
-                      label: '${_formattedDollars(dollars)} · ${_isRecurring ? 'Recurring' : 'One-time'}',
+                      icon: _isRecurring
+                          ? Icons.autorenew_rounded
+                          : Icons.bolt_rounded,
+                      label:
+                          '${_formattedDollars(dollars)} · ${_isRecurring ? 'Recurring' : 'One-time'}',
                       onTap: () => _goToPhase(2),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text('Payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6)),
+                Text(
+                  'Payment',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.6,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
-                  _isRecurring ? '${_formattedDollars(dollars)} · ${_recurringSummary()}' : '${_formattedDollars(dollars)} one-time',
-                  style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+                  _isRecurring
+                      ? '${_formattedDollars(dollars)} · ${_recurringSummary()}'
+                      : '${_formattedDollars(dollars)} one-time',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.nc.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 20),
-                Text('Payment Method', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.nc.textSecondary)),
+                Text(
+                  'Payment Method',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 10),
-                if (donationState.isLoading && !donationState.paymentStatusChecked)
+                if (donationState.isLoading &&
+                    !donationState.paymentStatusChecked)
                   const Column(
                     children: [
                       _PaymentMethodSkeleton(),
@@ -681,7 +895,13 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: glassSurfaceDecoration(context, radius: 14),
-                    child: Text('No payment methods on file.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+                    child: Text(
+                      'No payment methods on file.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   )
                 else
                   Container(
@@ -689,42 +909,88 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                     clipBehavior: Clip.hardEdge,
                     child: Column(
                       children: donationState.paymentMethods.map((pm) {
-                        final selected = pm.paymentMethodId == donationState.selectedPaymentMethodId;
+                        final selected =
+                            pm.paymentMethodId ==
+                            donationState.selectedPaymentMethodId;
                         return GestureDetector(
-                          onTap: () => ref.read(donationProvider.notifier).selectPaymentMethod(pm.paymentMethodId),
+                          onTap: () => ref
+                              .read(donationProvider.notifier)
+                              .selectPaymentMethod(pm.paymentMethodId),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
-                            color: selected ? context.nc.brandLight : context.nc.surface,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            color: selected
+                                ? context.nc.brandLight
+                                : context.nc.surface,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
                             child: Row(
                               children: [
                                 Container(
                                   width: 42,
                                   height: 28,
-                                  decoration: BoxDecoration(color: selected ? NafiaColors.brand : context.nc.muted, borderRadius: BorderRadius.circular(6)),
-                                  child: const Center(child: Text('💳', style: TextStyle(fontSize: 15))),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? NafiaColors.brand
+                                        : context.nc.muted,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Center(
+                                    child: Text(
+                                      '💳',
+                                      style: TextStyle(fontSize: 15),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '${pm.brandLabel}  ••••  ${pm.last4}',
-                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? NafiaColors.brand : context.nc.textPrimary),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: selected
+                                              ? NafiaColors.brand
+                                              : context.nc.textPrimary,
+                                        ),
                                       ),
-                                      Text('Exp ${pm.expMonth.toString().padLeft(2, '0')}/${pm.expYear}', style: TextStyle(fontSize: 11, color: context.nc.textMuted)),
+                                      Text(
+                                        'Exp ${pm.expMonth.toString().padLeft(2, '0')}/${pm.expYear}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: context.nc.textMuted,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 if (selected)
-                                  const Icon(Icons.check_circle_rounded, color: NafiaColors.brand, size: 18)
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: NafiaColors.brand,
+                                    size: 18,
+                                  )
                                 else
                                   SizedBox(
                                     width: 18,
                                     height: 18,
-                                    child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: context.nc.border, width: 1.5)))),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.fromBorderSide(
+                                          BorderSide(
+                                            color: context.nc.border,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
@@ -742,14 +1008,28 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                     decoration: BoxDecoration(
                       color: context.nc.brandLight,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: NafiaColors.brand.withValues(alpha: 0.4), width: 1.4),
+                      border: Border.all(
+                        color: NafiaColors.brand.withValues(alpha: 0.4),
+                        width: 1.4,
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.add_circle_rounded, size: 19, color: NafiaColors.brand),
+                        const Icon(
+                          Icons.add_circle_rounded,
+                          size: 19,
+                          color: NafiaColors.brand,
+                        ),
                         const SizedBox(width: 7),
-                        const Text('Add New Card', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: NafiaColors.brand)),
+                        const Text(
+                          'Add New Card',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: NafiaColors.brand,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -764,10 +1044,17 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                     decoration: glassSurfaceDecoration(
                       context,
                       radius: 14,
-                      base: _coverFee ? context.nc.brandLight : context.nc.surface,
+                      base: _coverFee
+                          ? context.nc.brandLight
+                          : context.nc.surface,
                       // Width stays constant: varying it re-lays-out the card's contents
                       // by a fraction of a pixel on each edge, which reads as a jitter.
-                      border: Border.all(color: _coverFee ? NafiaColors.brand : context.nc.border, width: 1.4),
+                      border: Border.all(
+                        color: _coverFee
+                            ? NafiaColors.brand
+                            : context.nc.border,
+                        width: 1.4,
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -778,24 +1065,48 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                           height: 22,
                           margin: const EdgeInsets.only(top: 1),
                           decoration: BoxDecoration(
-                            color: _coverFee ? NafiaColors.brand : context.nc.muted,
+                            color: _coverFee
+                                ? NafiaColors.brand
+                                : context.nc.muted,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: _coverFee ? NafiaColors.brand : context.nc.border, width: 1.5),
+                            border: Border.all(
+                              color: _coverFee
+                                  ? NafiaColors.brand
+                                  : context.nc.border,
+                              width: 1.5,
+                            ),
                           ),
-                          child: _coverFee ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : null,
+                          child: _coverFee
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 15,
+                                  color: Colors.white,
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: RichText(
                             text: TextSpan(
-                              style: TextStyle(fontSize: 13.5, color: context.nc.textSecondary, height: 1.4),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: context.nc.textSecondary,
+                                height: 1.4,
+                              ),
                               children: [
-                                const TextSpan(text: 'Cover the transaction fee — so '),
+                                const TextSpan(
+                                  text: 'Cover the transaction fee — so ',
+                                ),
                                 TextSpan(
                                   text: _selectedOrg?.name ?? 'the masjid',
-                                  style: TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: context.nc.textPrimary,
+                                  ),
                                 ),
-                                const TextSpan(text: ' receives 100% of your donation'),
+                                const TextSpan(
+                                  text: ' receives 100% of your donation',
+                                ),
                               ],
                             ),
                           ),
@@ -829,19 +1140,33 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
 
   String _recurringSummary() {
     if (_recurringInterval == 'weekly') {
-      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const days = [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ];
       return 'Every ${days[_weeklyDay - 1]}';
     }
-    return _monthlyTiming == 'beginning' ? 'Monthly · 1st' : 'Monthly · Last day';
+    return _monthlyTiming == 'beginning'
+        ? 'Monthly · 1st'
+        : 'Monthly · Last day';
   }
 
   Widget _buildSubmitBar(BuildContext context, DonationState donationState) {
-    final canSubmit = donationState.selectedPaymentMethodId != null && !_submitting;
+    final canSubmit =
+        donationState.selectedPaymentMethodId != null && !_submitting;
     return SafeArea(
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        decoration: BoxDecoration(color: context.nc.scaffold, border: Border(top: BorderSide(color: context.nc.border, width: 0.5))),
+        decoration: BoxDecoration(
+          color: context.nc.scaffold,
+          border: Border(top: BorderSide(color: context.nc.border, width: 0.5)),
+        ),
         child: SizedBox(
           width: double.infinity,
           height: 54,
@@ -861,10 +1186,24 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   onTap: canSubmit ? _submitWithSelectedMethod : null,
                   child: Center(
                     child: _submitting
-                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
                         : Text(
                             _isRecurring ? 'Set Up Donation' : 'Donate',
-                            style: TextStyle(color: canSubmit ? Colors.white : context.nc.textMuted, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                            style: TextStyle(
+                              color: canSubmit
+                                  ? Colors.white
+                                  : context.nc.textMuted,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                            ),
                           ),
                   ),
                 ),
@@ -898,7 +1237,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             amountCents: _totalCents,
             interval: _recurringInterval,
             weeklyDay: _recurringInterval == 'weekly' ? _weeklyDay : null,
-            monthlyTiming: _recurringInterval == 'monthly' ? _monthlyTiming : null,
+            monthlyTiming: _recurringInterval == 'monthly'
+                ? _monthlyTiming
+                : null,
             masjidName: _selectedOrg?.name ?? '',
             fundName: _selectedFund?.label ?? '',
             charityOrganizationId: _selectedOrg?.id,
@@ -934,9 +1275,16 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
           return Container(
             decoration: BoxDecoration(
               color: context.nc.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
-            padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.paddingOf(sheetCtx).bottom),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              0,
+              24,
+              24 + MediaQuery.paddingOf(sheetCtx).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -946,7 +1294,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   child: Container(
                     width: 40,
                     height: 4,
-                    decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(
+                      color: context.nc.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -955,8 +1306,15 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                     Container(
                       width: 48,
                       height: 48,
-                      decoration: BoxDecoration(color: context.nc.brandLight, borderRadius: BorderRadius.circular(14)),
-                      child: const Icon(Icons.credit_card_rounded, color: NafiaColors.brand, size: 22),
+                      decoration: BoxDecoration(
+                        color: context.nc.brandLight,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.credit_card_rounded,
+                        color: NafiaColors.brand,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -965,9 +1323,20 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                         children: [
                           Text(
                             'Add a Card',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.3),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: context.nc.textPrimary,
+                              letterSpacing: -0.3,
+                            ),
                           ),
-                          Text('Enter your card details to donate', style: TextStyle(fontSize: 13, color: context.nc.textSecondary)),
+                          Text(
+                            'Enter your card details to donate',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.nc.textSecondary,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -987,11 +1356,23 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Save for future donations', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                            Text(
+                              'Save for future donations',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: context.nc.textPrimary,
+                              ),
+                            ),
                             const SizedBox(height: 2),
                             Text(
-                              _isRecurring ? 'Required for recurring donations' : 'Turn off to use this card just once',
-                              style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                              _isRecurring
+                                  ? 'Required for recurring donations'
+                                  : 'Turn off to use this card just once',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.nc.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -1002,14 +1383,31 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                       // locked, which a merely-disabled toggle can't.
                       if (_isRecurring)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: context.nc.brandLight, borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.nc.brandLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.lock_rounded, size: 13, color: NafiaColors.brand),
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 13,
+                                color: NafiaColors.brand,
+                              ),
                               SizedBox(width: 4),
-                              Text('Required', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: NafiaColors.brand)),
+                              Text(
+                                'Required',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: NafiaColors.brand,
+                                ),
+                              ),
                             ],
                           ),
                         )
@@ -1026,7 +1424,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                   width: double.infinity,
                   height: 54,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(gradient: NafiaGradients.brand, borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(
+                      gradient: NafiaGradients.brand,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -1040,7 +1441,14 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
                           }
                         },
                         child: const Center(
-                          child: Text('Continue', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                          child: Text(
+                            'Continue',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1067,7 +1475,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
         ),
       );
       await Stripe.instance.presentPaymentSheet();
-      final ok = await ref.read(donationProvider.notifier).confirmSetup(session.setupIntentId);
+      final ok = await ref
+          .read(donationProvider.notifier)
+          .confirmSetup(session.setupIntentId);
       if (!mounted) return;
       if (!ok) {
         _showError(ref.read(donationProvider).error ?? 'Could not save card');
@@ -1087,7 +1497,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   Future<void> _payOnceWithoutSaving() async {
     setState(() => _submitting = true);
     try {
-      final session = await ref.read(donationProvider.notifier).createPaymentIntent(
+      final session = await ref
+          .read(donationProvider.notifier)
+          .createPaymentIntent(
             amountCents: _totalCents,
             charityOrganizationId: _selectedOrg?.id,
             fundId: _selectedFund?.id,
@@ -1095,7 +1507,10 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             savePaymentMethod: false,
           );
       if (session == null) {
-        if (mounted) _showError(ref.read(donationProvider).error ?? 'Could not start payment');
+        if (mounted)
+          _showError(
+            ref.read(donationProvider).error ?? 'Could not start payment',
+          );
         return;
       }
       await Stripe.instance.initPaymentSheet(
@@ -1107,12 +1522,16 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
         ),
       );
       await Stripe.instance.presentPaymentSheet();
-      final ok = await ref.read(donationProvider.notifier).confirmPaymentIntent(session.paymentIntentId, cardWasSaved: false);
+      final ok = await ref
+          .read(donationProvider.notifier)
+          .confirmPaymentIntent(session.paymentIntentId, cardWasSaved: false);
       if (!mounted) return;
       if (ok) {
         _showSuccessAndClose();
       } else {
-        _showError(ref.read(donationProvider).error ?? 'Could not confirm payment');
+        _showError(
+          ref.read(donationProvider).error ?? 'Could not confirm payment',
+        );
       }
     } on StripeException catch (e) {
       if (e.error.code != FailureCode.Canceled && mounted) {
@@ -1166,7 +1585,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   void _showFundUnavailable() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text("This fund isn't set up to receive donations yet — try another, or check back soon."),
+        content: const Text(
+          "This fund isn't set up to receive donations yet — try another, or check back soon.",
+        ),
         backgroundColor: context.nc.warning,
       ),
     );
@@ -1182,15 +1603,22 @@ class _PaymentMethodSkeleton extends StatefulWidget {
   State<_PaymentMethodSkeleton> createState() => _PaymentMethodSkeletonState();
 }
 
-class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with SingleTickerProviderStateMixin {
+class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1211,15 +1639,36 @@ class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with Sin
             decoration: glassSurfaceDecoration(context, radius: 16),
             child: Row(
               children: [
-                Container(width: 42, height: 28, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: 42,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(height: 13, width: 140, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                      Container(
+                        height: 13,
+                        width: 140,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Container(height: 11, width: 80, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                      Container(
+                        height: 11,
+                        width: 80,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1276,7 +1725,8 @@ class _DonationBreakdown extends StatelessWidget {
         padding: const EdgeInsets.only(top: 4),
         child: FetchErrorState(
           title: "Couldn't work out the total",
-          subtitle: "We couldn't reach the server to check today's rate and fees.",
+          subtitle:
+              "We couldn't reach the server to check today's rate and fees.",
           onRetry: onRetry,
         ),
       );
@@ -1291,10 +1741,17 @@ class _DonationBreakdown extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Column(
             children: [
-              _SummaryRow(label: 'Donation', value: donationCents, currency: entered),
+              _SummaryRow(
+                label: 'Donation',
+                value: donationCents,
+                currency: entered,
+              ),
               // Mounted unconditionally so AnimatedBanner can play its exit when the
               // donor unticks the box — an `if` here would unmount it mid-animation.
               AnimatedBanner(
@@ -1313,7 +1770,12 @@ class _DonationBreakdown extends StatelessWidget {
                     : null,
               ),
               Divider(height: 1, color: context.nc.border),
-              _SummaryRow(label: 'Total', value: total, currency: entered, emphasized: true),
+              _SummaryRow(
+                label: 'Total',
+                value: total,
+                currency: entered,
+                emphasized: true,
+              ),
             ],
           ),
         ),
@@ -1330,15 +1792,26 @@ class _DonationBreakdown extends StatelessWidget {
             visible: q.isConverted,
             child: Text.rich(
               TextSpan(
-                style: TextStyle(fontSize: 12, height: 1.45, color: context.nc.textMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: context.nc.textMuted,
+                ),
                 children: [
                   const TextSpan(text: "You'll be charged "),
                   TextSpan(
                     text: q.chargeLabel,
-                    style: TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: context.nc.textPrimary,
+                    ),
                   ),
-                  TextSpan(text: ' — an estimate at today\'s rate (${q.rateLabel}). '),
-                  const TextSpan(text: 'Your bank may add its own foreign transaction fee.'),
+                  TextSpan(
+                    text: ' — an estimate at today\'s rate (${q.rateLabel}). ',
+                  ),
+                  const TextSpan(
+                    text: 'Your bank may add its own foreign transaction fee.',
+                  ),
                 ],
               ),
             ),
@@ -1348,7 +1821,11 @@ class _DonationBreakdown extends StatelessWidget {
             visible: true,
             child: Text.rich(
               TextSpan(
-                style: TextStyle(fontSize: 12, height: 1.45, color: context.nc.textMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: context.nc.textMuted,
+                ),
                 children: _feeNarrative(context, q),
               ),
             ),
@@ -1363,7 +1840,10 @@ class _DonationBreakdown extends StatelessWidget {
   /// charge — the real one lands at settlement — so it is stated as approximate; the
   /// platform cut is an exact percentage and isn't hedged.
   List<InlineSpan> _feeNarrative(BuildContext context, DonationQuote q) {
-    final emphasis = TextStyle(fontWeight: FontWeight.w800, color: context.nc.textPrimary);
+    final emphasis = TextStyle(
+      fontWeight: FontWeight.w800,
+      color: context.nc.textPrimary,
+    );
     return [
       TextSpan(
         text: q.processingFeeCoveredByPlatform
@@ -1389,7 +1869,11 @@ class _BreakdownNote extends StatelessWidget {
   final bool visible;
   final Widget child;
 
-  const _BreakdownNote({required this.icon, required this.visible, required this.child});
+  const _BreakdownNote({
+    required this.icon,
+    required this.visible,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1445,7 +1929,12 @@ class _SummaryRow extends StatelessWidget {
   final String currency;
   final bool emphasized;
 
-  const _SummaryRow({required this.label, required this.value, required this.currency, this.emphasized = false});
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    required this.currency,
+    this.emphasized = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1459,7 +1948,9 @@ class _SummaryRow extends StatelessWidget {
             style: TextStyle(
               fontSize: emphasized ? 15 : 13.5,
               fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
-              color: emphasized ? context.nc.textPrimary : context.nc.textSecondary,
+              color: emphasized
+                  ? context.nc.textPrimary
+                  : context.nc.textSecondary,
             ),
           ),
           Text(
@@ -1487,22 +1978,30 @@ class _LocationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (String? message, String? actionLabel, VoidCallback? onTap) = switch (status) {
+    final (
+      String? message,
+      String? actionLabel,
+      VoidCallback? onTap,
+    ) = switch (status) {
       LocationPermissionResult.deniedCanRetry => (
-          'Enable location to see distances to nearby masjids',
-          'Enable',
-          onEnable,
-        ),
+        'Enable location to see distances to nearby masjids',
+        'Enable',
+        onEnable,
+      ),
       LocationPermissionResult.deniedForever => (
-          'Location access is off. Turn it on in Settings to see distances.',
-          'Open Settings',
-          () { LocationService.openAppSettings(); },
-        ),
+        'Location access is off. Turn it on in Settings to see distances.',
+        'Open Settings',
+        () {
+          LocationService.openAppSettings();
+        },
+      ),
       LocationPermissionResult.serviceDisabled => (
-          'Turn on Location Services to see distances.',
-          'Open Settings',
-          () { LocationService.openLocationSettings(); },
-        ),
+        'Turn on Location Services to see distances.',
+        'Open Settings',
+        () {
+          LocationService.openLocationSettings();
+        },
+      ),
       LocationPermissionResult.granted => (null, null, null),
     };
 
@@ -1510,19 +2009,40 @@ class _LocationBanner extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.location_on_outlined, size: 16, color: context.nc.textSecondary),
+          Icon(
+            Icons.location_on_outlined,
+            size: 16,
+            color: context.nc.textSecondary,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(message, style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4)),
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                color: context.nc.textSecondary,
+                height: 1.4,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           GestureDetector(
             onTap: onTap,
-            child: Text(actionLabel!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: NafiaColors.brand)),
+            child: Text(
+              actionLabel!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: NafiaColors.brand,
+              ),
+            ),
           ),
         ],
       ),
@@ -1530,7 +2050,260 @@ class _LocationBanner extends StatelessWidget {
   }
 }
 
-// ── Masjid card ─────────────────────────────────────────────────────────────
+// ── Masjid profile header ────────────────────────────────────────────────────
+//
+// A LinkedIn-style cover: a banner photo with the masjid's icon overlapping
+// its bottom edge, then name, location, and a short description — shown atop
+// the fund list so a donor sees who they're giving to, not just a nav pill.
+// Banner/description are real columns on `CharityOrganization`, but the list
+// endpoint deliberately omits them (a picker list shouldn't pay for a cover
+// photo per row) — so this widget fetches them itself, per selected org, via
+// `charityOrganizationProfileProvider`, and shows a pulsing skeleton for the
+// banner + description text while that request is in flight. Name/location/
+// logo came along with the list fetch already, so those render immediately
+// from [org] without waiting on the profile call.
+class _MasjidProfileHeader extends ConsumerWidget {
+  final CharityOrganization org;
+  final VoidCallback onChangeMasjid;
+
+  const _MasjidProfileHeader({required this.org, required this.onChangeMasjid});
+
+  static const _avatarSize = 64.0;
+  static const _bannerHeight = 120.0;
+  static const _fallbackDescription =
+      "This masjid hasn't added a description yet.";
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(charityOrganizationProfileProvider(org.id));
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: glassSurfaceDecoration(context, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              profile.when(
+                data: (full) => full.bannerUrl != null
+                    ? CachedNetworkImage(
+                        imageUrl: full.bannerUrl!,
+                        height: _bannerHeight,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) =>
+                            const _ProfileSkeletonBox(height: _bannerHeight),
+                        errorWidget: (_, __, ___) => Container(
+                          height: _bannerHeight,
+                          color: context.nc.brandLight,
+                        ),
+                      )
+                    : Container(
+                        height: _bannerHeight,
+                        color: context.nc.brandLight,
+                      ),
+                loading: () => const _ProfileSkeletonBox(height: _bannerHeight),
+                error: (_, __) => Container(
+                  height: _bannerHeight,
+                  color: context.nc.brandLight,
+                ),
+              ),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onChangeMasjid,
+                    child: const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                bottom: -(_avatarSize / 2),
+                child: Container(
+                  width: _avatarSize,
+                  height: _avatarSize,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: context.nc.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(
+                    child: Container(
+                      color: context.nc.brandLight,
+                      child: org.logoUrl != null
+                          ? CachedNetworkImage(
+                              imageUrl: org.logoUrl!,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) =>
+                                  const _ProfileSkeletonBox(),
+                              errorWidget: (_, __, ___) => const Icon(
+                                Icons.mosque_rounded,
+                                color: NafiaColors.brand,
+                                size: 26,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.mosque_rounded,
+                              color: NafiaColors.brand,
+                              size: 26,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, (_avatarSize / 2) + 10, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  org.name,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  org.locationLabel,
+                  style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                ),
+                const SizedBox(height: 10),
+                profile.when(
+                  data: (full) => Text(
+                    full.description ?? _fallbackDescription,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: context.nc.textSecondary,
+                    ),
+                  ),
+                  loading: () => const _DescriptionSkeletonLines(),
+                  error: (_, __) => Text(
+                    _fallbackDescription,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: context.nc.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A pulsing placeholder for a network image mid-fetch — same fade-in/out
+/// mechanic as `TransactionSkeleton`, sized to fill its parent (`Positioned.fill`
+/// inside `CachedNetworkImage`'s `placeholder`) so it works for both the
+/// banner (fixed height, full width) and the circular avatar. [borderRadius]
+/// lets [_DescriptionSkeletonLines] reuse it as a rounded text-line bar too.
+class _ProfileSkeletonBox extends StatefulWidget {
+  final double? height;
+  final double width;
+  final BorderRadius? borderRadius;
+
+  const _ProfileSkeletonBox({
+    this.height,
+    this.width = double.infinity,
+    this.borderRadius,
+  });
+
+  @override
+  State<_ProfileSkeletonBox> createState() => _ProfileSkeletonBoxState();
+}
+
+class _ProfileSkeletonBoxState extends State<_ProfileSkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacity,
+        builder: (context, _) => Opacity(
+          opacity: _opacity.value,
+          child: Container(
+            height: widget.height,
+            width: widget.width,
+            decoration: BoxDecoration(
+              color: context.nc.borderLight,
+              borderRadius: widget.borderRadius,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Two pulsing bars standing in for the description paragraph while
+/// [charityOrganizationProfileProvider] is loading — same skeleton mechanic
+/// as [_ProfileSkeletonBox], just narrower and rounded to read as text lines.
+class _DescriptionSkeletonLines extends StatelessWidget {
+  const _DescriptionSkeletonLines();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ProfileSkeletonBox(height: 12, borderRadius: BorderRadius.circular(4)),
+        const SizedBox(height: 7),
+        _ProfileSkeletonBox(
+          height: 12,
+          width: 200,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Masjid card ───────────────────────────────────────────────────────────────
 
 class _MasjidCard extends StatelessWidget {
   final CharityOrganization org;
@@ -1573,7 +2346,11 @@ class _MasjidCard extends StatelessWidget {
                           ),
                         ),
                       )
-                    : const Icon(Icons.mosque_rounded, color: NafiaColors.brand, size: 20),
+                    : const Icon(
+                        Icons.mosque_rounded,
+                        color: NafiaColors.brand,
+                        size: 20,
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1591,7 +2368,10 @@ class _MasjidCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       org.locationLabel,
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -1599,7 +2379,10 @@ class _MasjidCard extends StatelessWidget {
               if (org.distanceLabel != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: context.nc.brandLight,
                     borderRadius: BorderRadius.circular(8),
@@ -1653,7 +2436,10 @@ class _FundTile extends StatelessWidget {
             context,
             radius: 16,
             base: selected ? context.nc.brandLight : context.nc.surface,
-            border: Border.all(color: selected ? NafiaColors.brand : context.nc.border, width: selected ? 1.5 : 1.0),
+            border: Border.all(
+              color: selected ? NafiaColors.brand : context.nc.border,
+              width: selected ? 1.5 : 1.0,
+            ),
           ),
           child: Row(
             children: [
@@ -1664,7 +2450,11 @@ class _FundTile extends StatelessWidget {
                   color: selected ? NafiaColors.brand : context.nc.muted,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(fund.icon, size: 20, color: selected ? Colors.white : context.nc.textMuted),
+                child: Icon(
+                  fund.icon,
+                  size: 20,
+                  color: selected ? Colors.white : context.nc.textMuted,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1673,28 +2463,50 @@ class _FundTile extends StatelessWidget {
                   children: [
                     Text(
                       fund.label,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: selected ? NafiaColors.brand : context.nc.textPrimary),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? NafiaColors.brand
+                            : context.nc.textPrimary,
+                      ),
                     ),
                     Text(
                       fund.description,
-                      style: TextStyle(fontSize: 12, color: selected ? NafiaColors.brand.withValues(alpha: 0.7) : context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: selected
+                            ? NafiaColors.brand.withValues(alpha: 0.7)
+                            : context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               if (available)
-                Icon(Icons.chevron_right_rounded, color: selected ? NafiaColors.brand : context.nc.textMuted, size: 20)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: selected ? NafiaColors.brand : context.nc.textMuted,
+                  size: 20,
+                )
               else
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: context.nc.warningSurface,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'Coming soon',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.warning),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.warning,
+                    ),
                   ),
                 ),
             ],

@@ -108,3 +108,14 @@ final charityOrganizationsProvider =
     NotifierProvider<CharityOrganizationsNotifier, CharityOrganizationsState>(
       () => CharityOrganizationsNotifier(),
     );
+
+/// The single-org profile fetch (banner photo + description) backing the
+/// Fund step's masjid header — kept separate from [charityOrganizationsProvider]
+/// so the list picker never pays for a cover photo per row; this is only
+/// requested once a donor has actually selected an org. `.family` keyed by
+/// org id, so switching masjids re-triggers a fresh loading state rather
+/// than reusing a stale one.
+final charityOrganizationProfileProvider = FutureProvider.family<CharityOrganization, int>(
+  (ref, orgId) => ApiService.fetchCharityOrganization(orgId),
+);
+
