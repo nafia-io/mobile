@@ -3,7 +3,6 @@ import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
@@ -23,6 +22,7 @@ import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/insights/month_picker.dart';
 import '../widgets/nafia_app_bar.dart';
+import '../widgets/reports/month_pill.dart';
 import '../widgets/top_toast.dart';
 
 import '../widgets/glass_card.dart';
@@ -70,7 +70,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
     final budgetsState = ref.watch(budgetsProvider);
     final board = ref.watch(budgetBoardProvider);
-    final monthLabel = DateFormat('MMMM yyyy').format(selectedMonth);
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
@@ -87,7 +86,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             )
           : _BudgetBody(
               selectedMonth: selectedMonth,
-              monthLabel: monthLabel,
               board: board,
             ),
     );
@@ -98,12 +96,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
 class _BudgetBody extends ConsumerWidget {
   final DateTime selectedMonth;
-  final String monthLabel;
   final BudgetBoard board;
 
   const _BudgetBody({
     required this.selectedMonth,
-    required this.monthLabel,
     required this.board,
   });
 
@@ -139,37 +135,15 @@ class _BudgetBody extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              Center(
-                child: GestureDetector(
+              Align(
+                alignment: Alignment.centerLeft,
+                child: MonthPill(
+                  month: selectedMonth,
                   onTap: () => showMonthPicker(
                     context,
                     ref,
                     selectedMonth,
                     provider: selectedBudgetMonthProvider,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    decoration: glassSurfaceDecoration(context, radius: 20),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          monthLabel,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: context.nc.textPrimary,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 20,
-                          color: context.nc.textSecondary,
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),

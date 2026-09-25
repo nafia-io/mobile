@@ -5,6 +5,7 @@ import '../../models/goal.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../utils/calendar_date.dart';
 import '../../utils/currency_format.dart';
+import '../action_sheet_menu.dart';
 import '../date_picker_field.dart';
 
 // ── Palette for goal segments ─────────────────────────────────────────────────
@@ -162,7 +163,12 @@ class CashFlowHero extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            _allocationSummary(net, goals, contributions, currency),
+                            _allocationSummary(
+                              net,
+                              goals,
+                              contributions,
+                              currency,
+                            ),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Colors.white.withValues(alpha: 0.75),
@@ -209,14 +215,23 @@ class CashFlowHero extends StatelessWidget {
 /// allocation percentages or a near-complete goal are in play — so this
 /// names what's actually happening instead: which goal(s) got money this
 /// month, and how much of the month's savings has nowhere to go yet.
-String _allocationSummary(double net, List<Goal> goals, Map<String, double> contributions, String currency) {
+String _allocationSummary(
+  double net,
+  List<Goal> goals,
+  Map<String, double> contributions,
+  String currency,
+) {
   final fmt = currencyFormatFor(currency, decimalDigits: 2);
   final totalAllocated = contributions.values.fold(0.0, (s, v) => s + v);
   final unallocated = (net - totalAllocated).clamp(0.0, net);
   final active = goals.where((g) => (contributions[g.id] ?? 0) >= 1).toList()
-    ..sort((a, b) => (contributions[b.id] ?? 0).compareTo(contributions[a.id] ?? 0));
+    ..sort(
+      (a, b) => (contributions[b.id] ?? 0).compareTo(contributions[a.id] ?? 0),
+    );
 
-  final suffix = unallocated >= 1 ? ' · ${fmt.format(unallocated)} unallocated' : '';
+  final suffix = unallocated >= 1
+      ? ' · ${fmt.format(unallocated)} unallocated'
+      : '';
 
   if (active.isEmpty) {
     return unallocated >= 1
@@ -328,7 +343,9 @@ class GoalCard extends StatelessWidget {
     final isReached = !incomplete && goal.isReached;
     // Completed wins over merely reached: the user has said they're done with this
     // goal, which is a stronger statement than the savings having caught up.
-    final accentColor = (isReached || isCompleted) ? context.nc.positive : color;
+    final accentColor = (isReached || isCompleted)
+        ? context.nc.positive
+        : color;
     final percent = (goal.progress * 100).round();
     // The target is the number the user typed, still in the currency it was typed
     // in — it is never converted at read (that would make it drift daily), so it is
@@ -397,7 +414,8 @@ class GoalCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              if (goalDeadlineLabel(goal) case final label?) ...[
+                              if (goalDeadlineLabel(goal)
+                                  case final label?) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   label,
@@ -1015,7 +1033,9 @@ class GoalFormBodyState extends State<GoalFormBody> {
             final today = DateTime.now();
             final floor = DateTime(today.year, today.month, today.day);
             final existing = widget.existing?.targetDate;
-            return (existing != null && existing.isBefore(floor)) ? existing : floor;
+            return (existing != null && existing.isBefore(floor))
+                ? existing
+                : floor;
           }(),
           lastDate: DateTime(DateTime.now().year + 30),
           onChanged: (d) => setState(() => _targetDate = d),
@@ -1217,157 +1237,50 @@ Future<GoalMenuAction?> showGoalOptionsSheet(
   BuildContext context, {
   required bool isCompleted,
 }) {
-  return showModalBottomSheet<GoalMenuAction>(
-    context: context,
-    useRootNavigator: true,
-    // Four rows plus a title no longer fit the default 9/16-of-screen cap on a
-    // short device or in landscape, so the sheet sizes to its content and the
-    // content itself scrolls if even that isn't enough.
+  // Four rows plus a title no longer fit the default 9/16-of-screen cap on a
+  // short device or in landscape, so the sheet sizes to its content and the
+  // content itself scrolls if even that isn't enough.
+  return showActionSheetMenu<GoalMenuAction>(
+    context,
+    title: 'Goal Options',
     isScrollControlled: true,
-    backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetCtx) => _GoalOptionsSheet(isCompleted: isCompleted),
+    items: [
+      ActionSheetMenuItem(
+        icon: Icons.payments_outlined,
+        iconBackground: NafiaColors.gold.withValues(alpha: 0.12),
+        iconColor: NafiaColors.gold,
+        title: 'Add a Payment',
+        subtitle: 'Record money you spent on this outside your accounts',
+        value: GoalMenuAction.addSpend,
+      ),
+      ActionSheetMenuItem(
+        icon: isCompleted
+            ? Icons.replay_rounded
+            : Icons.check_circle_outline_rounded,
+        iconBackground: context.nc.positiveSurface,
+        iconColor: context.nc.positive,
+        title: isCompleted ? 'Reopen Goal' : 'Mark as Complete',
+        subtitle: isCompleted
+            ? 'Start saving toward this again'
+            : 'Mark this done and stop its monthly savings share',
+        value: GoalMenuAction.toggleComplete,
+      ),
+      ActionSheetMenuItem(
+        icon: Icons.edit_outlined,
+        iconBackground: NafiaColors.brand.withValues(alpha: 0.10),
+        iconColor: NafiaColors.brand,
+        title: 'Edit Goal',
+        subtitle: 'Change the name, target, or allocation',
+        value: GoalMenuAction.edit,
+      ),
+      ActionSheetMenuItem(
+        icon: Icons.delete_outline_rounded,
+        iconBackground: context.nc.negativeSurface,
+        iconColor: context.nc.negative,
+        title: 'Delete Goal',
+        subtitle: 'Remove this goal and untrack its savings',
+        value: GoalMenuAction.delete,
+      ),
+    ],
   );
-}
-
-class _GoalOptionsSheet extends StatelessWidget {
-  /// Flips the completion row between "mark complete" and "reopen".
-  final bool isCompleted;
-
-  const _GoalOptionsSheet({required this.isCompleted});
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 12),
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.nc.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Goal Options',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: context.nc.textPrimary,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _GoalMenuRow(
-            icon: Icons.payments_outlined,
-            iconBg: NafiaColors.gold.withValues(alpha: 0.12),
-            iconColor: NafiaColors.gold,
-            title: 'Add a Payment',
-            subtitle: 'Record money you spent on this outside your accounts',
-            onTap: () => Navigator.of(context).pop(GoalMenuAction.addSpend),
-          ),
-          Divider(height: 1, color: context.nc.borderLight),
-          _GoalMenuRow(
-            icon: isCompleted
-                ? Icons.replay_rounded
-                : Icons.check_circle_outline_rounded,
-            iconBg: context.nc.positiveSurface,
-            iconColor: context.nc.positive,
-            title: isCompleted ? 'Reopen Goal' : 'Mark as Complete',
-            subtitle: isCompleted
-                ? 'Start saving toward this again'
-                : 'Mark this done and stop its monthly savings share',
-            onTap: () => Navigator.of(context).pop(GoalMenuAction.toggleComplete),
-          ),
-          Divider(height: 1, color: context.nc.borderLight),
-          _GoalMenuRow(
-            icon: Icons.edit_outlined,
-            iconBg: NafiaColors.brand.withValues(alpha: 0.10),
-            iconColor: NafiaColors.brand,
-            title: 'Edit Goal',
-            subtitle: 'Change the name, target, or allocation',
-            onTap: () => Navigator.of(context).pop(GoalMenuAction.edit),
-          ),
-          Divider(height: 1, color: context.nc.borderLight),
-          _GoalMenuRow(
-            icon: Icons.delete_outline_rounded,
-            iconBg: context.nc.negativeSurface,
-            iconColor: context.nc.negative,
-            title: 'Delete Goal',
-            subtitle: 'Remove this goal and untrack its savings',
-            onTap: () => Navigator.of(context).pop(GoalMenuAction.delete),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalMenuRow extends StatelessWidget {
-  final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _GoalMenuRow({
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(14)),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12.5, color: context.nc.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
