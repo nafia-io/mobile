@@ -228,8 +228,11 @@ class SettingsScreen extends ConsumerWidget {
                                   "You'll be signed out of your Nafia account on this device.",
                               confirmLabel: 'Sign Out',
                             );
-                            if (confirmed == true) {
-                              await ref.read(authProvider.notifier).logout();
+                            if (confirmed == true && context.mounted) {
+                              await _runWithLoadingOverlay(
+                                context,
+                                ref.read(authProvider.notifier).logout(),
+                              );
                               if (context.mounted) context.go('/login');
                             }
                           },
@@ -248,10 +251,12 @@ class SettingsScreen extends ConsumerWidget {
                               confirmLabel: 'Delete Account',
                               destructive: true,
                             );
-                            if (confirmed == true) {
+                            if (confirmed == true && context.mounted) {
                               try {
-                                await ApiService.deleteAccount();
-                                await ref.read(authProvider.notifier).logout();
+                                await _runWithLoadingOverlay(context, () async {
+                                  await ApiService.deleteAccount();
+                                  await ref.read(authProvider.notifier).logout();
+                                }());
                                 if (context.mounted) context.go('/login');
                               } catch (_) {
                                 if (context.mounted) {
@@ -284,6 +289,27 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Blocks input with a non-dismissible spinner while [task] runs — sign-out
+/// and delete-account both do multi-second network work (unregister push
+/// device, revoke the Google session, delete-account API call), and without
+/// this the "Sign Out" row has no feedback and can be tapped again mid-flight.
+Future<T> _runWithLoadingOverlay<T>(BuildContext context, Future<T> task) async {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(child: CircularProgressIndicator()),
+    ),
+  );
+  try {
+    return await task;
+  } finally {
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'categories_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
@@ -11,6 +12,7 @@ import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/config_store.dart';
+import '../services/google_sign_in_service.dart';
 import 'branch_transition_provider.dart';
 import 'notifications_provider.dart';
 import 'review_provider.dart';
@@ -291,11 +293,31 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    // Must run before AuthService.clearAll() below — the unregister call is
-    // an authenticated DELETE and needs the JWT that clearAll() wipes.
-    // Never throws (see PushService.unregisterCurrentDevice), so a dead
-    // network can't hang sign-out.
-    await PushService.unregisterCurrentDevice();
+    // These two are independent of each other, so run them concurrently
+    // rather than back-to-back — halves the wall-clock time the Settings
+    // screen is stuck waiting before it can navigate away.
+    await Future.wait([
+      // Must complete before AuthService.clearAll() below — the unregister
+      // call is an authenticated DELETE and needs the JWT that clearAll()
+      // wipes. Never throws (see PushService.unregisterCurrentDevice), so a
+      // dead network can't hang sign-out.
+      PushService.unregisterCurrentDevice(),
+      // Google's Credential Manager keeps its own "authorized" session
+      // independent of ours — without this, the login screen's silent
+      // lightweight-auth fast path would immediately resume the same Google
+      // account right after the user explicitly logged out. Best-effort: a
+      // user who never signed in with Google (or an already-cleared session)
+      // has nothing to sign out of, and this must never block logout.
+      //
+      // `initialize()` must complete before `signOut()` is called — calling
+      // signOut() on an instance that was never initialized (e.g. a session
+      // restored from a stored token, which never visits the login screen
+      // this app run) is undefined behaviour, and was the actual cause of
+      // logout appearing to hang for several seconds.
+      GoogleSignInService.ensureInitialized()
+          .then((_) => GoogleSignIn.instance.signOut())
+          .catchError((_) {}),
+    ]);
     await AuthService.clearAll();
     await ConfigStore.clearAll(_configNamespaces);
     // A stashed push destination is per-session — must not leak into a

@@ -13,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/auth_service.dart';
+import '../services/google_sign_in_service.dart';
 import '../services/push/pending_deep_link.dart';
 import '../widgets/nafia_mark.dart';
 
@@ -46,10 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _isSignUp = false;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: ['email'],
-    serverClientId: Platform.isAndroid ? AppConfig.googleWebClientId : null,
-  );
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
   @override
   void dispose() {
@@ -174,13 +172,48 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
     try {
-      final account = await _googleSignIn.signIn();
+      await GoogleSignInService.ensureInitialized();
+      // Try the silent, no-picker path first (fast path for a user who is
+      // still authorized from a previous sign-in on this device); only fall
+      // back to the full interactive picker if that doesn't resolve. Doing
+      // this here, on tap, rather than automatically on screen load, means
+      // nothing signs the user in without them asking for it — important
+      // since logging out must not immediately resume the same session.
+      GoogleSignInAccount? account = await _googleSignIn
+          .attemptLightweightAuthentication();
       if (account == null) {
-        if (mounted) setState(() => _isLoading = false);
-        return;
+        try {
+          account = await _googleSignIn.authenticate();
+        } on GoogleSignInException catch (e) {
+          // The user cancelling the flow surfaces as a `canceled` exception
+          // rather than a null return value; treat it as a silent no-op like
+          // the old signIn()-returns-null case did.
+          if (e.code == GoogleSignInExceptionCode.canceled) {
+            if (mounted) setState(() => _isLoading = false);
+            return;
+          }
+          rethrow;
+        }
       }
-      final authentication = await account.authentication;
-      final idToken = authentication.idToken;
+      await _completeGoogleSignIn(account);
+    } on SocketException catch (_) {
+      _showError('No internet connection. Please check your network.');
+    } on TimeoutException catch (_) {
+      _showError('Connection timed out. Please try again.');
+    } catch (e) {
+      _showError('Google sign in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Exchanges an authenticated [GoogleSignInAccount]'s ID token for a Nafia
+  /// session. Shared by the button-triggered `authenticate()` flow and the
+  /// silent `attemptLightweightAuthentication()` flow run on screen init.
+  Future<void> _completeGoogleSignIn(GoogleSignInAccount account) async {
+    setState(() => _isLoading = true);
+    try {
+      final idToken = account.authentication.idToken;
       if (idToken == null) {
         _showError('Google sign in failed: could not retrieve ID token');
         return;
