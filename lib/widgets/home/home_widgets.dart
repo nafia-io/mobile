@@ -781,17 +781,17 @@ class _StatChip extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class QuickActions extends StatelessWidget {
-  final VoidCallback onTransactionsTap;
+  final VoidCallback onBillsTap;
+  final VoidCallback onBudgetsTap;
   final VoidCallback onGoalsTap;
-  final VoidCallback onAccountsTap;
-  final VoidCallback onBudgetTap;
+  final VoidCallback onReportsTap;
 
   const QuickActions({
     super.key,
-    required this.onTransactionsTap,
+    required this.onBillsTap,
+    required this.onBudgetsTap,
     required this.onGoalsTap,
-    required this.onAccountsTap,
-    required this.onBudgetTap,
+    required this.onReportsTap,
   });
 
   @override
@@ -802,20 +802,20 @@ class QuickActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _QuickActionItem(
-            icon: Icons.calculate_outlined,
-            label: 'Set Budget',
-            color: NafiaColors.brand,
-            onTap: onBudgetTap,
+            icon: Icons.receipt_long_outlined,
+            label: 'Bills',
+            color: NafiaColors.gold,
+            onTap: onBillsTap,
           ),
           _QuickActionItem(
-            icon: Icons.receipt_long_outlined,
-            label: 'View Bills',
-            color: NafiaColors.gold,
-            onTap: null,
+            icon: Icons.calculate_outlined,
+            label: 'Budgets',
+            color: NafiaColors.brand,
+            onTap: onBudgetsTap,
           ),
           _QuickActionItem(
             icon: Icons.flag_outlined,
-            label: 'Add Goal',
+            label: 'Goals',
             color: context.nc.violet,
             onTap: onGoalsTap,
           ),
@@ -823,7 +823,7 @@ class QuickActions extends StatelessWidget {
             icon: Icons.bar_chart_rounded,
             label: 'Reports',
             color: const Color(0xFF0D9488),
-            onTap: null,
+            onTap: onReportsTap,
           ),
         ],
       ),

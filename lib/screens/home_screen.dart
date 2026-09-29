@@ -245,22 +245,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: QuickActions(
-                    onTransactionsTap: () => context.go('/wallet'),
-                    onGoalsTap: guardedWrite(
-                      ref,
-                      context,
-                      () => context.push('/goals?action=add'),
-                    ),
-                    onAccountsTap: () => context.push('/accounts'),
-                    onBudgetTap: guardedWrite(ref, context, () {
-                      context.push('/budget?action=add').then((_) {
+                    onBillsTap: () => context.push('/recurring'),
+                    onBudgetsTap: () {
+                      context.push('/budget').then((_) {
                         if (ref
                             .read(budgetsProvider.notifier)
                             .consumeMutated()) {
                           ref.invalidate(topBudgetsProvider);
                         }
                       });
-                    }),
+                    },
+                    onGoalsTap: () => context.push('/goals'),
+                    onReportsTap: () => context.go('/insights'),
                   ),
                 ),
                 const SizedBox(height: 24),
