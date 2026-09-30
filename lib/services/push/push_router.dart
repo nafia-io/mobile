@@ -72,9 +72,33 @@ class PushRouter {
   @visibleForTesting
   static Future<String?> Function() getToken = AuthService.getToken;
 
+  /// Where the app is right now. Seam so tests needn't build the router.
+  @visibleForTesting
+  static String Function() currentPath = () {
+    try {
+      return goRouter.routerDelegate.currentConfiguration.uri.path;
+    } catch (_) {
+      return '';
+    }
+  };
+
+  /// True while the app is still booting (splash, or before the router has any
+  /// location). The splash finishes by `go('/home')`, which replaces the whole
+  /// stack — anything pushed before then is wiped a moment after it appears.
+  /// That is the "review opens, then snaps back to Home" cold-start bug.
+  static bool get _stillBooting {
+    final path = currentPath();
+    return path.isEmpty || path == '/splash';
+  }
+
   static Future<void> navigateTo(String deeplink) async {
     if (deeplink.isEmpty) return;
     try {
+      if (_stillBooting) {
+        // Hand it to the splash, which applies it after landing on Home.
+        PendingDeepLink.set(deeplink);
+        return;
+      }
       // `/review` sits on the root navigator, outside every StatefulShellRoute
       // branch, so — unlike a shell-nested deeplink — pushing it can't collide
       // with a branch's own Navigator key. Pushing (rather than `go`ing, which

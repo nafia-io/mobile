@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 
 /// The standard header for a full-screen page reached via `context.push`
@@ -46,6 +47,18 @@ class NafiaAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
+  /// Pops when there is something underneath; otherwise goes Home. A screen
+  /// reached with `go` (a notification tap, a deep link) has no page below it,
+  /// and `maybePop` would silently do nothing, leaving the user stuck.
+  static void _defaultBack(BuildContext context) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.maybePop();
+    } else {
+      GoRouter.of(context).go('/home');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget? leadingWidget = leading;
@@ -56,7 +69,7 @@ class NafiaAppBar extends StatelessWidget implements PreferredSizeWidget {
           size: 18,
           color: context.nc.textPrimary,
         ),
-        onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+        onPressed: onBack ?? () => _defaultBack(context),
       );
     }
 

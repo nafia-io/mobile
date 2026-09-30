@@ -10,7 +10,9 @@ import '../providers/notifications_provider.dart';
 import '../providers/review_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
+import '../router/app_router.dart';
 import '../services/onboarding_service.dart';
+import '../services/push/pending_deep_link.dart';
 import '../widgets/nafia_mark.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -60,6 +62,19 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     ref.invalidate(authProvider);
   }
 
+  void _applyPendingDeepLink() {
+    final pending = PendingDeepLink.consume();
+    if (pending == null) return;
+    // After the frame that builds Home, so `/review` has Home to pop back to.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pending == '/review') {
+        goRouter.push(pending);
+      } else {
+        goRouter.go(pending);
+      }
+    });
+  }
+
   Future<void> _routeUnauthenticated() async {
     final hasSeenOnboarding = await OnboardingService.hasSeenOnboarding();
     if (!mounted) return;
@@ -100,7 +115,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 entitled: ref.read(isEntitledProvider),
                 hasLinkedAccounts: value.hasLinkedAccounts,
               );
-              context.go(routerRedirectFor(step) ?? '/home');
+              final target = routerRedirectFor(step) ?? '/home';
+              context.go(target);
+              // A push tapped while we were still booting was stashed rather
+              // than navigated (it would have been wiped by the `go` above).
+              // Apply it now, on top of Home. Only when we did land on Home —
+              // an unfinished onboarding step must not be skipped past.
+              if (target == '/home') _applyPendingDeepLink();
             case AuthStatus.unauthenticated:
               _routeUnauthenticated();
             case AuthStatus.connectionError:
