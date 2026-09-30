@@ -29,9 +29,7 @@ void main() {
     tester,
   ) async {
     var index = 0;
-    await tester.pumpWidget(
-      _host(index: index, onChanged: (i) => index = i),
-    );
+    await tester.pumpWidget(_host(index: index, onChanged: (i) => index = i));
     expect(find.text('page 0'), findsOneWidget);
 
     await tester.fling(find.text('page 0'), const Offset(-400, 0), 1000);

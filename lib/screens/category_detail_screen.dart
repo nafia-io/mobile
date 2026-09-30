@@ -28,6 +28,7 @@ import '../widgets/wallet_transaction_card.dart';
 import '../widgets/category_detail/category_detail_widgets.dart';
 
 import '../widgets/glass_card.dart';
+
 class CategoryDetailScreen extends ConsumerStatefulWidget {
   final SpendingBudgetItem item;
 
@@ -40,10 +41,11 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
   static String _dateLabel(DateTime date) => relativeDayLabel(date, (d) {
-        final pattern =
-            d.year == DateTime.now().year ? 'EEEE, MMMM d' : 'EEEE, MMMM d, yyyy';
-        return DateFormat(pattern).format(d);
-      });
+    final pattern = d.year == DateTime.now().year
+        ? 'EEEE, MMMM d'
+        : 'EEEE, MMMM d, yyyy';
+    return DateFormat(pattern).format(d);
+  });
 
   /// Builds the flat list of items (date-header strings + transactions) for the sliver.
   List<Object> _buildItems(List<Transaction> transactions, bool isLoadingMore) {
@@ -91,14 +93,15 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
     final spent = budgetWithSpending != null
         ? budgetWithSpending.spent
         : (budgetsState.isLoading || budgetsState.error != null
-            ? widget.item.totalSpent
-            : 0.0);
+              ? widget.item.totalSpent
+              : 0.0);
     // Spend is converted into the reporting currency server-side; the limit is
     // entered in it — format both with it, not the USD default.
     final currencyCode = ref.watch(primaryCurrencyProvider);
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
-    final txState =
-        ref.watch(categoryTransactionsProvider(widget.item.categoryId));
+    final txState = ref.watch(
+      categoryTransactionsProvider(widget.item.categoryId),
+    );
     final selectedMonth = ref.watch(selectedBudgetMonthProvider);
     final seriesAsync = ref.watch(spendingSeriesProvider(selectedMonth));
 
@@ -154,11 +157,17 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
         currencyCode: currencyCode,
         onSubmit: (amount) {
           if (existing != null) {
-            ref.read(budgetsProvider.notifier).update(existing.categoryId, amount);
+            ref
+                .read(budgetsProvider.notifier)
+                .update(existing.categoryId, amount);
           } else {
             ref
                 .read(budgetsProvider.notifier)
-                .create(widget.item.categoryId, widget.item.categoryName, amount);
+                .create(
+                  widget.item.categoryId,
+                  widget.item.categoryName,
+                  amount,
+                );
           }
         },
         // No onRemove here — this screen's "..." menu (showBudgetOptionsSheet)
@@ -196,8 +205,11 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
             if (n is ScrollEndNotification &&
                 n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
               ref
-                  .read(categoryTransactionsProvider(widget.item.categoryId)
-                      .notifier)
+                  .read(
+                    categoryTransactionsProvider(
+                      widget.item.categoryId,
+                    ).notifier,
+                  )
                   .loadMore();
             }
             return false;
@@ -312,7 +324,8 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     color: color,
                     currencyCode: currencyCode,
                     onSetBudget: () => openAmountSheet(),
-                    onEditBudget: () => openAmountSheet(existing: currentBudget),
+                    onEditBudget: () =>
+                        openAmountSheet(existing: currentBudget),
                   ),
                 ),
               ),
@@ -407,7 +420,6 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     ),
                   ),
                 )
-
               // ── Error ────────────────────────────────────────────────────
               // SliverFillRemaining + Center rather than a boxed-in
               // SliverToBoxAdapter — that left the empty/error card pinned
@@ -426,7 +438,6 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     ),
                   ),
                 )
-
               // ── Empty ────────────────────────────────────────────────────
               // The app's shared standard placeholder (icon circle + title +
               // subtitle — see EmptyStatePlaceholder), not CategoryEmptyBox's
@@ -441,12 +452,12 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                       child: EmptyStatePlaceholder(
                         icon: Icons.receipt_long_outlined,
                         title: 'No transactions yet',
-                        subtitle: 'Transactions in this category will show up here.',
+                        subtitle:
+                            'Transactions in this category will show up here.',
                       ),
                     ),
                   ),
                 )
-
               // ── Transaction list ─────────────────────────────────────────
               else
                 SliverPadding(
@@ -457,50 +468,47 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                     MediaQuery.of(context).padding.bottom + 120,
                   ),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (_, i) {
-                        final item = items[i];
+                    delegate: SliverChildBuilderDelegate((_, i) {
+                      final item = items[i];
 
-                        if (item is String) {
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              top: i == 0 ? 4 : 20,
-                              bottom: 10,
-                            ),
-                            child: Text(
-                              item,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: context.nc.textSecondary,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          );
-                        }
-
-                        if (item is _SkeletonSentinel) {
-                          return const Padding(
-                            padding: EdgeInsets.only(bottom: 10),
-                            child: TransactionSkeleton(),
-                          );
-                        }
-
-                        final tx = item as Transaction;
+                      if (item is String) {
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: WalletTransactionCard(
-                            tx: tx,
-                            showCategory: false,
-                            // This list includes rows the category's own spent
-                            // figure above leaves out — say so on the row.
-                            showExcluded: true,
-                            onTap: () => showTransactionDetail(context, tx),
+                          padding: EdgeInsets.only(
+                            top: i == 0 ? 4 : 20,
+                            bottom: 10,
+                          ),
+                          child: Text(
+                            item,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: context.nc.textSecondary,
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         );
-                      },
-                      childCount: items.length,
-                    ),
+                      }
+
+                      if (item is _SkeletonSentinel) {
+                        return const Padding(
+                          padding: EdgeInsets.only(bottom: 10),
+                          child: TransactionSkeleton(),
+                        );
+                      }
+
+                      final tx = item as Transaction;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: WalletTransactionCard(
+                          tx: tx,
+                          showCategory: false,
+                          // This list includes rows the category's own spent
+                          // figure above leaves out — say so on the row.
+                          showKind: true,
+                          onTap: () => showTransactionDetail(context, tx),
+                        ),
+                      );
+                    }, childCount: items.length),
                   ),
                 ),
             ],

@@ -80,8 +80,9 @@ class BudgetProgressBar extends StatelessWidget {
                                       colors: [
                                         HSLColor.fromColor(color)
                                             .withLightness(
-                                              (HSLColor.fromColor(color)
-                                                          .lightness +
+                                              (HSLColor.fromColor(
+                                                        color,
+                                                      ).lightness +
                                                       0.12)
                                                   .clamp(0.0, 1.0),
                                             )
@@ -103,8 +104,9 @@ class BudgetProgressBar extends StatelessWidget {
                           left: 0,
                           right: 0,
                           child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(overflowHeight / 2),
+                            borderRadius: BorderRadius.circular(
+                              overflowHeight / 2,
+                            ),
                             child: SizedBox(
                               height: overflowHeight,
                               width: double.infinity,
@@ -123,8 +125,10 @@ class BudgetProgressBar extends StatelessWidget {
                       if (showPaceTick)
                         Positioned(
                           key: const Key('budget_progress_pace_tick'),
-                          left: (width * pace!.elapsedFraction - 1)
-                              .clamp(0.0, width - 2),
+                          left: (width * pace!.elapsedFraction - 1).clamp(
+                            0.0,
+                            width - 2,
+                          ),
                           top: -2,
                           child: Container(
                             width: 2,

@@ -22,7 +22,8 @@ class _ReviewQueueStub extends ReviewQueueNotifier {
   _ReviewQueueStub(this._remaining);
   final int _remaining;
   @override
-  ReviewQueueState build() => ReviewQueueState(remaining: _remaining, loaded: true);
+  ReviewQueueState build() =>
+      ReviewQueueState(remaining: _remaining, loaded: true);
 }
 
 Future<void> _pump(
@@ -74,7 +75,9 @@ void main() {
     expect(find.byIcon(Icons.receipt_long_rounded), findsNothing);
   });
 
-  testWidgets('shown, muted, with no badge when nothing is waiting', (tester) async {
+  testWidgets('shown, muted, with no badge when nothing is waiting', (
+    tester,
+  ) async {
     await _pump(tester, mode: ReviewMode.all, remaining: 0);
     expect(find.byIcon(Icons.receipt_long_rounded), findsOneWidget);
     // No count text anywhere near a badge — the whole point of the muted
@@ -82,14 +85,18 @@ void main() {
     expect(find.bySemanticsLabel('Review transactions'), findsOneWidget);
   });
 
-  testWidgets('shown with a count badge once something is waiting', (tester) async {
+  testWidgets('shown with a count badge once something is waiting', (
+    tester,
+  ) async {
     await _pump(tester, mode: ReviewMode.all, remaining: 3);
     expect(find.byIcon(Icons.receipt_long_rounded), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.bySemanticsLabel('Review 3 transactions'), findsOneWidget);
   });
 
-  testWidgets('the badge caps its display at 9+ for a large backlog', (tester) async {
+  testWidgets('the badge caps its display at 9+ for a large backlog', (
+    tester,
+  ) async {
     await _pump(tester, mode: ReviewMode.all, remaining: 42);
     expect(find.text('9+'), findsOneWidget);
     expect(find.text('42'), findsNothing);

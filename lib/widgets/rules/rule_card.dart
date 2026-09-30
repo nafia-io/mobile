@@ -65,7 +65,10 @@ class RuleCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: context.nc.muted,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Opacity(
             key: const Key('rule_card_opacity'),
             opacity: dimmed ? 0.55 : 1.0,
@@ -77,7 +80,11 @@ class RuleCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         rule.name,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: context.nc.textPrimary,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -91,7 +98,11 @@ class RuleCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   ruleSummary(rule.condition, labelFor: labelFor),
-                  style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.nc.textSecondary,
+                    height: 1.4,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -109,7 +120,11 @@ class RuleCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.arrow_forward_rounded, size: 13, color: context.nc.textMuted),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 13,
+                              color: context.nc.textMuted,
+                            ),
                             const SizedBox(width: 5),
                             _DestinationChip(category: targetCategory!),
                           ],
@@ -152,7 +167,11 @@ class _DestinationChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             category.name,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textPrimary,
+            ),
           ),
         ],
       ),
@@ -189,7 +208,11 @@ class _GoalChip extends StatelessWidget {
             child: Text(
               g?.name ?? 'Goal',
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textPrimary,
+              ),
             ),
           ),
         ],

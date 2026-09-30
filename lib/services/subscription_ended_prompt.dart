@@ -48,10 +48,8 @@ class SubscriptionEndedPrompt {
   }
 
   /// The banner's "open it again" path — always shows, no marker check.
-  static Future<void> open(BuildContext context) => Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(
+  static Future<void> open(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
           fullscreenDialog: true,
           builder: (_) => const RenewSubscriptionScreen(),

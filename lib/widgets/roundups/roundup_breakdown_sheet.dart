@@ -47,7 +47,9 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,7 +96,10 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
                       child: _SectionLabel('From your accounts'),
                     );
                   }
-                  return _AccountRow(row: rows[i - 1], chargeCurrency: overview.currency);
+                  return _AccountRow(
+                    row: rows[i - 1],
+                    chargeCurrency: overview.currency,
+                  );
                 },
               ),
             ),
@@ -130,7 +135,8 @@ class _RoundUpBreakdownSheet extends StatelessWidget {
                       overview.nextChargeDiffersFromAccrual) ...[
                     const SizedBox(height: 16),
                     _TotalRow(
-                      label: 'Charging on ${_shortDate(overview.nextChargeDate)}',
+                      label:
+                          'Charging on ${_shortDate(overview.nextChargeDate)}',
                       value: overview.nextChargeLabel,
                     ),
                   ] else if (!overview.nextChargeFinalized) ...[
@@ -183,14 +189,14 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: context.nc.textMuted,
-        ),
-      );
+    text.toUpperCase(),
+    style: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+      color: context.nc.textMuted,
+    ),
+  );
 }
 
 /// Money a previous charge left behind, with the reason **inside** the same
@@ -259,7 +265,11 @@ class _CarryOverCallout extends StatelessWidget {
               padding: const EdgeInsets.only(left: 24),
               child: Text(
                 overview.carryOverExplanation!,
-                style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.nc.textSecondary,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -278,16 +288,20 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: context.nc.muted,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
-        ),
-      );
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: context.nc.muted,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 12.5,
+        color: context.nc.textSecondary,
+        height: 1.4,
+      ),
+    ),
+  );
 }
 
 /// The fine print, below the hairline and smaller than everything above it.
@@ -298,9 +312,9 @@ class _Footnote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text,
-        style: TextStyle(fontSize: 11.5, color: context.nc.textMuted, height: 1.4),
-      );
+    text,
+    style: TextStyle(fontSize: 11.5, color: context.nc.textMuted, height: 1.4),
+  );
 }
 
 class _AccountRow extends StatelessWidget {

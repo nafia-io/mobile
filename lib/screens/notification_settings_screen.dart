@@ -22,10 +22,12 @@ class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  ConsumerState<NotificationSettingsScreen> createState() => _NotificationSettingsScreenState();
+  ConsumerState<NotificationSettingsScreen> createState() =>
+      _NotificationSettingsScreenState();
 }
 
-class _NotificationSettingsScreenState extends ConsumerState<NotificationSettingsScreen>
+class _NotificationSettingsScreenState
+    extends ConsumerState<NotificationSettingsScreen>
     with WidgetsBindingObserver {
   @override
   void initState() {
@@ -75,7 +77,10 @@ class _NotificationSettingsBody extends ConsumerWidget {
   final PushSettingsState state;
   final PushSettingsNotifier notifier;
 
-  const _NotificationSettingsBody({required this.state, required this.notifier});
+  const _NotificationSettingsBody({
+    required this.state,
+    required this.notifier,
+  });
 
   bool get _osPermissionDenied =>
       state.permission == NotificationPermissionResult.denied;
@@ -164,10 +169,19 @@ class _NotificationSettingsBody extends ConsumerWidget {
   /// [ReviewMode.off], which already means "no push, no home card, no
   /// deck" (see `TransactionReviewService`), so this one switch genuinely
   /// covers both halves the row's subtitle implies.
-  Future<void> _toggleReview(BuildContext context, WidgetRef ref, bool enabled) async {
-    final ok = await ref.read(reviewModeProvider.notifier).set(enabled ? ReviewMode.all : ReviewMode.off);
+  Future<void> _toggleReview(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final ok = await ref
+        .read(reviewModeProvider.notifier)
+        .set(enabled ? ReviewMode.all : ReviewMode.off);
     if (!ok && context.mounted) {
-      showTopToast(context, message: "Couldn't save that change. Please try again.");
+      showTopToast(
+        context,
+        message: "Couldn't save that change. Please try again.",
+      );
     }
   }
 
@@ -180,17 +194,27 @@ class _NotificationSettingsBody extends ConsumerWidget {
       }
     } catch (_) {
       if (context.mounted) {
-        showTopToast(context, message: "Couldn't update notifications. Please try again.");
+        showTopToast(
+          context,
+          message: "Couldn't update notifications. Please try again.",
+        );
       }
     }
   }
 
-  Future<void> _toggleTopic(BuildContext context, NotificationTopic topic, bool enabled) async {
+  Future<void> _toggleTopic(
+    BuildContext context,
+    NotificationTopic topic,
+    bool enabled,
+  ) async {
     try {
       await notifier.setTopic(topic, enabled);
     } catch (_) {
       if (context.mounted) {
-        showTopToast(context, message: "Couldn't save that change. Please try again.");
+        showTopToast(
+          context,
+          message: "Couldn't save that change. Please try again.",
+        );
       }
     }
   }
@@ -210,12 +234,20 @@ class _PermissionDeniedBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.notifications_off_outlined, size: 18, color: context.nc.textSecondary),
+              Icon(
+                Icons.notifications_off_outlined,
+                size: 18,
+                color: context.nc.textSecondary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Notifications are off in system settings',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -223,7 +255,11 @@ class _PermissionDeniedBanner extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Turn them on in your device settings to receive alerts from Nafia.',
-            style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+            style: TextStyle(
+              fontSize: 12,
+              color: context.nc.textSecondary,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
@@ -232,9 +268,14 @@ class _PermissionDeniedBanner extends StatelessWidget {
               minimumSize: const Size(64, 44),
               foregroundColor: NafiaColors.brand,
               side: const BorderSide(color: NafiaColors.brand),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-            child: const Text('Open Settings', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            child: const Text(
+              'Open Settings',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
           ),
         ],
       ),
@@ -246,10 +287,12 @@ class _NotificationSettingsSkeleton extends StatefulWidget {
   const _NotificationSettingsSkeleton();
 
   @override
-  State<_NotificationSettingsSkeleton> createState() => _NotificationSettingsSkeletonState();
+  State<_NotificationSettingsSkeleton> createState() =>
+      _NotificationSettingsSkeletonState();
 }
 
-class _NotificationSettingsSkeletonState extends State<_NotificationSettingsSkeleton>
+class _NotificationSettingsSkeletonState
+    extends State<_NotificationSettingsSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,

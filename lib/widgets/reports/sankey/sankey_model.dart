@@ -54,21 +54,27 @@ class SankeyNode {
     this.labelAlpha = 1,
   });
 
-  SankeyNode copyWith({double? top, double? height, double? x, double? alpha, double? labelAlpha, int? column}) =>
-      SankeyNode(
-        id: id,
-        name: name,
-        kind: kind,
-        value: value,
-        column: column ?? this.column,
-        top: top ?? this.top,
-        height: height ?? this.height,
-        colorHex: colorHex,
-        icon: icon,
-        x: x ?? this.x,
-        alpha: alpha ?? this.alpha,
-        labelAlpha: labelAlpha ?? this.labelAlpha,
-      );
+  SankeyNode copyWith({
+    double? top,
+    double? height,
+    double? x,
+    double? alpha,
+    double? labelAlpha,
+    int? column,
+  }) => SankeyNode(
+    id: id,
+    name: name,
+    kind: kind,
+    value: value,
+    column: column ?? this.column,
+    top: top ?? this.top,
+    height: height ?? this.height,
+    colorHex: colorHex,
+    icon: icon,
+    x: x ?? this.x,
+    alpha: alpha ?? this.alpha,
+    labelAlpha: labelAlpha ?? this.labelAlpha,
+  );
 
   double get bottom => top + height;
 }
@@ -119,21 +125,20 @@ class SankeyLink {
     double? sourceX,
     double? targetX,
     double? alpha,
-  }) =>
-      SankeyLink(
-        sourceId: sourceId,
-        targetId: targetId,
-        value: value,
-        sourceColumn: sourceColumn,
-        targetColumn: targetColumn,
-        sourceTop: sourceTop ?? this.sourceTop,
-        sourceBottom: sourceBottom ?? this.sourceBottom,
-        targetTop: targetTop ?? this.targetTop,
-        targetBottom: targetBottom ?? this.targetBottom,
-        sourceX: sourceX ?? this.sourceX,
-        targetX: targetX ?? this.targetX,
-        alpha: alpha ?? this.alpha,
-      );
+  }) => SankeyLink(
+    sourceId: sourceId,
+    targetId: targetId,
+    value: value,
+    sourceColumn: sourceColumn,
+    targetColumn: targetColumn,
+    sourceTop: sourceTop ?? this.sourceTop,
+    sourceBottom: sourceBottom ?? this.sourceBottom,
+    targetTop: targetTop ?? this.targetTop,
+    targetBottom: targetBottom ?? this.targetBottom,
+    sourceX: sourceX ?? this.sourceX,
+    targetX: targetX ?? this.targetX,
+    alpha: alpha ?? this.alpha,
+  );
 
   double get thickness => sourceBottom - sourceTop;
 }

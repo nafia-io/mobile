@@ -64,7 +64,10 @@ void main() {
   // the tree; `find.text('Item N'), findsNothing` can never detect a scroll.
   // The Scrollable's own position is the only reliable signal.
   double bodyScrollPixels(WidgetTester tester) {
-    return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+    return tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
   }
 
   // Triggers a collapse (or a scroll, once collapsed) from `bodyPoint`. Uses
@@ -73,44 +76,51 @@ void main() {
   // arena rather than delivered as an update (a documented gotcha elsewhere
   // in this app's own test suite), and `dragFrom`'s default touchSlop
   // already splits into a slop-clearing move plus the real delta.
-  Future<void> drag(WidgetTester tester, Offset delta) => tester.dragFrom(bodyPoint, delta);
+  Future<void> drag(WidgetTester tester, Offset delta) =>
+      tester.dragFrom(bodyPoint, delta);
 
   group('SnapCollapsingHeader', () {
-    testWidgets('starts fully expanded, body not yet scrollable', (tester) async {
+    testWidgets('starts fully expanded, body not yet scrollable', (
+      tester,
+    ) async {
       await tester.pumpWidget(harness());
       expect(headerT(tester), 0.0);
       expect(find.text('Item 0'), findsOneWidget);
     });
 
-    testWidgets('a button inside the body is tappable while the header is fully expanded', (
+    testWidgets(
+      'a button inside the body is tappable while the header is fully expanded',
+      (tester) async {
+        var tapped = false;
+        await tester.pumpWidget(harness(onButtonTap: () => tapped = true));
+        expect(headerT(tester), 0.0);
+
+        await tester.tap(find.byKey(const Key('body-button')));
+        await tester.pump();
+
+        expect(tapped, isTrue);
+      },
+    );
+
+    testWidgets(
+      'a button inside the body is tappable once the header is collapsed',
+      (tester) async {
+        var tapped = false;
+        await tester.pumpWidget(harness(onButtonTap: () => tapped = true));
+        await drag(tester, const Offset(0, -30));
+        await tester.pumpAndSettle();
+        expect(headerT(tester), 1.0);
+
+        await tester.tap(find.byKey(const Key('body-button')));
+        await tester.pump();
+
+        expect(tapped, isTrue);
+      },
+    );
+
+    testWidgets('a small upward drag still commits fully to collapsed', (
       tester,
     ) async {
-      var tapped = false;
-      await tester.pumpWidget(harness(onButtonTap: () => tapped = true));
-      expect(headerT(tester), 0.0);
-
-      await tester.tap(find.byKey(const Key('body-button')));
-      await tester.pump();
-
-      expect(tapped, isTrue);
-    });
-
-    testWidgets('a button inside the body is tappable once the header is collapsed', (
-      tester,
-    ) async {
-      var tapped = false;
-      await tester.pumpWidget(harness(onButtonTap: () => tapped = true));
-      await drag(tester, const Offset(0, -30));
-      await tester.pumpAndSettle();
-      expect(headerT(tester), 1.0);
-
-      await tester.tap(find.byKey(const Key('body-button')));
-      await tester.pump();
-
-      expect(tapped, isTrue);
-    });
-
-    testWidgets('a small upward drag still commits fully to collapsed', (tester) async {
       await tester.pumpWidget(harness());
 
       // A drag distance far short of the header's own 240px travel range —
@@ -143,20 +153,25 @@ void main() {
       },
     );
 
-    testWidgets('reversing the finger mid-drag does not un-commit the collapse', (tester) async {
-      await tester.pumpWidget(harness());
+    testWidgets(
+      'reversing the finger mid-drag does not un-commit the collapse',
+      (tester) async {
+        await tester.pumpWidget(harness());
 
-      final gesture = await tester.startGesture(bodyPoint);
-      await gesture.moveBy(const Offset(0, -5)); // resolves the gesture arena
-      await gesture.moveBy(const Offset(0, -20)); // commits to collapse
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, 200)); // finger reverses, dragging back down
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
+        final gesture = await tester.startGesture(bodyPoint);
+        await gesture.moveBy(const Offset(0, -5)); // resolves the gesture arena
+        await gesture.moveBy(const Offset(0, -20)); // commits to collapse
+        await tester.pump();
+        await gesture.moveBy(
+          const Offset(0, 200),
+        ); // finger reverses, dragging back down
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
 
-      expect(headerT(tester), 1.0);
-    });
+        expect(headerT(tester), 1.0);
+      },
+    );
 
     testWidgets(
       'once collapsed and settled, swiping up scrolls the body content, and the header does not move',
@@ -306,21 +321,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('rapid alternating gestures never throw and always end fully open or closed', (
-      tester,
-    ) async {
-      await tester.pumpWidget(harness());
+    testWidgets(
+      'rapid alternating gestures never throw and always end fully open or closed',
+      (tester) async {
+        await tester.pumpWidget(harness());
 
-      for (var i = 0; i < 6; i++) {
-        final Offset delta = i.isEven ? const Offset(0, -60) : const Offset(0, 60);
-        await drag(tester, delta);
-        await tester.pump(const Duration(milliseconds: 40));
-      }
-      await tester.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          final Offset delta = i.isEven
+              ? const Offset(0, -60)
+              : const Offset(0, 60);
+          await drag(tester, delta);
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      final double t = headerT(tester);
-      expect(t == 0.0 || t == 1.0, isTrue);
-    });
+        expect(tester.takeException(), isNull);
+        final double t = headerT(tester);
+        expect(t == 0.0 || t == 1.0, isTrue);
+      },
+    );
   });
 }

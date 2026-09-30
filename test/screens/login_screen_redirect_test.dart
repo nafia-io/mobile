@@ -18,15 +18,21 @@ void main() {
     expect(consumePostAuthRedirect(), isNull);
   });
 
-  test('it is one-shot — a second call after a successful login finds nothing', () {
-    PendingDeepLink.set('/review');
-    consumePostAuthRedirect();
-    expect(consumePostAuthRedirect(), isNull);
-  });
+  test(
+    'it is one-shot — a second call after a successful login finds nothing',
+    () {
+      PendingDeepLink.set('/review');
+      consumePostAuthRedirect();
+      expect(consumePostAuthRedirect(), isNull);
+    },
+  );
 
-  test('an unrecognized stashed value is ignored, not blindly navigated to', () {
-    // Defensive: only the one route this mechanism was built for is honored.
-    PendingDeepLink.set('/some/unrelated/route');
-    expect(consumePostAuthRedirect(), isNull);
-  });
+  test(
+    'an unrecognized stashed value is ignored, not blindly navigated to',
+    () {
+      // Defensive: only the one route this mechanism was built for is honored.
+      PendingDeepLink.set('/some/unrelated/route');
+      expect(consumePostAuthRedirect(), isNull);
+    },
+  );
 }

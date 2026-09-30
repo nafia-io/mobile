@@ -42,7 +42,9 @@ class ReportControlRow extends ConsumerWidget {
           const SizedBox(width: 10),
           if (allTags.isNotEmpty)
             ReportPill(
-              label: query.tags.isActive ? 'Tags (${query.tags.tagIds.length})' : 'Tags',
+              label: query.tags.isActive
+                  ? 'Tags (${query.tags.tagIds.length})'
+                  : 'Tags',
               icon: Icons.sell_rounded,
               active: query.tags.isActive,
               onTap: () => _pickTags(context, ref, allTags, query.tags),
@@ -58,7 +60,11 @@ class ReportControlRow extends ConsumerWidget {
     List<Tag> allTags,
     InsightsTagScope scope,
   ) async {
-    final picked = await showInsightsTagFilterSheet(context, tags: allTags, selected: scope);
+    final picked = await showInsightsTagFilterSheet(
+      context,
+      tags: allTags,
+      selected: scope,
+    );
     if (picked != null) {
       ref.read(insightsTagScopeProvider.notifier).set(picked);
       ref.read(reportQueryProvider.notifier).setTags(picked);

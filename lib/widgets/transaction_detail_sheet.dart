@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,12 +6,15 @@ import 'package:intl/intl.dart';
 import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import 'animated_sliver_list.dart' show kListItemMotion;
+import '../models/account.dart';
 import '../models/goal.dart';
 import '../models/tag.dart';
 import '../providers/tags_provider.dart';
+import '../providers/transaction_edits.dart';
 import 'tags/tag_chip.dart';
 import 'tags/tag_picker_sheet.dart';
 import '../models/transaction.dart';
+import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/categorization_status_provider.dart';
@@ -30,6 +34,8 @@ import 'categories/category_picker_sheet.dart';
 import 'copyable_line.dart';
 import 'nafia_switch.dart';
 import 'top_toast.dart';
+import 'skeleton_text.dart';
+import 'transaction_kind_sheet.dart';
 import 'transaction_list_item.dart';
 
 /// Opens a bottom sheet with full transaction details.
@@ -43,13 +49,10 @@ import 'transaction_list_item.dart';
 /// immediately, full detail, on the very first frame — no skeleton, because
 /// there is nothing here actually unknown. See [_TransactionDetailSheetState]
 /// for the one thing that *is* fetched in the background.
-/// [onChanged], when given, is told about every edit that succeeds inside the
-/// sheet — the same `Transaction Function(Transaction current)` transform
-/// each row already folds into the sheet's own `_tx` — so a caller holding a
-/// *different* widget over the same transaction (the review deck's card,
-/// which seeds its own copy rather than sharing this sheet's state) can apply
-/// the identical transform to its own copy and stay in sync, without this
-/// sheet needing to know anything about who's listening or why.
+/// An edit made inside the sheet is published on the shared channel (see
+/// `providers/transaction_edits.dart`), not handed to a callback: the review
+/// deck, the Wallet list and this sheet's own copy all hear it from there, so
+/// a caller holding the same transaction elsewhere needs nothing wired.
 ///
 /// [markSeenOnOpen] defaults to true — opening a transaction from the Wallet
 /// list is seeing it (see [_TransactionDetailSheetState._markSeenOnOpen]).
@@ -59,7 +62,6 @@ import 'transaction_list_item.dart';
 Future<void> showTransactionDetail(
   BuildContext context,
   Transaction seed, {
-  TxEdit? onChanged,
   bool markSeenOnOpen = true,
 }) {
   return showModalBottomSheet<void>(
@@ -74,11 +76,8 @@ Future<void> showTransactionDetail(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (sheetCtx) => _TransactionDetailSheet(
-      seed: seed,
-      onChanged: onChanged,
-      markSeenOnOpen: markSeenOnOpen,
-    ),
+    builder: (sheetCtx) =>
+        _TransactionDetailSheet(seed: seed, markSeenOnOpen: markSeenOnOpen),
   );
 }
 
@@ -86,12 +85,10 @@ Future<void> showTransactionDetail(
 
 class _TransactionDetailSheet extends ConsumerStatefulWidget {
   final Transaction seed;
-  final TxEdit? onChanged;
   final bool markSeenOnOpen;
 
   const _TransactionDetailSheet({
     required this.seed,
-    this.onChanged,
     this.markSeenOnOpen = true,
   });
 
@@ -113,8 +110,22 @@ class _TransactionDetailSheetState
   @override
   void initState() {
     super.initState();
+    // This sheet's own copy takes every edit published for its transaction —
+    // its own rows', the review deck's, the Wallet list's — from the shared
+    // channel, so it never has to be told about them one surface at a time.
+    _editsSub = ref.read(transactionEditsProvider).stream.listen((e) {
+      if (e.id == widget.seed.id && mounted) setState(() => _tx = e.edit(_tx));
+    });
     _markSeenOnOpen();
     _refresh();
+  }
+
+  StreamSubscription<TransactionEditEvent>? _editsSub;
+
+  @override
+  void dispose() {
+    _editsSub?.cancel();
+    super.dispose();
   }
 
   /// Opening a transaction is seeing it. Only while review is on (otherwise
@@ -136,7 +147,7 @@ class _TransactionDetailSheetState
   /// `rootContainer`, not `ref`, is still right for *that* deferred call: by
   /// the time it runs the sheet may already be closed and disposed, and
   /// `ref.read` on a disposed `ConsumerState` throws `StateError` where
-  /// `rootContainer.read` does not (see `ExcludeToggleRowState._toggle`).
+  /// `rootContainer.read` does not (see [applyTransactionKind]).
   /// `_tx` itself is plain local state, so setting it directly is fine.
   void _markSeenOnOpen() {
     if (!widget.markSeenOnOpen ||
@@ -151,20 +162,13 @@ class _TransactionDetailSheetState
     });
   }
 
-  /// Folds a successful edit made by one of the rows back into [_tx], so the
-  /// parts of the sheet that *summarise* it (the hero's "Excluded" pill, the
-  /// collapsed "More options" line) reflect it without waiting on the next
-  /// fetch. Each row still owns its own optimistic state — this only mirrors
-  /// what already succeeded, and the rows' `_editedLocally` guard is what
-  /// keeps the resulting rebuild from echoing back into them.
+  /// A row's successful edit, said once to the whole app — the Wallet list, the
+  /// review deck, and this sheet's own [_tx] all take it from the shared channel
+  /// (see transaction_edits.dart), so this sheet neither patches any of them nor
+  /// needs to be open for the rest to hear it: the write already succeeded
+  /// server-side by the time a row calls this.
   void _applyEdit(Transaction Function(Transaction current) edit) {
-    // Told to the caller regardless of whether this sheet is still mounted —
-    // the edit already succeeded server-side by the time a row calls this,
-    // so a caller mirroring it into its own state (the review card) must not
-    // miss it just because the sheet happened to close first.
-    widget.onChanged?.call(edit);
-    if (!mounted) return;
-    setState(() => _tx = edit(_tx));
+    transactionEditsFor(context).publish(widget.seed.id, edit);
   }
 
   /// A **silent** background refresh, not a loading gate. It exists for
@@ -212,7 +216,7 @@ class _TransactionDetailSheetState
             const SizedBox(height: 16),
             // Flexible + a scroll view: bounded by the safe area (see
             // `showTransactionDetail`), so a sheet taller than the screen —
-            // small phone, large text, "More options" open — scrolls inside
+            // small phone, large text, a long list of refunds — scrolls inside
             // instead of running under the status bar.
             Flexible(
               child: SingleChildScrollView(
@@ -283,6 +287,10 @@ class TransactionDetailContent extends ConsumerWidget {
         : TransactionListItem.categoryColor(displayCategory);
     final icon = isTransfer
         ? Icons.swap_horiz_rounded
+        : transaction.isRefund
+        ? Icons.assignment_return_outlined
+        : transaction.isIgnored
+        ? Icons.visibility_off_outlined
         : isIncome
         ? Icons.account_balance_outlined
         : resolvedCategory != null
@@ -385,10 +393,21 @@ class TransactionDetailContent extends ConsumerWidget {
                         maxLines: 1,
                       ),
                     ],
-                    if (isTransfer) ...[
+                    // What the amount below means for the totals, when it is
+                    // not the obvious thing its sign says.
+                    if (isTransfer ||
+                        transaction.isRefund ||
+                        transaction.isRefunded) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Card payment · transfer',
+                        isTransfer
+                            ? 'Transfer between your accounts'
+                            : transaction.isRefund
+                            ? 'Refund · comes off your spending'
+                            : transaction.isFullyRefunded
+                            ? 'Refunded in full'
+                            : '${formatAmount(transaction.refundedAmount, transaction.isoCurrencyCode)} '
+                                  'of ${formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)} refunded',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -439,10 +458,10 @@ class TransactionDetailContent extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w800,
-                            // Muted for anything that isn't counted: a card
-                            // payment (an internal transfer) or a transaction
-                            // the user has excluded from income & expenses.
-                            color: isTransfer || transaction.isExcluded
+                            // Muted for anything that isn't counted: a transfer
+                            // between the user's own accounts, or a transaction
+                            // typed Ignored.
+                            color: transaction.kind.leavesTotals
                                 ? context.nc.textMuted
                                 : isIncome
                                 ? context.nc.positive
@@ -467,9 +486,7 @@ class TransactionDetailContent extends ConsumerWidget {
               Positioned(
                 top: 0,
                 left: 0,
-                child: _ExcludedBadge(
-                  excluded: transaction.isExcluded && !isTransfer,
-                ),
+                child: _IgnoredBadge(ignored: transaction.isIgnored),
               ),
             ],
           ),
@@ -491,32 +508,31 @@ class TransactionDetailContent extends ConsumerWidget {
 
         const SizedBox(height: 12),
 
-        // The two things worth acting on at a glance: where the money counted
-        // (category) and how you file it away (tags). Everything else lives
-        // behind "More options".
+        // What it is and where it counts: category (where the money counted),
+        // tags (how you file it away) and type (normal, a transfer, a refund,
+        // sadaqah or ignored). What it is paired with is not a row here — it is
+        // the pill in the hero's corner — so a paired transaction's sheet is
+        // exactly as tall as any other. Nothing is folded away: with sadaqah a
+        // type and not a switch, what is left is few enough to just show.
         _RowCard(
           children: [
             CategoryRow(transaction: transaction, onEdit: onEdit),
             TagsRow(transaction: transaction, onEdit: onEdit),
+            TransactionKindRow(transaction: transaction, onEdit: onEdit),
           ],
         ),
 
         const SizedBox(height: 12),
 
-        _MoreOptions(
-          transaction: transaction,
+        // What you attach to it.
+        _RowCard(
           children: [
-            SadaqahToggleRow(transaction: transaction, onEdit: onEdit),
             // Linking only makes sense for money leaving the account — the
             // backend rejects linking an income transaction to a goal, and a
             // card payment (a transfer) is neither income nor real spending.
             if (!isIncome && !isTransfer)
               _GoalLinkRow(transaction: transaction, onEdit: onEdit),
             _NoteRow(transaction: transaction, onEdit: onEdit),
-            // A matched card payment is already out of income and expenses (it
-            // is an internal transfer), so there is nothing for the user to flip.
-            if (!isTransfer)
-              ExcludeToggleRow(transaction: transaction, onEdit: onEdit),
           ],
         ),
       ],
@@ -528,8 +544,7 @@ class TransactionDetailContent extends ConsumerWidget {
 
 /// One shared grouped-list card — a surfaceAlt container with dividers
 /// auto-inserted between rows, so a section reads as one continuous card
-/// rather than a stack of individually-bordered rows. Used for the primary
-/// (category, tags) rows and for the expanded "More options" rows alike.
+/// rather than a stack of individually-bordered rows.
 class _RowCard extends StatelessWidget {
   final List<Widget> children;
 
@@ -665,7 +680,7 @@ class _RowChevron extends StatelessWidget {
 }
 
 /// The compact pill presentation [CategoryRow], [TagsRow], [SadaqahToggleRow]
-/// and [ExcludeToggleRow] switch to when built with `compact: true` — used
+/// and [TransactionKindRow] switch to when built with `compact: true` — used
 /// by the review deck, which sits its editing controls directly on a
 /// colour-washed card rather than a boxed white list the way the sheet does.
 /// Only the *rendering* differs: every one of those widgets keeps its own
@@ -807,7 +822,7 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     });
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
-      // rootContainer, not `ref` — see ExcludeToggleRowState._toggle: a
+      // rootContainer, not `ref` — see [applyTransactionKind]: a
       // closed sheet must not swallow the categorization-status check that
       // follows a successful write.
       rootContainer.read(categorizationStatusProvider.notifier).checkNow();
@@ -928,113 +943,6 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
   }
 }
 
-// ── Sadaqah toggle ────────────────────────────────────────────────────────────
-
-class SadaqahToggleRow extends ConsumerStatefulWidget {
-  final Transaction transaction;
-  final TxEdit onEdit;
-  final bool compact;
-
-  const SadaqahToggleRow({
-    required this.transaction,
-    required this.onEdit,
-    this.compact = false,
-  });
-
-  @override
-  ConsumerState<SadaqahToggleRow> createState() => SadaqahToggleRowState();
-}
-
-class SadaqahToggleRowState extends ConsumerState<SadaqahToggleRow> {
-  late bool _isSadaqah = widget.transaction.isSadaqah;
-  bool _busy = false;
-  bool _editedLocally = false;
-
-  @override
-  void didUpdateWidget(covariant SadaqahToggleRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally &&
-        !identical(oldWidget.transaction, widget.transaction)) {
-      _isSadaqah = widget.transaction.isSadaqah;
-    }
-  }
-
-  Future<void> _toggle(bool value) async {
-    if (_busy) return;
-    final previous = _isSadaqah;
-    setState(() {
-      _isSadaqah = value;
-      _busy = true;
-      _editedLocally = true;
-    });
-    try {
-      await ApiService.setTransactionSadaqah(widget.transaction.id, value);
-      // rootContainer, not `ref`, for all three calls below — see
-      // ExcludeToggleRowState._toggle: a closed sheet must not swallow
-      // these after a write that already succeeded.
-      rootContainer
-          .read(sadaqahProvider.notifier)
-          .onTransactionSadaqahChanged(widget.transaction, value);
-      // Patches Wallet's cached list too — otherwise this same transaction
-      // re-seeds the sheet with the old flag next time it's opened, even
-      // though Deen > Sadaqah already reflects the change (see
-      // transactions_provider.dart's onTransactionSadaqahChanged).
-      rootContainer
-          .read(transactionsProvider.notifier)
-          .onTransactionSadaqahChanged(widget.transaction.id, value);
-      // homeSummaryProvider is demand-driven (no auto-fetch) and its owning
-      // screen stays alive inside the shell's IndexedStack, so initState's
-      // isStale check won't fire again on tab re-entry. Call fetch() directly
-      // so the Home screen's sadaqah stat is correct next time it's viewed,
-      // rather than showing a stale figure for up to 60s.
-      rootContainer.read(homeSummaryProvider.notifier).fetch();
-      widget.onEdit((t) => t.withSadaqah(value));
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isSadaqah = previous;
-          _editedLocally = false;
-        });
-        showTopToast(context, message: 'Could not update sadaqah status.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.compact) {
-      return _ChipControl(
-        icon: Icons.volunteer_activism_outlined,
-        color: NafiaColors.gold,
-        label: 'Sadaqah',
-        active: _isSadaqah,
-        onTap: () => _toggle(!_isSadaqah),
-        busy: _busy,
-      );
-    }
-    return _ActionRow(
-      icon: Icons.volunteer_activism_outlined,
-      // Gold, not brand blue — sadaqah carries the same gold accent as
-      // everywhere else this app marks Islamic-finance-specific state (the
-      // sadaqah dot on category chips, the Deen tab's own branding).
-      iconColor: _isSadaqah ? NafiaColors.gold : context.nc.textMuted,
-      title: 'Count as Sadaqah',
-      // NafiaSwitch, not a bare Switch.adaptive (this used to be one --
-      // the one bare Switch left in the app). IgnorePointer so it never
-      // independently handles a tap that would double-toggle alongside
-      // the row's own onTap below (same pattern as SwitchRow).
-      trailing: IgnorePointer(
-        child: NafiaSwitch(value: _isSadaqah, onChanged: _toggle),
-      ),
-      onTap: () => _toggle(!_isSadaqah),
-      busy: _busy,
-    );
-  }
-}
-
 // ── Goal link ─────────────────────────────────────────────────────────────────
 
 /// Sentinel returned by the picker sheet to mean "remove the existing link",
@@ -1079,7 +987,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       // Goal totals are recomputed server-side from linked transactions on
       // next read, so just invalidate rather than patching cached progress —
       // both the old and new goal's numbers may have changed. rootContainer,
-      // not `ref` — see ExcludeToggleRowState._toggle: a closed sheet must
+      // not `ref` — see [applyTransactionKind]: a closed sheet must
       // not swallow these after a write that already succeeded.
       rootContainer.invalidate(goalsProvider);
       if (previous != null)
@@ -1309,15 +1217,6 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
     });
     try {
       await ApiService.setTransactionNote(widget.transaction.id, value);
-      // Patches the Wallet list's copy of this row in place — see
-      // TransactionsNotifier.onTransactionNoteChanged for why a full
-      // refetch isn't needed here, same as the tags row beside it.
-      // rootContainer, not `ref` — see ExcludeToggleRowState._toggle: a
-      // closed sheet must not swallow this after a write that already
-      // succeeded.
-      rootContainer
-          .read(transactionsProvider.notifier)
-          .onTransactionNoteChanged(widget.transaction.id, value);
       widget.onEdit((t) => t.withNotes(value));
     } catch (_) {
       if (mounted) {
@@ -1625,23 +1524,23 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-/// The "Excluded" pill in the hero's top-left corner, mirroring [_StatusBadge]
+/// The "Ignored" pill in the hero's top-left corner, mirroring [_StatusBadge]
 /// on the right. It fades in and out rather than being inserted into the flow,
-/// so toggling exclusion never moves the amount or anything below it.
-class _ExcludedBadge extends StatelessWidget {
-  final bool excluded;
-  const _ExcludedBadge({required this.excluded});
+/// so changing the type never moves the amount or anything below it.
+class _IgnoredBadge extends StatelessWidget {
+  final bool ignored;
+  const _IgnoredBadge({required this.ignored});
 
   @override
   Widget build(BuildContext context) {
     final color = context.nc.textSecondary;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
-      opacity: excluded ? 1 : 0,
+      opacity: ignored ? 1 : 0,
       child: IgnorePointer(
         child: Semantics(
-          label: excluded ? 'Excluded from income and expenses' : null,
-          excludeSemantics: !excluded,
+          label: ignored ? 'Ignored, left out of income and spending' : null,
+          excludeSemantics: !ignored,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -1654,7 +1553,7 @@ class _ExcludedBadge extends StatelessWidget {
                 Icon(Icons.visibility_off_rounded, size: 14, color: color),
                 const SizedBox(width: 5),
                 Text(
-                  'Excluded',
+                  'Ignored',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1785,280 +1684,583 @@ class _MetaCell extends StatelessWidget {
   }
 }
 
-// ── More options ─────────────────────────────────────────────────────────────
+// ── Kind ─────────────────────────────────────────────────────────────────────
 
-/// The disclosure that holds everything that isn't category or tags: sadaqah,
-/// goal, note, and exclusion.
+/// Saves [choice] as what [transaction] is, and says so on the shared edit
+/// channel (see `providers/transaction_edits.dart`) for **every row the change
+/// moved**, not only this one: the server answers with the row and the other
+/// rows it let go of or now points at (a transfer's other half, the purchase a
+/// refund stopped or started giving back), each as it now stands, and each
+/// holder — the Wallet list, the review deck, an open sheet — takes the server's
+/// word for those kind facets rather than predicting what its release rules did.
+/// The refresh sweep still runs, because a transfer or refund moves income,
+/// spending, budgets and Reports. The server has already refreshed every month
+/// the change moved before it answers. Returns whether it saved; on failure it
+/// says so and changes nothing.
 ///
-/// **Collapsed is the default, and it must still tell the truth.** Hiding
-/// options is only acceptable if hiding them doesn't hide their *state*, so the
-/// collapsed header names whatever is switched on ("Sadaqah · Note · Excluded",
-/// via [moreOptionsSummary]) and falls back to a hint of what is inside when
-/// nothing is. A transaction excluded from your totals must never look
-/// untouched just because the switch is folded away.
-///
-/// The header is one fixed-height line either way, so opening and closing only
-/// ever moves what is below it, never the header itself.
-class _MoreOptions extends StatefulWidget {
-  final Transaction transaction;
-  final List<Widget> children;
-
-  const _MoreOptions({required this.transaction, required this.children});
-
-  @override
-  State<_MoreOptions> createState() => _MoreOptionsState();
-}
-
-class _MoreOptionsState extends State<_MoreOptions> {
-  static const _duration = Duration(milliseconds: 260);
-  bool _open = false;
-
-  /// Someone who expands "More options" wants to see what is in it, so once the
-  /// rows have finished growing the sheet scrolls to the bottom. A no-op when
-  /// everything already fits, and when the animation that just ended was a close.
-  ///
-  /// `AnimatedSize.onEnd` fires *during* the final layout, before the enclosing
-  /// scroll view has taken the finished size, so the extent is read a frame later;
-  /// scrolling to the extent at that instant lands short of the real bottom.
-  void _scrollToBottom() {
-    if (!_open) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_open) return;
-      final position = Scrollable.maybeOf(context)?.position;
-      if (position == null || position.maxScrollExtent <= 0.5) return;
-      position.animateTo(
-        position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final active = moreOptionsSummary(widget.transaction);
-    final hasActive = active.isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          button: true,
-          expanded: _open,
-          label: 'More options',
-          value: hasActive ? active.join(', ') : null,
-          excludeSemantics: true,
-          onTap: () => setState(() => _open = !_open),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => setState(() => _open = !_open),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: context.nc.muted,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.tune_rounded,
-                          size: 16,
-                          color: context.nc.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'More options',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: context.nc.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              hasActive
-                                  ? active.join(' · ')
-                                  : 'Sadaqah, goal, note, exclusion',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: hasActive
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: hasActive
-                                    ? NafiaColors.brand
-                                    : context.nc.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedRotation(
-                        turns: _open ? 0.5 : 0,
-                        duration: _duration,
-                        curve: Curves.easeOutCubic,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 22,
-                          color: context.nc.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: _duration,
-          onEnd: _scrollToBottom,
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _open
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: _RowCard(children: widget.children),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
+/// [context] should be one that outlives the row that started this (a card, a
+/// sheet — not the button inside it): it picks the channel and shows the
+/// failure toast, and falls back to the app's own container once unmounted, so
+/// the write is never lost because the sheet closed before the request landed.
+Future<bool> applyTransactionKind(
+  BuildContext context,
+  Transaction transaction,
+  KindChoice choice,
+) async {
+  try {
+    final change = await ApiService.setTransactionKind(
+      transaction.id,
+      choice.kind,
+      counterpartExternalId: choice.counterpart?.id,
     );
+    final edits = transactionEditsFor(context);
+    edits.publish(transaction.id, (t) => t.withKindState(change.transaction));
+    for (final other in change.related) {
+      edits.publish(other.id, (t) => t.withKindState(other));
+    }
+    // A row moving in or out of sadaqah is what the Deen tab lists and totals; the
+    // sweep below refreshes Home but not that tab. (rootContainer, like every
+    // write after the request: the sheet may already be closed.)
+    final nowSadaqah = change.transaction.kind == TransactionKind.sadaqah;
+    if (nowSadaqah != transaction.isSadaqah) {
+      rootContainer
+          .read(sadaqahProvider.notifier)
+          .onTransactionSadaqahChanged(transaction, nowSadaqah);
+    }
+    rootContainer
+        .read(dataRefreshProvider.notifier)
+        .refresh()
+        .catchError((_) {});
+    return true;
+  } catch (_) {
+    if (context.mounted) {
+      showTopToast(context, message: 'Could not update what this is.');
+    }
+    return false;
   }
 }
 
-// ── Exclude from totals ──────────────────────────────────────────────────────
+/// Saves everything a [KindChoice] says: the transaction's own kind (unless the
+/// person only changed which credits refunded it), then each refund to let go of
+/// and each credit to record as one — every one of those is a reclassification
+/// of *that credit's* row, saved and published like any other, so all holders
+/// of the purchase and of each credit stay in step. Stops at the first failure
+/// (which has already said so) and reports whether everything saved.
+Future<bool> applyKindChoice(
+  BuildContext context,
+  Transaction transaction,
+  KindChoice choice,
+) async {
+  if (choice.applyKind &&
+      !await applyTransactionKind(context, transaction, choice)) {
+    return false;
+  }
+  for (final credit in choice.unlinkRefunds) {
+    if (!await applyTransactionKind(
+      context,
+      credit,
+      const KindChoice(TransactionKind.normal),
+    )) {
+      return false;
+    }
+  }
+  for (final credit in choice.linkRefunds) {
+    if (!await applyTransactionKind(
+      context,
+      credit,
+      KindChoice(TransactionKind.refund, transaction),
+    )) {
+      return false;
+    }
+  }
+  return true;
+}
 
-/// Takes this transaction out of (or back into) the user's income and
-/// expenses. One switch, no third state: whether a rule or the category would
-/// have excluded it by default is the server's business, and once the user
-/// flips it here their choice is final (`exclude_source = MANUAL`) — no later
-/// rule, category edit or sync revisits it.
-class ExcludeToggleRow extends ConsumerStatefulWidget {
+/// "Transfer with Savings ••4821", "Refund of Uniqlo · Aug 3" — the one line
+/// that says what a transfer or refund is paired with, shared by the Type row
+/// and the review card so the two say it the same way. Null for a normal row.
+String? describeKindPairing(Transaction transaction, List<Account> accounts) {
+  final other = transaction.counterpart;
+  switch (transaction.kind) {
+    case TransactionKind.normal:
+      // A refunded purchase is linked from its own end: who gave the money back.
+      if (!transaction.isRefunded) return null;
+      final refunds = transaction.refunds;
+      if (refunds.length == 1) {
+        final r = refunds.single;
+        return 'By ${r.merchantName ?? r.title} · '
+            '${DateFormat('MMM d').format(r.date)}';
+      }
+      return refunds.isEmpty ? 'Refunded' : 'By ${refunds.length} refunds';
+    case TransactionKind.transfer:
+      if (transaction.counterpartExternalId == null) {
+        return 'With an account that isn’t linked';
+      }
+      final account = other == null
+          ? null
+          : accounts.where((a) => a.id == other.accountExternalId).firstOrNull;
+      if (account == null) return 'Between your accounts';
+      return account.mask.isNotEmpty
+          ? 'With ${account.name} ••${account.mask}'
+          : 'With ${account.name}';
+    case TransactionKind.refund:
+      if (transaction.counterpartExternalId == null) {
+        return 'Of an earlier purchase';
+      }
+      if (other == null) return 'Of an earlier purchase';
+      return 'Of ${other.merchantName ?? other.title} · '
+          '${DateFormat('MMM d').format(other.date)}';
+    case TransactionKind.ignored:
+      return 'Left out of income and spending';
+    case TransactionKind.sadaqah:
+      return null;
+  }
+}
+
+/// What this transaction is — normal, a transfer between the user's own
+/// accounts, a refund of an earlier purchase, or ignored — and the way to
+/// change it. The server decides it on its own until a person does (see
+/// `TransactionPairMatcher` and the categorizer, api-side); an automatic answer
+/// says "Detected" (a pair) or "Automatic" (Ignored by a rule or category) so
+/// the user knows it is a guess they can overrule, and whatever they pick is
+/// final. `compact: true` is the review card's pill, like [CategoryRow]'s.
+class TransactionKindRow extends ConsumerStatefulWidget {
   final Transaction transaction;
   final TxEdit onEdit;
   final bool compact;
 
-  const ExcludeToggleRow({
+  const TransactionKindRow({
+    super.key,
     required this.transaction,
     required this.onEdit,
     this.compact = false,
   });
 
   @override
-  ConsumerState<ExcludeToggleRow> createState() => ExcludeToggleRowState();
+  ConsumerState<TransactionKindRow> createState() => TransactionKindRowState();
 }
 
-class ExcludeToggleRowState extends ConsumerState<ExcludeToggleRow> {
-  late bool _excluded = widget.transaction.isExcluded;
+class TransactionKindRowState extends ConsumerState<TransactionKindRow> {
   bool _busy = false;
-  bool _editedLocally = false;
 
-  @override
-  void didUpdateWidget(covariant ExcludeToggleRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // See CategoryRowState.didUpdateWidget — same fix, same reason.
-    if (!_editedLocally &&
-        !identical(oldWidget.transaction, widget.transaction)) {
-      _excluded = widget.transaction.isExcluded;
-    }
-  }
-
-  Future<void> _toggle(bool value) async {
+  Future<void> _choose() async {
     if (_busy) return;
-    final previous = _excluded;
-    setState(() {
-      _excluded = value;
-      _busy = true;
-      _editedLocally = true;
-    });
-    try {
-      await ApiService.setTransactionExclusion(widget.transaction.id, value);
-      widget.onEdit((t) => t.withExcluded(value));
-      // `rootContainer`, not `ref`: closing the sheet mid-request disposes
-      // this row before the PATCH above resolves, and `ref.read`/`invalidate`
-      // on a disposed ConsumerState throws StateError (flutter_riverpod's
-      // ConsumerStatefulElement._assertNotDisposed). That throw used to land
-      // in the `catch` below, which is itself gated on `mounted` — so on a
-      // closed sheet it was silently swallowed, and *both* lines beneath it
-      // (the list patch and the sweep) never ran even though the server
-      // write had already succeeded: the Wallet list kept showing the old
-      // value, and every other screen stayed stale too. `rootContainer` is
-      // the same single `ProviderContainer` backing the whole app (see its
-      // doc comment), so reading through it works identically whether or
-      // not this particular row is still mounted.
-      //
-      // Patches Wallet's cached list so this row (and a re-opened sheet) shows
-      // the change straight away…
-      rootContainer
-          .read(transactionsProvider.notifier)
-          .onTransactionExclusionChanged(widget.transaction.id, value);
-      // …then the sweep every money figure needs: unlike a tag, this moves
-      // Home, Insights, budgets and goals, and the server has already
-      // refreshed the month before answering, so the refetch sees it. Not
-      // awaited — the switch has already done its job — and a failure here
-      // must not read as a failed toggle, since the write itself succeeded.
-      rootContainer
-          .read(dataRefreshProvider.notifier)
-          .refresh()
-          .catchError((_) {});
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _excluded = previous;
-          _editedLocally = false;
-        });
-        showTopToast(context, message: 'Could not update exclusion.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final choice = await showTransactionKindSheet(context, widget.transaction);
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    await applyKindChoice(context, widget.transaction, choice);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final tx = widget.transaction;
+    final p = kindPresentationOf(tx);
+    // "Set" means it is something other than Normal — the chip is filled, the
+    // row is brand-coloured. (Ignored is not a pair, but it is a decision; and a
+    // refunded purchase is Normal to the totals but reads as Refunded.)
+    final paired = tx.kind != TransactionKind.normal || tx.isRefunded;
     if (widget.compact) {
       return _ChipControl(
-        icon: Icons.visibility_off_outlined,
+        icon: p.icon,
         color: NafiaColors.brand,
-        label: 'Exclude',
-        active: _excluded,
-        onTap: () => _toggle(!_excluded),
+        label: p.label,
+        active: paired,
+        onTap: _choose,
         busy: _busy,
       );
     }
-    return _ActionRow(
-      icon: Icons.visibility_off_outlined,
-      iconColor: _excluded ? NafiaColors.brand : context.nc.textMuted,
-      title: 'Exclude from totals',
-      // Short and constant: the row's height must not change with its state,
-      // and this is what tells the user what "totals" means here.
-      subtitle: 'Left out of income & expenses',
-      trailing: IgnorePointer(
-        child: NafiaSwitch(value: _excluded, onChanged: _toggle),
+    final accounts = ref.watch(accountsProvider.select((s) => s.accounts));
+    final detected = paired && !tx.kindManual;
+    final pairing = describeKindPairing(tx, accounts);
+    final refundedPurchase = tx.kind == TransactionKind.normal && tx.isRefunded;
+    final row = _ActionRow(
+      icon: p.icon,
+      iconColor: paired ? NafiaColors.brand : context.nc.textMuted,
+      title: 'Type',
+      // Always a subtitle, so the row's height never depends on the answer.
+      // It says *who decided* (and how it is paired only when there is no link
+      // to show): what a pair is linked to is the pill in the hero, which is
+      // where it is tappable — spelling it out here truncated on every phone
+      // ("Detected · by Burger King · S…").
+      subtitle: pairing == null || refundedPurchase
+          ? p.explanation
+          : tx.kind.isPair && tx.counterpartExternalId != null
+          ? (detected ? 'Detected automatically' : 'Set by you')
+          : detected
+          // A pair is detected by the matcher; Ignored comes from a rule or
+          // the category, so it is "automatic", not "detected".
+          ? '${tx.isIgnored ? 'Automatic' : 'Detected'} · '
+                '${pairing[0].toLowerCase()}${pairing.substring(1)}'
+          : pairing,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            p.label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: paired ? NafiaColors.brand : context.nc.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 4),
+          const _RowChevron(),
+        ],
       ),
-      onTap: () => _toggle(!_excluded),
+      onTap: _choose,
       busy: _busy,
     );
+    // The link hangs off the row it belongs to (see [_LinkedStrip]).
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        _LinkedStrip(transaction: tx),
+      ],
+    );
   }
+}
+
+/// What this transaction is linked to — the purchase a refund gives back, a
+/// transfer's other half, or the refunds that came back for a purchase — as an
+/// **extension of the Type row**: tappable lines hanging off it, indented to its
+/// text, that ease open when the link arrives and fold away when it goes.
+///
+/// Attached rather than a row of its own so it reads as part of the Type row
+/// (no divider between them; it *is* what the type is paired with), and animated
+/// because a paired sheet is taller than an unpaired one and that change should
+/// be seen happening, not jumped to: a list seed knows a row is paired before the
+/// detail fetch brings the other row, so the strip opens when that lands (and
+/// closes when an unlink removes it). Nothing is shown for the gap — no
+/// placeholder, since a shimmer would pulse forever if the fetch never lands.
+/// Rows already there when the sheet opens are simply there.
+class _LinkedStrip extends ConsumerStatefulWidget {
+  final Transaction transaction;
+
+  const _LinkedStrip({required this.transaction});
+
+  @override
+  ConsumerState<_LinkedStrip> createState() => _LinkedStripState();
+}
+
+class _Link {
+  final Transaction other;
+  final String caption;
+
+  const _Link(this.other, this.caption);
+}
+
+class _LinkedStripState extends ConsumerState<_LinkedStrip>
+    with SingleTickerProviderStateMixin {
+  static final DateFormat _date = DateFormat('MMM d');
+
+  late final AnimationController _c;
+  late final Animation<double> _curve;
+
+  /// What is drawn. Kept while the strip folds away, so it has something to
+  /// fade as it shrinks instead of vanishing the frame the link does.
+  List<_Link> _shown = const [];
+
+  static List<_Link> _linksOf(Transaction t) {
+    if (t.kind.isPair) {
+      final other = t.counterpart;
+      return other == null
+          ? const []
+          : [_Link(other, t.isRefund ? 'Refund of' : 'Other half')];
+    }
+    return [for (final r in t.refunds) _Link(r, 'Refunded by')];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = _linksOf(widget.transaction);
+    _c = AnimationController(
+      vsync: this,
+      duration: kListItemMotion,
+      // Already linked when the sheet opens: open already, don't replay it.
+      value: _shown.isEmpty ? 0 : 1,
+    );
+    _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LinkedStrip old) {
+    super.didUpdateWidget(old);
+    final links = _linksOf(widget.transaction);
+    if (links.isNotEmpty) {
+      _shown = links;
+      _c.forward();
+    } else {
+      _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountsProvider.select((s) => s.accounts));
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        if (_c.isDismissed && _shown.isNotEmpty) {
+          // Fully folded away: drop the stale rows (and their taps).
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _c.isDismissed) setState(() => _shown = const []);
+          });
+        }
+        if (_shown.isEmpty) return const SizedBox(width: double.infinity);
+        // The height eases open while the branch fades in. The clip lets the
+        // connector's first stretch reach up out of the strip to the Type
+        // row's icon (see [_TopBleedClipper]).
+        return ClipRect(
+          key: const ValueKey('linked-strip'),
+          clipper: const _TopBleedClipper(_kBranchBleed),
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: _curve.value,
+            child: FadeTransition(
+              opacity: _curve,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: AnimatedSize(
+                  duration: kListItemMotion,
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.none,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _shown.length; i++)
+                        _LinkedItem(
+                          key: ValueKey('linked-item-${_shown[i].other.id}'),
+                          link: _shown[i],
+                          isFirst: i == 0,
+                          isLast: i == _shown.length - 1,
+                          account: accounts
+                              .where(
+                                (a) =>
+                                    a.id == _shown[i].other.accountExternalId,
+                              )
+                              .firstOrNull,
+                          date: _date,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// How far the connector reaches above the strip: the Type row's bottom padding,
+/// so its first stretch meets the row's icon plate.
+const double _kBranchBleed = 12;
+
+/// Clips like [ClipRect] but lets [bleed] pixels of paint through the top edge.
+class _TopBleedClipper extends CustomClipper<Rect> {
+  final double bleed;
+
+  const _TopBleedClipper(this.bleed);
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, -bleed, size.width, size.height);
+
+  @override
+  bool shouldReclip(_TopBleedClipper old) => old.bleed != bleed;
+}
+
+/// One branch off the Type row: a connector that drops from the row's icon and
+/// bends into the linked transaction — what it is to this one ("Refund of",
+/// "Refunded by", "Other half"), then when, where and how much — opening that
+/// transaction on tap. No container of its own: it sits on the row's surface, its
+/// text on the Type row's text column, so it reads as part of the row rather than
+/// a card inside a card.
+class _LinkedItem extends StatelessWidget {
+  final _Link link;
+  final Account? account;
+  final DateFormat date;
+  final bool isFirst;
+  final bool isLast;
+
+  const _LinkedItem({
+    super.key,
+    required this.link,
+    required this.account,
+    required this.date,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final other = link.other;
+    final name = link.caption == 'Other half'
+        ? (account == null
+              ? 'Other half'
+              : (account!.mask.isNotEmpty
+                    ? '${account!.name} ••${account!.mask}'
+                    : account!.name))
+        : '${link.caption} ${other.merchantName ?? other.title}';
+    final subtitle = [
+      date.format(other.date),
+      if (account != null && link.caption != 'Other half') account!.name,
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      label: '$name, $subtitle. Opens that transaction.',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => showTransactionDetail(context, other),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // The connector shares the icon plate's column (34 wide), so the
+                // line drops straight from the Type row's icon.
+                Positioned(
+                  left: 0,
+                  width: 34,
+                  top: isFirst ? -_kBranchBleed : 0,
+                  bottom: 0,
+                  child: CustomPaint(
+                    painter: _BranchPainter(
+                      color: context.nc.textMuted.withValues(alpha: 0.4),
+                      bleed: isFirst ? _kBranchBleed : 0,
+                      continues: !isLast,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 34 + 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: context.nc.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: context.nc.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        formatSignedAmount(
+                          -other.amount,
+                          other.isoCurrencyCode,
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: other.amount < 0
+                              ? context.nc.positive
+                              : context.nc.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.nc.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The connector: a line dropping from the icon column, bending (a rounded
+/// elbow) to point at its item's text. When more branches follow, the line runs
+/// on past the elbow to the next one.
+class _BranchPainter extends CustomPainter {
+  final Color color;
+
+  /// How much of this painter's height is above the item (the first branch
+  /// reaches up to the Type row's icon).
+  final double bleed;
+  final bool continues;
+
+  const _BranchPainter({
+    required this.color,
+    required this.bleed,
+    required this.continues,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    const x = 17.0; // the icon plate's centre
+    const r = 8.0;
+    final mid = bleed + (size.height - bleed) / 2;
+
+    if (continues) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, mid - r)
+          ..quadraticBezierTo(x, mid, x + r, mid)
+          ..lineTo(size.width - 2, mid),
+        paint,
+      );
+    } else {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, 0)
+          ..lineTo(x, mid - r)
+          ..quadraticBezierTo(x, mid, x + r, mid)
+          ..lineTo(size.width - 2, mid),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BranchPainter old) =>
+      old.color != color || old.bleed != bleed || old.continues != continues;
 }
 
 // ── Seen ─────────────────────────────────────────────────────────────────────
@@ -2115,7 +2317,7 @@ class TagsRowState extends ConsumerState<TagsRow> {
     // This row's own reflected state needs a live widget; the Wallet-list
     // patch below does not, and must not be skipped just because the sheet
     // closed while the save was in flight (previously a bare `if (!mounted)
-    // return` dropped both together — see ExcludeToggleRowState._toggle for
+    // return` dropped both together — see [applyTransactionKind] for
     // why `ref` itself can't be used once this row is disposed).
     if (mounted) {
       setState(() {
@@ -2123,12 +2325,9 @@ class TagsRowState extends ConsumerState<TagsRow> {
         _editedLocally = true;
       });
     }
-    // Patches the Wallet list's copy of this row in place — see
-    // TransactionsNotifier.onTransactionTagsChanged for why a full refetch
-    // isn't needed here the way it is after a category change.
-    rootContainer
-        .read(transactionsProvider.notifier)
-        .onTransactionTagsChanged(widget.transaction.id, saved);
+    // No full refetch (unlike a category change): tags are off the money path,
+    // so nothing a server-side re-apply would recompute. The Wallet list, the
+    // review deck and any open sheet take it from the shared edit channel.
     widget.onEdit((t) => t.withTags(saved));
   }
 

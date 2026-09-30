@@ -13,7 +13,11 @@ class DateSectionHeader extends StatelessWidget {
   final String label;
   final bool isFirst;
 
-  const DateSectionHeader({super.key, required this.label, required this.isFirst});
+  const DateSectionHeader({
+    super.key,
+    required this.label,
+    required this.isFirst,
+  });
 
   @override
   Widget build(BuildContext context) {

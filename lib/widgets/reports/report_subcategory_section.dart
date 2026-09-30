@@ -9,7 +9,8 @@ import '../../utils/currency_format.dart';
 import '../fetch_error.dart';
 import '../glass_card.dart';
 import '../skeleton_text.dart';
-import 'report_breakdown_chart.dart' show reportBucketColor, reportSubcategoryColors;
+import 'report_breakdown_chart.dart'
+    show reportBucketColor, reportSubcategoryColors;
 import 'share_badge.dart';
 
 /// How many placeholder rows the loading state draws. A typical category holds two to four
@@ -115,7 +116,9 @@ class _SubcategoryBody extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           async.when(
-            loading: () => _Card(rows: List.generate(_kSkeletonRows, (_) => const _Row.loading())),
+            loading: () => _Card(
+              rows: List.generate(_kSkeletonRows, (_) => const _Row.loading()),
+            ),
             error: (e, st) => GlassCard(
               child: FetchErrorState(
                 title: "Couldn't load the subcategories.",
@@ -136,7 +139,11 @@ class _SubcategoryBody extends ConsumerWidget {
                       // Tapping the selected row again clears, back to the whole slice.
                       onTap: onPieceSelected == null
                           ? null
-                          : () => onPieceSelected!(sub.buckets[i].id == selectedPieceId ? null : sub.buckets[i].id),
+                          : () => onPieceSelected!(
+                              sub.buckets[i].id == selectedPieceId
+                                  ? null
+                                  : sub.buckets[i].id,
+                            ),
                     ),
                 ],
               );
@@ -166,7 +173,11 @@ class _Card extends StatelessWidget {
             if (i > 0)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Divider(height: 1, thickness: 1, color: context.nc.borderLight),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: context.nc.borderLight,
+                ),
               ),
             rows[i],
           ],
@@ -195,12 +206,12 @@ class _Row extends StatelessWidget {
   });
 
   const _Row.loading()
-      : bucket = null,
-        color = Colors.transparent,
-        currency = '',
-        blank = false,
-        selected = false,
-        onTap = null;
+    : bucket = null,
+      color = Colors.transparent,
+      currency = '',
+      blank = false,
+      selected = false,
+      onTap = null;
 
   final ReportBucket? bucket;
   final Color color;
@@ -236,7 +247,11 @@ class _Row extends StatelessWidget {
     final content = Row(
       children: [
         if (b == null)
-          const SizedBox(width: _dot, height: _dot, child: SkeletonPulse(borderRadius: _dot / 2))
+          const SizedBox(
+            width: _dot,
+            height: _dot,
+            child: SkeletonPulse(borderRadius: _dot / 2),
+          )
         else
           Container(
             key: const ValueKey('subcategory-dot'),
@@ -248,13 +263,25 @@ class _Row extends StatelessWidget {
         Expanded(
           child: b == null
               ? SkeletonText(style: nameStyle, sample: 'Subcategory name')
-              : Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
+              : Text(
+                  b.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: nameStyle,
+                ),
         ),
         const SizedBox(width: 12),
         if (b == null)
-          SkeletonText(style: amountStyle, sample: r'$0,000.00', align: Alignment.centerRight)
+          SkeletonText(
+            style: amountStyle,
+            sample: r'$0,000.00',
+            align: Alignment.centerRight,
+          )
         else
-          Text(blank ? '—' : formatAmount(b.amount, currency), style: amountStyle),
+          Text(
+            blank ? '—' : formatAmount(b.amount, currency),
+            style: amountStyle,
+          ),
         // A blanked list has no badges at all (see [blank]), so none of its rows leave a gap.
         if (b == null) ...[
           const SizedBox(width: 8),
@@ -273,7 +300,9 @@ class _Row extends StatelessWidget {
         child: DecoratedBox(
           key: const ValueKey('subcategory-row'),
           decoration: BoxDecoration(
-            color: selected ? tintFor(color, isDark: isDark) : Colors.transparent,
+            color: selected
+                ? tintFor(color, isDark: isDark)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(_radius),
           ),
           // Its own Material, so the ripple paints over the tint rather than under the card.
@@ -283,7 +312,10 @@ class _Row extends StatelessWidget {
               onTap: onTap,
               borderRadius: BorderRadius.circular(_radius),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 11,
+                ),
                 child: content,
               ),
             ),

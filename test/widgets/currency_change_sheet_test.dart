@@ -5,26 +5,26 @@ import 'package:nafia/models/currency_change_preview.dart';
 import 'package:nafia/widgets/currency_change_sheet.dart';
 
 CurrencyChangePreview _preview({double? rate = 0.8}) => CurrencyChangePreview(
-      from: 'USD',
-      to: 'GBP',
-      rate: rate,
-      goals: [
-        CurrencyChangeItem(
-          id: 'g1',
-          label: 'Emergency Fund',
-          fromAmount: 5000,
-          toAmount: rate == null ? null : 4000,
-        ),
-      ],
-      budgets: [
-        CurrencyChangeItem(
-          id: 'b1',
-          label: 'Groceries',
-          fromAmount: 400,
-          toAmount: rate == null ? null : 320,
-        ),
-      ],
-    );
+  from: 'USD',
+  to: 'GBP',
+  rate: rate,
+  goals: [
+    CurrencyChangeItem(
+      id: 'g1',
+      label: 'Emergency Fund',
+      fromAmount: 5000,
+      toAmount: rate == null ? null : 4000,
+    ),
+  ],
+  budgets: [
+    CurrencyChangeItem(
+      id: 'b1',
+      label: 'Groceries',
+      fromAmount: 400,
+      toAmount: rate == null ? null : 320,
+    ),
+  ],
+);
 
 /// Opens the sheet and hands back a holder for whatever it resolves to, so a test
 /// can assert on the three distinct exits (convert / keep / dismissed) rather than
@@ -35,32 +35,41 @@ class _Outcome {
   var completed = false;
 }
 
-Future<_Outcome> _open(WidgetTester tester, CurrencyChangePreview preview) async {
+Future<_Outcome> _open(
+  WidgetTester tester,
+  CurrencyChangePreview preview,
+) async {
   final outcome = _Outcome();
-  await tester.pumpWidget(MaterialApp(
-    theme: NafiaTheme.light,
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () async {
-              outcome.value = await showCurrencyChangeSheet(context, preview: preview);
-              outcome.completed = true;
-            },
-            child: const Text('open'),
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: NafiaTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                outcome.value = await showCurrencyChangeSheet(
+                  context,
+                  preview: preview,
+                );
+                outcome.completed = true;
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   return outcome;
 }
 
 void main() {
-  testWidgets('lists both goals and budgets with before and after amounts',
-      (tester) async {
+  testWidgets('lists both goals and budgets with before and after amounts', (
+    tester,
+  ) async {
     await _open(tester, _preview());
 
     expect(find.text('Switch to GBP?'), findsOneWidget);
@@ -101,7 +110,9 @@ void main() {
     expect(outcome.value, isFalse);
   });
 
-  testWidgets('dismissing resolves to null, so the change is abandoned', (tester) async {
+  testWidgets('dismissing resolves to null, so the change is abandoned', (
+    tester,
+  ) async {
     final outcome = await _open(tester, _preview());
     // Tap the barrier above the sheet.
     await tester.tapAt(const Offset(10, 10));
@@ -111,8 +122,9 @@ void main() {
     expect(outcome.value, isNull);
   });
 
-  testWidgets('Switch anyway also resolves to false when there is no rate',
-      (tester) async {
+  testWidgets('Switch anyway also resolves to false when there is no rate', (
+    tester,
+  ) async {
     final outcome = await _open(tester, _preview(rate: null));
     await tester.tap(find.text('Switch anyway'));
     await tester.pumpAndSettle();

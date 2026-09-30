@@ -20,72 +20,108 @@ void main() {
         topics: {NotificationTopic.giving: false},
       );
 
-      final result = reconcilePreferences(server, NotificationPermissionResult.granted);
+      final result = reconcilePreferences(
+        server,
+        NotificationPermissionResult.granted,
+      );
 
       expect(result.notificationsEnabled, isTrue);
       expect(result.topics, {NotificationTopic.giving: false});
     });
 
-    test('notDetermined forces notificationsEnabled off regardless of the server value', () {
-      // The exact bug this exists to prevent: a user who dismissed the
-      // priming sheet without tapping Enable is notDetermined, but the
-      // server-side preference still defaults to enabled.
-      const server = NotificationPreferences(notificationsEnabled: true);
+    test(
+      'notDetermined forces notificationsEnabled off regardless of the server value',
+      () {
+        // The exact bug this exists to prevent: a user who dismissed the
+        // priming sheet without tapping Enable is notDetermined, but the
+        // server-side preference still defaults to enabled.
+        const server = NotificationPreferences(notificationsEnabled: true);
 
-      final result = reconcilePreferences(server, NotificationPermissionResult.notDetermined);
+        final result = reconcilePreferences(
+          server,
+          NotificationPermissionResult.notDetermined,
+        );
 
-      expect(result.notificationsEnabled, isFalse);
-    });
+        expect(result.notificationsEnabled, isFalse);
+      },
+    );
 
-    test('denied forces notificationsEnabled off regardless of the server value', () {
-      const server = NotificationPreferences(notificationsEnabled: true);
+    test(
+      'denied forces notificationsEnabled off regardless of the server value',
+      () {
+        const server = NotificationPreferences(notificationsEnabled: true);
 
-      final result = reconcilePreferences(server, NotificationPermissionResult.denied);
+        final result = reconcilePreferences(
+          server,
+          NotificationPermissionResult.denied,
+        );
 
-      expect(result.notificationsEnabled, isFalse);
-    });
+        expect(result.notificationsEnabled, isFalse);
+      },
+    );
 
-    test('provisional forces notificationsEnabled off — this app never requests it, '
-        'but a stray OS-level grant must not masquerade as a full grant', () {
-      const server = NotificationPreferences(notificationsEnabled: true);
+    test(
+      'provisional forces notificationsEnabled off — this app never requests it, '
+      'but a stray OS-level grant must not masquerade as a full grant',
+      () {
+        const server = NotificationPreferences(notificationsEnabled: true);
 
-      final result = reconcilePreferences(server, NotificationPermissionResult.provisional);
+        final result = reconcilePreferences(
+          server,
+          NotificationPermissionResult.provisional,
+        );
 
-      expect(result.notificationsEnabled, isFalse);
-    });
+        expect(result.notificationsEnabled, isFalse);
+      },
+    );
 
-    test('preserves per-topic settings even when forcing the master flag off', () {
-      const server = NotificationPreferences(
-        notificationsEnabled: true,
-        topics: {NotificationTopic.budgets: false, NotificationTopic.reminders: true},
-      );
+    test(
+      'preserves per-topic settings even when forcing the master flag off',
+      () {
+        const server = NotificationPreferences(
+          notificationsEnabled: true,
+          topics: {
+            NotificationTopic.budgets: false,
+            NotificationTopic.reminders: true,
+          },
+        );
 
-      final result = reconcilePreferences(server, NotificationPermissionResult.denied);
+        final result = reconcilePreferences(
+          server,
+          NotificationPermissionResult.denied,
+        );
 
-      expect(result.topics, {NotificationTopic.budgets: false, NotificationTopic.reminders: true});
-    });
+        expect(result.topics, {
+          NotificationTopic.budgets: false,
+          NotificationTopic.reminders: true,
+        });
+      },
+    );
   });
 
   group('PushSettingsNotifier.fetch', () {
     // Neither PushService nor ApiService has a platform channel / HTTP
     // client wired up in a unit test, so a real fetch() always fails here —
     // this just confirms it surfaces that as a normal loading/error cycle.
-    test('sets isLoading synchronously, then surfaces the failure as an error', () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final notifier = container.read(pushSettingsProvider.notifier);
-      // Let build()'s own initial Future.microtask(fetch) settle first so
-      // it doesn't race with the fetch() under test below.
-      await Future<void>.delayed(Duration.zero);
+    test(
+      'sets isLoading synchronously, then surfaces the failure as an error',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final notifier = container.read(pushSettingsProvider.notifier);
+        // Let build()'s own initial Future.microtask(fetch) settle first so
+        // it doesn't race with the fetch() under test below.
+        await Future<void>.delayed(Duration.zero);
 
-      final pending = notifier.fetch();
-      expect(container.read(pushSettingsProvider).isLoading, isTrue);
-      await pending;
+        final pending = notifier.fetch();
+        expect(container.read(pushSettingsProvider).isLoading, isTrue);
+        await pending;
 
-      final state = container.read(pushSettingsProvider);
-      expect(state.isLoading, isFalse);
-      expect(state.error, isNotNull);
-    });
+        final state = container.read(pushSettingsProvider);
+        expect(state.isLoading, isFalse);
+        expect(state.error, isNotNull);
+      },
+    );
   });
 
   group('PushSettingsNotifier.recheckPermission', () {
@@ -97,12 +133,17 @@ void main() {
       final notifier = container.read(pushSettingsProvider.notifier);
       await Future<void>.delayed(Duration.zero);
 
-      PushService.debugOverrideCurrentStatus(() async => NotificationPermissionResult.denied);
+      PushService.debugOverrideCurrentStatus(
+        () async => NotificationPermissionResult.denied,
+      );
       final pending = notifier.recheckPermission();
       expect(container.read(pushSettingsProvider).isLoading, isFalse);
       await pending;
 
-      expect(container.read(pushSettingsProvider).permission, NotificationPermissionResult.denied);
+      expect(
+        container.read(pushSettingsProvider).permission,
+        NotificationPermissionResult.denied,
+      );
     });
 
     test('does nothing when the permission hasn\'t actually changed', () async {
@@ -112,11 +153,17 @@ void main() {
         isLoading: false,
       );
       final container = ProviderContainer(
-        overrides: [pushSettingsProvider.overrideWith(() => _SeededPushSettingsNotifier(fixed))],
+        overrides: [
+          pushSettingsProvider.overrideWith(
+            () => _SeededPushSettingsNotifier(fixed),
+          ),
+        ],
       );
       addTearDown(container.dispose);
 
-      PushService.debugOverrideCurrentStatus(() async => NotificationPermissionResult.denied);
+      PushService.debugOverrideCurrentStatus(
+        () async => NotificationPermissionResult.denied,
+      );
       await container.read(pushSettingsProvider.notifier).recheckPermission();
 
       // No new state object was ever assigned — proves this path never
@@ -135,17 +182,28 @@ void main() {
         // never actually changed server-side, only forced off for display
         // while permission was denied.
         final seed = PushSettingsState(
-          serverPreferences: const NotificationPreferences(notificationsEnabled: true),
+          serverPreferences: const NotificationPreferences(
+            notificationsEnabled: true,
+          ),
           permission: NotificationPermissionResult.denied,
           isLoading: false,
         );
         final container = ProviderContainer(
-          overrides: [pushSettingsProvider.overrideWith(() => _SeededPushSettingsNotifier(seed))],
+          overrides: [
+            pushSettingsProvider.overrideWith(
+              () => _SeededPushSettingsNotifier(seed),
+            ),
+          ],
         );
         addTearDown(container.dispose);
-        expect(container.read(pushSettingsProvider).preferences.notificationsEnabled, isFalse);
+        expect(
+          container.read(pushSettingsProvider).preferences.notificationsEnabled,
+          isFalse,
+        );
 
-        PushService.debugOverrideCurrentStatus(() async => NotificationPermissionResult.granted);
+        PushService.debugOverrideCurrentStatus(
+          () async => NotificationPermissionResult.granted,
+        );
         await container.read(pushSettingsProvider.notifier).recheckPermission();
 
         final state = container.read(pushSettingsProvider);

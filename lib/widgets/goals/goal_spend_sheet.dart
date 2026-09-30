@@ -23,7 +23,8 @@ class GoalSpendSheet extends StatefulWidget {
 
   /// Injected so widget tests can drive validation and submission without HTTP.
   /// Defaults to the real API call at the call site in `goal_detail_screen.dart`.
-  final Future<void> Function(String name, double amount, DateTime date)? onSubmit;
+  final Future<void> Function(String name, double amount, DateTime date)?
+  onSubmit;
 
   /// The user's reporting currency — a manual spend is entered and shown in it.
   final String currency;
@@ -73,7 +74,8 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
 
   /// Mirrors the server's rules, so an invalid entry is caught before a round-trip
   /// rather than coming back as a bare 400.
-  bool get _isValid => _amount != null && _nameController.text.trim().isNotEmpty;
+  bool get _isValid =>
+      _amount != null && _nameController.text.trim().isNotEmpty;
 
   Future<void> _submit() async {
     final amount = _amount;
@@ -147,7 +149,9 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
             TextField(
               controller: _amountController,
               autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
               ],
@@ -218,8 +222,9 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: NafiaColors.brand,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor:
-                      NafiaColors.brand.withValues(alpha: 0.5),
+                  disabledBackgroundColor: NafiaColors.brand.withValues(
+                    alpha: 0.5,
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -232,8 +237,9 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
                         ),
                       )
                     : Text(
@@ -258,27 +264,23 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
     required String hint,
     String? prefixText,
     Widget? counter,
-  }) =>
-      InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: context.nc.textMuted),
-        prefixText: prefixText,
-        counter: counter,
-        filled: true,
-        fillColor: context.nc.muted,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      );
+  }) => InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: context.nc.textMuted),
+    prefixText: prefixText,
+    counter: counter,
+    filled: true,
+    fillColor: context.nc.muted,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  );
 }
 
 class _FieldLabel extends StatelessWidget {
@@ -288,11 +290,11 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: context.nc.textSecondary,
-        ),
-      );
+    text,
+    style: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: context.nc.textSecondary,
+    ),
+  );
 }

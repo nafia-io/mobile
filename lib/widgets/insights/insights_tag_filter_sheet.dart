@@ -114,7 +114,7 @@ class _InsightsTagFilterSheetState extends State<_InsightsTagFilterSheet> {
                     count > 1
                         ? 'Showing spending tagged with any of these $count tags.'
                         : 'Spending, income and sadaqah below cover only the '
-                            'transactions carrying a tag you pick.',
+                              'transactions carrying a tag you pick.',
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.45,
@@ -243,8 +243,10 @@ class _TagRow extends StatelessWidget {
                 Container(
                   width: 10,
                   height: 10,
-                  decoration:
-                      BoxDecoration(color: accent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -259,9 +261,7 @@ class _TagRow extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  selected
-                      ? Icons.check_circle_rounded
-                      : Icons.circle_outlined,
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                   size: 20,
                   color: selected ? accent : context.nc.textMuted,
                 ),

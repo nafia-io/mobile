@@ -4,6 +4,7 @@ import '../models/transaction.dart';
 import '../models/transaction_filter.dart';
 import '../services/api_service.dart';
 import 'accounts_provider.dart';
+import 'transaction_edits.dart';
 
 class TransactionsState {
   final List<Transaction> transactions;
@@ -81,7 +82,34 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
   Timer? _debounce;
 
   @override
-  TransactionsState build() => TransactionsState.initial();
+  TransactionsState build() {
+    // Every edit made to a transaction anywhere in the app (a sheet, the review
+    // deck, another screen) lands on this list's copy — see transaction_edits.dart.
+    listenToTransactionEdits(ref, (e) => _applyEdit(e.id, e.edit));
+    return TransactionsState.initial();
+  }
+
+  /// Applies one published edit to the loaded row [id] — a no-op when that
+  /// transaction isn't in the loaded page. Nothing here re-fetches: the edits
+  /// that reach this list are off the money path or already settled server-side
+  /// (the caller runs its own refresh sweep where a change can ripple).
+  ///
+  /// The one thing a row's edit can do to the *list* is take it out of it: when
+  /// the active filter narrows by tag (`TransactionFilter.tagIds`, ALL
+  /// semantics) and the edit drops a tag the filter requires, the row is
+  /// removed — the same result a server refetch under that filter would give.
+  void _applyEdit(String id, TransactionEdit edit) {
+    final patched = applyTransactionEdit(state.transactions, id, edit);
+    if (identical(patched, state.transactions)) return;
+    final required = state.filter.tagIds;
+    state = state.copyWith(
+      transactions: required.isEmpty
+          ? patched
+          : patched
+                .where((t) => t.id != id || required.every(t.tagIds.contains))
+                .toList(),
+    );
+  }
 
   /// Initial load or pull-to-refresh. Resets to page 0.
   ///
@@ -113,109 +141,11 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     await _loadPage(nextPage, state.filter, state.pageSize, replace: false);
   }
 
-  /// Called by the transaction detail sheet right after a successful tag
-  /// edit — patches the row in place instead of a full refetch.
-  ///
-  /// Safe to skip the network round trip here in a way it wouldn't be for,
-  /// say, a category change: tags are deliberately off the money path (see
-  /// CLAUDE.md — no insights/budget/goal/round-up query reads them), so a tag
-  /// edit can never change anything a server-side re-apply would need to
-  /// recompute. Mirrors `SadaqahNotifier.onTransactionSadaqahChanged`'s
-  /// local-patch pattern rather than `checkNow()`'s "poll then full refetch",
-  /// which is category's path precisely because a category change *can*
-  /// ripple into materialized aggregates.
-  ///
-  /// If the active filter narrows by tag (`TransactionFilter.tagIds`, ALL
-  /// semantics) and the edited row no longer satisfies it, the row is
-  /// dropped from the visible list instead — the same result a server
-  /// refetch under that filter would produce. A no-op when the transaction
-  /// isn't in the currently-loaded page (e.g. edited from a search result
-  /// that scrolled off) — nothing here to patch.
-  void onTransactionTagsChanged(String externalId, List<String> tagIds) {
-    final required = state.filter.tagIds;
-    final stillMatches =
-        required.isEmpty || required.every(tagIds.contains);
-
-    state = state.copyWith(
-      transactions: stillMatches
-          ? [
-              for (final tx in state.transactions)
-                if (tx.id == externalId) tx.withTags(tagIds) else tx,
-            ]
-          : state.transactions.where((tx) => tx.id != externalId).toList(),
-    );
-  }
-
-  /// Called by the transaction detail sheet right after a successful note
-  /// edit — patches the row in place instead of a full refetch, so the
-  /// Wallet transactions tab's note glyph (`showNote: true`, off everywhere
-  /// else — see `WalletTransactionCard`) appears or disappears the moment
-  /// the sheet closes rather than on the list's next unrelated refresh.
-  /// Same reasoning as `onTransactionTagsChanged`: a note is off the money
-  /// path (nothing in insights/budgets/goals reads it), so there is nothing
-  /// a server-side re-apply would need to recompute, and no filter to
-  /// re-check either — unlike tags, there is no "notes contain X" filter
-  /// that could make the row stop matching. A no-op when the transaction
-  /// isn't in the currently-loaded page.
-  ///
-  /// `withNotes` sets the row's `notes` to the real text, not just
-  /// `hasNote` — which the server's own list response never does. That's
-  /// fine here specifically: this is a local, in-memory object reflecting
-  /// what the user just typed on their own device, not a network payload,
-  /// so there's nothing to be efficient about. `hasNote` (what the card
-  /// actually reads) updates in the same call regardless, since `withNotes`
-  /// derives it from the same value.
-  void onTransactionNoteChanged(String externalId, String? note) {
-    state = state.copyWith(
-      transactions: [
-        for (final tx in state.transactions)
-          if (tx.id == externalId) tx.withNotes(note) else tx,
-      ],
-    );
-  }
-
-  /// Called by the transaction detail sheet right after a successful
-  /// sadaqah-flag edit — patches the row in place instead of a full refetch.
-  ///
-  /// Before this existed, toggling sadaqah only patched `sadaqahProvider`
-  /// (Deen > Sadaqah), never this list — so the flag showed correctly there,
-  /// but the very same transaction re-seeded the detail sheet with its old
-  /// value the next time it was opened from Wallet, because
-  /// `showTransactionDetail`'s `seed` comes from this provider's cached
-  /// list, not a fresh fetch. It self-corrected on the next full refetch
-  /// (pull-to-refresh, app restart) since the server was always right — only
-  /// the in-memory copy here was stale.
-  ///
-  /// No filter re-check needed the way `onTransactionTagsChanged` needs one:
-  /// `TransactionFilter` has no "is sadaqah" facet, so a flag flip can never
-  /// change whether a row belongs in the currently-loaded page.
-  void onTransactionSadaqahChanged(String externalId, bool isSadaqah) {
-    state = state.copyWith(
-      transactions: [
-        for (final tx in state.transactions)
-          if (tx.id == externalId) tx.withSadaqah(isSadaqah) else tx,
-      ],
-    );
-  }
-
-  /// Patches one row's exclusion flag in the loaded page — the same local-patch
-  /// shape as [onTransactionSadaqahChanged], so the Wallet list shows the change
-  /// (and a re-opened sheet is seeded with it) without waiting on a refetch.
-  /// `TransactionFilter` has no exclusion facet, so a flip never changes whether
-  /// a row belongs on the page.
-  void onTransactionExclusionChanged(String externalId, bool excluded) {
-    state = state.copyWith(
-      transactions: [
-        for (final tx in state.transactions)
-          if (tx.id == externalId) tx.withExcluded(excluded) else tx,
-      ],
-    );
-  }
-
   /// Patches one row's seen flag in place — a long-press, the detail sheet, or
   /// a swipe in the review deck. No refetch: nothing about the money moved.
   void onTransactionSeenChanged(String externalId, bool seen) {
-    if (!state.transactions.any((t) => t.id == externalId && t.seen != seen)) return;
+    if (!state.transactions.any((t) => t.id == externalId && t.seen != seen))
+      return;
     state = state.copyWith(
       transactions: [
         for (final tx in state.transactions)
@@ -325,5 +255,5 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
 
 final transactionsProvider =
     NotifierProvider<TransactionsNotifier, TransactionsState>(
-  () => TransactionsNotifier(),
-);
+      () => TransactionsNotifier(),
+    );

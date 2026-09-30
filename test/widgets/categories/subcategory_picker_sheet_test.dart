@@ -13,7 +13,7 @@ const _categories = [
     color: '#0891B2',
     builtin: true,
     sadaqah: false,
-    excludeFromSpending: false,
+    ignored: false,
     sortOrder: 0,
   ),
   Category(
@@ -23,7 +23,7 @@ const _categories = [
     color: '#1D4ED8',
     builtin: false,
     sadaqah: false,
-    excludeFromSpending: false,
+    ignored: false,
     sortOrder: 1,
   ),
 ];
@@ -45,7 +45,10 @@ const _subcategories = [
   ),
 ];
 
-Future<Set<String>?> _open(WidgetTester tester, {Set<String> initial = const {}}) async {
+Future<Set<String>?> _open(
+  WidgetTester tester, {
+  Set<String> initial = const {},
+}) async {
   Set<String>? result;
   await tester.pumpWidget(
     MaterialApp(
@@ -84,7 +87,9 @@ void main() {
     expect(find.text('Currently in Car'), findsOneWidget);
   });
 
-  testWidgets('tapping a row selects it and the action counts the selection', (tester) async {
+  testWidgets('tapping a row selects it and the action counts the selection', (
+    tester,
+  ) async {
     await _open(tester);
 
     expect(find.text('Done'), findsOneWidget);

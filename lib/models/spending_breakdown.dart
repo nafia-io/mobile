@@ -4,6 +4,7 @@ class CategoryBreakdown {
   final double totalSpent;
   final double percentage;
   final int transactionCount;
+
   /// The server dropped a non-zero bucket for want of a rate, so [totalSpent] is
   /// short. Show `—`, never an understated figure.
   final bool incomplete;
@@ -34,6 +35,7 @@ class SpendingBreakdown {
   final double totalExpenses;
   final bool hasData;
   final List<CategoryBreakdown> categories;
+
   /// The reporting currency every figure here is converted into, server-side at
   /// read time. Format with this, never `currencyFormatFor(null)` (which is USD).
   final String currency;

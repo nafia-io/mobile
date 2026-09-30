@@ -133,9 +133,14 @@ const _kStripHeight = 64.0;
 /// stack being squeezed against the bottom edge (a 4px floor left labels needing three times the room
 /// the bars took). A tiny bar drawn taller than its share is the usual Sankey trade for legibility;
 /// its ribbon stays true to its amount.
-const _fullscreenOptions = SankeyLayoutOptions(globalColumnScale: true, minNodeHeight: 12, nodeGap: 8);
+const _fullscreenOptions = SankeyLayoutOptions(
+  globalColumnScale: true,
+  minNodeHeight: 12,
+  nodeGap: 8,
+);
 
-class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin {
+class _SankeyChartState extends State<SankeyChart>
+    with TickerProviderStateMixin {
   late final PageController _pageController = PageController(
     initialPage: widget.initialSplitPage,
   );
@@ -145,7 +150,10 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
   late int _activePage = widget.initialSplitPage;
 
   /// 0 = the whole diagram, 1 = zoomed onto [_focus]. Runs forward on a tap and back on Back.
-  late final AnimationController _focusAnim = AnimationController(vsync: this, duration: _kFocusDuration);
+  late final AnimationController _focusAnim = AnimationController(
+    vsync: this,
+    duration: _kFocusDuration,
+  );
   _Focus? _focus;
 
   /// The highlighted node or ribbon *inside* the focus view — separate from [_selectedId], which
@@ -153,7 +161,10 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
   String? _focusSelectedId;
 
   /// The pulse of a loading focus view's placeholder bars. Runs only while a category is open.
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
 
   /// When the last tap on empty space landed, for the double-tap reset.
   final Stopwatch _sinceEmptyTap = Stopwatch();
@@ -201,7 +212,11 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
   void _exitFocus() => _focusAnim.reverse();
 
   double _slotX(SankeyLayout layout, int column, double width) =>
-      layout.columnCount <= 1 ? 0.0 : column * (width - SankeyPainter.nodeThickness) / (layout.columnCount - 1);
+      layout.columnCount <= 1
+      ? 0.0
+      : column *
+            (width - SankeyPainter.nodeThickness) /
+            (layout.columnCount - 1);
 
   /// A tap anywhere on a category counts as a tap on the category: its bar (with a little margin), its
   /// label, or the ribbon that joins it to the pool. Bars first, then labels (which sit over the
@@ -218,9 +233,15 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
 
     SankeyNode? hit;
     for (final node in layout.nodes) {
-      if (node.alpha < 0.5) continue; // a bar that has faded out is not there to tap
+      if (node.alpha < 0.5)
+        continue; // a bar that has faded out is not there to tap
       final x = node.x ?? _slotX(layout, node.column, width);
-      final rect = Rect.fromLTWH(x, node.top, SankeyPainter.nodeThickness, node.height);
+      final rect = Rect.fromLTWH(
+        x,
+        node.top,
+        SankeyPainter.nodeThickness,
+        node.height,
+      );
       // Widen the hit box horizontally so a slightly-off tap still lands.
       if (rect.inflate(8).contains(position)) {
         hit = node;
@@ -242,7 +263,10 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
 
     for (final link in layout.links) {
       if (link.alpha < 0.5) continue;
-      final sourceX = link.sourceX ?? _slotX(layout, link.sourceColumn, width) + SankeyPainter.nodeThickness;
+      final sourceX =
+          link.sourceX ??
+          _slotX(layout, link.sourceColumn, width) +
+              SankeyPainter.nodeThickness;
       final targetX = link.targetX ?? _slotX(layout, link.targetColumn, width);
       final band = sankeyLinkBandAt(link, position.dx, sourceX, targetX);
       if (band == null) continue;
@@ -266,7 +290,8 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
     // the framework hold back every single tap until the double-tap window has passed: a tap on a
     // bar opens a category, and that must not wait a third of a second.
     if (!inFocus && widget.interactive) {
-      final isDouble = _sinceEmptyTap.isRunning && _sinceEmptyTap.elapsedMilliseconds < 300;
+      final isDouble =
+          _sinceEmptyTap.isRunning && _sinceEmptyTap.elapsedMilliseconds < 300;
       if (isDouble) {
         _transformationController.value = Matrix4.identity();
         _sinceEmptyTap.stop();
@@ -286,7 +311,9 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
     }
     setState(() => _selectedId = 'node:${node.id}');
     widget.onTap?.call(SankeyTapDetails.node(node.id, node.value));
-    final target = widget.interactive && widget.drillQuery != null ? sankeyDrillTarget(node) : null;
+    final target = widget.interactive && widget.drillQuery != null
+        ? sankeyDrillTarget(node)
+        : null;
     if (target != null) _enterFocus(node, target);
   }
 
@@ -297,7 +324,9 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
       return;
     }
     setState(() => _selectedId = id);
-    widget.onTap?.call(SankeyTapDetails.link(link.sourceId, link.targetId, link.value));
+    widget.onTap?.call(
+      SankeyTapDetails.link(link.sourceId, link.targetId, link.value),
+    );
     if (!widget.interactive || widget.drillQuery == null) return;
     // A category's ribbon — the one joining it to the pool — is part of the category.
     for (final end in [link.sourceId, link.targetId]) {
@@ -454,7 +483,10 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
                   // Swapped at once: a cross-fade held both up together, their text overlapping for
                   // the first frames of the zoom.
                   child: focus == null
-                      ? _SummaryStrip(key: const ValueKey('sankey-strip'), flow: joined)
+                      ? _SummaryStrip(
+                          key: const ValueKey('sankey-strip'),
+                          flow: joined,
+                        )
                       : _FocusHeader(
                           key: const ValueKey('sankey-focus-header'),
                           flow: joined,
@@ -514,7 +546,8 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
                 // right edge, so the top offset adds that in: the button is
                 // `_kExpandButtonInset` from the bars on both sides.
                 Positioned(
-                  top: SankeyLayoutOptions().verticalInset + _kExpandButtonInset,
+                  top:
+                      SankeyLayoutOptions().verticalInset + _kExpandButtonInset,
                   right: _kExpandButtonInset,
                   child: _ExpandButton(onTap: () => _openFullscreen(context)),
                 ),
@@ -531,8 +564,12 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
   Widget _buildInteractiveDiagram(ReportFlowResult data, NafiaThemeExt theme) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 300.0;
-        final height = constraints.maxHeight.isFinite ? constraints.maxHeight : widget.height;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 300.0;
+        final height = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : widget.height;
         final overview = computeSankeyLayout(
           nodes: data.nodes,
           links: data.links,
@@ -543,7 +580,14 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
 
         final focus = _focus;
         if (focus == null) {
-          return _interactiveView(overview, data, theme, constraints, width: width, height: height);
+          return _interactiveView(
+            overview,
+            data,
+            theme,
+            constraints,
+            width: width,
+            height: height,
+          );
         }
         return _buildFocusScene(
           focus: focus,
@@ -580,7 +624,10 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
     return Consumer(
       builder: (context, ref, _) {
         final key = (
-          query: widget.drillQuery!.copyWith(flow: focus.target.flow, groupBy: ReportGroupBy.category),
+          query: widget.drillQuery!.copyWith(
+            flow: focus.target.flow,
+            groupBy: ReportGroupBy.category,
+          ),
           bucketId: focus.target.bucketId,
         );
         final async = ref.watch(reportSubcategoriesProvider(key));
@@ -625,27 +672,33 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
         });
         final typeface = DefaultTextStyle.of(context).style;
 
-        Widget diagram(SankeyLayout l, {String? selected, Map<String, Rect>? labels, required double pulse}) =>
-            RepaintBoundary(
-              child: _SankeyDiagram(
-                layout: l,
-                defaultNodeColor: theme.textMuted,
-                labelColor: theme.textPrimary,
-                labelBackground: theme.scaffold,
-                baseTextStyle: typeface,
-                // The category's own amount is known from the start (only the nameless placeholder bars
-                // are unlabelled while loading), so its label does not change shape when data lands.
-                formatValue: incomplete ? null : (v) => formatAmount(v, data.currency, decimalDigits: 0),
-                selectedId: selected,
-                pinnedNodeId: tapped.id,
-                placeholderOpacity: pulse,
-                labelRects: labels,
-                // The category ends up on the middle line; its label stays on the side it was on while
-                // it travelled there (an income category comes in from the left).
-                middleLabelOnRight: focus.target.inbound,
-                size: Size(width, height),
-              ),
-            );
+        Widget diagram(
+          SankeyLayout l, {
+          String? selected,
+          Map<String, Rect>? labels,
+          required double pulse,
+        }) => RepaintBoundary(
+          child: _SankeyDiagram(
+            layout: l,
+            defaultNodeColor: theme.textMuted,
+            labelColor: theme.textPrimary,
+            labelBackground: theme.scaffold,
+            baseTextStyle: typeface,
+            // The category's own amount is known from the start (only the nameless placeholder bars
+            // are unlabelled while loading), so its label does not change shape when data lands.
+            formatValue: incomplete
+                ? null
+                : (v) => formatAmount(v, data.currency, decimalDigits: 0),
+            selectedId: selected,
+            pinnedNodeId: tapped.id,
+            placeholderOpacity: pulse,
+            labelRects: labels,
+            // The category ends up on the middle line; its label stays on the side it was on while
+            // it travelled there (an income category comes in from the left).
+            middleLabelOnRight: focus.target.inbound,
+            size: Size(width, height),
+          ),
+        );
 
         return Stack(
           children: [
@@ -653,15 +706,30 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
               animation: Listenable.merge([_focusAnim, _pulse]),
               builder: (context, _) {
                 final v = _focusAnim.value;
-                final pulse = 0.35 + 0.4 * Curves.easeInOut.transform(_pulse.value);
+                final pulse =
+                    0.35 + 0.4 * Curves.easeInOut.transform(_pulse.value);
                 if (_focusAnim.status == AnimationStatus.completed) {
                   return GestureDetector(
-                    onTapUp: (details) => _handleTapUp(details, layout, constraints, inFocus: true),
+                    onTapUp: (details) => _handleTapUp(
+                      details,
+                      layout,
+                      constraints,
+                      inFocus: true,
+                    ),
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       child: KeyedSubtree(
-                        key: ValueKey(loading ? 'sankey-focus-loading' : 'sankey-focus-loaded'),
-                        child: diagram(layout, selected: _focusSelectedId, labels: _focusLabels, pulse: pulse),
+                        key: ValueKey(
+                          loading
+                              ? 'sankey-focus-loading'
+                              : 'sankey-focus-loaded',
+                        ),
+                        child: diagram(
+                          layout,
+                          selected: _focusSelectedId,
+                          labels: _focusLabels,
+                          pulse: pulse,
+                        ),
                       ),
                     ),
                   );
@@ -672,30 +740,40 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
                   focusNodeId: tapped.id,
                   t: Curves.easeInOutCubic.transform(v),
                 );
-                return IgnorePointer(child: diagram(scene, labels: _focusLabels, pulse: pulse));
+                return IgnorePointer(
+                  child: diagram(scene, labels: _focusLabels, pulse: pulse),
+                );
               },
             ),
             if (failed)
               AnimatedBuilder(
                 animation: _focusAnim,
-                builder: (context, child) => _focusAnim.value > 0.9 ? child! : const SizedBox.shrink(),
+                builder: (context, child) =>
+                    _focusAnim.value > 0.9 ? child! : const SizedBox.shrink(),
                 child: Center(
                   child: SizedBox(
                     width: 280,
                     child: FetchErrorState(
                       title: "Couldn't load the subcategories.",
-                      onRetry: () => ref.invalidate(reportSubcategoriesProvider(key)),
+                      onRetry: () =>
+                          ref.invalidate(reportSubcategoriesProvider(key)),
                     ),
                   ),
                 ),
               ),
-            if (!failed && pieces != null && !pieces.buckets.any((b) => b.amount > 0))
+            if (!failed &&
+                pieces != null &&
+                !pieces.buckets.any((b) => b.amount > 0))
               AnimatedBuilder(
                 animation: _focusAnim,
-                builder: (context, child) => _focusAnim.value > 0.9 ? child! : const SizedBox.shrink(),
+                builder: (context, child) =>
+                    _focusAnim.value > 0.9 ? child! : const SizedBox.shrink(),
                 child: Align(
                   alignment: Alignment.center,
-                  child: Text('No subcategories this month', style: TextStyle(fontSize: 13, color: theme.textMuted)),
+                  child: Text(
+                    'No subcategories this month',
+                    style: TextStyle(fontSize: 13, color: theme.textMuted),
+                  ),
                 ),
               ),
           ],
@@ -730,7 +808,9 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
             // incomplete flow drops currencies, so its amounts would be understated.
             labelBackground: theme.scaffold,
             baseTextStyle: DefaultTextStyle.of(context).style,
-            formatValue: data.incomplete ? null : (v) => formatAmount(v, data.currency, decimalDigits: 0),
+            formatValue: data.incomplete
+                ? null
+                : (v) => formatAmount(v, data.currency, decimalDigits: 0),
             selectedId: _selectedId,
             labelRects: _overviewLabels,
             size: Size(width, height),
@@ -747,8 +827,12 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
   Widget _buildDiagramView(ReportFlowResult data, NafiaThemeExt theme) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 300.0;
-        final height = constraints.maxHeight.isFinite ? constraints.maxHeight : widget.height;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 300.0;
+        final height = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : widget.height;
         final layout = computeSankeyLayout(
           nodes: data.nodes,
           links: data.links,
@@ -769,7 +853,9 @@ class _SankeyChartState extends State<SankeyChart> with TickerProviderStateMixin
               // an incomplete flow drops currencies, so its amounts would be understated.
               labelBackground: theme.scaffold,
               baseTextStyle: DefaultTextStyle.of(context).style,
-              formatValue: data.incomplete ? null : (v) => formatAmount(v, data.currency, decimalDigits: 0),
+              formatValue: data.incomplete
+                  ? null
+                  : (v) => formatAmount(v, data.currency, decimalDigits: 0),
               selectedId: null,
               size: Size(width, height),
             ),
@@ -838,17 +924,36 @@ ReportFlowResult _fullscreenFlow(ReportFlowResult flow) {
   }
 
   final links = flow.links.where((l) => l.amount > 0).toList();
-  final linked = {for (final l in links) ...[l.source, l.target]};
+  final linked = {
+    for (final l in links) ...[l.source, l.target],
+  };
   final nodes = flow.nodes.where((n) => linked.contains(n.id)).toList();
 
   final hub = nodes.where((n) => n.kind == 'hub').firstOrNull;
   if (hub != null) {
-    final inflow = links.where((l) => l.target == hub.id).fold<double>(0, (sum, l) => sum + l.amount);
-    final outflow = links.where((l) => l.source == hub.id).fold<double>(0, (sum, l) => sum + l.amount);
+    final inflow = links
+        .where((l) => l.target == hub.id)
+        .fold<double>(0, (sum, l) => sum + l.amount);
+    final outflow = links
+        .where((l) => l.source == hub.id)
+        .fold<double>(0, (sum, l) => sum + l.amount);
     final shortfall = outflow - inflow;
     if (shortfall > 0.005) {
-      nodes.add(ReportFlowNode(id: overspentNodeId, name: 'Overspent', kind: 'overspent', total: shortfall));
-      links.add(ReportFlowLink(source: overspentNodeId, target: hub.id, amount: shortfall));
+      nodes.add(
+        ReportFlowNode(
+          id: overspentNodeId,
+          name: 'Overspent',
+          kind: 'overspent',
+          total: shortfall,
+        ),
+      );
+      links.add(
+        ReportFlowLink(
+          source: overspentNodeId,
+          target: hub.id,
+          amount: shortfall,
+        ),
+      );
     }
   }
 
@@ -1123,25 +1228,39 @@ class _SummaryStrip extends StatelessWidget {
     final net = moneyIn - moneyOut;
     final overspent = net < -0.005;
 
-    String money(double v) => flow.incomplete ? '—' : formatAmount(v.abs(), flow.currency, decimalDigits: 0);
+    String money(double v) => flow.incomplete
+        ? '—'
+        : formatAmount(v.abs(), flow.currency, decimalDigits: 0);
 
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       child: Row(
         children: [
           Expanded(
-            child: _Stat(label: 'MONEY IN', value: money(moneyIn), align: CrossAxisAlignment.start, color: theme.textPrimary),
+            child: _Stat(
+              label: 'MONEY IN',
+              value: money(moneyIn),
+              align: CrossAxisAlignment.start,
+              color: theme.textPrimary,
+            ),
           ),
           Expanded(
             child: _Stat(
               label: overspent ? 'OVERSPENT' : 'SAVED',
               value: money(net),
               align: CrossAxisAlignment.center,
-              color: flow.incomplete ? theme.textPrimary : (overspent ? NafiaColors.negative : NafiaColors.positive),
+              color: flow.incomplete
+                  ? theme.textPrimary
+                  : (overspent ? NafiaColors.negative : NafiaColors.positive),
             ),
           ),
           Expanded(
-            child: _Stat(label: 'MONEY OUT', value: money(moneyOut), align: CrossAxisAlignment.end, color: theme.textPrimary),
+            child: _Stat(
+              label: 'MONEY OUT',
+              value: money(moneyOut),
+              align: CrossAxisAlignment.end,
+              color: theme.textPrimary,
+            ),
           ),
         ],
       ),
@@ -1210,11 +1329,19 @@ class _FocusHeader extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.arrow_back_ios_new_rounded, size: 11, color: theme.textSecondary),
+                        Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 11,
+                          color: theme.textSecondary,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'All cash flow',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: theme.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: theme.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -1233,10 +1360,20 @@ class _FocusHeader extends StatelessWidget {
                   node.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: theme.textPrimary),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                    color: theme.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 2),
-                Text(detail(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: theme.textMuted)),
+                Text(
+                  detail(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textMuted),
+                ),
               ],
             ),
           ),
@@ -1252,7 +1389,12 @@ class _Stat extends StatelessWidget {
   final CrossAxisAlignment align;
   final Color color;
 
-  const _Stat({required this.label, required this.value, required this.align, required this.color});
+  const _Stat({
+    required this.label,
+    required this.value,
+    required this.align,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1262,13 +1404,26 @@ class _Stat extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: theme.textMuted),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+            color: theme.textMuted,
+          ),
         ),
         const SizedBox(height: 2),
         // Regular weight: the figure stands out by size and colour, not by being bold.
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, letterSpacing: -0.3, color: color)),
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.3,
+              color: color,
+            ),
+          ),
         ),
       ],
     );

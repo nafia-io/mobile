@@ -5,7 +5,8 @@ import '../services/api_service.dart';
 
 class DonationState {
   final bool isLoading;
-  final bool paymentStatusChecked; // true once checkPaymentStatus has completed this app session
+  final bool
+  paymentStatusChecked; // true once checkPaymentStatus has completed this app session
   final bool hasPaymentMethod;
   final List<SavedPaymentMethod> paymentMethods;
   final String? selectedPaymentMethodId;
@@ -70,7 +71,9 @@ class DonationNotifier extends Notifier<DonationState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final methods = await ApiService.fetchPaymentMethods();
-      final defaultId = methods.isNotEmpty ? methods.first.paymentMethodId : null;
+      final defaultId = methods.isNotEmpty
+          ? methods.first.paymentMethodId
+          : null;
       state = state.copyWith(
         isLoading: false,
         paymentStatusChecked: true,
@@ -176,7 +179,9 @@ class DonationNotifier extends Notifier<DonationState> {
       final result = await ApiService.confirmPaymentIntent(paymentIntentId);
       if (cardWasSaved) {
         final methods = await ApiService.fetchPaymentMethods();
-        final defaultId = methods.isNotEmpty ? methods.first.paymentMethodId : null;
+        final defaultId = methods.isNotEmpty
+            ? methods.first.paymentMethodId
+            : null;
         state = state.copyWith(
           isLoading: false,
           paymentStatusChecked: true,

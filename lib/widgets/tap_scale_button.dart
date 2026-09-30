@@ -33,7 +33,8 @@ class TapScaleButton extends StatefulWidget {
   State<TapScaleButton> createState() => _TapScaleButtonState();
 }
 
-class _TapScaleButtonState extends State<TapScaleButton> with SingleTickerProviderStateMixin {
+class _TapScaleButtonState extends State<TapScaleButton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _press = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 110),

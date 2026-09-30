@@ -110,21 +110,21 @@ class SubscriptionState {
     bool? isLoading,
     Object? error,
     bool clearError = false,
-  }) =>
-      SubscriptionState(
-        status: status ?? this.status,
-        currentPeriodEnd: currentPeriodEnd ?? this.currentPeriodEnd,
-        trialEnd: trialEnd ?? this.trialEnd,
-        cancelAtPeriodEnd: cancelAtPeriodEnd ?? this.cancelAtPeriodEnd,
-        trialAvailable: trialAvailable ?? this.trialAvailable,
-        billingIssue: billingIssue ?? this.billingIssue,
-        paymentManagementUrl: paymentManagementUrl ?? this.paymentManagementUrl,
-        unknown: unknown ?? this.unknown,
-        isLoading: isLoading ?? this.isLoading,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => SubscriptionState(
+    status: status ?? this.status,
+    currentPeriodEnd: currentPeriodEnd ?? this.currentPeriodEnd,
+    trialEnd: trialEnd ?? this.trialEnd,
+    cancelAtPeriodEnd: cancelAtPeriodEnd ?? this.cancelAtPeriodEnd,
+    trialAvailable: trialAvailable ?? this.trialAvailable,
+    billingIssue: billingIssue ?? this.billingIssue,
+    paymentManagementUrl: paymentManagementUrl ?? this.paymentManagementUrl,
+    unknown: unknown ?? this.unknown,
+    isLoading: isLoading ?? this.isLoading,
+    error: clearError ? null : (error ?? this.error),
+  );
 
-  factory SubscriptionState.fromStatusJson(Map<String, dynamic> j) => SubscriptionState(
+  factory SubscriptionState.fromStatusJson(Map<String, dynamic> j) =>
+      SubscriptionState(
         status: SubscriptionStatus.fromWire(j['status'] as String?),
         currentPeriodEnd: _epochMs(j['currentPeriodEnd']),
         trialEnd: _epochMs(j['trialEnd']),
@@ -136,19 +136,20 @@ class SubscriptionState {
       );
 
   SubscriptionState mergeSummary(SubscriptionSummary s) => copyWith(
-        status: s.status,
-        currentPeriodEnd: s.currentPeriodEnd,
-        trialEnd: s.trialEnd,
-        cancelAtPeriodEnd: s.cancelAtPeriodEnd,
-        billingIssue: s.billingIssue,
-        unknown: false,
-      );
+    status: s.status,
+    currentPeriodEnd: s.currentPeriodEnd,
+    trialEnd: s.trialEnd,
+    cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+    billingIssue: s.billingIssue,
+    unknown: false,
+  );
 
   /// Mirrors the server exactly — the timestamp is the fact, the [status] label is not.
   bool entitledAt(DateTime nowUtc) =>
       currentPeriodEnd != null && nowUtc.isBefore(currentPeriodEnd!);
 
-  bool inTrialAt(DateTime nowUtc) => trialEnd != null && nowUtc.isBefore(trialEnd!);
+  bool inTrialAt(DateTime nowUtc) =>
+      trialEnd != null && nowUtc.isBefore(trialEnd!);
 
   Duration? remainingAt(DateTime nowUtc) =>
       currentPeriodEnd == null ? null : currentPeriodEnd!.difference(nowUtc);
@@ -180,19 +181,20 @@ class Offering {
   });
 
   factory Offering.fromJson(Map<String, dynamic> j) => Offering(
-        planId: j['planId'] as String? ?? 'nafia_monthly',
-        priceCents: (j['priceCents'] as num?)?.toInt() ?? 0,
-        currency: j['currency'] as String? ?? 'USD',
-        periodDays: (j['periodDays'] as num?)?.toInt() ?? 30,
-        trialEnabled: j['trialEnabled'] as bool? ?? false,
-        trialDays: (j['trialDays'] as num?)?.toInt() ?? 0,
-        provider: j['provider'] as String? ?? 'mock',
-        productId: j['productId'] as String?,
-        mock: j['mock'] as bool? ?? true,
-      );
+    planId: j['planId'] as String? ?? 'nafia_monthly',
+    priceCents: (j['priceCents'] as num?)?.toInt() ?? 0,
+    currency: j['currency'] as String? ?? 'USD',
+    periodDays: (j['periodDays'] as num?)?.toInt() ?? 30,
+    trialEnabled: j['trialEnabled'] as bool? ?? false,
+    trialDays: (j['trialDays'] as num?)?.toInt() ?? 0,
+    provider: j['provider'] as String? ?? 'mock',
+    productId: j['productId'] as String?,
+    mock: j['mock'] as bool? ?? true,
+  );
 }
 
 DateTime? _epochMs(dynamic v) {
-  if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
+  if (v is num)
+    return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
   return null;
 }

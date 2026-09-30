@@ -3,14 +3,14 @@ import 'package:nafia/models/app_notification.dart';
 import 'package:nafia/providers/notifications_provider.dart';
 
 AppNotification _n(String id, {int? readAt}) => AppNotification(
-      id: id,
-      kind: 'TEST',
-      title: 'T',
-      icon: 'info',
-      style: NotificationStyle.brand,
-      createdAt: 0,
-      readAt: readAt,
-    );
+  id: id,
+  kind: 'TEST',
+  title: 'T',
+  icon: 'info',
+  style: NotificationStyle.brand,
+  createdAt: 0,
+  readAt: readAt,
+);
 
 /// The number on the home bell, and the ways it can silently go wrong.
 ///
@@ -35,7 +35,11 @@ void main() {
       // badge on a network blip and never bring it back until something new arrived.
       const state = NotificationsState(unreadCount: 4, loaded: true);
 
-      final failed = state.copyWith(isLoading: false, error: 'boom', loaded: true);
+      final failed = state.copyWith(
+        isLoading: false,
+        error: 'boom',
+        loaded: true,
+      );
 
       expect(failed.unreadCount, 4);
     });

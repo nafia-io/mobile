@@ -62,45 +62,42 @@ void main() {
     expect(tester.getTopLeft(find.byKey(childKey)).dy, collapsed);
   });
 
-  testWidgets(
-    'stays expanded when there is not enough content to reach '
-    'collapseExtent',
-    (tester) async {
-      final childKey = GlobalKey();
-      // 3 rows * 60px = 180px of scrollable content, less than collapse
-      // (90px) once the viewport itself is subtracted — nowhere near enough
-      // to ever let the user scroll past collapseExtent.
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: CollapsingScrollHeader(
-              collapseExtent: collapse,
-              expandedExtent: expanded,
-              collapsedExtent: collapsed,
-              headerBuilder: (context, t) => SizedBox(
-                height: expanded + (collapsed - expanded) * t,
-                child: const ColoredBox(color: Color(0xFF1D4ED8)),
-              ),
-              child: ListView.builder(
-                key: childKey,
-                itemCount: 3,
-                itemBuilder: (_, i) =>
-                    SizedBox(height: 60, child: Text('row $i')),
-              ),
+  testWidgets('stays expanded when there is not enough content to reach '
+      'collapseExtent', (tester) async {
+    final childKey = GlobalKey();
+    // 3 rows * 60px = 180px of scrollable content, less than collapse
+    // (90px) once the viewport itself is subtracted — nowhere near enough
+    // to ever let the user scroll past collapseExtent.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CollapsingScrollHeader(
+            collapseExtent: collapse,
+            expandedExtent: expanded,
+            collapsedExtent: collapsed,
+            headerBuilder: (context, t) => SizedBox(
+              height: expanded + (collapsed - expanded) * t,
+              child: const ColoredBox(color: Color(0xFF1D4ED8)),
+            ),
+            child: ListView.builder(
+              key: childKey,
+              itemCount: 3,
+              itemBuilder: (_, i) =>
+                  SizedBox(height: 60, child: Text('row $i')),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
+    expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
 
-      await tester.drag(find.byKey(childKey), const Offset(0, -400));
-      await tester.pumpAndSettle();
+    await tester.drag(find.byKey(childKey), const Offset(0, -400));
+    await tester.pumpAndSettle();
 
-      // Never budged toward collapsed — a short list can only ever bounce.
-      expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
-    },
-  );
+    // Never budged toward collapsed — a short list can only ever bounce.
+    expect(tester.getTopLeft(find.byKey(childKey)).dy, expanded);
+  });
 
   testWidgets('maxScrollExtent is stable across the collapse', (tester) async {
     final childKey = GlobalKey();

@@ -27,19 +27,22 @@ void main() {
     ]);
   });
 
-  test('write overwrites a previously written value for the same namespace', () async {
-    await ConfigStore.write('categories', 1, {'categories': []});
-    await ConfigStore.write('categories', 2, {
-      'categories': [
-        {'id': 'dining', 'name': 'Dining'},
-      ],
-    });
+  test(
+    'write overwrites a previously written value for the same namespace',
+    () async {
+      await ConfigStore.write('categories', 1, {'categories': []});
+      await ConfigStore.write('categories', 2, {
+        'categories': [
+          {'id': 'dining', 'name': 'Dining'},
+        ],
+      });
 
-    final result = await ConfigStore.read('categories');
+      final result = await ConfigStore.read('categories');
 
-    expect(result!.version, 2);
-    expect(result.data['categories'], hasLength(1));
-  });
+      expect(result!.version, 2);
+      expect(result.data['categories'], hasLength(1));
+    },
+  );
 
   test('namespaces are independent', () async {
     await ConfigStore.write('categories', 1, {'a': 1});

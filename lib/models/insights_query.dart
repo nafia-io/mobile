@@ -37,10 +37,8 @@ class InsightsTagScope {
   String? get queryValue => isActive ? tagIds.join(',') : null;
 
   InsightsTagScope toggled(String id) => InsightsTagScope(
-        contains(id)
-            ? tagIds.where((t) => t != id)
-            : [...tagIds, id],
-      );
+    contains(id) ? tagIds.where((t) => t != id) : [...tagIds, id],
+  );
 
   @override
   bool operator ==(Object other) =>

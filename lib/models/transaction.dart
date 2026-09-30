@@ -4,6 +4,46 @@ part 'transaction.g.dart';
 
 enum TransactionType { income, expense, transfer }
 
+/// What a transaction *is* — the question the review deck and the detail
+/// sheet let a person answer, and the server's matcher and categorizer answer
+/// on their own until they do (`TransactionPairMatcher`, api-side). One of five;
+/// transfer, refund and ignored leave the ordinary income/expense split, and
+/// sadaqah stays in it but is counted on its own side:
+///
+///  - [normal]: counted as income or spending, the way its sign says.
+///  - [transfer]: money moving between the user's own accounts — out of
+///    income *and* spending, on both halves.
+///  - [refund]: money back for an earlier purchase. **Never income**: the
+///    server counts it as negative spending in its purchase's category, so a
+///    returned purchase cancels what it cost.
+///  - [ignored]: left out of income and spending altogether, and neither of
+///    the above — what a person picks for anything that should not count, or
+///    what a rule or category says should not. (It is what the old "Exclude
+///    from totals" switch became.)
+///  - [sadaqah]: money the user gave. Spending, but counted as sadaqah rather
+///    than as an ordinary expense, and listed in the Sadaqah tab. (It used to be
+///    a separate switch beside the type; it is a type now, so it can no longer
+///    also be ignored, a transfer or a refund — a row is exactly one of these.)
+enum TransactionKind {
+  normal('NORMAL'),
+  transfer('TRANSFER'),
+  refund('REFUND'),
+  ignored('IGNORED'),
+  sadaqah('SADAQAH');
+
+  final String wire;
+  const TransactionKind(this.wire);
+
+  /// Whether a row of this kind is one half of a pair, so has a counterpart.
+  bool get isPair => this == transfer || this == refund;
+
+  /// Whether a row of this kind is dropped from every income and expense figure.
+  bool get leavesTotals => this == transfer || this == ignored;
+
+  static TransactionKind fromWire(Object? value) => TransactionKind.values
+      .firstWhere((k) => k.wire == value, orElse: () => TransactionKind.normal);
+}
+
 @JsonSerializable(createToJson: false)
 class Transaction {
   /// Plaid transaction ID.
@@ -53,20 +93,6 @@ class Transaction {
   /// ISO 4217 currency code from Plaid (e.g. "CAD", "EUR"). Null means USD.
   final String? isoCurrencyCode;
 
-  /// Whether this transaction counts as sadaqah. Auto-set by the backend
-  /// categorizer on sync; user-editable from the transaction detail sheet.
-  final bool isSadaqah;
-
-  /// Whether this transaction is out of the user's income *and* expenses —
-  /// every figure the server builds from settled rows (Home, Insights,
-  /// budgets, Reports) leaves it out. Set by the user from the detail sheet,
-  /// by a rule's "Exclude from totals" action, or by its
-  /// category's own flag; the server resolves which and a person's own choice
-  /// is final. Read off the wire name `excludeFromSpending`, which predates
-  /// the flag meaning "income too" and is kept for compatibility.
-  @JsonKey(name: 'excludeFromSpending', defaultValue: false)
-  final bool isExcluded;
-
   /// Goal this transaction is manually linked to, as a record of money spent
   /// toward it. Null means unlinked. User-editable from the transaction
   /// detail sheet; never set automatically.
@@ -100,11 +126,45 @@ class Transaction {
   /// existed.
   final String? description;
 
-  /// True for a card payment matched to its counterpart purchase-side row
-  /// (`CardPaymentMatcher`, server-side) — an internal transfer under the
-  /// accrual credit-card model, not real income or spending. Renders
-  /// neutrally (no +/-, a swap icon) and can't be linked to a goal.
-  final bool isTransfer;
+  /// What this transaction is (see [TransactionKind]). Decided server-side by
+  /// the matcher or the categorizer, or by the user (see [kindManual]). A
+  /// transfer renders neutrally (no +/-, a swap icon) and can't be linked to a
+  /// goal; a refund comes off spending; an ignored row is drawn muted.
+  @JsonKey(fromJson: TransactionKind.fromWire)
+  final TransactionKind kind;
+
+  /// The other half of this row's kind: a transfer's counterpart, or the
+  /// purchase a refund gives back. Null for a normal or ignored row, and for a transfer
+  /// or refund whose other half isn't on file (an unlinked account, a
+  /// purchase older than the linked history).
+  final String? counterpartExternalId;
+
+  /// Whether a person decided [kind] (`kindSource == MANUAL`) rather than the
+  /// server's matcher or a rule. A manual kind is never revisited by a sync; an
+  /// automatic one is shown as "detected", so the user knows it is a guess
+  /// they can overrule.
+  @JsonKey(name: 'kindSource', fromJson: _isManualKind)
+  final bool kindManual;
+
+  /// The counterpart itself, in the list-row shape. **Detail and review only**:
+  /// the detail response carries it inline, and the review deck attaches it
+  /// from the queue's sibling `counterparts` map ([withCounterpart]). A list
+  /// row parses it to null and has only [counterpartExternalId].
+  @JsonKey(fromJson: _transactionFromJsonNullable)
+  final Transaction? counterpart;
+
+  /// For a purchase: the refunds linked to it, oldest first. Detail response
+  /// only; empty everywhere else.
+  @JsonKey(fromJson: _transactionsFromJson)
+  final List<Transaction> refunds;
+
+  /// For a purchase: how much linked refunds gave back in total (positive; 0
+  /// when nothing did). Populated two ways, like [tagIds]: the detail response
+  /// carries it inline as `refundedAmount`, and the list attaches it from its
+  /// sibling `refunded` map via [withRefunded] — a refund is a *different row*,
+  /// so a list row can't know it on its own.
+  @JsonKey(defaultValue: 0.0)
+  final double refundedAmount;
 
   /// Whether the user has seen this transaction. False means it is waiting in
   /// the review queue (`seen_at IS NULL` server-side — there is no separate
@@ -171,14 +231,17 @@ class Transaction {
     this.subcategoryId,
     this.pending = false,
     this.isoCurrencyCode,
-    this.isSadaqah = false,
-    this.isExcluded = false,
     this.goalId,
     this.notes,
     this.hasNote = false,
     this.merchantName,
     this.description,
-    this.isTransfer = false,
+    this.kind = TransactionKind.normal,
+    this.counterpartExternalId,
+    this.kindManual = false,
+    this.counterpart,
+    this.refunds = const [],
+    this.refundedAmount = 0.0,
     this.seen = true,
     this.account = '',
     this.itemId = '',
@@ -187,9 +250,23 @@ class Transaction {
     this.reportingAmount,
   });
 
+  bool get isTransfer => kind == TransactionKind.transfer;
+  bool get isRefund => kind == TransactionKind.refund;
+  bool get isIgnored => kind == TransactionKind.ignored;
+
+  /// Whether this counts as sadaqah — a type now, decided by a person, a rule
+  /// or a category on the server, no longer a flag beside the type.
+  bool get isSadaqah => kind == TransactionKind.sadaqah;
+
   TransactionType get type => isTransfer
       ? TransactionType.transfer
       : (amount > 0 ? TransactionType.expense : TransactionType.income);
+
+  /// Part or all of this purchase has been refunded.
+  bool get isRefunded => refundedAmount > 0;
+
+  /// Everything spent came back (to the cent). Then the purchase, net, cost nothing.
+  bool get isFullyRefunded => isRefunded && refundedAmount >= amount - 0.005;
 
   /// Absolute value — always positive for display.
   double get displayAmount => amount.abs();
@@ -197,8 +274,15 @@ class Transaction {
   /// Human-readable category name, e.g. "Groceries".
   String get categoryName => category ?? '';
 
-  factory Transaction.fromJson(Map<String, dynamic> json) =>
-      _$TransactionFromJson(json);
+  factory Transaction.fromJson(Map<String, dynamic> json) {
+    final parsed = _$TransactionFromJson(json);
+    // A row that arrives with its counterpart but not the counterpart's id (an
+    // older server's detail response) is still paired with it: the id is what
+    // the counterpart row, the checked pairing and "Refund of …" key off.
+    return parsed.counterpartExternalId == null && parsed.counterpart != null
+        ? parsed._copyWith(counterpartExternalId: parsed.counterpart!.id)
+        : parsed;
+  }
 
   /// The single copy path. Every `with*` below routes through it.
   ///
@@ -211,53 +295,65 @@ class Transaction {
 
   Transaction _copyWith({
     Object? categoryId = _keep,
-    Object? isSadaqah = _keep,
-    Object? isExcluded = _keep,
     Object? goalId = _keep,
     Object? notes = _keep,
     Object? account = _keep,
     Object? itemId = _keep,
     Object? tagIds = _keep,
     Object? seen = _keep,
-  }) =>
-      Transaction(
-        id: id,
-        accountExternalId: accountExternalId,
-        title: title,
-        amount: amount,
-        date: date,
-        datetime: datetime,
-        category: category,
-        categoryIconUrl: categoryIconUrl,
-        categoryId: categoryId == _keep ? this.categoryId : categoryId as String?,
-        // Not an independent _copyWith param — a pure function of the raw
-        // provider code, so no client-side edit (category override included)
-        // ever changes it; carried straight through every copy.
-        subcategoryId: subcategoryId,
-        pending: pending,
-        isoCurrencyCode: isoCurrencyCode,
-        isSadaqah: isSadaqah == _keep ? this.isSadaqah : isSadaqah as bool,
-        isExcluded: isExcluded == _keep ? this.isExcluded : isExcluded as bool,
-        goalId: goalId == _keep ? this.goalId : goalId as String?,
-        notes: notes == _keep ? this.notes : notes as String?,
-        // Deliberately not an independent _copyWith param — see the field's
-        // own doc comment. Whenever a copy changes notes, hasNote is
-        // re-derived from that same value in the same breath, so the two
-        // can never be set to disagree through this path. A copy that
-        // doesn't touch notes leaves hasNote exactly as it was (correct for
-        // a list row: still null notes, still whatever hasNote the server
-        // sent).
-        hasNote: notes == _keep ? this.hasNote : (notes as String?) != null,
-        merchantName: merchantName,
-        description: description,
-        isTransfer: isTransfer,
-        seen: seen == _keep ? this.seen : seen as bool,
-        account: account == _keep ? this.account : account as String,
-        itemId: itemId == _keep ? this.itemId : itemId as String,
-        tagIds: tagIds == _keep ? this.tagIds : tagIds as List<String>,
-        reportingCurrency: reportingCurrency,
-        reportingAmount: reportingAmount,
-      );
+    Object? kind = _keep,
+    Object? counterpartExternalId = _keep,
+    Object? kindManual = _keep,
+    Object? counterpart = _keep,
+    Object? refunds = _keep,
+    Object? refundedAmount = _keep,
+  }) => Transaction(
+    id: id,
+    accountExternalId: accountExternalId,
+    title: title,
+    amount: amount,
+    date: date,
+    datetime: datetime,
+    category: category,
+    categoryIconUrl: categoryIconUrl,
+    categoryId: categoryId == _keep ? this.categoryId : categoryId as String?,
+    // Not an independent _copyWith param — a pure function of the raw
+    // provider code, so no client-side edit (category override included)
+    // ever changes it; carried straight through every copy.
+    subcategoryId: subcategoryId,
+    pending: pending,
+    isoCurrencyCode: isoCurrencyCode,
+    goalId: goalId == _keep ? this.goalId : goalId as String?,
+    notes: notes == _keep ? this.notes : notes as String?,
+    // Deliberately not an independent _copyWith param — see the field's
+    // own doc comment. Whenever a copy changes notes, hasNote is
+    // re-derived from that same value in the same breath, so the two
+    // can never be set to disagree through this path. A copy that
+    // doesn't touch notes leaves hasNote exactly as it was (correct for
+    // a list row: still null notes, still whatever hasNote the server
+    // sent).
+    hasNote: notes == _keep ? this.hasNote : (notes as String?) != null,
+    merchantName: merchantName,
+    description: description,
+    kind: kind == _keep ? this.kind : kind as TransactionKind,
+    counterpartExternalId: counterpartExternalId == _keep
+        ? this.counterpartExternalId
+        : counterpartExternalId as String?,
+    kindManual: kindManual == _keep ? this.kindManual : kindManual as bool,
+    counterpart: counterpart == _keep
+        ? this.counterpart
+        : counterpart as Transaction?,
+    refunds: refunds == _keep ? this.refunds : refunds as List<Transaction>,
+    refundedAmount: refundedAmount == _keep
+        ? this.refundedAmount
+        : refundedAmount as double,
+    seen: seen == _keep ? this.seen : seen as bool,
+    account: account == _keep ? this.account : account as String,
+    itemId: itemId == _keep ? this.itemId : itemId as String,
+    tagIds: tagIds == _keep ? this.tagIds : tagIds as List<String>,
+    reportingCurrency: reportingCurrency,
+    reportingAmount: reportingAmount,
+  );
 
   /// Returns a copy with account metadata resolved from the accounts list.
   Transaction withAccount({required String account, required String itemId}) =>
@@ -265,12 +361,6 @@ class Transaction {
 
   /// Returns a copy carrying the tag ids from the list response's sibling map.
   Transaction withTags(List<String> tagIds) => _copyWith(tagIds: tagIds);
-
-  /// Returns a copy with the sadaqah flag changed.
-  Transaction withSadaqah(bool value) => _copyWith(isSadaqah: value);
-
-  /// Returns a copy with the exclusion flag changed.
-  Transaction withExcluded(bool value) => _copyWith(isExcluded: value);
 
   /// Returns a copy with the seen flag changed.
   Transaction withSeen(bool value) => _copyWith(seen: value);
@@ -280,16 +370,72 @@ class Transaction {
 
   /// Returns a copy with the category changed — used for the detail sheet's
   /// optimistic update while the manual-override request is in flight.
-  Transaction withCategory(String newCategoryId) => _copyWith(categoryId: newCategoryId);
+  Transaction withCategory(String newCategoryId) =>
+      _copyWith(categoryId: newCategoryId);
+
+  /// Returns a copy carrying how much of it was refunded — the list's sibling
+  /// `refunded` map, attached after parsing like [withTags].
+  Transaction withRefunded(double amount) => _copyWith(refundedAmount: amount);
+
+  /// Returns a copy carrying the refunds linked to it, with [refundedAmount]
+  /// kept in step (what came back, positive). The review queue's sibling
+  /// `refunds` map attaches them after parsing, like [withCounterpart]; an
+  /// empty list clears both.
+  Transaction withRefunds(List<Transaction> value) => _copyWith(
+    refunds: value,
+    refundedAmount: value.fold<double>(0, (sum, r) => sum + r.amount.abs()),
+  );
+
+  /// Returns a copy with [from]'s *kind facets* — what it is, who decided, what
+  /// it is paired with, and (for a purchase) what came back — and nothing else.
+  /// This is how a row learns what the server's release rules did to it when
+  /// somebody else's row changed (the other half of a transfer, the purchase a
+  /// refund stopped pointing at): it takes the server's word for those fields
+  /// and leaves everything this copy may hold newer edits to (category, tags,
+  /// note, sadaqah, goal) exactly as it was.
+  Transaction withKindState(Transaction from) => _copyWith(
+    kind: from.kind,
+    kindManual: from.kindManual,
+    counterpartExternalId: from.counterpartExternalId,
+    counterpart: from.counterpart,
+    refunds: from.refunds,
+    refundedAmount: from.refundedAmount,
+  );
+
+  /// Returns a copy carrying its counterpart row — the review queue's sibling
+  /// `counterparts` map, attached after parsing like [withTags].
+  Transaction withCounterpart(Transaction? value) =>
+      _copyWith(counterpart: value);
+
+  /// Returns a copy with the kind changed, as a person just set it — manual,
+  /// and (for a transfer or refund) paired with [counterpart] or with nothing.
+  Transaction withKind(TransactionKind kind, {Transaction? counterpart}) =>
+      _copyWith(
+        kind: kind,
+        // Only a transfer or a refund has another half.
+        counterpartExternalId: kind.isPair ? counterpart?.id : null,
+        counterpart: kind.isPair ? counterpart : null,
+        kindManual: true,
+      );
 
   /// Returns a copy with the note changed (null/empty clears it) — [hasNote]
   /// updates in the same call, via [_copyWith]'s own derivation.
   Transaction withNotes(String? value) => _copyWith(
-        notes: (value == null || value.trim().isEmpty) ? null : value.trim(),
-      );
+    notes: (value == null || value.trim().isEmpty) ? null : value.trim(),
+  );
 }
 
 DateTime _localDateFromJson(String value) => DateTime.parse(value);
+
+bool _isManualKind(Object? value) => value == 'MANUAL';
+
+Transaction? _transactionFromJsonNullable(Object? value) =>
+    value == null ? null : Transaction.fromJson(value as Map<String, dynamic>);
+
+List<Transaction> _transactionsFromJson(Object? value) =>
+    (value as List<dynamic>? ?? const [])
+        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+        .toList();
 
 DateTime? _instantFromJsonNullable(Object? value) =>
     value == null ? null : DateTime.parse(value as String);

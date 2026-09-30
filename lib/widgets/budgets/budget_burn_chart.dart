@@ -121,13 +121,15 @@ class _BudgetBurnChartState extends State<BudgetBurnChart> {
           titlesData: const FlTitlesData(show: false),
           borderData: FlBorderData(show: false),
           extraLinesData: limit > 0
-              ? ExtraLinesData(horizontalLines: [
-                  HorizontalLine(
-                    y: limit,
-                    color: context.nc.border,
-                    strokeWidth: 1,
-                  ),
-                ])
+              ? ExtraLinesData(
+                  horizontalLines: [
+                    HorizontalLine(
+                      y: limit,
+                      color: context.nc.border,
+                      strokeWidth: 1,
+                    ),
+                  ],
+                )
               : const ExtraLinesData(),
           showingTooltipIndicators: selectedDay == null
               ? []

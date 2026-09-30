@@ -10,29 +10,32 @@ MonthlySummaryData _month({
   double netFlow = -181,
   double sadaqah = 150,
   bool incomplete = false,
-}) =>
-    MonthlySummaryData(
-      year: 2026,
-      month: 9,
-      income: income,
-      expenses: expenses,
-      netFlow: netFlow,
-      sadaqah: sadaqah,
-      incomplete: incomplete,
-    );
+}) => MonthlySummaryData(
+  year: 2026,
+  month: 9,
+  income: income,
+  expenses: expenses,
+  netFlow: netFlow,
+  sadaqah: sadaqah,
+  incomplete: incomplete,
+);
 
 Future<void> _pump(WidgetTester tester, MonthlySnapshot snapshot) =>
-    tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: MonthlySnapshotCard(snapshot: snapshot),
+    tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MonthlySnapshotCard(snapshot: snapshot),
+          ),
         ),
       ),
-    ));
+    );
 
 void main() {
-  testWidgets('the stat cards render in the reporting currency', (tester) async {
+  testWidgets('the stat cards render in the reporting currency', (
+    tester,
+  ) async {
     // The screen used to format with `currencyFormatFor(null)`, i.e. USD for
     // everyone, regardless of what the server had converted into.
     await _pump(
@@ -45,7 +48,9 @@ void main() {
     expect(find.textContaining(r'$363'), findsNothing);
   });
 
-  testWidgets('an incomplete month blanks the figures and the deltas', (tester) async {
+  testWidgets('an incomplete month blanks the figures and the deltas', (
+    tester,
+  ) async {
     // Short, not approximate — an understated number is worse than no number, and
     // a percentage change computed against one is worse still.
     await _pump(

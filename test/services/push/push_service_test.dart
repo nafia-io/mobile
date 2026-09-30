@@ -37,7 +37,9 @@ void main() {
       // to a plain denial (same permission-denied banner, same escape hatch
       // to system settings), so both collapse onto one domain value.
       expect(
-        PushService.mapAuthorizationStatus(AuthorizationStatus.deniedPermanently),
+        PushService.mapAuthorizationStatus(
+          AuthorizationStatus.deniedPermanently,
+        ),
         NotificationPermissionResult.denied,
       );
     });

@@ -23,18 +23,21 @@ void main() {
       expect(item.isLiability, isFalse);
     });
 
-    test('defaults kind to account, currency to USD, isLiability to false, subtitle to null', () {
-      final item = NetWorthBreakdownItem.fromJson({
-        'id': 'asset-1',
-        'name': 'Gold',
-        'amount': 500.0,
-      });
+    test(
+      'defaults kind to account, currency to USD, isLiability to false, subtitle to null',
+      () {
+        final item = NetWorthBreakdownItem.fromJson({
+          'id': 'asset-1',
+          'name': 'Gold',
+          'amount': 500.0,
+        });
 
-      expect(item.kind, 'account');
-      expect(item.subtitle, isNull);
-      expect(item.currency, 'USD');
-      expect(item.isLiability, isFalse);
-    });
+        expect(item.kind, 'account');
+        expect(item.subtitle, isNull);
+        expect(item.currency, 'USD');
+        expect(item.isLiability, isFalse);
+      },
+    );
   });
 
   group('NetWorthBreakdownGroup.fromJson', () {
@@ -45,8 +48,22 @@ void main() {
         'subtotal': 1500.0,
         'incomplete': false,
         'items': [
-          {'id': 'asset-1', 'kind': 'asset', 'name': 'Gold', 'amount': 500.0, 'currency': 'USD', 'isLiability': false},
-          {'id': 'asset-2', 'kind': 'asset', 'name': 'Car', 'amount': 1000.0, 'currency': 'USD', 'isLiability': false},
+          {
+            'id': 'asset-1',
+            'kind': 'asset',
+            'name': 'Gold',
+            'amount': 500.0,
+            'currency': 'USD',
+            'isLiability': false,
+          },
+          {
+            'id': 'asset-2',
+            'kind': 'asset',
+            'name': 'Car',
+            'amount': 1000.0,
+            'currency': 'USD',
+            'isLiability': false,
+          },
         ],
       });
 
@@ -58,16 +75,19 @@ void main() {
       expect(group.items.first.name, 'Gold');
     });
 
-    test('defaults subtotal to 0, incomplete to false, items to empty when absent', () {
-      final group = NetWorthBreakdownGroup.fromJson({
-        'key': 'CASH',
-        'label': 'Cash',
-      });
+    test(
+      'defaults subtotal to 0, incomplete to false, items to empty when absent',
+      () {
+        final group = NetWorthBreakdownGroup.fromJson({
+          'key': 'CASH',
+          'label': 'Cash',
+        });
 
-      expect(group.subtotal, 0.0);
-      expect(group.incomplete, isFalse);
-      expect(group.items, isEmpty);
-    });
+        expect(group.subtotal, 0.0);
+        expect(group.incomplete, isFalse);
+        expect(group.items, isEmpty);
+      },
+    );
   });
 
   group('NetWorthBreakdown.fromJson', () {
@@ -79,8 +99,20 @@ void main() {
         'liabilities': 500.0,
         'incomplete': false,
         'groups': [
-          {'key': 'CASH', 'label': 'Cash', 'subtotal': 1000.0, 'incomplete': false, 'items': []},
-          {'key': 'MANUAL_ASSET', 'label': 'Assets', 'subtotal': 1500.0, 'incomplete': false, 'items': []},
+          {
+            'key': 'CASH',
+            'label': 'Cash',
+            'subtotal': 1000.0,
+            'incomplete': false,
+            'items': [],
+          },
+          {
+            'key': 'MANUAL_ASSET',
+            'label': 'Assets',
+            'subtotal': 1500.0,
+            'incomplete': false,
+            'items': [],
+          },
         ],
       });
 
@@ -92,16 +124,19 @@ void main() {
       expect(breakdown.groups, hasLength(2));
     });
 
-    test('defaults every numeric/bool field and groups to empty when the map is empty', () {
-      final breakdown = NetWorthBreakdown.fromJson(const {});
+    test(
+      'defaults every numeric/bool field and groups to empty when the map is empty',
+      () {
+        final breakdown = NetWorthBreakdown.fromJson(const {});
 
-      expect(breakdown.currency, 'USD');
-      expect(breakdown.netWorth, 0.0);
-      expect(breakdown.assets, 0.0);
-      expect(breakdown.liabilities, 0.0);
-      expect(breakdown.incomplete, isFalse);
-      expect(breakdown.groups, isEmpty);
-    });
+        expect(breakdown.currency, 'USD');
+        expect(breakdown.netWorth, 0.0);
+        expect(breakdown.assets, 0.0);
+        expect(breakdown.liabilities, 0.0);
+        expect(breakdown.incomplete, isFalse);
+        expect(breakdown.groups, isEmpty);
+      },
+    );
 
     test('empty() matches the all-zero/no-groups default', () {
       final empty = NetWorthBreakdown.empty();

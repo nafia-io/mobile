@@ -26,7 +26,8 @@ Future<Category?> showCategoryPickerSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (context) => _CategoryPickerSheet(selectedId: selectedId, title: title),
+    builder: (context) =>
+        _CategoryPickerSheet(selectedId: selectedId, title: title),
   );
 }
 
@@ -37,7 +38,8 @@ class _CategoryPickerSheet extends ConsumerStatefulWidget {
   const _CategoryPickerSheet({required this.selectedId, required this.title});
 
   @override
-  ConsumerState<_CategoryPickerSheet> createState() => _CategoryPickerSheetState();
+  ConsumerState<_CategoryPickerSheet> createState() =>
+      _CategoryPickerSheetState();
 }
 
 class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
@@ -117,8 +119,10 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     filled: true,
                     fillColor: context.nc.muted,
-                    contentPadding:
-                        const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 0,
+                      horizontal: 16,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -211,7 +215,9 @@ class _CreateCategoryRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: NafiaColors.brand.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NafiaColors.brand.withValues(alpha: 0.25)),
+              border: Border.all(
+                color: NafiaColors.brand.withValues(alpha: 0.25),
+              ),
             ),
             child: Row(
               children: [
@@ -222,7 +228,11 @@ class _CreateCategoryRow extends StatelessWidget {
                     color: NafiaColors.brand.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.add_rounded, size: 20, color: NafiaColors.brand),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    size: 20,
+                    color: NafiaColors.brand,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -236,7 +246,11 @@ class _CreateCategoryRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, size: 18, color: NafiaColors.brand),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: NafiaColors.brand,
+                ),
               ],
             ),
           ),

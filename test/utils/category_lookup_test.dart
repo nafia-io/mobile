@@ -12,19 +12,36 @@ void main() {
       expect(result.color, '#FF0000');
     });
 
-    test('falls back to a synthetic category with the given fallback name when the id no longer resolves', () {
-      final result = resolveBudgetCategory(const [], 'deleted_cat', 'Old Category Name');
+    test(
+      'falls back to a synthetic category with the given fallback name when the id no longer resolves',
+      () {
+        final result = resolveBudgetCategory(
+          const [],
+          'deleted_cat',
+          'Old Category Name',
+        );
 
-      expect(result.id, 'deleted_cat');
-      expect(result.name, 'Old Category Name');
-      expect(result.color, isNull);
-    });
+        expect(result.id, 'deleted_cat');
+        expect(result.name, 'Old Category Name');
+        expect(result.color, isNull);
+      },
+    );
 
-    test('a renamed category resolves to its current name, not the stale fallback', () {
-      const groceries = Category(id: 'groceries', name: 'Groceries (renamed)');
-      final result = resolveBudgetCategory([groceries], 'groceries', 'Groceries');
+    test(
+      'a renamed category resolves to its current name, not the stale fallback',
+      () {
+        const groceries = Category(
+          id: 'groceries',
+          name: 'Groceries (renamed)',
+        );
+        final result = resolveBudgetCategory(
+          [groceries],
+          'groceries',
+          'Groceries',
+        );
 
-      expect(result.name, 'Groceries (renamed)');
-    });
+        expect(result.name, 'Groceries (renamed)');
+      },
+    );
   });
 }

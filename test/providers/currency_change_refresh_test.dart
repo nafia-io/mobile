@@ -30,7 +30,8 @@ void main() {
       expect(
         sweep.contains(provider),
         isTrue,
-        reason: '$provider renders money but is not refreshed on a currency change',
+        reason:
+            '$provider renders money but is not refreshed on a currency change',
       );
     }
   });
@@ -52,7 +53,8 @@ void main() {
       expect(
         sweep.contains('ref.invalidate($provider)'),
         isFalse,
-        reason: '$provider does not auto-fetch in build(); invalidating it leaves '
+        reason:
+            '$provider does not auto-fetch in build(); invalidating it leaves '
             'its screen permanently empty. Refetch it instead.',
       );
       expect(
@@ -66,14 +68,21 @@ void main() {
   test('auto-fetching providers may simply be invalidated', () {
     // build() kicks off its own fetch, so these repopulate themselves.
     final sweep = _sweep();
-    for (final provider in const ['amanahProvider', 'goalHistoryProvider', 'sadaqahProvider']) {
+    for (final provider in const [
+      'amanahProvider',
+      'goalHistoryProvider',
+      'sadaqahProvider',
+    ]) {
       expect(sweep.contains('ref.invalidate($provider)'), isTrue);
     }
   });
 
-  test('the currency sweep also runs the ordinary transaction-data cascade', () {
-    expect(_sweep().contains('refreshAfterDataChange(ref)'), isTrue);
-  });
+  test(
+    'the currency sweep also runs the ordinary transaction-data cascade',
+    () {
+      expect(_sweep().contains('refreshAfterDataChange(ref)'), isTrue);
+    },
+  );
 
   test('Settings uses the wider currency sweep, not the plain one', () {
     // The plain cascade leaves Amanah and round-ups stale — the original bug.

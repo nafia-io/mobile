@@ -13,14 +13,14 @@ import 'package:nafia/models/transactions_dto.dart';
 /// notices a tagged transaction's dots have vanished.
 void main() {
   Map<String, dynamic> txJson(String id) => {
-        'externalId': id,
-        'accountExternalId': 'acc-1',
-        'name': 'Publix',
-        'amount': 43.14,
-        'date': '2026-09-07',
-        'pending': false,
-        'isSadaqah': false,
-      };
+    'externalId': id,
+    'accountExternalId': 'acc-1',
+    'name': 'Publix',
+    'amount': 43.14,
+    'date': '2026-09-07',
+    'pending': false,
+    'isSadaqah': false,
+  };
 
   group('TransactionsDto', () {
     test('merges the sibling tags map onto the matching transactions', () {
@@ -48,26 +48,36 @@ void main() {
 
   group('Transaction.fromJson (the detail endpoint)', () {
     test('parses tagIds directly when the JSON carries them', () {
-      final tx = Transaction.fromJson({...txJson('t-tags-detail'), 'tagIds': ['ut_umrah']});
+      final tx = Transaction.fromJson({
+        ...txJson('t-tags-detail'),
+        'tagIds': ['ut_umrah'],
+      });
 
       expect(tx.tagIds, ['ut_umrah']);
     });
 
-    test('defaults to an empty list when the key is absent — a list row, or an older server', () {
-      final tx = Transaction.fromJson(txJson('t-tags-detail-2'));
+    test(
+      'defaults to an empty list when the key is absent — a list row, or an older server',
+      () {
+        final tx = Transaction.fromJson(txJson('t-tags-detail-2'));
 
-      expect(tx.tagIds, isEmpty);
-    });
+        expect(tx.tagIds, isEmpty);
+      },
+    );
 
-    test('parses subcategoryId when present, null when absent (a list row)', () {
-      final withSub = Transaction.fromJson(
-        {...txJson('t-sub-1'), 'subcategoryId': 'transfer_out'},
-      );
-      final withoutSub = Transaction.fromJson(txJson('t-sub-2'));
+    test(
+      'parses subcategoryId when present, null when absent (a list row)',
+      () {
+        final withSub = Transaction.fromJson({
+          ...txJson('t-sub-1'),
+          'subcategoryId': 'transfer_out',
+        });
+        final withoutSub = Transaction.fromJson(txJson('t-sub-2'));
 
-      expect(withSub.subcategoryId, 'transfer_out');
-      expect(withoutSub.subcategoryId, isNull);
-    });
+        expect(withSub.subcategoryId, 'transfer_out');
+        expect(withoutSub.subcategoryId, isNull);
+      },
+    );
   });
 
   group('the copy chain', () {
@@ -85,11 +95,13 @@ void main() {
     /// a user toggles sadaqah on a tagged transaction and watches its dots
     /// vanish — so each copy path is pinned rather than trusted.
     test('every copy preserves the tag ids', () {
-      expect(tagged.withSadaqah(true).tagIds, ['ut_umrah']);
+      expect(tagged.withKind(TransactionKind.sadaqah).tagIds, ['ut_umrah']);
       expect(tagged.withGoalLink('g1').tagIds, ['ut_umrah']);
       expect(tagged.withCategory('uc_car').tagIds, ['ut_umrah']);
       expect(tagged.withNotes('hi').tagIds, ['ut_umrah']);
-      expect(tagged.withAccount(account: 'Checking', itemId: 'i1').tagIds, ['ut_umrah']);
+      expect(tagged.withAccount(account: 'Checking', itemId: 'i1').tagIds, [
+        'ut_umrah',
+      ]);
     });
 
     /// `subcategoryId` is a pure function of the raw provider code — no
@@ -104,7 +116,7 @@ void main() {
         subcategoryId: 'groceries',
       );
 
-      expect(t.withSadaqah(true).subcategoryId, 'groceries');
+      expect(t.withKind(TransactionKind.sadaqah).subcategoryId, 'groceries');
       expect(t.withCategory('uc_car').subcategoryId, 'groceries');
       expect(t.withGoalLink('g1').subcategoryId, 'groceries');
       expect(t.withNotes('hi').subcategoryId, 'groceries');
@@ -115,10 +127,13 @@ void main() {
     });
 
     test('a copy still changes the field it was asked to change', () {
-      expect(tagged.withSadaqah(true).isSadaqah, isTrue);
+      expect(tagged.withKind(TransactionKind.sadaqah).isSadaqah, isTrue);
       expect(tagged.withCategory('uc_car').categoryId, 'uc_car');
       expect(tagged.withNotes('  hi  ').notes, 'hi');
-      expect(tagged.withAccount(account: 'Checking', itemId: 'i1').account, 'Checking');
+      expect(
+        tagged.withAccount(account: 'Checking', itemId: 'i1').account,
+        'Checking',
+      );
     });
 
     /// The sentinel exists so a nullable field can be *cleared*, which a

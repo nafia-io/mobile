@@ -24,7 +24,10 @@ class MonthPill extends StatelessWidget {
       duration: _kPillMotion,
       curve: _kPillCurve,
       alignment: Alignment.centerLeft,
-      child: ReportPill(label: DateFormat('MMMM yyyy').format(month), onTap: onTap),
+      child: ReportPill(
+        label: DateFormat('MMMM yyyy').format(month),
+        onTap: onTap,
+      ),
     );
   }
 }

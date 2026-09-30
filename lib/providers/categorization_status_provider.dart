@@ -56,6 +56,7 @@ class CategorizationStatusNotifier extends Notifier<CategorizationStatus?> {
   }
 }
 
-final categorizationStatusProvider = NotifierProvider<CategorizationStatusNotifier, CategorizationStatus?>(
-  () => CategorizationStatusNotifier(),
-);
+final categorizationStatusProvider =
+    NotifierProvider<CategorizationStatusNotifier, CategorizationStatus?>(
+      () => CategorizationStatusNotifier(),
+    );

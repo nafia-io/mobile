@@ -13,7 +13,8 @@ abstract final class AppConfig {
   /// Local backend via ngrok tunnel. Opt-in only (`--dart-define=ENV=local`)
   /// for testing against a backend running on your own machine. Update this
   /// when the tunnel URL changes.
-  static const String _localUrl = 'https://groin-relative-rebalance.ngrok-free.dev';
+  static const String _localUrl =
+      'https://groin-relative-rebalance.ngrok-free.dev';
 
   /// Build/run environment: `prod`, `dev`, or `local`.
   ///

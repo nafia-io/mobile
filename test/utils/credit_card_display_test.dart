@@ -8,14 +8,20 @@ void main() {
       expect(creditUtilization(balance: 5020, limit: 10000), 0.502);
     });
 
-    test('a card with no preset limit has no utilization at all, not 0% or 100%', () {
-      expect(creditUtilization(balance: 500, limit: null), isNull);
-      expect(creditUtilization(balance: 500, limit: 0), isNull);
-    });
+    test(
+      'a card with no preset limit has no utilization at all, not 0% or 100%',
+      () {
+        expect(creditUtilization(balance: 500, limit: null), isNull);
+        expect(creditUtilization(balance: 500, limit: 0), isNull);
+      },
+    );
 
-    test('a credit balance (issuer owes you) is nothing drawn, never negative', () {
-      expect(creditUtilization(balance: -120, limit: 10000), 0);
-    });
+    test(
+      'a credit balance (issuer owes you) is nothing drawn, never negative',
+      () {
+        expect(creditUtilization(balance: -120, limit: 10000), 0);
+      },
+    );
 
     test('over the limit clamps at 1 rather than overflowing the bar', () {
       expect(creditUtilization(balance: 12000, limit: 10000), 1.0);
@@ -42,41 +48,68 @@ void main() {
 
     test('counts calendar days, not 24-hour blocks', () {
       // 1.5 hours away by the clock, but it is tomorrow's date.
-      final info = creditDueInfo(dueDate: DateTime(2026, 9, 16), overdue: false, now: now);
+      final info = creditDueInfo(
+        dueDate: DateTime(2026, 9, 16),
+        overdue: false,
+        now: now,
+      );
       expect(info.status, CreditDueStatus.dueSoon);
       expect(info.daysUntil, 1);
       expect(info.label, 'Due tomorrow');
     });
 
     test('today is due today', () {
-      final info = creditDueInfo(dueDate: DateTime(2026, 9, 15), overdue: false, now: now);
+      final info = creditDueInfo(
+        dueDate: DateTime(2026, 9, 15),
+        overdue: false,
+        now: now,
+      );
       expect(info.status, CreditDueStatus.dueToday);
       expect(info.label, 'Due today');
     });
 
     test('within a week counts down', () {
-      final info = creditDueInfo(dueDate: DateTime(2026, 9, 21), overdue: false, now: now);
+      final info = creditDueInfo(
+        dueDate: DateTime(2026, 9, 21),
+        overdue: false,
+        now: now,
+      );
       expect(info.status, CreditDueStatus.dueSoon);
       expect(info.label, 'Due in 6 days');
     });
 
     test('beyond a week names the date instead of a long countdown', () {
-      final info = creditDueInfo(dueDate: DateTime(2026, 10, 12), overdue: false, now: now);
+      final info = creditDueInfo(
+        dueDate: DateTime(2026, 10, 12),
+        overdue: false,
+        now: now,
+      );
       expect(info.status, CreditDueStatus.scheduled);
       expect(info.label, 'Due Oct 12');
       expect(info.isUrgent, isFalse);
     });
 
     test('a past date is overdue', () {
-      final info = creditDueInfo(dueDate: DateTime(2026, 9, 10), overdue: false, now: now);
+      final info = creditDueInfo(
+        dueDate: DateTime(2026, 9, 10),
+        overdue: false,
+        now: now,
+      );
       expect(info.status, CreditDueStatus.overdue);
       expect(info.label, 'Overdue');
     });
 
-    test("the issuer's overdue flag wins over a future date — only they know if a payment landed", () {
-      final info = creditDueInfo(dueDate: DateTime(2026, 9, 30), overdue: true, now: now);
-      expect(info.status, CreditDueStatus.overdue);
-    });
+    test(
+      "the issuer's overdue flag wins over a future date — only they know if a payment landed",
+      () {
+        final info = creditDueInfo(
+          dueDate: DateTime(2026, 9, 30),
+          overdue: true,
+          now: now,
+        );
+        expect(info.status, CreditDueStatus.overdue);
+      },
+    );
 
     test('overdue with no date still says so', () {
       final info = creditDueInfo(dueDate: null, overdue: true, now: now);
@@ -93,19 +126,28 @@ void main() {
   });
 
   group('purchaseApr', () {
-    const purchase = CreditCardApr(aprType: 'purchase_apr', aprPercentage: 18.24);
+    const purchase = CreditCardApr(
+      aprType: 'purchase_apr',
+      aprPercentage: 18.24,
+    );
     const cash = CreditCardApr(aprType: 'cash_apr', aprPercentage: 27.99);
 
     test('prefers the purchase tier whatever order it arrives in', () {
       expect(purchaseApr([cash, purchase])?.aprPercentage, 18.24);
     });
 
-    test('falls back to whatever tier exists so a special-only card still says something', () {
-      expect(purchaseApr([cash])?.aprType, 'cash_apr');
-    });
+    test(
+      'falls back to whatever tier exists so a special-only card still says something',
+      () {
+        expect(purchaseApr([cash])?.aprType, 'cash_apr');
+      },
+    );
 
     test('a tier with no rate is not a rate', () {
-      expect(purchaseApr([const CreditCardApr(aprType: 'purchase_apr')]), isNull);
+      expect(
+        purchaseApr([const CreditCardApr(aprType: 'purchase_apr')]),
+        isNull,
+      );
       expect(purchaseApr([]), isNull);
     });
   });
@@ -121,14 +163,22 @@ void main() {
       );
     });
 
-    test('zero charged is a real answer worth stating, not the same as unreported', () {
-      expect(
-        interestChargedTotal(const [CreditCardApr(aprType: 'purchase_apr', interestChargeAmount: 0)]),
-        0,
-      );
-      expect(interestChargedTotal(const [CreditCardApr(aprType: 'purchase_apr')]), isNull);
-      expect(interestChargedTotal(const []), isNull);
-    });
+    test(
+      'zero charged is a real answer worth stating, not the same as unreported',
+      () {
+        expect(
+          interestChargedTotal(const [
+            CreditCardApr(aprType: 'purchase_apr', interestChargeAmount: 0),
+          ]),
+          0,
+        );
+        expect(
+          interestChargedTotal(const [CreditCardApr(aprType: 'purchase_apr')]),
+          isNull,
+        );
+        expect(interestChargedTotal(const []), isNull);
+      },
+    );
   });
 
   group('aprTypeLabel', () {
@@ -139,10 +189,13 @@ void main() {
       expect(aprTypeLabel('special'), 'Promotional APR');
     });
 
-    test('an unrecognised tier still renders legibly rather than vanishing', () {
-      expect(aprTypeLabel('intro_teaser_apr'), 'Intro Teaser Apr');
-      expect(aprTypeLabel(''), 'APR');
-    });
+    test(
+      'an unrecognised tier still renders legibly rather than vanishing',
+      () {
+        expect(aprTypeLabel('intro_teaser_apr'), 'Intro Teaser Apr');
+        expect(aprTypeLabel(''), 'APR');
+      },
+    );
   });
 
   group('formatAprPercentage', () {

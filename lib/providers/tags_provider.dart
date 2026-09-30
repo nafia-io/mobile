@@ -12,7 +12,12 @@ class TagsState {
 
   factory TagsState.initial() => const TagsState();
 
-  TagsState copyWith({List<Tag>? tags, bool? isLoading, String? error, bool clearError = false}) => TagsState(
+  TagsState copyWith({
+    List<Tag>? tags,
+    bool? isLoading,
+    String? error,
+    bool clearError = false,
+  }) => TagsState(
     tags: tags ?? this.tags,
     isLoading: isLoading ?? this.isLoading,
     error: clearError ? null : (error ?? this.error),
@@ -69,7 +74,8 @@ class TagsNotifier extends Notifier<TagsState> {
 
   /// The Tags screen's Retry. Delegates to the one notifier allowed to write
   /// the namespace; this state follows from `build` watching it.
-  Future<void> fetch() => ref.read(categoriesConfigProvider.notifier).retryLoad();
+  Future<void> fetch() =>
+      ref.read(categoriesConfigProvider.notifier).retryLoad();
 
   Future<Tag> create({required String name, String? color}) async {
     final created = await ApiService.createTag(name: name, color: color);
@@ -92,4 +98,6 @@ class TagsNotifier extends Notifier<TagsState> {
   }
 }
 
-final tagsProvider = NotifierProvider<TagsNotifier, TagsState>(TagsNotifier.new);
+final tagsProvider = NotifierProvider<TagsNotifier, TagsState>(
+  TagsNotifier.new,
+);

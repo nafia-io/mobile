@@ -67,7 +67,9 @@ List<Category> decodeCategories(Map<String, dynamic> data) {
 /// would mean two fetches that can disagree with each other.
 List<Subcategory> decodeSubcategories(Map<String, dynamic> data) {
   final raw = data['subcategories'] as List? ?? const [];
-  return raw.map((e) => Subcategory.fromJson(e as Map<String, dynamic>)).toList();
+  return raw
+      .map((e) => Subcategory.fromJson(e as Map<String, dynamic>))
+      .toList();
 }
 
 /// Tags share this namespace too — see [CategoriesState.tags].
@@ -134,7 +136,11 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     await ConfigStore.write(
       categoriesConfigNamespace,
       0,
-      encodeCategoryConfig(categories: categories, subcategories: const [], tags: const []),
+      encodeCategoryConfig(
+        categories: categories,
+        subcategories: const [],
+        tags: const [],
+      ),
     );
     await AuthService.deleteLegacyCategoriesCache();
   }
@@ -175,16 +181,26 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     await ConfigStore.write(
       categoriesConfigNamespace,
       version,
-      encodeCategoryConfig(categories: categories, subcategories: subcategories, tags: tags),
+      encodeCategoryConfig(
+        categories: categories,
+        subcategories: subcategories,
+        tags: tags,
+      ),
     );
-    state = CategoriesState(categories: categories, subcategories: subcategories, tags: tags);
+    state = CategoriesState(
+      categories: categories,
+      subcategories: subcategories,
+      tags: tags,
+    );
   }
 
   /// Bulk re-parent. A null value clears that subcategory back to its shipped
   /// default. The response already carries the new list, so this writes the
   /// cache from it rather than refetching.
   Future<void> assignSubcategories(Map<String, String?> assignments) async {
-    final (version, subcategories) = await ApiService.putSubcategoryAssignments(assignments);
+    final (version, subcategories) = await ApiService.putSubcategoryAssignments(
+      assignments,
+    );
     await ConfigStore.write(
       categoriesConfigNamespace,
       version,
@@ -236,12 +252,16 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     String? icon,
     String? color,
     bool treatAsSadaqah = false,
-    bool excludeFromSpending = false,
+    bool ignored = false,
     List<String> subcategoryIds = const [],
   }) async {
     final created = await ApiService.createCategory(
-      name: name, icon: icon, color: color, treatAsSadaqah: treatAsSadaqah,
-      excludeFromSpending: excludeFromSpending, subcategoryIds: subcategoryIds,
+      name: name,
+      icon: icon,
+      color: color,
+      treatAsSadaqah: treatAsSadaqah,
+      ignored: ignored,
+      subcategoryIds: subcategoryIds,
     );
     await refreshFromServer();
     // Creating an empty category can't change how anything already resolves;
@@ -258,11 +278,15 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     String? icon,
     String? color,
     bool? treatAsSadaqah,
-    bool? excludeFromSpending,
+    bool? ignored,
   }) async {
     final updated = await ApiService.updateCategory(
-      id, name: name, icon: icon, color: color,
-      treatAsSadaqah: treatAsSadaqah, excludeFromSpending: excludeFromSpending,
+      id,
+      name: name,
+      icon: icon,
+      color: color,
+      treatAsSadaqah: treatAsSadaqah,
+      ignored: ignored,
     );
     await refreshFromServer();
     // Only a treatAsSadaqah change can dispatch a re-apply server-side.
@@ -293,9 +317,10 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   Future<void> ensureLoaded() => _initFuture ?? Future.value();
 }
 
-final categoriesConfigProvider = NotifierProvider<CategoriesNotifier, CategoriesState>(
-  () => CategoriesNotifier(),
-);
+final categoriesConfigProvider =
+    NotifierProvider<CategoriesNotifier, CategoriesState>(
+      () => CategoriesNotifier(),
+    );
 
 /// Backward-compatible derived provider — same `List<Category>` shape
 /// existing screens (filter pills, budget category pickers) already expect,

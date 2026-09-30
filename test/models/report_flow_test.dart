@@ -8,13 +8,38 @@ void main() {
         'currency': 'USD',
         'incomplete': false,
         'nodes': [
-          {'id': 'income:income', 'name': 'Income', 'color': null, 'icon': null, 'kind': 'income', 'total': 3000.0},
-          {'id': 'hub:income', 'name': 'Income', 'color': null, 'icon': null, 'kind': 'hub', 'total': 3000.0},
-          {'id': 'category:housing', 'name': 'Housing', 'color': '#0000FF', 'icon': 'home', 'kind': 'category', 'total': 1000.0},
+          {
+            'id': 'income:income',
+            'name': 'Income',
+            'color': null,
+            'icon': null,
+            'kind': 'income',
+            'total': 3000.0,
+          },
+          {
+            'id': 'hub:income',
+            'name': 'Income',
+            'color': null,
+            'icon': null,
+            'kind': 'hub',
+            'total': 3000.0,
+          },
+          {
+            'id': 'category:housing',
+            'name': 'Housing',
+            'color': '#0000FF',
+            'icon': 'home',
+            'kind': 'category',
+            'total': 1000.0,
+          },
         ],
         'links': [
           {'source': 'income:income', 'target': 'hub:income', 'amount': 3000.0},
-          {'source': 'hub:income', 'target': 'category:housing', 'amount': 1000.0},
+          {
+            'source': 'hub:income',
+            'target': 'category:housing',
+            'amount': 1000.0,
+          },
         ],
       };
 

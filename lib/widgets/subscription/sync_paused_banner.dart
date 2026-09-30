@@ -13,7 +13,10 @@ import '../animated_banner.dart';
 /// [isReadOnlyProvider]; always mounted so [AnimatedBanner] can play its exit when the
 /// user renews. Tap opens the renewal screen.
 class SyncPausedBanner extends ConsumerWidget {
-  const SyncPausedBanner({super.key, this.margin = const EdgeInsets.fromLTRB(20, 16, 20, 0)});
+  const SyncPausedBanner({
+    super.key,
+    this.margin = const EdgeInsets.fromLTRB(20, 16, 20, 0),
+  });
 
   final EdgeInsetsGeometry margin;
 
@@ -48,13 +51,16 @@ class _Card extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.sync_disabled_rounded,
-                  color: nc.warning, size: 20),
+              Icon(Icons.sync_disabled_rounded, color: nc.warning, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Syncing is paused — no new transactions will appear here until you renew.',
-                  style: TextStyle(color: nc.textSecondary, fontSize: 12.5, height: 1.35),
+                  style: TextStyle(
+                    color: nc.textSecondary,
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

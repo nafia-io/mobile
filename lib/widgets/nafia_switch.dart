@@ -75,7 +75,11 @@ class NafiaSwitch extends StatelessWidget {
                     color: Colors.white,
                     shape: BoxShape.circle,
                     boxShadow: [
-                      BoxShadow(color: Color(0x33000000), blurRadius: 2, offset: Offset(0, 1)),
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 2,
+                        offset: Offset(0, 1),
+                      ),
                     ],
                   ),
                 ),

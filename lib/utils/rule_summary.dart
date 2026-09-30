@@ -44,14 +44,21 @@ String ruleSummary(
 /// Amount and account clauses are left one-per-leaf.
 bool _groupable(ConditionLeaf leaf) => leaf.field == RuleField.text;
 
-String _clause(List<ConditionLeaf> group, String conj, String? Function(RuleField, String)? labelFor) {
+String _clause(
+  List<ConditionLeaf> group,
+  String conj,
+  String? Function(RuleField, String)? labelFor,
+) {
   if (group.length == 1) return _leafClause(group.first, labelFor);
   final head = group.first;
   final values = group.map((l) => '"${l.value ?? ''}"').toList();
   return '${head.field.label} ${head.op.label} ${_joinList(values, conj)}';
 }
 
-String _leafClause(ConditionLeaf leaf, String? Function(RuleField, String)? labelFor) {
+String _leafClause(
+  ConditionLeaf leaf,
+  String? Function(RuleField, String)? labelFor,
+) {
   switch (leaf.field) {
     case RuleField.text:
       return '${leaf.field.label} ${leaf.op.label} "${leaf.value ?? ''}"';
@@ -68,11 +75,15 @@ String _leafClause(ConditionLeaf leaf, String? Function(RuleField, String)? labe
       }
     case RuleField.account:
       final id = leaf.value ?? '';
-      final name = (id.isEmpty ? null : labelFor?.call(RuleField.account, id)) ?? (id.isEmpty ? '…' : id);
+      final name =
+          (id.isEmpty ? null : labelFor?.call(RuleField.account, id)) ??
+          (id.isEmpty ? '…' : id);
       return 'Account ${leaf.op.label} $name';
     case RuleField.category:
       final id = leaf.value ?? '';
-      final name = (id.isEmpty ? null : labelFor?.call(RuleField.category, id)) ?? (id.isEmpty ? '…' : id);
+      final name =
+          (id.isEmpty ? null : labelFor?.call(RuleField.category, id)) ??
+          (id.isEmpty ? '…' : id);
       return 'Category ${leaf.op.label} $name';
   }
 }

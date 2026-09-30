@@ -64,16 +64,23 @@ Future<bool?> showDisconnectConnectionSheet(
                 backgroundColor: NafiaColors.brand,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 elevation: 0,
               ),
               child: const Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Keep data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(
+                    'Keep data',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
                   SizedBox(height: 2),
-                  Text('Recommended — history stays in Wallet and Insights',
-                      style: TextStyle(fontSize: 11.5, color: Colors.white70)),
+                  Text(
+                    'Recommended — history stays in Wallet and Insights',
+                    style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                  ),
                 ],
               ),
             ),
@@ -82,11 +89,18 @@ Future<bool?> showDisconnectConnectionSheet(
               onPressed: () => Navigator.pop(sheetCtx, true),
               style: OutlinedButton.styleFrom(
                 foregroundColor: sheetCtx.nc.negative,
-                side: BorderSide(color: sheetCtx.nc.negative.withValues(alpha: 0.4)),
+                side: BorderSide(
+                  color: sheetCtx.nc.negative.withValues(alpha: 0.4),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: const Text('Delete history', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              child: const Text(
+                'Delete history',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(height: 10),
             TextButton(
@@ -95,11 +109,17 @@ Future<bool?> showDisconnectConnectionSheet(
                 backgroundColor: sheetCtx.nc.muted,
                 foregroundColor: sheetCtx.nc.textSecondary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: Text(
                 'Cancel',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: sheetCtx.nc.textSecondary),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: sheetCtx.nc.textSecondary,
+                ),
               ),
             ),
           ],

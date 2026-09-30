@@ -37,7 +37,8 @@ class AnimatedBanner extends StatefulWidget {
   State<AnimatedBanner> createState() => _AnimatedBannerState();
 }
 
-class _AnimatedBannerState extends State<AnimatedBanner> with SingleTickerProviderStateMixin {
+class _AnimatedBannerState extends State<AnimatedBanner>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<double> _size;
@@ -51,8 +52,10 @@ class _AnimatedBannerState extends State<AnimatedBanner> with SingleTickerProvid
     _controller = AnimationController(vsync: this, duration: widget.duration);
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _size = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    _slide = Tween<Offset>(begin: const Offset(0, -0.08), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    _slide = Tween<Offset>(
+      begin: const Offset(0, -0.08),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     if (widget.visible) {
       // Deferred a frame so the entrance always plays, even when this widget
       // is visible from the moment it first mounts (e.g. reopening a screen

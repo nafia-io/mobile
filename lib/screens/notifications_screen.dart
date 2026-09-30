@@ -10,7 +10,8 @@ import '../widgets/fetch_error.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/notifications/notification_list_tile.dart';
 import '../widgets/glass_card.dart';
-import '../widgets/wallet/transactions_tab.dart' show kLoadMoreItemThreshold, shouldTriggerLoadMore;
+import '../widgets/wallet/transactions_tab.dart'
+    show kLoadMoreItemThreshold, shouldTriggerLoadMore;
 
 /// Everything the app has ever said to this user, newest first.
 ///
@@ -23,7 +24,8 @@ class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
@@ -54,10 +56,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     );
   }
 
-  Widget _body(NotificationHistoryState state, NotificationHistoryNotifier notifier) {
+  Widget _body(
+    NotificationHistoryState state,
+    NotificationHistoryNotifier notifier,
+  ) {
     // Skeletons on first load only. A pull-to-refresh keeps the rows it already has
     // rather than blanking a list the user is reading.
-    if (state.isLoading && state.items.isEmpty) return const _NotificationsSkeleton();
+    if (state.isLoading && state.items.isEmpty)
+      return const _NotificationsSkeleton();
 
     // Branched separately from the empty case: a load failure rendered as "you have
     // no notifications" is a lie the user has no way to see through.
@@ -65,7 +71,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       return Center(
         child: FetchErrorState(
           onRetry: notifier.fetch,
-          subtitle: "We couldn't load your notifications. Try again, inshaAllah.",
+          subtitle:
+              "We couldn't load your notifications. Try again, inshaAllah.",
         ),
       );
     }
@@ -92,10 +99,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           20,
           MediaQuery.paddingOf(context).bottom + 24,
         ),
-        itemCount: rows.length + (state.isLoadingMore ? 3 : 0) + (state.loadMoreFailed ? 1 : 0),
+        itemCount:
+            rows.length +
+            (state.isLoadingMore ? 3 : 0) +
+            (state.loadMoreFailed ? 1 : 0),
         itemBuilder: (context, i) {
           if (i >= rows.length) {
-            if (state.loadMoreFailed) return _LoadMoreFailed(onRetry: notifier.retryLoadMore);
+            if (state.loadMoreFailed)
+              return _LoadMoreFailed(onRetry: notifier.retryLoadMore);
             return const Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: NotificationRowSkeleton(),
@@ -112,7 +123,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 totalItems: rows.length,
                 threshold: kLoadMoreItemThreshold,
               )) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => notifier.loadMore());
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => notifier.loadMore(),
+            );
           }
 
           final item = rows[i];
@@ -204,7 +217,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.notifications_none_rounded, size: 40, color: context.nc.textMuted),
+            Icon(
+              Icons.notifications_none_rounded,
+              size: 40,
+              color: context.nc.textMuted,
+            ),
             const SizedBox(height: 12),
             Text(
               'Nothing yet',
@@ -219,7 +236,11 @@ class _EmptyState extends StatelessWidget {
               "When there's something worth telling you — a sadaqah on its way, a "
               "charge that needs a look — it will show up here.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.nc.textSecondary,
+                height: 1.4,
+              ),
             ),
           ],
         ),
@@ -270,7 +291,8 @@ class NotificationRowSkeleton extends StatefulWidget {
   const NotificationRowSkeleton({super.key});
 
   @override
-  State<NotificationRowSkeleton> createState() => _NotificationRowSkeletonState();
+  State<NotificationRowSkeleton> createState() =>
+      _NotificationRowSkeletonState();
 }
 
 class _NotificationRowSkeletonState extends State<NotificationRowSkeleton>
@@ -281,10 +303,14 @@ class _NotificationRowSkeletonState extends State<NotificationRowSkeleton>
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-      ..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -295,57 +321,46 @@ class _NotificationRowSkeletonState extends State<NotificationRowSkeleton>
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _opacity,
-          builder: (context, _) => Opacity(
-            opacity: _opacity.value,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: glassSurfaceDecoration(context, radius: 16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: context.nc.borderLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    child: AnimatedBuilder(
+      animation: _opacity,
+      builder: (context, _) => Opacity(
+        opacity: _opacity.value,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: glassSurfaceDecoration(context, radius: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: context.nc.borderLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Mirrors the real row's title-plus-time line, so the
+                    // swap-in from skeleton to content doesn't reshuffle
+                    // the layout the eye already settled on.
+                    Row(
                       children: [
-                        // Mirrors the real row's title-plus-time line, so the
-                        // swap-in from skeleton to content doesn't reshuffle
-                        // the layout the eye already settled on.
-                        Row(
-                          children: [
-                            Container(
-                              height: 13,
-                              width: 150,
-                              decoration: BoxDecoration(
-                                color: context.nc.borderLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                            const Spacer(),
-                            Container(
-                              height: 10,
-                              width: 32,
-                              decoration: BoxDecoration(
-                                color: context.nc.borderLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 9),
                         Container(
-                          height: 11,
-                          width: double.infinity,
+                          height: 13,
+                          width: 150,
+                          decoration: BoxDecoration(
+                            color: context.nc.borderLight,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          height: 10,
+                          width: 32,
                           decoration: BoxDecoration(
                             color: context.nc.borderLight,
                             borderRadius: BorderRadius.circular(6),
@@ -353,11 +368,22 @@ class _NotificationRowSkeletonState extends State<NotificationRowSkeleton>
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 9),
+                    Container(
+                      height: 11,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

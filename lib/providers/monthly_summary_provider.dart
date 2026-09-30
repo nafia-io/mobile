@@ -120,8 +120,14 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
 
   for (final tx in monthTransactions) {
     // Out of income and expenses, same as the server's totals — this is the
-    // loading/offline stand-in for them, so it must agree.
-    if (tx.isExcluded) continue;
+    // loading/offline stand-in for them, so it must agree. A transfer and an
+    // ignored row are neither; a refund is money back that comes off spending,
+    // never income (its amount is negative, so adding it subtracts).
+    if (tx.kind.leavesTotals) continue;
+    if (tx.isRefund) {
+      totalExpenses += tx.amount;
+      continue;
+    }
     if (tx.type == TransactionType.income) {
       // Plaid sign convention: income transactions carry a negative amount.
       totalIncome += -tx.amount;

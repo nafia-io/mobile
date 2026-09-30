@@ -7,7 +7,10 @@ import 'package:nafia/widgets/tags/tag_chip.dart';
 const _tag = Tag(id: 'ut_1', name: 'Umrah', color: '#1D4ED8');
 
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-  MaterialApp(theme: NafiaTheme.light, home: Scaffold(body: Center(child: child))),
+  MaterialApp(
+    theme: NafiaTheme.light,
+    home: Scaffold(body: Center(child: child)),
+  ),
 );
 
 void main() {
@@ -16,7 +19,9 @@ void main() {
     expect(find.text('Umrah'), findsOneWidget);
   });
 
-  testWidgets('shows no close button unless the row is editable', (tester) async {
+  testWidgets('shows no close button unless the row is editable', (
+    tester,
+  ) async {
     await _pump(tester, const TagChip(tag: _tag));
     expect(find.byIcon(Icons.close_rounded), findsNothing);
   });
@@ -33,7 +38,12 @@ void main() {
   testWidgets('a tag with no color still renders', (tester) async {
     // The server allows a null color; falling back rather than throwing is the
     // same rule category icons follow for an unknown slug.
-    await _pump(tester, const TagChip(tag: Tag(id: 'ut_2', name: 'Family')));
+    await _pump(
+      tester,
+      const TagChip(
+        tag: Tag(id: 'ut_2', name: 'Family'),
+      ),
+    );
     expect(find.text('Family'), findsOneWidget);
   });
 

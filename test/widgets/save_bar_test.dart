@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/widgets/save_bar.dart';
 
-Widget _wrap(Widget child) =>
-    MaterialApp(theme: NafiaTheme.light, home: Scaffold(body: child));
+Widget _wrap(Widget child) => MaterialApp(
+  theme: NafiaTheme.light,
+  home: Scaffold(body: child),
+);
 
 void main() {
   testWidgets('renders the label', (tester) async {
@@ -26,11 +28,7 @@ void main() {
     var tapped = false;
     await tester.pumpWidget(
       _wrap(
-        SaveBar(
-          label: 'Save',
-          enabled: false,
-          onPressed: () => tapped = true,
-        ),
+        SaveBar(label: 'Save', enabled: false, onPressed: () => tapped = true),
       ),
     );
 

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../config/theme.dart';
 import '../../models/transaction.dart';
+import '../../providers/accounts_provider.dart';
 import '../../providers/auth_provider.dart' show categoryNamesProvider;
 import '../../providers/categories_provider.dart';
 import '../../utils/category_color.dart';
@@ -12,6 +13,9 @@ import '../../utils/category_icons.dart';
 import '../../utils/currency_format.dart';
 import '../../utils/transaction_display.dart';
 import '../transaction_detail_sheet.dart';
+import '../animated_sliver_list.dart' show kListItemMotion;
+import '../top_toast.dart';
+import '../transaction_kind_sheet.dart';
 import '../transaction_list_item.dart';
 
 /// One review card's content, filling the whole card top to bottom — the
@@ -78,6 +82,10 @@ class ReviewCardContent extends ConsumerWidget {
         : TransactionListItem.categoryColor(displayCategory);
     final icon = isTransfer
         ? Icons.swap_horiz_rounded
+        : transaction.isRefund
+        ? Icons.assignment_return_outlined
+        : transaction.isIgnored
+        ? Icons.visibility_off_outlined
         : isIncome
         ? Icons.account_balance_outlined
         : resolvedCategory != null
@@ -102,12 +110,8 @@ class ReviewCardContent extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => showTransactionDetail(
-          context,
-          transaction,
-          onChanged: onEdit,
-          markSeenOnOpen: false,
-        ),
+        onTap: () =>
+            showTransactionDetail(context, transaction, markSeenOnOpen: false),
         child: Ink(
           width: double.infinity,
           height: double.infinity,
@@ -120,26 +124,76 @@ class ReviewCardContent extends ConsumerWidget {
           ),
           child: Column(
             children: [
+              // The hero is centred in the space above the chips and the kind
+              // banner floats over the bottom of that same space instead of
+              // sitting in the column: a banner in the flow pushed the hero up
+              // by half its own height, so the same card sat at a different
+              // level depending on whether it happened to be a refund. A
+              // transfer, refund or ignored card says what it is paired with
+              // and offers the one-tap way to say it isn't — the question the
+              // deck exists to ask about it. A normal card has nothing here.
               Expanded(
-                child: Center(
-                  child: _Hero(
-                    icon: icon,
-                    iconUrl: iconUrl,
-                    merchant: displayMerchant,
-                    subtitle: _subtitle(),
-                    amount: isTransfer
-                        ? formatAmount(
-                            transaction.displayAmount,
-                            transaction.isoCurrencyCode,
-                          )
-                        : formatSignedAmount(
-                            isIncome
-                                ? transaction.displayAmount
-                                : -transaction.displayAmount,
-                            transaction.isoCurrencyCode,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Center(
+                        child: _Hero(
+                          icon: icon,
+                          iconUrl: iconUrl,
+                          merchant: displayMerchant,
+                          subtitle: _subtitle(),
+                          amount: isTransfer
+                              ? formatAmount(
+                                  transaction.displayAmount,
+                                  transaction.isoCurrencyCode,
+                                )
+                              : formatSignedAmount(
+                                  isIncome
+                                      ? transaction.displayAmount
+                                      : -transaction.displayAmount,
+                                  transaction.isoCurrencyCode,
+                                ),
+                          pending: transaction.pending,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 20,
+                      right: 20,
+                      bottom: 12,
+                      // Turning the card Normal (or Undo) fades the banner
+                      // out and drops it a little rather than cutting it —
+                      // keyed by kind, so the outgoing one keeps showing what
+                      // it said while it leaves.
+                      child: AnimatedSwitcher(
+                        duration: kListItemMotion,
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.25),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
                           ),
-                    pending: transaction.pending,
-                  ),
+                        ),
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.bottomCenter,
+                          children: [...previous, ?current],
+                        ),
+                        child: !_showsKindBanner(transaction)
+                            ? const SizedBox.shrink(key: ValueKey('kind-none'))
+                            : _KindBanner(
+                                key: ValueKey(_kindBannerKey(transaction)),
+                                transaction: transaction,
+                                onEdit: onEdit,
+                                hostContext: context,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -155,6 +209,11 @@ class ReviewCardContent extends ConsumerWidget {
                       compact: true,
                     ),
                     TagsRow(
+                      transaction: transaction,
+                      onEdit: onEdit,
+                      compact: true,
+                    ),
+                    TransactionKindRow(
                       transaction: transaction,
                       onEdit: onEdit,
                       compact: true,
@@ -290,4 +349,188 @@ class _Hero extends StatelessWidget {
     ),
     child: Icon(icon, color: Colors.white, size: 28),
   );
+}
+
+/// Whether a card says how it is linked: it is a transfer, a refund or ignored —
+/// or a purchase somebody has refunded, so the link reads from *both* ends.
+bool _showsKindBanner(Transaction t) =>
+    t.kind != TransactionKind.normal || t.isRefunded;
+
+/// Which banner a card shows — a different one animates, rather than morphing.
+String _kindBannerKey(Transaction t) => '${t.kind.name}:${t.isRefunded}';
+
+/// What a transfer, refund or ignored card is — "Refund of Uniqlo · Aug 3",
+/// "Transfer with Savings ••4821", "Left out of income and spending" — and the
+/// one-tap "Not a refund" / "Not a transfer" / "Count it" that undoes it: the
+/// purchase goes back to being spending and the credit to being income. Changing it to something else, or to a different pairing, is
+/// the Type chip below.
+class _KindBanner extends ConsumerStatefulWidget {
+  final Transaction transaction;
+  final TxEdit onEdit;
+
+  /// The card's own context. The banner disappears the moment the card turns
+  /// Normal, so the Undo toast is shown from this instead — it stays mounted
+  /// for as long as the card does, and sits under the root overlay.
+  final BuildContext hostContext;
+
+  const _KindBanner({
+    super.key,
+    required this.transaction,
+    required this.onEdit,
+    required this.hostContext,
+  });
+
+  @override
+  ConsumerState<_KindBanner> createState() => _KindBannerState();
+}
+
+class _KindBannerState extends ConsumerState<_KindBanner> {
+  bool _busy = false;
+
+  /// The row the banner's button reclassifies. A refund or transfer card's own
+  /// row; for a refunded *purchase*, the one refund that gave it back (the
+  /// button only exists when there is exactly one — with several, which one
+  /// would "not refunded" mean?).
+  Transaction? get _subject {
+    final tx = widget.transaction;
+    if (tx.kind != TransactionKind.normal) return tx;
+    return tx.refunds.length == 1 ? tx.refunds.single : null;
+  }
+
+  Future<void> _separate() async {
+    final subject = _subject;
+    if (_busy || subject == null) return;
+    setState(() => _busy = true);
+    final purchase = widget.transaction;
+    final fromPurchase = purchase.kind == TransactionKind.normal;
+    final host = widget.hostContext;
+    final ok = await applyTransactionKind(
+      host,
+      subject,
+      const KindChoice(TransactionKind.normal),
+    );
+    // On success the banner is on its way out (and stays inert while it goes);
+    // only a failure hands the button back.
+    if (!ok && mounted) setState(() => _busy = false);
+    if (!ok || !host.mounted) return;
+    showTopToast(
+      host,
+      message: fromPurchase
+          ? 'Marked as not refunded'
+          : switch (subject.kind) {
+              TransactionKind.refund => 'Marked as not a refund',
+              TransactionKind.transfer => 'Marked as not a transfer',
+              _ => 'Now counted again',
+            },
+      actionLabel: 'Undo',
+      duration: const Duration(seconds: 6),
+      // Puts back what it was, pairing included. It is now the person's own
+      // answer rather than the matcher's guess — undo restores the kind, not
+      // the "detected" label.
+      onAction: () => applyTransactionKind(
+        host,
+        subject,
+        KindChoice(subject.kind, fromPurchase ? purchase : subject.counterpart),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = widget.transaction;
+    final accounts = ref.watch(accountsProvider.select((s) => s.accounts));
+    final refunded = tx.kind == TransactionKind.normal;
+    final p = kindPresentation(refunded ? TransactionKind.refund : tx.kind);
+    // A pair is detected by the matcher; Ignored comes from a rule or category.
+    // A refunded purchase says what came back and who gave it.
+    final String title;
+    final String? pairing;
+    if (refunded) {
+      title = tx.isFullyRefunded
+          ? 'Refunded'
+          : '${formatAmount(tx.refundedAmount, tx.isoCurrencyCode)} refunded';
+      final refunds = tx.refunds;
+      pairing = refunds.length == 1
+          ? 'By ${refunds.single.merchantName ?? refunds.single.title} · '
+                '${DateFormat('MMM d').format(refunds.single.date)}'
+          : 'By ${refunds.length} refunds';
+    } else {
+      pairing = describeKindPairing(tx, accounts);
+      title = tx.kindManual
+          ? p.label
+          : tx.isIgnored
+          ? 'Ignored automatically'
+          : '${p.label} detected';
+    }
+    final canSeparate = _subject != null;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.32)),
+      ),
+      child: Row(
+        children: [
+          Icon(p.icon, size: 18, color: Colors.white),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                if (pairing != null)
+                  Text(
+                    pairing,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (canSeparate) ...[
+            const SizedBox(width: 6),
+            TextButton(
+              onPressed: _busy ? null : _separate,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                refunded
+                    ? 'Not refunded'
+                    : switch (tx.kind) {
+                        TransactionKind.refund => 'Not a refund',
+                        TransactionKind.transfer => 'Not a transfer',
+                        _ => 'Count it',
+                      },
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

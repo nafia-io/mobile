@@ -4,14 +4,14 @@ import 'package:nafia/models/rule.dart';
 import 'package:nafia/models/transaction.dart';
 
 Map<String, dynamic> _row(String id, {Object? seen}) => {
-      'externalId': id,
-      'accountExternalId': 'acc',
-      'name': 'Shop',
-      'amount': 4.5,
-      'date': '2026-09-20',
-      'pending': false,
-      'seen': ?seen,
-    };
+  'externalId': id,
+  'accountExternalId': 'acc',
+  'name': 'Shop',
+  'amount': 4.5,
+  'date': '2026-09-20',
+  'pending': false,
+  'seen': ?seen,
+};
 
 void main() {
   group('ReviewMode', () {
@@ -25,13 +25,18 @@ void main() {
   });
 
   group('Transaction.seen', () {
-    test('parses from the wire and defaults to seen when absent (an older server)', () {
-      expect(Transaction.fromJson(_row('a', seen: false)).seen, isFalse);
-      expect(Transaction.fromJson(_row('b')).seen, isTrue);
-    });
+    test(
+      'parses from the wire and defaults to seen when absent (an older server)',
+      () {
+        expect(Transaction.fromJson(_row('a', seen: false)).seen, isFalse);
+        expect(Transaction.fromJson(_row('b')).seen, isTrue);
+      },
+    );
 
     test('withSeen changes only the flag — tags and the rest survive', () {
-      final tx = Transaction.fromJson(_row('a', seen: false)).withTags(['ut_1']).withSadaqah(true);
+      final tx = Transaction.fromJson(
+        _row('a', seen: false),
+      ).withTags(['ut_1']).withKind(TransactionKind.sadaqah);
       final seen = tx.withSeen(true);
       expect(seen.seen, isTrue);
       expect(seen.tagIds, ['ut_1']);
@@ -40,8 +45,8 @@ void main() {
 
     test('every other copy path keeps it', () {
       final tx = Transaction.fromJson(_row('a', seen: false));
-      expect(tx.withSadaqah(true).seen, isFalse);
-      expect(tx.withExcluded(true).seen, isFalse);
+      expect(tx.withKind(TransactionKind.sadaqah).seen, isFalse);
+      expect(tx.withKind(TransactionKind.ignored).seen, isFalse);
       expect(tx.withNotes('hi').seen, isFalse);
       expect(tx.withTags(['x']).seen, isFalse);
       expect(tx.withCategory('dining').seen, isFalse);
@@ -77,8 +82,16 @@ void main() {
         expect(RuleActions.fromJson(a.toJson()).flagForReview, v);
         expect(a.isEmpty, isFalse);
       }
-      expect(const RuleActions().toJson().containsKey('flagForReview'), isFalse);
-      expect(const RuleActions(flagForReview: true).copyWith(clearFlagForReview: true).flagForReview, isNull);
+      expect(
+        const RuleActions().toJson().containsKey('flagForReview'),
+        isFalse,
+      );
+      expect(
+        const RuleActions(
+          flagForReview: true,
+        ).copyWith(clearFlagForReview: true).flagForReview,
+        isNull,
+      );
     });
   });
 }

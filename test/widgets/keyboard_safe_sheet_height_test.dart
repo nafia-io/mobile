@@ -26,16 +26,17 @@ Future<double> _computedMaxHeight(
 
 void main() {
   group('keyboardSafeSheetMaxHeight', () {
-    testWidgets('with no keyboard open, is the plain fraction of screen height', (
-      tester,
-    ) async {
-      final h = await _computedMaxHeight(
-        tester,
-        const MediaQueryData(size: Size(400, 800)),
-        fraction: 0.7,
-      );
-      expect(h, 560); // 800 * 0.7
-    });
+    testWidgets(
+      'with no keyboard open, is the plain fraction of screen height',
+      (tester) async {
+        final h = await _computedMaxHeight(
+          tester,
+          const MediaQueryData(size: Size(400, 800)),
+          fraction: 0.7,
+        );
+        expect(h, 560); // 800 * 0.7
+      },
+    );
 
     testWidgets(
       'once the keyboard covers enough that the fraction would overflow, '
@@ -126,9 +127,7 @@ void main() {
           ),
         );
 
-        final topLeft = tester.getTopLeft(
-          find.byType(KeyboardSafeSheetHeight),
-        );
+        final topLeft = tester.getTopLeft(find.byType(KeyboardSafeSheetHeight));
         // Total on-screen height is content (260, capped by the room above
         // the keyboard and below the status bar) + the keyboard padding
         // (500) = 760, so the sheet's top must sit at y=40 — flush with the

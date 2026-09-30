@@ -11,6 +11,7 @@ import 'budget_burn_chart.dart';
 import 'budget_progress_bar.dart';
 
 import '../glass_card.dart';
+
 /// The budgets screen's headline card — replaces the old two flat
 /// "Budgeted"/"Spent" tiles with the number budgeting is actually about:
 /// what's left (or how far over), a status read, the burn-up chart, and a
@@ -56,7 +57,11 @@ class BudgetMonthHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = budgetStatusFor(spent: totalSpent, limit: totalBudgeted, pace: pace);
+    final status = budgetStatusFor(
+      spent: totalSpent,
+      limit: totalBudgeted,
+      pace: pace,
+    );
     final color = colorForBudgetStatus(context, status);
     final remaining = totalBudgeted - totalSpent;
     final over = remaining < 0;
@@ -94,8 +99,8 @@ class BudgetMonthHeader extends StatelessWidget {
                       spentIncomplete
                           ? '—'
                           : over
-                              ? '${wholeFmt.format(-remaining)} over'
-                              : '${wholeFmt.format(remaining)} left',
+                          ? '${wholeFmt.format(-remaining)} over'
+                          : '${wholeFmt.format(remaining)} left',
                       style: NafiaNumberText.style(
                         fontSize: 32,
                         fontWeight: FontWeight.w700,
@@ -110,7 +115,10 @@ class BudgetMonthHeader extends StatelessWidget {
                       spentIncomplete
                           ? '— of ${centsFmt.format(totalBudgeted)} spent'
                           : '${centsFmt.format(totalSpent)} of ${centsFmt.format(totalBudgeted)} spent',
-                      style: GoogleFonts.dmMono(fontSize: 13, color: context.nc.textSecondary),
+                      style: GoogleFonts.dmMono(
+                        fontSize: 13,
+                        color: context.nc.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -118,14 +126,21 @@ class BudgetMonthHeader extends StatelessWidget {
               if (!spentIncomplete) ...[
                 const SizedBox(width: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: statusSurface,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     statusLabel,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
                   ),
                 ),
               ],
@@ -149,8 +164,14 @@ class BudgetMonthHeader extends StatelessWidget {
             ),
           if (!spentIncomplete && chart != null && chart.isNotEmpty) ...[
             const SizedBox(height: 16),
-            BudgetBurnChart(cumulativeSpend: chart, limit: totalBudgeted, pace: pace),
-          ] else if (!spentIncomplete && !pace.isFutureMonth && chartLoading) ...[
+            BudgetBurnChart(
+              cumulativeSpend: chart,
+              limit: totalBudgeted,
+              pace: pace,
+            ),
+          ] else if (!spentIncomplete &&
+              !pace.isFutureMonth &&
+              chartLoading) ...[
             // Same 110px height as BudgetBurnChart's own SizedBox, so
             // nothing shifts once the real chart swaps in. Gated on
             // `!pace.isFutureMonth` because BudgetBurnChart renders nothing
@@ -192,7 +213,11 @@ class BudgetMonthHeader extends StatelessWidget {
       ];
     } else if (pace.isPastMonth) {
       tiles = [
-        StatChip(label: 'Spent', value: spentValue, valueColor: context.nc.textPrimary),
+        StatChip(
+          label: 'Spent',
+          value: spentValue,
+          valueColor: context.nc.textPrimary,
+        ),
         StatChip(
           label: 'Budgeted',
           value: fmt.format(totalBudgeted),
@@ -214,7 +239,9 @@ class BudgetMonthHeader extends StatelessWidget {
           value: remainingValue,
           valueColor: spentIncomplete
               ? context.nc.textSecondary
-              : (over ? context.nc.negative : colorForBudgetStatus(context, status)),
+              : (over
+                    ? context.nc.negative
+                    : colorForBudgetStatus(context, status)),
         ),
         StatChip(
           label: 'Per day',

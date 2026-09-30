@@ -14,53 +14,60 @@ void main() {
   // the entire available height instead of staying compact. AppEmptyState
   // sets mainAxisSize.min itself so every screen using it is safe by
   // construction — this test guards that from regressing.
-  testWidgets('stays its natural compact size when centered in a finite-but-loose viewport', (tester) async {
-    tester.view.physicalSize = const Size(400, 1600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'stays its natural compact size when centered in a finite-but-loose viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: Scaffold(
-        body: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: AppEmptyState(
-                  icon: Icons.info_outline_rounded,
-                  title: 'Nothing here yet',
-                  message: 'A short description of the empty state.',
-                  buttonLabel: 'Do Something',
-                  onButtonTap: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NafiaTheme.light,
+          home: Scaffold(
+            body: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: AppEmptyState(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Nothing here yet',
+                      message: 'A short description of the empty state.',
+                      buttonLabel: 'Do Something',
+                      onButtonTap: () {},
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final size = tester.getSize(find.byType(AppEmptyState));
-    expect(size.height, lessThan(500));
-  });
+      final size = tester.getSize(find.byType(AppEmptyState));
+      expect(size.height, lessThan(500));
+    },
+  );
 
   testWidgets('renders no button when the CTA is omitted', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: const Scaffold(
-        body: Center(
-          child: AppEmptyState(
-            icon: Icons.info_outline_rounded,
-            title: 'Nothing here yet',
-            message: 'A short description of the empty state.',
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: const Scaffold(
+          body: Center(
+            child: AppEmptyState(
+              icon: Icons.info_outline_rounded,
+              title: 'Nothing here yet',
+              message: 'A short description of the empty state.',
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     expect(find.byType(InkWell), findsNothing);
     expect(find.text('Nothing here yet'), findsOneWidget);
@@ -68,20 +75,22 @@ void main() {
 
   testWidgets('tapping the button invokes onButtonTap', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: Scaffold(
-        body: Center(
-          child: AppEmptyState(
-            icon: Icons.info_outline_rounded,
-            title: 'Nothing here yet',
-            message: 'A short description of the empty state.',
-            buttonLabel: 'Do Something',
-            onButtonTap: () => tapped = true,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: AppEmptyState(
+              icon: Icons.info_outline_rounded,
+              title: 'Nothing here yet',
+              message: 'A short description of the empty state.',
+              buttonLabel: 'Do Something',
+              onButtonTap: () => tapped = true,
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('Do Something'));
     expect(tapped, isTrue);

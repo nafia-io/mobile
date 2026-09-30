@@ -19,7 +19,10 @@ class CategoryIconAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: tintFor(color, isDark: isDark), shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: tintFor(color, isDark: isDark),
+        shape: BoxShape.circle,
+      ),
       child: Icon(iconForSlug(category.icon), color: color, size: size * 0.5),
     );
   }
@@ -68,12 +71,21 @@ class CategoryChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: flat
               ? BoxDecoration(
-                  border: showDivider ? Border(bottom: BorderSide(color: context.nc.borderLight)) : null,
+                  border: showDivider
+                      ? Border(
+                          bottom: BorderSide(color: context.nc.borderLight),
+                        )
+                      : null,
                 )
               : BoxDecoration(
-                  color: selected ? color.withValues(alpha: 0.10) : Colors.transparent,
+                  color: selected
+                      ? color.withValues(alpha: 0.10)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: selected ? color : context.nc.border, width: selected ? 1.5 : 1),
+                  border: Border.all(
+                    color: selected ? color : context.nc.border,
+                    width: selected ? 1.5 : 1,
+                  ),
                 ),
           child: Row(
             children: [
@@ -104,7 +116,10 @@ class CategoryChip extends StatelessWidget {
                             key: const Key('sadaqah_dot'),
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(color: NafiaColors.gold, shape: BoxShape.circle),
+                            decoration: const BoxDecoration(
+                              color: NafiaColors.gold,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ],
                       ],
@@ -114,7 +129,10 @@ class CategoryChip extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           subtitle!,
-                          style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.nc.textSecondary,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

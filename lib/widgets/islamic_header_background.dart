@@ -22,10 +22,7 @@ class NafiaHeaderBackground extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final gradient = isDark ? NafiaGradients.brandDark : NafiaGradients.brand;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: borderRadius,
-      ),
+      decoration: BoxDecoration(gradient: gradient, borderRadius: borderRadius),
       child: CustomPaint(
         painter: const _ConcentricRingsPainter(),
         child: child,

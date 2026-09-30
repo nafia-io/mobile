@@ -60,7 +60,8 @@ class AuthService {
   /// Raw legacy cache read, for the one-time migration to [ConfigStore] —
   /// see `CategoriesNotifier._migrateLegacyCacheIfNeeded`. Null if there's
   /// nothing to migrate (already migrated, or a fresh install).
-  static Future<String?> readLegacyCategoriesCache() => _storage.read(key: _legacyCategoriesKey);
+  static Future<String?> readLegacyCategoriesCache() =>
+      _storage.read(key: _legacyCategoriesKey);
 
   static Future<void> deleteLegacyCategoriesCache() async {
     await _storage.delete(key: _legacyCategoriesKey);

@@ -58,7 +58,12 @@ class CharityOrganizationsNotifier extends Notifier<CharityOrganizationsState> {
   Future<void> fetch({String? search, bool? zakatOnly}) async {
     final query = search ?? state.searchQuery;
     final filterToZakat = zakatOnly ?? state.zakatOnly;
-    state = state.copyWith(isLoading: true, error: null, searchQuery: query, zakatOnly: filterToZakat);
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      searchQuery: query,
+      zakatOnly: filterToZakat,
+    );
     try {
       final orgs = await ApiService.fetchCharityOrganizations(
         search: query,
@@ -99,7 +104,10 @@ class CharityOrganizationsNotifier extends Notifier<CharityOrganizationsState> {
 
     final position = await LocationService.getCurrentPosition();
     if (position == null) return false;
-    state = state.copyWith(userLat: position.latitude, userLng: position.longitude);
+    state = state.copyWith(
+      userLat: position.latitude,
+      userLng: position.longitude,
+    );
     return true;
   }
 }
@@ -115,7 +123,7 @@ final charityOrganizationsProvider =
 /// requested once a donor has actually selected an org. `.family` keyed by
 /// org id, so switching masjids re-triggers a fresh loading state rather
 /// than reusing a stale one.
-final charityOrganizationProfileProvider = FutureProvider.family<CharityOrganization, int>(
-  (ref, orgId) => ApiService.fetchCharityOrganization(orgId),
-);
-
+final charityOrganizationProfileProvider =
+    FutureProvider.family<CharityOrganization, int>(
+      (ref, orgId) => ApiService.fetchCharityOrganization(orgId),
+    );

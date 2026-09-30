@@ -232,7 +232,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await ref.read(authProvider.notifier).onSessionRefresh();
         if (mounted) _postAuthRedirect();
       } else if (response.statusCode == 409) {
-        _showError('This email is registered with a password. Please sign in with your password');
+        _showError(
+          'This email is registered with a password. Please sign in with your password',
+        );
       } else {
         _showError('Google sign in failed. Please try again');
       }
@@ -288,7 +290,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   color: context.nc.surface,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(36),
+                  ),
                 ),
               ),
             ),
@@ -345,12 +349,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: () => context.push('/onboarding'),
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.white.withValues(alpha: 0.8),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                       ),
-                      icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
+                      icon: const Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 16,
+                      ),
                       label: const Text(
                         'Take the tour',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -395,7 +408,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // Password
                       _Field(
                         controller: _passwordController,
-                        hint: _isSignUp ? 'Password (min. 8 characters)' : 'Password',
+                        hint: _isSignUp
+                            ? 'Password (min. 8 characters)'
+                            : 'Password',
                         icon: Icons.lock_outline_rounded,
                         obscureText: _obscurePassword,
                         suffixIcon: IconButton(
@@ -528,11 +543,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onPressed: _isLoading
                                 ? null
                                 : () => setState(() {
-                                      _isSignUp = !_isSignUp;
-                                      _nameController.clear();
-                                      _emailController.clear();
-                                      _passwordController.clear();
-                                    }),
+                                    _isSignUp = !_isSignUp;
+                                    _nameController.clear();
+                                    _emailController.clear();
+                                    _passwordController.clear();
+                                  }),
                             style: TextButton.styleFrom(
                               foregroundColor: NafiaColors.brand,
                               padding: const EdgeInsets.symmetric(

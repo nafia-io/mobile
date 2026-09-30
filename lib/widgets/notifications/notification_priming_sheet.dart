@@ -29,7 +29,9 @@ enum NotificationPrimingResult {
 /// notify about before the OS prompt is spent. Only the "Enable" button
 /// calls [PushService.requestPermission] — the system prompt shows exactly
 /// once per iOS install, so it must never fire from a cold, unexplained ask.
-Future<NotificationPrimingResult> showNotificationPrimingSheet(BuildContext context) async {
+Future<NotificationPrimingResult> showNotificationPrimingSheet(
+  BuildContext context,
+) async {
   final result = await showModalBottomSheet<NotificationPrimingResult>(
     context: context,
     useRootNavigator: true,
@@ -126,7 +128,9 @@ Future<NotificationPrimingResult> showNotificationPrimingSheet(BuildContext cont
                 backgroundColor: NafiaColors.brand,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 elevation: 0,
               ),
               child: const Text(
@@ -136,16 +140,23 @@ Future<NotificationPrimingResult> showNotificationPrimingSheet(BuildContext cont
             ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pop(sheetCtx, NotificationPrimingResult.declined),
+              onPressed: () =>
+                  Navigator.pop(sheetCtx, NotificationPrimingResult.declined),
               style: TextButton.styleFrom(
                 backgroundColor: sheetCtx.nc.muted,
                 foregroundColor: sheetCtx.nc.textSecondary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: Text(
                 'Not now',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: sheetCtx.nc.textSecondary),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: sheetCtx.nc.textSecondary,
+                ),
               ),
             ),
           ],
@@ -179,7 +190,11 @@ class _PrimingBullet extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: context.nc.textPrimary),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textPrimary,
+            ),
           ),
         ),
       ],

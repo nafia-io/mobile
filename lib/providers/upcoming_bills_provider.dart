@@ -17,6 +17,7 @@ class UpcomingBillsState {
   final bool totalIncomplete;
 
   final bool isLoading;
+
   /// True when the backend is still pulling fresh data from Plaid (last
   /// response had status "syncing"). The caller should offer a manual retry.
   final bool isSyncing;
@@ -51,18 +52,17 @@ class UpcomingBillsState {
     String? error,
     DateTime? lastFetchedAt,
   }) => UpcomingBillsState(
-    bills:           bills           ?? this.bills,
-    total:           total           ?? this.total,
-    currency:        currency        ?? this.currency,
+    bills: bills ?? this.bills,
+    total: total ?? this.total,
+    currency: currency ?? this.currency,
     totalIncomplete: totalIncomplete ?? this.totalIncomplete,
-    isLoading:       isLoading       ?? this.isLoading,
-    isSyncing:       isSyncing,
-    error:           error,
-    lastFetchedAt:   lastFetchedAt ?? this.lastFetchedAt,
+    isLoading: isLoading ?? this.isLoading,
+    isSyncing: isSyncing,
+    error: error,
+    lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
   );
 
-  static UpcomingBillsState initial() =>
-      const UpcomingBillsState(bills: []);
+  static UpcomingBillsState initial() => const UpcomingBillsState(bills: []);
 }
 
 class UpcomingBillsNotifier extends Notifier<UpcomingBillsState> {
@@ -78,26 +78,23 @@ class UpcomingBillsNotifier extends Notifier<UpcomingBillsState> {
           // Rebuilt (not copyWith) so a server that stops sending the converted
           // total clears the stale one rather than leaving it pinned.
           state = UpcomingBillsState(
-            bills:           dto.bills,
-            total:           dto.totalAmount,
-            currency:        dto.currency,
+            bills: dto.bills,
+            total: dto.totalAmount,
+            currency: dto.currency,
             totalIncomplete: dto.totalIncomplete,
-            isLoading:       false,
-            lastFetchedAt:   DateTime.now(),
+            isLoading: false,
+            lastFetchedAt: DateTime.now(),
           );
         case RecurringSyncing():
           state = state.copyWith(isLoading: false, isSyncing: true);
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error:     e.toString(),
-      );
+      state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 }
 
 final upcomingBillsProvider =
     NotifierProvider<UpcomingBillsNotifier, UpcomingBillsState>(
-  UpcomingBillsNotifier.new,
-);
+      UpcomingBillsNotifier.new,
+    );

@@ -27,13 +27,17 @@ class Budget {
     monthlyLimit: monthlyLimit ?? this.monthlyLimit,
   );
 
-  factory Budget.fromJson(Map<String, dynamic> json, {String? knownCategoryName}) => Budget(
+  factory Budget.fromJson(
+    Map<String, dynamic> json, {
+    String? knownCategoryName,
+  }) => Budget(
     id: json['id'] as String,
     userId: json['userId'] as String?,
     categoryId: json['categoryId'] as String,
-    categoryName: (json['categoryName'] as String?)
-        ?? knownCategoryName
-        ?? (json['categoryId'] as String),
+    categoryName:
+        (json['categoryName'] as String?) ??
+        knownCategoryName ??
+        (json['categoryId'] as String),
     monthlyLimit: (json['monthlyLimit'] as num).toDouble(),
   );
 
@@ -51,6 +55,7 @@ class BudgetWithSpending {
   final String categoryId;
   final String categoryName;
   final double monthlyLimit;
+
   /// The currency [monthlyLimit] was typed in. `spent` is always in the reporting
   /// currency — per-row native, converted totals.
   final String currency;
@@ -129,7 +134,6 @@ class BudgetOverview {
     totalCount: 0,
   );
 }
-
 
 /// Combined view model: a spending category optionally paired with a budget.
 class SpendingBudgetItem {

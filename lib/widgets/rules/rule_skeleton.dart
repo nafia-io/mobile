@@ -9,15 +9,22 @@ class RuleSkeleton extends StatefulWidget {
   State<RuleSkeleton> createState() => _RuleSkeletonState();
 }
 
-class _RuleSkeletonState extends State<RuleSkeleton> with SingleTickerProviderStateMixin {
+class _RuleSkeletonState extends State<RuleSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -35,13 +42,30 @@ class _RuleSkeletonState extends State<RuleSkeleton> with SingleTickerProviderSt
           opacity: _opacity.value,
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 120, height: 14, decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: 120,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: context.nc.border,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
                 const SizedBox(height: 10),
-                Container(width: double.infinity, height: 12, decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: double.infinity,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: context.nc.border,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
               ],
             ),
           ),

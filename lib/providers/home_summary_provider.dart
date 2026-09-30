@@ -46,14 +46,14 @@ class HomeSummaryState {
     int? summaryYear,
     int? summaryMonth,
   }) => HomeSummaryState(
-        summary: summary ?? this.summary,
-        isLoading: isLoading ?? this.isLoading,
-        pending: pending ?? this.pending,
-        error: error,
-        lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
-        summaryYear: summaryYear ?? this.summaryYear,
-        summaryMonth: summaryMonth ?? this.summaryMonth,
-      );
+    summary: summary ?? this.summary,
+    isLoading: isLoading ?? this.isLoading,
+    pending: pending ?? this.pending,
+    error: error,
+    lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
+    summaryYear: summaryYear ?? this.summaryYear,
+    summaryMonth: summaryMonth ?? this.summaryMonth,
+  );
 
   static HomeSummaryState initial() =>
       const HomeSummaryState(summary: HomeSummary.zero);
@@ -108,5 +108,5 @@ class HomeSummaryNotifier extends Notifier<HomeSummaryState> {
 
 final homeSummaryProvider =
     NotifierProvider<HomeSummaryNotifier, HomeSummaryState>(
-  HomeSummaryNotifier.new,
-);
+      HomeSummaryNotifier.new,
+    );

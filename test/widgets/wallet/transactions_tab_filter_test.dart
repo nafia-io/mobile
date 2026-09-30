@@ -80,18 +80,22 @@ Future<_SpyTxNotifier> _openSheet(
 }
 
 void main() {
-  testWidgets('filter sheet shows an ACCOUNT section when there is more than one account', (
-    tester,
-  ) async {
-    await _openSheet(tester, accounts: [
-      _acct('acc-1', 'Checking', '1111'),
-      _acct('acc-2', 'Savings', '2222'),
-    ]);
+  testWidgets(
+    'filter sheet shows an ACCOUNT section when there is more than one account',
+    (tester) async {
+      await _openSheet(
+        tester,
+        accounts: [
+          _acct('acc-1', 'Checking', '1111'),
+          _acct('acc-2', 'Savings', '2222'),
+        ],
+      );
 
-    expect(find.text('ACCOUNT'), findsOneWidget);
-    expect(find.text('Checking ••1111'), findsOneWidget);
-    expect(find.text('Savings ••2222'), findsOneWidget);
-  });
+      expect(find.text('ACCOUNT'), findsOneWidget);
+      expect(find.text('Checking ••1111'), findsOneWidget);
+      expect(find.text('Savings ••2222'), findsOneWidget);
+    },
+  );
 
   testWidgets('no ACCOUNT section with a single account', (tester) async {
     await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
@@ -99,31 +103,49 @@ void main() {
     expect(find.text('ACCOUNT'), findsNothing);
   });
 
-  testWidgets('selecting an account and applying passes accountId to applyFilter', (
-    tester,
-  ) async {
-    final spy = await _openSheet(tester, accounts: [
-      _acct('acc-1', 'Checking', '1111'),
-      _acct('acc-2', 'Savings', '2222'),
-    ]);
+  testWidgets(
+    'selecting an account and applying passes accountId to applyFilter',
+    (tester) async {
+      final spy = await _openSheet(
+        tester,
+        accounts: [
+          _acct('acc-1', 'Checking', '1111'),
+          _acct('acc-2', 'Savings', '2222'),
+        ],
+      );
 
-    await tester.ensureVisible(find.text('Savings ••2222'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Savings ••2222'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Savings ••2222'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Savings ••2222'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
 
-    expect(spy.applyCalls, 1);
-    expect(spy.appliedFilter?.accountId, 'acc-2');
-  });
+      expect(spy.applyCalls, 1);
+      expect(spy.appliedFilter?.accountId, 'acc-2');
+    },
+  );
 
-  testWidgets('SADAQAH and EXCLUDED FROM TOTALS sections are always offered', (tester) async {
-    await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
+  testWidgets(
+    'SADAQAH is always offered, and TRANSACTION TYPE offers every kind — there is no separate excluded section',
+    (tester) async {
+      await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
 
-    expect(find.text('SADAQAH'), findsOneWidget);
-    expect(find.text('EXCLUDED FROM TOTALS'), findsOneWidget);
-  });
+      expect(find.text('SADAQAH'), findsOneWidget);
+      expect(find.text('TRANSACTION TYPE'), findsOneWidget);
+      for (final label in [
+        'All',
+        'Income',
+        'Expenses',
+        'Transfers',
+        'Refunds',
+        'Ignored',
+      ]) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(find.text('EXCLUDED FROM TOTALS'), findsNothing);
+    },
+  );
 
   testWidgets('no SEEN section when review mode is off', (tester) async {
     await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
@@ -141,7 +163,9 @@ void main() {
     expect(find.text('SEEN'), findsOneWidget);
   });
 
-  testWidgets('selecting Unseen and applying passes seen to applyFilter', (tester) async {
+  testWidgets('selecting Unseen and applying passes seen to applyFilter', (
+    tester,
+  ) async {
     final spy = await _openSheet(
       tester,
       accounts: [_acct('acc-1', 'Checking', '1111')],
@@ -159,8 +183,13 @@ void main() {
     expect(spy.appliedFilter?.seen, 'unseen');
   });
 
-  testWidgets('selecting Sadaqah and applying passes sadaqah to applyFilter', (tester) async {
-    final spy = await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
+  testWidgets('selecting Sadaqah and applying passes sadaqah to applyFilter', (
+    tester,
+  ) async {
+    final spy = await _openSheet(
+      tester,
+      accounts: [_acct('acc-1', 'Checking', '1111')],
+    );
 
     await tester.ensureVisible(find.text('Sadaqah'));
     await tester.pumpAndSettle();
@@ -173,17 +202,23 @@ void main() {
     expect(spy.appliedFilter?.sadaqah, 'sadaqah');
   });
 
-  testWidgets('selecting Excluded and applying passes excluded to applyFilter', (tester) async {
-    final spy = await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
+  testWidgets(
+    'selecting Ignored and applying passes it as the type to applyFilter',
+    (tester) async {
+      final spy = await _openSheet(
+        tester,
+        accounts: [_acct('acc-1', 'Checking', '1111')],
+      );
 
-    await tester.ensureVisible(find.text('Excluded'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Excluded'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ignored'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ignored'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
 
-    expect(spy.applyCalls, 1);
-    expect(spy.appliedFilter?.excluded, 'excluded');
-  });
+      expect(spy.applyCalls, 1);
+      expect(spy.appliedFilter?.type, 'ignored');
+    },
+  );
 }

@@ -217,15 +217,17 @@ class _NafiaNavBar extends StatelessWidget {
               borderRadius: radius,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0F172A)
-                      .withValues(alpha: isDark ? 0.36 : 0.14),
+                  color: const Color(
+                    0xFF0F172A,
+                  ).withValues(alpha: isDark ? 0.36 : 0.14),
                   blurRadius: 30,
                   spreadRadius: -6,
                   offset: const Offset(0, 14),
                 ),
                 BoxShadow(
-                  color: const Color(0xFF0F172A)
-                      .withValues(alpha: isDark ? 0.24 : 0.05),
+                  color: const Color(
+                    0xFF0F172A,
+                  ).withValues(alpha: isDark ? 0.24 : 0.05),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -250,8 +252,7 @@ class _NafiaNavBar extends StatelessWidget {
                         // content actually shows through — a fill this
                         // light is what makes the blur legible as glass
                         // instead of being masked by solid paint.
-                        color:
-                            nc.navBg.withValues(alpha: isDark ? 0.38 : 0.30),
+                        color: nc.navBg.withValues(alpha: isDark ? 0.38 : 0.30),
                       ),
                     ),
                     // Glass sheen: a soft top-down light gradient, the
@@ -266,8 +267,9 @@ class _NafiaNavBar extends StatelessWidget {
                             end: Alignment.bottomCenter,
                             stops: const [0.0, 0.55],
                             colors: [
-                              Colors.white
-                                  .withValues(alpha: isDark ? 0.08 : 0.22),
+                              Colors.white.withValues(
+                                alpha: isDark ? 0.08 : 0.22,
+                              ),
                               Colors.white.withValues(alpha: 0.0),
                             ],
                           ),

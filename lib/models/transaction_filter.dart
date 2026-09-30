@@ -9,9 +9,11 @@ class TransactionFilter {
   final String sortBy; // 'newest' | 'oldest' | 'highest' | 'lowest'
   final int? month; // 1-12
   final int? year;
-  final int? sinceMonth; // open-ended start month (1-12) for date ranges like "last 3mo"
+  final int?
+  sinceMonth; // open-ended start month (1-12) for date ranges like "last 3mo"
   final int? sinceYear;
-  final String? accountId; // provider account id (Account.id) — null = all accounts
+  final String?
+  accountId; // provider account id (Account.id) — null = all accounts
 
   /// Tag ids to narrow by. Matching is **all** of them, not any: a tag is a
   /// label the user applied on purpose, so stacking two is how you narrow, and
@@ -30,12 +32,9 @@ class TransactionFilter {
   final String? seen;
 
   /// 'sadaqah' | 'not_sadaqah'; null = both. Independent of `type` — a
-  /// separate dimension from the income/expense/transfer segmented control.
+  /// separate dimension from the type pills (all / income / expenses / transfers /
+  /// refunds / ignored).
   final String? sadaqah;
-
-  /// 'excluded' | 'included'; null = both. Mirrors the per-transaction
-  /// "Exclude from totals" override on the detail sheet.
-  final String? excluded;
 
   const TransactionFilter({
     this.search,
@@ -51,21 +50,19 @@ class TransactionFilter {
     this.status,
     this.seen,
     this.sadaqah,
-    this.excluded,
   });
 
   int get activeCount => [
-        sortBy != 'newest',
-        month != null,
-        category != null,
-        type != null,
-        accountId != null,
-        tagIds.isNotEmpty,
-        status != null,
-        seen != null,
-        sadaqah != null,
-        excluded != null,
-      ].where((b) => b).length;
+    sortBy != 'newest',
+    month != null,
+    category != null,
+    type != null,
+    accountId != null,
+    tagIds.isNotEmpty,
+    status != null,
+    seen != null,
+    sadaqah != null,
+  ].where((b) => b).length;
 
   TransactionFilter copyWith({
     String? search,
@@ -81,7 +78,6 @@ class TransactionFilter {
     String? status,
     String? seen,
     String? sadaqah,
-    String? excluded,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
@@ -91,7 +87,6 @@ class TransactionFilter {
     bool clearStatus = false,
     bool clearSeen = false,
     bool clearSadaqah = false,
-    bool clearExcluded = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -106,7 +101,6 @@ class TransactionFilter {
     status: clearStatus ? null : (status ?? this.status),
     seen: clearSeen ? null : (seen ?? this.seen),
     sadaqah: clearSadaqah ? null : (sadaqah ?? this.sadaqah),
-    excluded: clearExcluded ? null : (excluded ?? this.excluded),
   );
 
   static const empty = TransactionFilter();
@@ -128,7 +122,6 @@ class TransactionFilter {
       status == other.status &&
       seen == other.seen &&
       sadaqah == other.sadaqah &&
-      excluded == other.excluded &&
       _sameTags(other.tagIds);
 
   bool _sameTags(List<String> other) =>
@@ -136,19 +129,18 @@ class TransactionFilter {
 
   @override
   int get hashCode => Object.hash(
-        search,
-        category,
-        type,
-        sortBy,
-        month,
-        year,
-        sinceMonth,
-        sinceYear,
-        accountId,
-        status,
-        seen,
-        sadaqah,
-        excluded,
-        Object.hashAllUnordered(tagIds),
-      );
+    search,
+    category,
+    type,
+    sortBy,
+    month,
+    year,
+    sinceMonth,
+    sinceYear,
+    accountId,
+    status,
+    seen,
+    sadaqah,
+    Object.hashAllUnordered(tagIds),
+  );
 }

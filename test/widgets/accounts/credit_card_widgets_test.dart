@@ -41,7 +41,9 @@ ConnectionAccount _card({
 
 void main() {
   group('CreditUtilizationBar', () {
-    testWidgets('captions the bar so it says what is filling up', (tester) async {
+    testWidgets('captions the bar so it says what is filling up', (
+      tester,
+    ) async {
       await _pump(
         tester,
         const CreditUtilizationBar(
@@ -58,7 +60,9 @@ void main() {
   });
 
   group('DueDatePill', () {
-    testWidgets('draws nothing when there is no due date on file', (tester) async {
+    testWidgets('draws nothing when there is no due date on file', (
+      tester,
+    ) async {
       await _pump(
         tester,
         const DueDatePill(info: CreditDueInfo(status: CreditDueStatus.unknown)),
@@ -67,26 +71,42 @@ void main() {
       expect(find.byType(Text), findsNothing);
     });
 
-    testWidgets('an overdue card gets the alarm icon, a scheduled one does not', (tester) async {
-      await _pump(
-        tester,
-        const DueDatePill(info: CreditDueInfo(status: CreditDueStatus.overdue, label: 'Overdue')),
-      );
-      expect(find.text('Overdue'), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    testWidgets(
+      'an overdue card gets the alarm icon, a scheduled one does not',
+      (tester) async {
+        await _pump(
+          tester,
+          const DueDatePill(
+            info: CreditDueInfo(
+              status: CreditDueStatus.overdue,
+              label: 'Overdue',
+            ),
+          ),
+        );
+        expect(find.text('Overdue'), findsOneWidget);
+        expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
 
-      await _pump(
-        tester,
-        const DueDatePill(info: CreditDueInfo(status: CreditDueStatus.scheduled, label: 'Due Oct 12')),
-      );
-      expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
-      expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
-    });
+        await _pump(
+          tester,
+          const DueDatePill(
+            info: CreditDueInfo(
+              status: CreditDueStatus.scheduled,
+              label: 'Due Oct 12',
+            ),
+          ),
+        );
+        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
+      },
+    );
   });
 
   group('CreditCardDetailPanel', () {
     testWidgets('leads with owed, available and limit', (tester) async {
-      await _pump(tester, CreditCardDetailPanel(account: _card(), now: DateTime(2026, 9, 15)));
+      await _pump(
+        tester,
+        CreditCardDetailPanel(account: _card(), now: DateTime(2026, 9, 15)),
+      );
 
       expect(find.text('OWED'), findsOneWidget);
       expect(find.text('\$5,020.00'), findsOneWidget);
@@ -95,17 +115,25 @@ void main() {
       expect(find.text('\$10,000.00'), findsOneWidget);
     });
 
-    testWidgets('a charge card with no preset limit says so, and draws no bar', (tester) async {
-      await _pump(
-        tester,
-        CreditCardDetailPanel(account: _card(limit: null), now: DateTime(2026, 9, 15)),
-      );
+    testWidgets(
+      'a charge card with no preset limit says so, and draws no bar',
+      (tester) async {
+        await _pump(
+          tester,
+          CreditCardDetailPanel(
+            account: _card(limit: null),
+            now: DateTime(2026, 9, 15),
+          ),
+        );
 
-      expect(find.text('No limit'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-    });
+        expect(find.text('No limit'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+      },
+    );
 
-    testWidgets('shows the statement, due date, minimum and APR', (tester) async {
+    testWidgets('shows the statement, due date, minimum and APR', (
+      tester,
+    ) async {
       await _pump(
         tester,
         CreditCardDetailPanel(
@@ -116,7 +144,9 @@ void main() {
               minimumPaymentAmount: 35,
               lastPaymentAmount: 100,
               lastPaymentDate: DateTime(2026, 8, 15),
-              aprs: const [CreditCardApr(aprType: 'purchase_apr', aprPercentage: 18.24)],
+              aprs: const [
+                CreditCardApr(aprType: 'purchase_apr', aprPercentage: 18.24),
+              ],
             ),
           ),
           now: DateTime(2026, 9, 15),
@@ -132,22 +162,29 @@ void main() {
       expect(find.text('18.24%'), findsOneWidget);
     });
 
-    testWidgets('a row the issuer did not report is omitted, not rendered as an em dash', (tester) async {
-      await _pump(
-        tester,
-        CreditCardDetailPanel(
-          account: _card(details: const CreditCardDetails(lastStatementBalance: 820)),
-          now: DateTime(2026, 9, 15),
-        ),
-      );
+    testWidgets(
+      'a row the issuer did not report is omitted, not rendered as an em dash',
+      (tester) async {
+        await _pump(
+          tester,
+          CreditCardDetailPanel(
+            account: _card(
+              details: const CreditCardDetails(lastStatementBalance: 820),
+            ),
+            now: DateTime(2026, 9, 15),
+          ),
+        );
 
-      expect(find.text('Statement balance'), findsOneWidget);
-      expect(find.text('Minimum payment'), findsNothing);
-      expect(find.text('Last payment'), findsNothing);
-      expect(find.text('Payment due'), findsNothing);
-    });
+        expect(find.text('Statement balance'), findsOneWidget);
+        expect(find.text('Minimum payment'), findsNothing);
+        expect(find.text('Last payment'), findsNothing);
+        expect(find.text('Payment due'), findsNothing);
+      },
+    );
 
-    testWidgets('interest charged is called out with what stops it', (tester) async {
+    testWidgets('interest charged is called out with what stops it', (
+      tester,
+    ) async {
       await _pump(
         tester,
         CreditCardDetailPanel(
@@ -155,8 +192,16 @@ void main() {
             details: const CreditCardDetails(
               lastStatementBalance: 820,
               aprs: [
-                CreditCardApr(aprType: 'purchase_apr', aprPercentage: 18.24, interestChargeAmount: 12.40),
-                CreditCardApr(aprType: 'cash_apr', aprPercentage: 27.99, interestChargeAmount: 3.60),
+                CreditCardApr(
+                  aprType: 'purchase_apr',
+                  aprPercentage: 18.24,
+                  interestChargeAmount: 12.40,
+                ),
+                CreditCardApr(
+                  aprType: 'cash_apr',
+                  aprPercentage: 27.99,
+                  interestChargeAmount: 3.60,
+                ),
               ],
             ),
           ),
@@ -176,7 +221,13 @@ void main() {
           account: _card(
             details: const CreditCardDetails(
               lastStatementBalance: 820,
-              aprs: [CreditCardApr(aprType: 'purchase_apr', aprPercentage: 18.24, interestChargeAmount: 0)],
+              aprs: [
+                CreditCardApr(
+                  aprType: 'purchase_apr',
+                  aprPercentage: 18.24,
+                  interestChargeAmount: 0,
+                ),
+              ],
             ),
           ),
           now: DateTime(2026, 9, 15),

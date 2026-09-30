@@ -11,10 +11,16 @@ class ReportLargestTransaction {
   final Transaction transaction;
   final double reportingAmount;
 
-  const ReportLargestTransaction({required this.transaction, required this.reportingAmount});
+  const ReportLargestTransaction({
+    required this.transaction,
+    required this.reportingAmount,
+  });
 
-  factory ReportLargestTransaction.fromJson(Map<String, dynamic> json) => ReportLargestTransaction(
-        transaction: Transaction.fromJson(json['transaction'] as Map<String, dynamic>),
+  factory ReportLargestTransaction.fromJson(Map<String, dynamic> json) =>
+      ReportLargestTransaction(
+        transaction: Transaction.fromJson(
+          json['transaction'] as Map<String, dynamic>,
+        ),
         reportingAmount: (json['reportingAmount'] as num).toDouble(),
       );
 }

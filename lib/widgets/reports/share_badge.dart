@@ -20,7 +20,9 @@ class ShareBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // A share that rounds to 0% still exists — "0%" would read as an empty one.
-    final label = percentage > 0 && percentage < 1 ? '<1%' : '${percentage.round()}%';
+    final label = percentage > 0 && percentage < 1
+        ? '<1%'
+        : '${percentage.round()}%';
     // A fixed height, and a fixed line height on the text, so the badge is exactly the
     // skeleton's size (`kShareBadgeHeight`) whatever the theme's default line height is.
     return Container(
@@ -33,7 +35,12 @@ class ShareBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w500, color: color),
+        style: TextStyle(
+          fontSize: 11,
+          height: 1.2,
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
       ),
     );
   }
@@ -46,10 +53,10 @@ class ShareBadgeSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const SizedBox(
-        width: 38,
-        height: kShareBadgeHeight,
-        child: SkeletonPulse(borderRadius: kShareBadgeHeight / 2),
-      );
+    width: 38,
+    height: kShareBadgeHeight,
+    child: SkeletonPulse(borderRadius: kShareBadgeHeight / 2),
+  );
 }
 
 /// The colour a badge with no slice colour falls back to.

@@ -8,7 +8,10 @@ class Category {
   final String? color;
   final bool builtin;
   final bool sadaqah;
-  final bool excludeFromSpending;
+
+  /// Transactions filed here are ignored by default (see `TransactionKind.ignored`).
+  /// The wire and storage name is still `excludeFromSpending`.
+  final bool ignored;
   final int sortOrder;
 
   const Category({
@@ -18,7 +21,7 @@ class Category {
     this.color,
     this.builtin = true,
     this.sadaqah = false,
-    this.excludeFromSpending = false,
+    this.ignored = false,
     this.sortOrder = 0,
   });
 
@@ -29,7 +32,7 @@ class Category {
     color: json['color'] as String?,
     builtin: json['builtin'] as bool? ?? true,
     sadaqah: json['sadaqah'] as bool? ?? false,
-    excludeFromSpending: json['excludeFromSpending'] as bool? ?? false,
+    ignored: json['excludeFromSpending'] as bool? ?? false,
     sortOrder: json['sortOrder'] as int? ?? 0,
   );
 
@@ -40,7 +43,7 @@ class Category {
     'color': color,
     'builtin': builtin,
     'sadaqah': sadaqah,
-    'excludeFromSpending': excludeFromSpending,
+    'excludeFromSpending': ignored,
     'sortOrder': sortOrder,
   };
 }

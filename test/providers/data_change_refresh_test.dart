@@ -29,7 +29,8 @@ void main() {
       expect(
         sweep.contains(provider),
         isTrue,
-        reason: '$provider renders Home stats but is not refreshed after a '
+        reason:
+            '$provider renders Home stats but is not refreshed after a '
             'sync or categorization re-apply completes',
       );
     }
@@ -38,11 +39,15 @@ void main() {
   test('demand-driven Home providers are refetched, never invalidated', () {
     final sweep = _sweep();
 
-    for (final provider in const ['homeSummaryProvider', 'upcomingBillsProvider']) {
+    for (final provider in const [
+      'homeSummaryProvider',
+      'upcomingBillsProvider',
+    ]) {
       expect(
         sweep.contains('ref.invalidate($provider)'),
         isFalse,
-        reason: '$provider does not auto-fetch in build(); invalidating it leaves '
+        reason:
+            '$provider does not auto-fetch in build(); invalidating it leaves '
             'Home permanently blank until the app restarts. Refetch it instead.',
       );
       expect(

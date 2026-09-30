@@ -15,7 +15,9 @@ class _FixedCategories extends CategoriesNotifier {
 }
 
 void main() {
-  testWidgets('renders the transaction time in the device local zone, not UTC', (tester) async {
+  testWidgets('renders the transaction time in the device local zone, not UTC', (
+    tester,
+  ) async {
     // A UTC instant. tx.datetime is parsed as UTC (see _instantFromJsonNullable),
     // so formatting it without .toLocal() printed 18:23 for every user regardless
     // of where they are — this asserts it matches the local wall-clock time.
@@ -35,7 +37,9 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [categoriesConfigProvider.overrideWith(_FixedCategories.new)],
+        overrides: [
+          categoriesConfigProvider.overrideWith(_FixedCategories.new),
+        ],
         child: MaterialApp(
           theme: NafiaTheme.light,
           home: Scaffold(body: WalletTransactionCard(tx: tx)),

@@ -169,8 +169,7 @@ class _TagPickerSheetState extends ConsumerState<_TagPickerSheet> {
           .read(tagsProvider.notifier)
           .create(
             name: name.trim(),
-            color:
-                _pickedColor ?? nextTagSwatch(ref.read(tagsProvider).tags),
+            color: _pickedColor ?? nextTagSwatch(ref.read(tagsProvider).tags),
           );
       if (!mounted) return;
       setState(() {

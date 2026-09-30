@@ -61,9 +61,8 @@ class _DeenScreenState extends State<DeenScreen>
 
   AmanahType get _currentAmanahType => amanahTypeFor(_settledSubTab);
 
-  Color _fabColorFor(AmanaSubTab tab) => tab == AmanaSubTab.loansGiven
-      ? context.nc.positive
-      : context.nc.negative;
+  Color _fabColorFor(AmanaSubTab tab) =>
+      tab == AmanaSubTab.loansGiven ? context.nc.positive : context.nc.negative;
 
   @override
   void initState() {
@@ -240,33 +239,34 @@ class _DeenScreenState extends State<DeenScreen>
                   )!;
                   return Consumer(
                     builder: (context, ref, child) => GestureDetector(
-                    onTap: ref.watch(isReadOnlyProvider)
-                        ? () => SubscriptionEndedPrompt.open(context)
-                        : () => showAmanahRecordSheet(
+                      onTap: ref.watch(isReadOnlyProvider)
+                          ? () => SubscriptionEndedPrompt.open(context)
+                          : () => showAmanahRecordSheet(
                               context,
                               type: _currentAmanahType,
                             ),
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.35),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.add_rounded,
-                        color: Colors.white,
-                        size: 28,
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withValues(alpha: 0.35),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
                       ),
                     ),
-                  ));
+                  );
                 },
               ),
             ),

@@ -38,10 +38,13 @@ class ClockDayNotifier extends Notifier<DateTime> with WidgetsBindingObserver {
     final now = DateTime.now();
     // First of *next* day; the constructor normalises `day + 1` across month ends.
     final nextMidnight = DateTime(now.year, now.month, now.day + 1);
-    _timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () {
-      _tick();
-      _armTimer();
-    });
+    _timer = Timer(
+      nextMidnight.difference(now) + const Duration(seconds: 1),
+      () {
+        _tick();
+        _armTimer();
+      },
+    );
   }
 
   void _tick() {
@@ -61,5 +64,6 @@ class ClockDayNotifier extends Notifier<DateTime> with WidgetsBindingObserver {
   }
 }
 
-final clockDayProvider =
-    NotifierProvider<ClockDayNotifier, DateTime>(ClockDayNotifier.new);
+final clockDayProvider = NotifierProvider<ClockDayNotifier, DateTime>(
+  ClockDayNotifier.new,
+);

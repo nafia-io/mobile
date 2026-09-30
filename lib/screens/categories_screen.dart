@@ -20,7 +20,8 @@ class CategoriesScreen extends ConsumerWidget {
     final categoriesState = ref.watch(categoriesConfigProvider);
     final allCategories = categoriesState.categories;
     final isLoading = categoriesState.isLoading && allCategories.isEmpty;
-    final hasError = !isLoading && categoriesState.error != null && allCategories.isEmpty;
+    final hasError =
+        !isLoading && categoriesState.error != null && allCategories.isEmpty;
 
     final custom = allCategories.where((c) => !c.builtin).toList()
       ..sort(
@@ -44,8 +45,9 @@ class CategoriesScreen extends ConsumerWidget {
                 : hasError
                 ? Center(
                     child: FetchErrorState(
-                      onRetry: () =>
-                          ref.read(categoriesConfigProvider.notifier).retryLoad(),
+                      onRetry: () => ref
+                          .read(categoriesConfigProvider.notifier)
+                          .retryLoad(),
                     ),
                   )
                 : ListView(
@@ -65,17 +67,19 @@ class CategoriesScreen extends ConsumerWidget {
                             itemCount: custom.length,
                             onReorder: (oldIndex, newIndex) =>
                                 _reorder(ref, custom, oldIndex, newIndex),
-                            itemBuilder: (context, i) => ReorderableDragStartListener(
-                              key: ValueKey(custom[i].id),
-                              index: i,
-                              child: CategoryChip(
-                                category: custom[i],
-                                flat: true,
-                                showDivider: i < custom.length - 1,
-                                onTap: () =>
-                                    context.push('/categories/${custom[i].id}'),
-                              ),
-                            ),
+                            itemBuilder: (context, i) =>
+                                ReorderableDragStartListener(
+                                  key: ValueKey(custom[i].id),
+                                  index: i,
+                                  child: CategoryChip(
+                                    category: custom[i],
+                                    flat: true,
+                                    showDivider: i < custom.length - 1,
+                                    onTap: () => context.push(
+                                      '/categories/${custom[i].id}',
+                                    ),
+                                  ),
+                                ),
                           ),
                         ),
                       const SizedBox(height: 20),
@@ -96,7 +100,9 @@ class CategoriesScreen extends ConsumerWidget {
                                 category: builtins[i],
                                 flat: true,
                                 showDivider: i < builtins.length - 1,
-                                onTap: () => context.push('/categories/${builtins[i].id}'),
+                                onTap: () => context.push(
+                                  '/categories/${builtins[i].id}',
+                                ),
                               ),
                           ],
                         ),
@@ -112,7 +118,6 @@ class CategoriesScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 Future<void> _reorder(
@@ -239,7 +244,11 @@ class _BrowseSubcategoriesRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(Icons.account_tree_outlined, size: 20, color: context.nc.textSecondary),
+              Icon(
+                Icons.account_tree_outlined,
+                size: 20,
+                color: context.nc.textSecondary,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -256,12 +265,19 @@ class _BrowseSubcategoriesRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Move any of the $count into a different category',
-                      style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.nc.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: context.nc.textSecondary),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: context.nc.textSecondary,
+              ),
             ],
           ),
         ),

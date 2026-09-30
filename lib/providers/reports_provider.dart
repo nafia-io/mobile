@@ -23,22 +23,27 @@ final reportBreakdownProvider =
 /// summary is narrowed to (null = the whole flow) and, inside that slice, the subcategory
 /// piece (null = the whole slice). A record, so two keys over the same query, slice and
 /// piece are the same cache entry.
-typedef ReportSummaryKey = ({ReportQuery query, String? bucketId, String? subcategoryId});
+typedef ReportSummaryKey = ({
+  ReportQuery query,
+  String? bucketId,
+  String? subcategoryId,
+});
 
 /// `GET /api/reports/summary` — backs the Summary section under the pie. Keyed by the
 /// slice (and the subcategory piece inside it) as well as the query, so selecting either is
 /// a fresh load (the section shows its skeleton) and going back to one already seen is
 /// served from cache.
-final reportSummaryProvider = FutureProvider.family<ReportSummary, ReportSummaryKey>(
-  (ref, key) => ApiService.fetchReportSummary(
-    range: key.query.range,
-    flow: key.query.flow,
-    groupBy: key.query.groupBy,
-    tagIds: key.query.tags.tagIds,
-    bucketId: key.bucketId,
-    subcategoryId: key.subcategoryId,
-  ),
-);
+final reportSummaryProvider =
+    FutureProvider.family<ReportSummary, ReportSummaryKey>(
+      (ref, key) => ApiService.fetchReportSummary(
+        range: key.query.range,
+        flow: key.query.flow,
+        groupBy: key.query.groupBy,
+        tagIds: key.query.tags.tagIds,
+        bucketId: key.bucketId,
+        subcategoryId: key.subcategoryId,
+      ),
+    );
 
 /// What [reportSubcategoriesProvider] is keyed by: the tab's query and the (non-null) pie
 /// slice whose pieces are wanted. Like [ReportSummaryKey], a record so equal keys share a
@@ -51,17 +56,18 @@ typedef ReportSliceKey = ({ReportQuery query, String bucketId});
 /// selecting one is a fresh load (the list shows its skeleton) and going back to a slice
 /// already seen is served from cache. Only ever asked about a *category* pie: a merchant has
 /// no subcategory.
-final reportSubcategoriesProvider = FutureProvider.family<ReportBreakdown, ReportSliceKey>(
-  (ref, key) => ApiService.fetchReportSubcategories(
-    range: key.query.range,
-    flow: key.query.flow,
-    tagIds: key.query.tags.tagIds,
-    bucketId: key.bucketId,
-    // The query's own limit, so `other` means the same tail as in the flow the slice came from.
-    // Null (every pie) leaves the server default, which is what those breakdowns use.
-    limit: key.query.limit,
-  ),
-);
+final reportSubcategoriesProvider =
+    FutureProvider.family<ReportBreakdown, ReportSliceKey>(
+      (ref, key) => ApiService.fetchReportSubcategories(
+        range: key.query.range,
+        flow: key.query.flow,
+        tagIds: key.query.tags.tagIds,
+        bucketId: key.bucketId,
+        // The query's own limit, so `other` means the same tail as in the flow the slice came from.
+        // Null (every pie) leaves the server default, which is what those breakdowns use.
+        limit: key.query.limit,
+      ),
+    );
 
 /// `GET /api/reports/flow` — backs the Sankey cash-flow chart. The backend
 /// emits income -> hub -> category directly (no group tier), so the chart
@@ -146,8 +152,8 @@ class ReportSelectionNotifier extends Notifier<String?> {
 
 final reportSelectionProvider =
     NotifierProvider.family<ReportSelectionNotifier, String?, ReportFlowType>(
-  (flow) => ReportSelectionNotifier(flow),
-);
+      (flow) => ReportSelectionNotifier(flow),
+    );
 
 /// Which subcategory piece of the selected slice is selected — its id, or null for none (the
 /// whole slice). The second level of [reportSelectionProvider], one per [ReportFlowType].
@@ -173,6 +179,8 @@ class ReportPieceSelectionNotifier extends Notifier<String?> {
 }
 
 final reportPieceSelectionProvider =
-    NotifierProvider.family<ReportPieceSelectionNotifier, String?, ReportFlowType>(
-  (flow) => ReportPieceSelectionNotifier(flow),
-);
+    NotifierProvider.family<
+      ReportPieceSelectionNotifier,
+      String?,
+      ReportFlowType
+    >((flow) => ReportPieceSelectionNotifier(flow));

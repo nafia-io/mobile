@@ -13,21 +13,21 @@ import 'package:nafia/models/roundups.dart';
 /// quoting something that would be wrong by the time it was taken.
 void main() {
   Map<String, dynamic> json({Map<String, dynamic> overrides = const {}}) => {
-        'hasSetup': true,
-        'accumulatedTotalCents': 947,
-        'currency': 'USD',
-        'accumulatedByCurrency': {'USD': 947},
-        'accrualPeriodStart': '2026-09-01',
-        'nextChargeTotalCents': 3211,
-        'nextChargeByCurrency': {'USD': 3211},
-        'nextChargeFinalized': false,
-        'carriedOverTotalCents': 2264,
-        'carriedOverByCurrency': {'USD': 2264},
-        'carriedOverReason': 'FAILED',
-        'carriedOverSince': '2026-09-04',
-        'minimumTransferCents': 500,
-        ...overrides,
-      };
+    'hasSetup': true,
+    'accumulatedTotalCents': 947,
+    'currency': 'USD',
+    'accumulatedByCurrency': {'USD': 947},
+    'accrualPeriodStart': '2026-09-01',
+    'nextChargeTotalCents': 3211,
+    'nextChargeByCurrency': {'USD': 3211},
+    'nextChargeFinalized': false,
+    'carriedOverTotalCents': 2264,
+    'carriedOverByCurrency': {'USD': 2264},
+    'carriedOverReason': 'FAILED',
+    'carriedOverSince': '2026-09-04',
+    'minimumTransferCents': 500,
+    ...overrides,
+  };
 
   test('parses the carry-over apart from the month still accruing', () {
     final o = RoundUpsOverview.fromJson(json());
@@ -77,12 +77,16 @@ void main() {
   });
 
   test('nothing carried over means nothing to explain', () {
-    final o = RoundUpsOverview.fromJson(json(overrides: {
-      'carriedOverTotalCents': 0,
-      'carriedOverByCurrency': <String, int>{},
-      'carriedOverReason': null,
-      'carriedOverSince': null,
-    }));
+    final o = RoundUpsOverview.fromJson(
+      json(
+        overrides: {
+          'carriedOverTotalCents': 0,
+          'carriedOverByCurrency': <String, int>{},
+          'carriedOverReason': null,
+          'carriedOverSince': null,
+        },
+      ),
+    );
 
     expect(o.hasCarryOver, isFalse);
     expect(o.carryOverExplanation, isNull);
@@ -106,27 +110,36 @@ void main() {
     expect(o.nextChargeLabel, r'$32.11');
   });
 
-  test('a shortfall is never announced against a figure that is still growing', () {
-    // isBelowMinimum quotes the next charge, so warning about it before that
-    // charge settles is a warning that may simply be wrong a day later.
-    final growing = RoundUpsOverview.fromJson(json(overrides: {
-      'nextChargeTotalCents': 120,
-      'nextChargeFinalized': false,
-    }));
-    expect(growing.isBelowMinimum, isFalse);
+  test(
+    'a shortfall is never announced against a figure that is still growing',
+    () {
+      // isBelowMinimum quotes the next charge, so warning about it before that
+      // charge settles is a warning that may simply be wrong a day later.
+      final growing = RoundUpsOverview.fromJson(
+        json(
+          overrides: {
+            'nextChargeTotalCents': 120,
+            'nextChargeFinalized': false,
+          },
+        ),
+      );
+      expect(growing.isBelowMinimum, isFalse);
 
-    final settled = RoundUpsOverview.fromJson(json(overrides: {
-      'nextChargeTotalCents': 120,
-      'nextChargeFinalized': true,
-    }));
-    expect(settled.isBelowMinimum, isTrue);
-  });
+      final settled = RoundUpsOverview.fromJson(
+        json(
+          overrides: {'nextChargeTotalCents': 120, 'nextChargeFinalized': true},
+        ),
+      );
+      expect(settled.isBelowMinimum, isTrue);
+    },
+  );
 
   test('a server that predates the flag behaves exactly as it used to', () {
-    final o = RoundUpsOverview.fromJson(json(overrides: {
-      'nextChargeFinalized': null,
-      'carriedOverTotalCents': null,
-    }));
+    final o = RoundUpsOverview.fromJson(
+      json(
+        overrides: {'nextChargeFinalized': null, 'carriedOverTotalCents': null},
+      ),
+    );
 
     expect(o.nextChargeFinalized, isTrue, reason: 'the amount still shows');
     expect(o.showsNextChargeAmount, isTrue);

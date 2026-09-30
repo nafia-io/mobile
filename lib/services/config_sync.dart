@@ -1,7 +1,8 @@
 import 'config_store.dart';
 
 /// Fetches one namespace's current version + data from the server.
-typedef ConfigFetcher = Future<({int version, Map<String, dynamic> data})> Function();
+typedef ConfigFetcher =
+    Future<({int version, Map<String, dynamic> data})> Function();
 
 /// Reconciles locally cached config against the server's version manifest,
 /// refetching only what's stale — replacing a TTL (which can't tell "still
@@ -17,18 +18,20 @@ class ConfigSyncService {
     Map<String, ConfigFetcher> fetchers,
   ) async {
     final updated = <String>{};
-    await Future.wait(serverVersions.entries.map((entry) async {
-      final namespace = entry.key;
-      final fetcher = fetchers[namespace];
-      if (fetcher == null) return;
+    await Future.wait(
+      serverVersions.entries.map((entry) async {
+        final namespace = entry.key;
+        final fetcher = fetchers[namespace];
+        if (fetcher == null) return;
 
-      final cached = await ConfigStore.read(namespace);
-      if (cached != null && cached.version == entry.value) return;
+        final cached = await ConfigStore.read(namespace);
+        if (cached != null && cached.version == entry.value) return;
 
-      final fresh = await fetcher();
-      await ConfigStore.write(namespace, fresh.version, fresh.data);
-      updated.add(namespace);
-    }));
+        final fresh = await fetcher();
+        await ConfigStore.write(namespace, fresh.version, fresh.data);
+        updated.add(namespace);
+      }),
+    );
     return updated;
   }
 }

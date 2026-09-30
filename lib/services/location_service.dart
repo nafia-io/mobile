@@ -1,6 +1,11 @@
 import 'package:geolocator/geolocator.dart';
 
-enum LocationPermissionResult { granted, deniedCanRetry, deniedForever, serviceDisabled }
+enum LocationPermissionResult {
+  granted,
+  deniedCanRetry,
+  deniedForever,
+  serviceDisabled,
+}
 
 class LocationService {
   static Future<LocationPermissionResult> ensurePermission() async {
@@ -27,7 +32,9 @@ class LocationService {
   static Future<Position?> getCurrentPosition() async {
     try {
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+        ),
       );
     } catch (_) {
       return null;
@@ -36,5 +43,6 @@ class LocationService {
 
   static Future<void> openAppSettings() => Geolocator.openAppSettings();
 
-  static Future<void> openLocationSettings() => Geolocator.openLocationSettings();
+  static Future<void> openLocationSettings() =>
+      Geolocator.openLocationSettings();
 }

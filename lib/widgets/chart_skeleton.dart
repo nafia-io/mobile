@@ -67,7 +67,9 @@ class _ChartSkeletonState extends State<ChartSkeleton>
               // CustomPaint with no child and no explicit `size` otherwise
               // defaults to zero.
               child: SizedBox.expand(
-                child: CustomPaint(painter: _ChartSkeletonPainter(color: color)),
+                child: CustomPaint(
+                  painter: _ChartSkeletonPainter(color: color),
+                ),
               ),
             ),
           ),

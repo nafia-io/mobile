@@ -238,17 +238,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         _syncPollTimer = null;
       }
       if (prev?.error == null && next.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to retrieve transactions.')),
-        );
+        showTopToast(context, message: 'Unable to retrieve transactions.');
       }
     });
 
     ref.listen<AccountsState>(accountsProvider, (prev, next) {
       if (prev?.error == null && next.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to retrieve accounts.')),
-        );
+        showTopToast(context, message: 'Unable to retrieve accounts.');
       }
     });
 

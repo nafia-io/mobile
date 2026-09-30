@@ -14,6 +14,7 @@ import '../navigation/scaffold_with_nav_bar.dart';
 import 'connect_account_placeholder.dart';
 
 import '../glass_card.dart';
+
 class RecurringTab extends ConsumerWidget {
   final AccountsState accountsState;
 
@@ -44,7 +45,8 @@ class RecurringTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (accountsConfirmedEmpty(accountsState)) {
       return const ConnectAccountPlaceholder(
-        message: 'Link a bank account in Wallet to see your recurring '
+        message:
+            'Link a bank account in Wallet to see your recurring '
             'subscriptions here.',
       );
     }
@@ -70,13 +72,19 @@ class RecurringTab extends ConsumerWidget {
           );
         }
         final dto = (fetch as RecurringReady<RecurringStreamsDto>).data;
-        final active = dto.outflowStreams
-            .where((s) => s.isActive && s.status != 'TOMBSTONED')
-            .toList()
-          ..sort((a, b) => b.lastAmount.compareTo(a.lastAmount));
+        final active =
+            dto.outflowStreams
+                .where((s) => s.isActive && s.status != 'TOMBSTONED')
+                .toList()
+              ..sort((a, b) => b.lastAmount.compareTo(a.lastAmount));
 
         return ListView(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, context.navBarClearance + 20),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            20,
+            16,
+            context.navBarClearance + 20,
+          ),
           children: [
             _SummaryCard(
               totalMonthlyOutflow: dto.totalMonthlyOutflow,
@@ -131,9 +139,10 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.3, end: 0.7).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.3,
+      end: 0.7,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -143,13 +152,13 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
   }
 
   Widget _box(double w, double h, {double radius = 8}) => Container(
-        width: w,
-        height: h,
-        decoration: BoxDecoration(
-          color: context.nc.borderLight,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-      );
+    width: w,
+    height: h,
+    decoration: BoxDecoration(
+      color: context.nc.borderLight,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -160,11 +169,18 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
           opacity: _opacity.value,
           child: ListView(
             physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(16, 20, 16, context.navBarClearance + 20),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              20,
+              16,
+              context.navBarClearance + 20,
+            ),
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 18,
+                ),
                 decoration: BoxDecoration(
                   color: context.nc.brandLight,
                   borderRadius: BorderRadius.circular(20),
@@ -198,7 +214,9 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
               for (int i = 0; i < 5; i++) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 13),
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
                   decoration: glassSurfaceDecoration(context, radius: 16),
                   child: Row(
                     children: [
@@ -310,7 +328,11 @@ class _SummaryCard extends StatelessWidget {
               color: NafiaColors.brand,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.repeat_rounded, color: Colors.white, size: 20),
+            child: const Icon(
+              Icons.repeat_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
           ),
         ],
       ),

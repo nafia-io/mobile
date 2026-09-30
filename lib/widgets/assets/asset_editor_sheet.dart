@@ -147,7 +147,9 @@ class _AssetEditorSheetState extends ConsumerState<_AssetEditorSheet> {
     final today = DateTime.now();
     final visual = AssetTypeVisual.resolve(
       widget.type,
-      ref.watch(assetTypesProvider).maybeWhen(data: (v) => v, orElse: () => null),
+      ref
+          .watch(assetTypesProvider)
+          .maybeWhen(data: (v) => v, orElse: () => null),
     );
 
     return Container(
@@ -188,11 +190,7 @@ class _AssetEditorSheetState extends ConsumerState<_AssetEditorSheet> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      visual.icon,
-                      size: 22,
-                      color: visual.color,
-                    ),
+                    child: Icon(visual.icon, size: 22, color: visual.color),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

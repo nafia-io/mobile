@@ -187,8 +187,7 @@ class _CurrencyRow extends StatelessWidget {
                 ),
               ),
             ),
-            if (selected)
-              Icon(Icons.check_rounded, size: 20, color: accent),
+            if (selected) Icon(Icons.check_rounded, size: 20, color: accent),
           ],
         ),
       ),

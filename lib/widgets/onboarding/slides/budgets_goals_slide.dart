@@ -25,7 +25,11 @@ class BudgetsGoalsSlide extends StatelessWidget {
             focus: focus,
             start: 0.15,
             end: 0.55,
-            child: Text('BUDGETS & GOALS', textAlign: TextAlign.center, style: OnboardingText.eyebrow),
+            child: Text(
+              'BUDGETS & GOALS',
+              textAlign: TextAlign.center,
+              style: OnboardingText.eyebrow,
+            ),
           ),
           const SizedBox(height: 10),
           Reveal(

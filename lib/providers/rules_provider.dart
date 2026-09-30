@@ -36,7 +36,8 @@ class RulesState {
 
   /// Priority-ordered — the same order rules are evaluated in server-side,
   /// so the list on screen doubles as the "run order" the header explains.
-  List<Rule> get ordered => [...rules]..sort((a, b) => a.priority.compareTo(b.priority));
+  List<Rule> get ordered =>
+      [...rules]..sort((a, b) => a.priority.compareTo(b.priority));
 }
 
 /// Returns [rules] in [orderedIds] order with dense `priority` values
@@ -52,7 +53,8 @@ List<Rule> reorderedWithPriorities(List<Rule> rules, List<String> orderedIds) {
     if (r != null) result.add(r.copyWith(priority: result.length));
   }
   for (final r in rules) {
-    if (byId.remove(r.id) != null) result.add(r.copyWith(priority: result.length));
+    if (byId.remove(r.id) != null)
+      result.add(r.copyWith(priority: result.length));
   }
   return result;
 }
@@ -102,7 +104,11 @@ class RulesNotifier extends Notifier<RulesState> {
   }) async {
     try {
       final rule = await ApiService.createRule(
-        name: name, condition: condition, actions: actions, enabled: enabled, reapplyAll: reapplyAll,
+        name: name,
+        condition: condition,
+        actions: actions,
+        enabled: enabled,
+        reapplyAll: reapplyAll,
       );
       await fetch();
       ref.read(categorizationStatusProvider.notifier).checkNow();
@@ -123,7 +129,12 @@ class RulesNotifier extends Notifier<RulesState> {
   }) async {
     try {
       await ApiService.updateRule(
-        id, name: name, condition: condition, actions: actions, enabled: enabled, reapplyAll: reapplyAll,
+        id,
+        name: name,
+        condition: condition,
+        actions: actions,
+        enabled: enabled,
+        reapplyAll: reapplyAll,
       );
       await fetch();
       ref.read(categorizationStatusProvider.notifier).checkNow();
@@ -139,7 +150,10 @@ class RulesNotifier extends Notifier<RulesState> {
   Future<void> setEnabled(String id, bool enabled) async {
     final previous = state.rules;
     state = state.copyWith(
-      rules: [for (final r in state.rules) if (r.id == id) r.copyWith(enabled: enabled) else r],
+      rules: [
+        for (final r in state.rules)
+          if (r.id == id) r.copyWith(enabled: enabled) else r,
+      ],
     );
     try {
       await ApiService.updateRule(id, enabled: enabled);
@@ -151,7 +165,9 @@ class RulesNotifier extends Notifier<RulesState> {
 
   Future<void> delete(String id) async {
     final previous = state.rules;
-    state = state.copyWith(rules: state.rules.where((r) => r.id != id).toList());
+    state = state.copyWith(
+      rules: state.rules.where((r) => r.id != id).toList(),
+    );
     try {
       await ApiService.deleteRule(id);
       ref.read(categorizationStatusProvider.notifier).checkNow();
@@ -178,7 +194,9 @@ class RulesNotifier extends Notifier<RulesState> {
   Future<bool> reorder(List<String> orderedIds) {
     final seq = ++_reorderSeq;
     _preReorderRules ??= state.rules;
-    state = state.copyWith(rules: reorderedWithPriorities(state.rules, orderedIds));
+    state = state.copyWith(
+      rules: reorderedWithPriorities(state.rules, orderedIds),
+    );
     _reorderTail = _reorderTail.then((_) => _flushReorder(orderedIds, seq));
     return _reorderTail.then((_) => _lastReorderOk);
   }
@@ -208,4 +226,6 @@ class RulesNotifier extends Notifier<RulesState> {
   }
 }
 
-final rulesProvider = NotifierProvider<RulesNotifier, RulesState>(() => RulesNotifier());
+final rulesProvider = NotifierProvider<RulesNotifier, RulesState>(
+  () => RulesNotifier(),
+);

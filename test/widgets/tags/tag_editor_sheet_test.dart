@@ -23,6 +23,7 @@ class _RecordingTagsNotifier extends TagsNotifier {
     created = (name: name, color: color);
     return Tag(id: 'new', name: name, color: color);
   }
+
   @override
   Future<void> delete(String id) async => deleted = id;
 }
@@ -36,25 +37,27 @@ class _FixedRulesNotifier extends RulesNotifier {
 
 Future<_RecordingTagsNotifier> _open(WidgetTester tester, {Tag? tag}) async {
   final notifier = _RecordingTagsNotifier();
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      tagsProvider.overrideWith(() => notifier),
-      rulesProvider.overrideWith(_FixedRulesNotifier.new),
-    ],
-    child: MaterialApp(
-      theme: NafiaTheme.light,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-              onPressed: () => showTagEditorSheet(context, tag: tag),
-              child: const Text('open'),
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        tagsProvider.overrideWith(() => notifier),
+        rulesProvider.overrideWith(_FixedRulesNotifier.new),
+      ],
+      child: MaterialApp(
+        theme: NafiaTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showTagEditorSheet(context, tag: tag),
+                child: const Text('open'),
+              ),
             ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   return notifier;
@@ -103,32 +106,38 @@ void main() {
     // smart default only applies to a tag that does not exist yet.
     expect(
       find.descendant(
-        of: find.byWidgetPredicate(
-          (w) => w is TagSwatch && w.hex == '#1D4ED8',
-        ),
+        of: find.byWidgetPredicate((w) => w is TagSwatch && w.hex == '#1D4ED8'),
         matching: find.byIcon(Icons.check_rounded),
       ),
       findsOneWidget,
     );
   });
 
-  testWidgets('deleting an existing tag confirms it is irreversible, then deletes', (tester) async {
-    final notifier = await _open(tester, tag: _tag);
+  testWidgets(
+    'deleting an existing tag confirms it is irreversible, then deletes',
+    (tester) async {
+      final notifier = await _open(tester, tag: _tag);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete tag'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Delete tag'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Delete "Umrah"?'), findsOneWidget);
-    expect(find.textContaining('removed from every transaction'), findsOneWidget);
-    expect(find.textContaining("can’t be undone"), findsOneWidget);
+      expect(find.text('Delete "Umrah"?'), findsOneWidget);
+      expect(
+        find.textContaining('removed from every transaction'),
+        findsOneWidget,
+      );
+      expect(find.textContaining("can’t be undone"), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+      await tester.pumpAndSettle();
 
-    expect(notifier.deleted, 't1');
-  });
+      expect(notifier.deleted, 't1');
+    },
+  );
 
-  testWidgets('cancelling the confirmation leaves the tag alone', (tester) async {
+  testWidgets('cancelling the confirmation leaves the tag alone', (
+    tester,
+  ) async {
     final notifier = await _open(tester, tag: _tag);
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'Delete tag'));

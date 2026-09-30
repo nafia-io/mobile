@@ -25,13 +25,17 @@ class ZakatFilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? NafiaColors.brand : context.nc.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: active ? NafiaColors.brand : context.nc.border),
+          border: Border.all(
+            color: active ? NafiaColors.brand : context.nc.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              active ? Icons.check_circle_rounded : Icons.volunteer_activism_outlined,
+              active
+                  ? Icons.check_circle_rounded
+                  : Icons.volunteer_activism_outlined,
               size: 16,
               color: active ? Colors.white : context.nc.textSecondary,
             ),

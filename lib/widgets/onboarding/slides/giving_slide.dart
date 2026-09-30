@@ -31,7 +31,10 @@ class GivingSlide extends StatelessWidget {
                   focus: focus,
                   start: 0.15,
                   end: 0.55,
-                  child: Text('SADAQAH & ROUND-UPS', style: OnboardingText.eyebrow),
+                  child: Text(
+                    'SADAQAH & ROUND-UPS',
+                    style: OnboardingText.eyebrow,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Reveal(

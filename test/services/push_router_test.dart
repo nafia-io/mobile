@@ -41,46 +41,70 @@ void main() {
 
   test('a failed mark-read never throws out of handleTap', () async {
     PushRouter.markRead = (id) async => throw Exception('offline');
-    expect(() => PushRouter.handleTap({'deeplink': '/review', 'notificationId': 'x'}), returnsNormally);
+    expect(
+      () =>
+          PushRouter.handleTap({'deeplink': '/review', 'notificationId': 'x'}),
+      returnsNormally,
+    );
   });
 
-  test('no deeplink means nothing to navigate to, but a notificationId is still marked', () async {
-    PushRouter.handleTap({'notificationId': 'un_9'});
-    await Future<void>.delayed(Duration.zero);
-    expect(markedRead, ['un_9']);
-  });
+  test(
+    'no deeplink means nothing to navigate to, but a notificationId is still marked',
+    () async {
+      PushRouter.handleTap({'notificationId': 'un_9'});
+      await Future<void>.delayed(Duration.zero);
+      expect(markedRead, ['un_9']);
+    },
+  );
 
   group('the /review redirect survives being logged out', () {
-    test('logged out: the destination is stashed rather than dropped', () async {
-      PushRouter.getToken = () async => null;
-      await PushRouter.navigateTo('/review');
-      expect(PendingDeepLink.consume(), '/review');
-    });
+    test(
+      'logged out: the destination is stashed rather than dropped',
+      () async {
+        PushRouter.getToken = () async => null;
+        await PushRouter.navigateTo('/review');
+        expect(PendingDeepLink.consume(), '/review');
+      },
+    );
 
-    test('logged in: navigates live and leaves nothing stashed for later', () async {
-      PushRouter.getToken = () async => 'a-real-jwt';
-      await PushRouter.navigateTo('/review');
-      expect(PendingDeepLink.consume(), isNull, reason: 'handled live — nothing left to carry forward');
-    });
+    test(
+      'logged in: navigates live and leaves nothing stashed for later',
+      () async {
+        PushRouter.getToken = () async => 'a-real-jwt';
+        await PushRouter.navigateTo('/review');
+        expect(
+          PendingDeepLink.consume(),
+          isNull,
+          reason: 'handled live — nothing left to carry forward',
+        );
+      },
+    );
 
-    test('the stash happens before the token check, so a cold-start race cannot lose it', () async {
-      // AuthService.getToken() is itself async (secure storage), so the stash must not wait
-      // on it — PushService.init() can run before the widget tree even exists.
-      final tokenCheckStarted = Completer<void>();
-      PushRouter.getToken = () {
-        tokenCheckStarted.complete();
-        return Completer<String?>().future; // never resolves within this test
-      };
-      unawaited(PushRouter.navigateTo('/review'));
-      await tokenCheckStarted.future;
-      expect(PendingDeepLink.consume(), '/review');
-    });
+    test(
+      'the stash happens before the token check, so a cold-start race cannot lose it',
+      () async {
+        // AuthService.getToken() is itself async (secure storage), so the stash must not wait
+        // on it — PushService.init() can run before the widget tree even exists.
+        final tokenCheckStarted = Completer<void>();
+        PushRouter.getToken = () {
+          tokenCheckStarted.complete();
+          return Completer<String?>().future; // never resolves within this test
+        };
+        unawaited(PushRouter.navigateTo('/review'));
+        await tokenCheckStarted.future;
+        expect(PendingDeepLink.consume(), '/review');
+      },
+    );
 
     test('other deeplinks are unaffected by the token check', () async {
       PushRouter.getToken = () async => null;
       expect(() => PushRouter.navigateTo('/goals'), returnsNormally);
       await Future<void>.delayed(Duration.zero);
-      expect(PendingDeepLink.consume(), isNull, reason: 'only /review is stashed');
+      expect(
+        PendingDeepLink.consume(),
+        isNull,
+        reason: 'only /review is stashed',
+      );
     });
   });
 }

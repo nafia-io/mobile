@@ -3,11 +3,11 @@ import 'package:nafia/models/roundups.dart';
 
 void main() {
   Map<String, dynamic> overviewJson(Map<String, dynamic> extra) => {
-        'hasSetup': true,
-        'accumulatedTotalCents': 1267,
-        'minimumTransferCents': 500,
-        ...extra,
-      };
+    'hasSetup': true,
+    'accumulatedTotalCents': 1267,
+    'minimumTransferCents': 500,
+    ...extra,
+  };
 
   group('RoundUpsOverview currency', () {
     test('labels the estimate in the charge currency the server sent', () {
@@ -29,11 +29,13 @@ void main() {
     });
 
     test('parses the per-currency accrual and its rates', () {
-      final o = RoundUpsOverview.fromJson(overviewJson({
-        'currency': 'USD',
-        'accumulatedByCurrency': {'USD': 1230, 'GBP': 410},
-        'estimatedRates': {'USD': 1.0, 'GBP': 1.25},
-      }));
+      final o = RoundUpsOverview.fromJson(
+        overviewJson({
+          'currency': 'USD',
+          'accumulatedByCurrency': {'USD': 1230, 'GBP': 410},
+          'estimatedRates': {'USD': 1.0, 'GBP': 1.25},
+        }),
+      );
 
       expect(o.accumulatedByCurrency, {'USD': 1230, 'GBP': 410});
       expect(o.estimatedRates['GBP'], 1.25);
@@ -42,11 +44,13 @@ void main() {
     });
 
     test('shows the rate itself, not only its result', () {
-      final o = RoundUpsOverview.fromJson(overviewJson({
-        'currency': 'USD',
-        'accumulatedByCurrency': {'USD': 1230, 'GBP': 410},
-        'estimatedRates': {'USD': 1.0, 'GBP': 1.25},
-      }));
+      final o = RoundUpsOverview.fromJson(
+        overviewJson({
+          'currency': 'USD',
+          'accumulatedByCurrency': {'USD': 1230, 'GBP': 410},
+          'estimatedRates': {'USD': 1.0, 'GBP': 1.25},
+        }),
+      );
 
       // The charge currency's own rate is always 1 and would be noise.
       expect(o.rateLabels, hasLength(1));
@@ -55,24 +59,31 @@ void main() {
     });
 
     test('a single currency needs no disclosure line', () {
-      final o = RoundUpsOverview.fromJson(overviewJson({
-        'accumulatedByCurrency': {'USD': 1267},
-      }));
+      final o = RoundUpsOverview.fromJson(
+        overviewJson({
+          'accumulatedByCurrency': {'USD': 1267},
+        }),
+      );
 
       expect(o.hasMixedCurrency, isFalse);
     });
 
-    test('money we cannot convert is disclosed even when it is the only bucket', () {
-      final o = RoundUpsOverview.fromJson(overviewJson({
-        'accumulatedTotalCents': 0,
-        'accumulatedByCurrency': {'PKR': 45000},
-        'unconvertible': {'PKR': 45000},
-      }));
+    test(
+      'money we cannot convert is disclosed even when it is the only bucket',
+      () {
+        final o = RoundUpsOverview.fromJson(
+          overviewJson({
+            'accumulatedTotalCents': 0,
+            'accumulatedByCurrency': {'PKR': 45000},
+            'unconvertible': {'PKR': 45000},
+          }),
+        );
 
-      expect(o.hasMixedCurrency, isTrue);
-      expect(o.unconvertibleLabels, hasLength(1));
-      expect(o.unconvertibleLabels.single, contains('450'));
-    });
+        expect(o.hasMixedCurrency, isTrue);
+        expect(o.unconvertibleLabels, hasLength(1));
+        expect(o.unconvertibleLabels.single, contains('450'));
+      },
+    );
   });
 
   group('RoundUpsHistoryEntry currency', () {

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../widgets/islamic_lattice_background.dart';
 import 'package:flutter/services.dart';
@@ -12,9 +11,11 @@ import '../utils/currency_format.dart';
 class DonationSuccessScreen extends StatefulWidget {
   final String masjidName;
   final String fundLabel;
+
   /// What was actually charged — the donation plus any fee the donor chose to cover.
   /// This is the figure that will appear on their statement, so it is the headline.
   final int amountCents;
+
   /// The part of [amountCents] the donor added to cover fees, or 0. When non-zero the
   /// card breaks the total down, so "$28.57" is never left looking like the donation.
   final int coveredFeeCents;
@@ -445,4 +446,3 @@ class _DonationSuccessScreenState extends State<DonationSuccessScreen>
     );
   }
 }
-

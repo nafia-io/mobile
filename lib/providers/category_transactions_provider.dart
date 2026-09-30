@@ -3,6 +3,7 @@ import '../models/transaction.dart';
 import '../models/transaction_filter.dart';
 import '../services/api_service.dart';
 import 'accounts_provider.dart';
+import 'transaction_edits.dart';
 
 class CategoryTransactionsState {
   final List<Transaction> transactions;
@@ -21,14 +22,13 @@ class CategoryTransactionsState {
     this.error,
   });
 
-  static CategoryTransactionsState initial() =>
-      const CategoryTransactionsState(
-        transactions: [],
-        isLoading: true,
-        isLoadingMore: false,
-        hasMore: false,
-        page: 0,
-      );
+  static CategoryTransactionsState initial() => const CategoryTransactionsState(
+    transactions: [],
+    isLoading: true,
+    isLoadingMore: false,
+    hasMore: false,
+    page: 0,
+  );
 
   CategoryTransactionsState copyWith({
     List<Transaction>? transactions,
@@ -37,15 +37,14 @@ class CategoryTransactionsState {
     bool? hasMore,
     int? page,
     String? error,
-  }) =>
-      CategoryTransactionsState(
-        transactions: transactions ?? this.transactions,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        hasMore: hasMore ?? this.hasMore,
-        page: page ?? this.page,
-        error: error,
-      );
+  }) => CategoryTransactionsState(
+    transactions: transactions ?? this.transactions,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    hasMore: hasMore ?? this.hasMore,
+    page: page ?? this.page,
+    error: error,
+  );
 }
 
 class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
@@ -56,6 +55,15 @@ class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
 
   @override
   CategoryTransactionsState build() {
+    // An edit made to one of these rows anywhere else shows here in place; an
+    // edit that changes which rows belong (a new category) is what [refresh]
+    // is for.
+    listenToTransactionEdits(ref, (e) {
+      final patched = applyTransactionEdit(state.transactions, e.id, e.edit);
+      if (!identical(patched, state.transactions)) {
+        state = state.copyWith(transactions: patched);
+      }
+    });
     Future.microtask(fetch);
     return CategoryTransactionsState.initial();
   }
@@ -97,7 +105,10 @@ class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
       // `includeTags` deliberately left at its default (off) — the category
       // detail screen renders WalletTransactionCard with `showTags: false`,
       // so there's nothing here to spend the backend's extra tag query on.
-      final dto = await ApiService.fetchTransactions(page: page, filter: filter);
+      final dto = await ApiService.fetchTransactions(
+        page: page,
+        filter: filter,
+      );
 
       if (dto == null) {
         state = state.copyWith(
@@ -144,5 +155,5 @@ class CategoryTransactionsNotifier extends Notifier<CategoryTransactionsState> {
 
 final categoryTransactionsProvider = NotifierProvider.autoDispose
     .family<CategoryTransactionsNotifier, CategoryTransactionsState, String>(
-  (categoryId) => CategoryTransactionsNotifier(categoryId),
-);
+      (categoryId) => CategoryTransactionsNotifier(categoryId),
+    );

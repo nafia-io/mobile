@@ -27,9 +27,9 @@ import 'press_and_hold.dart';
 /// [subtitleOverride], when provided, replaces the category/time subtitle
 /// entirely (e.g. showing the transaction date on the Sadaqah tab).
 ///
-/// [showTags], [showPendingStatus], [showNote], [showSadaqah] and [showExcluded] are all
+/// [showTags], [showPendingStatus], [showNote], [showSadaqah] and [showKind] are all
 /// **off by default** and are the Wallet transactions tab's own opt-in (plus
-/// the category detail screen for [showExcluded]), not this widget's — see
+/// the category detail screen for [showKind]), not this widget's — see
 /// `transactions_tab.dart`. Two different costs are being avoided here, not
 /// one: `showTags` also decides whether this card watches `cachedTagsProvider`
 /// at all, so a screen that leaves it off (category detail) never subscribes
@@ -37,7 +37,7 @@ import 'press_and_hold.dart';
 /// that screen also asks the server to skip computing tags in the first
 /// place (`TransactionsNotifier`'s `includeTags: true` vs.
 /// `categoryTransactionsProvider`'s default-off — see FinanceService's own
-/// `includeTags` doc). `showPendingStatus`/`showNote`/`showSadaqah`/`showExcluded` cost
+/// `includeTags` doc). `showPendingStatus`/`showNote`/`showSadaqah`/`showKind` cost
 /// nothing extra to fetch (all plain columns already on every `Transaction`),
 /// so they're opt-in purely to keep a card that's showing category-scoped or
 /// budget-scoped context from also sprouting icons nobody asked to see there.
@@ -45,15 +45,16 @@ import 'press_and_hold.dart';
 /// [showSadaqah] marks a transaction that counts as sadaqah with a gold
 /// volunteer-activism glyph — the same icon and gold as the sheet's "Count as
 /// Sadaqah" row, so the mark on the list and the switch in the sheet read as one
-/// thing. Without it a sadaqah row looks like any other, while an excluded one
+/// thing. Without it a sadaqah row looks like any other, while an ignored one
 /// (below) is flagged: giving is exactly what this app's users look for.
 ///
-/// [showExcluded] marks a transaction the user has taken out of their income and
-/// expenses: a small "hidden" glyph and a muted amount, so a row that is on the
-/// list but not in the totals reads as exactly that — without it, the
-/// difference between the list and the figures above it looks like a bug.
-/// Category detail turns it on for the same reason: its list includes rows its
-/// own spent figure leaves out.
+/// [showKind] says how a row counts toward the totals when that is not just its
+/// sign: an Ignored transaction gets a small "hidden" glyph and a muted amount,
+/// a refund a "Refund" caption, and a refunded purchase what came back — so a
+/// row that is on the list but not in (or not fully in) the totals reads as
+/// exactly that. Without it, the difference between the list and the figures
+/// above it looks like a bug. Category detail turns it on for the same reason:
+/// its list includes rows its own spent figure leaves out.
 ///
 /// [showSeenState] draws exactly two states, nothing in between: an unseen
 /// row — one still waiting in the review queue — gets a small dot tucked
@@ -74,7 +75,7 @@ class WalletTransactionCard extends ConsumerWidget {
   final bool showPendingStatus;
   final bool showNote;
   final bool showSadaqah;
-  final bool showExcluded;
+  final bool showKind;
   final bool showSeenState;
   final VoidCallback? onLongPress;
 
@@ -88,19 +89,28 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showPendingStatus = false,
     this.showNote = false,
     this.showSadaqah = false,
-    this.showExcluded = false,
+    this.showKind = false,
     this.showSeenState = false,
     this.onLongPress,
   });
 
   bool get _unseen => showSeenState && !tx.seen;
 
-  /// Never for a transfer: a matched card payment is already left out of
-  /// income and expenses by nature, and is styled as such on its own.
-  bool get _showExcludedMark =>
-      showExcluded && tx.isExcluded && tx.type != TransactionType.transfer;
+  /// A transaction typed Ignored: left out of income and spending. (A transfer
+  /// is also left out, but by nature — it is styled as such on its own.)
+  bool get _showIgnoredMark => showKind && tx.isIgnored;
 
   bool get _showSadaqahMark => showSadaqah && tx.isSadaqah;
+
+  /// Rides on [showKind]: both say how a row counts toward the totals — a
+  /// refund is money in that comes off spending rather than counting as income.
+  bool get _showRefundMark => showKind && tx.isRefund;
+
+  /// A purchase that has been (fully or partly) refunded says so under its
+  /// amount — the refund is a different row, so without this the purchase reads
+  /// as money that is simply gone. Never for the refund itself or a transfer.
+  bool get _showRefunded =>
+      showKind && tx.isRefunded && !tx.isRefund && !tx.isTransfer;
 
   bool get _showPending => showPendingStatus && tx.pending;
 
@@ -234,6 +244,15 @@ class WalletTransactionCard extends ConsumerWidget {
     // A transfer is neither income nor spending, so it carries no +/- sign —
     // the same reasoning `_StatusBadge`/pending rows follow for "this isn't a
     // settled fact yet", just for "this isn't real money movement" instead.
+    // The line under the amount: what came back for a purchase, or "Refund" on
+    // the credit itself. A refund is money in that comes *off spending*, so it
+    // must not read as income — no income colour on it either (see below).
+    final String? amountCaption = _showRefunded
+        ? (tx.isFullyRefunded
+              ? 'Refunded'
+              : '${formatAmount(tx.refundedAmount, tx.isoCurrencyCode)} refunded')
+        : (_showRefundMark ? 'Refund' : null);
+
     final amountDisplay = isTransfer
         ? formatAmount(tx.displayAmount, tx.isoCurrencyCode)
         : formatSignedAmount(
@@ -270,9 +289,9 @@ class WalletTransactionCard extends ConsumerWidget {
           icon: Icons.volunteer_activism_outlined,
           color: NafiaColors.gold,
         ),
-      if (_showExcludedMark)
+      if (_showIgnoredMark)
         (
-          label: 'Excluded from income and expenses',
+          label: 'Ignored, left out of income and spending',
           icon: Icons.visibility_off_outlined,
           color: context.nc.textMuted,
         ),
@@ -421,13 +440,41 @@ class WalletTransactionCard extends ConsumerWidget {
                   Text(
                     amountDisplay,
                     style: _amountStyle.copyWith(
-                      color: isTransfer || _showExcludedMark
+                      color:
+                          isTransfer ||
+                              _showIgnoredMark ||
+                              _showRefundMark ||
+                              (_showRefunded && tx.isFullyRefunded)
                           ? context.nc.textMuted
                           : (isIncome
                                 ? context.nc.brandAccent
                                 : context.nc.textPrimary),
+                      // Everything spent came back: net, this cost nothing.
+                      decoration: _showRefunded && tx.isFullyRefunded
+                          ? TextDecoration.lineThrough
+                          : null,
                     ),
                   ),
+                  if (amountCaption != null) ...[
+                    const SizedBox(height: 2),
+                    Semantics(
+                      label: amountCaption == 'Refund'
+                          ? 'Refund, comes off spending'
+                          : amountCaption,
+                      excludeSemantics: true,
+                      child: Text(
+                        amountCaption,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.1,
+                          color: _showRefunded
+                              ? context.nc.positive
+                              : context.nc.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (foreignCurrencyCode != null) ...[
                     const SizedBox(height: 2),
                     Text(

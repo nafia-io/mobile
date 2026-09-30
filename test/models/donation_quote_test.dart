@@ -3,16 +3,16 @@ import 'package:nafia/models/donation_quote.dart';
 
 void main() {
   DonationQuote quote(Map<String, dynamic> extra) => DonationQuote.fromJson({
-        'enteredAmount': 5000,
-        'enteredCurrency': 'USD',
-        'chargeAmount': 5000,
-        'chargeCurrency': 'USD',
-        'processingFeeAmount': 175,
-        'platformFeeAmount': 0,
-        'fundReceivesAmount': 5000,
-        'processingFeeCoveredByPlatform': true,
-        ...extra,
-      });
+    'enteredAmount': 5000,
+    'enteredCurrency': 'USD',
+    'chargeAmount': 5000,
+    'chargeCurrency': 'USD',
+    'processingFeeAmount': 175,
+    'platformFeeAmount': 0,
+    'fundReceivesAmount': 5000,
+    'processingFeeCoveredByPlatform': true,
+    ...extra,
+  });
 
   test('a USD donor has no conversion to disclose', () {
     final q = quote({});
@@ -22,18 +22,21 @@ void main() {
     expect(q.chargeLabel, r'$50.00');
   });
 
-  test('a converted donation exposes both the charge and the rate behind it', () {
-    final q = quote({
-      'enteredCurrency': 'CAD',
-      'chargeAmount': 3700,
-      'exchangeRate': 0.74,
-    });
+  test(
+    'a converted donation exposes both the charge and the rate behind it',
+    () {
+      final q = quote({
+        'enteredCurrency': 'CAD',
+        'chargeAmount': 3700,
+        'exchangeRate': 0.74,
+      });
 
-    expect(q.isConverted, isTrue);
-    expect(q.chargeLabel, r'$37.00');
-    expect(q.rateLabel, contains('1 CAD'));
-    expect(q.rateLabel, contains('0.7400'));
-  });
+      expect(q.isConverted, isTrue);
+      expect(q.chargeLabel, r'$37.00');
+      expect(q.rateLabel, contains('1 CAD'));
+      expect(q.rateLabel, contains('0.7400'));
+    },
+  );
 
   // A EUR fund is charged in EUR so the masjid converts nothing — the donor's own
   // money is what crosses a currency, and they are shown the rate for it.
@@ -61,7 +64,11 @@ void main() {
 
   // Sizes the "cover the fee" top-up, which used to be a hardcoded 3.5%.
   test('feeRate is the fee as a fraction of the charge', () {
-    final q = quote({'chargeAmount': 10000, 'processingFeeAmount': 320, 'platformFeeAmount': 0});
+    final q = quote({
+      'chargeAmount': 10000,
+      'processingFeeAmount': 320,
+      'platformFeeAmount': 0,
+    });
 
     expect(q.feeRate, closeTo(0.032, 0.0001));
   });

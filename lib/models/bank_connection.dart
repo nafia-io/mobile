@@ -20,11 +20,11 @@ class CreditCardApr {
   });
 
   factory CreditCardApr.fromJson(Map<String, dynamic> json) => CreditCardApr(
-        aprType: json['aprType'] as String? ?? '',
-        aprPercentage: (json['aprPercentage'] as num?)?.toDouble(),
-        balanceSubjectToApr: (json['balanceSubjectToApr'] as num?)?.toDouble(),
-        interestChargeAmount: (json['interestChargeAmount'] as num?)?.toDouble(),
-      );
+    aprType: json['aprType'] as String? ?? '',
+    aprPercentage: (json['aprPercentage'] as num?)?.toDouble(),
+    balanceSubjectToApr: (json['balanceSubjectToApr'] as num?)?.toDouble(),
+    interestChargeAmount: (json['interestChargeAmount'] as num?)?.toDouble(),
+  );
 }
 
 /// Statement/due-date details for a credit account — `GET /finances/connections`'s
@@ -38,6 +38,7 @@ class CreditCardDetails {
   final double? lastPaymentAmount;
   final DateTime? lastPaymentDate;
   final bool? isOverdue;
+
   /// Empty when the issuer reports no APR tiers — never null, so a caller can
   /// fold over it without a guard.
   final List<CreditCardApr> aprs;
@@ -53,24 +54,26 @@ class CreditCardDetails {
     this.aprs = const [],
   });
 
-  factory CreditCardDetails.fromJson(Map<String, dynamic> json) => CreditCardDetails(
-        lastStatementBalance: (json['lastStatementBalance'] as num?)?.toDouble(),
-        lastStatementIssueDate: (json['lastStatementIssueDate'] as String?) == null
-            ? null
-            : DateTime.tryParse(json['lastStatementIssueDate'] as String),
-        nextPaymentDueDate: (json['nextPaymentDueDate'] as String?) == null
-            ? null
-            : DateTime.tryParse(json['nextPaymentDueDate'] as String),
-        minimumPaymentAmount: (json['minimumPaymentAmount'] as num?)?.toDouble(),
-        lastPaymentAmount: (json['lastPaymentAmount'] as num?)?.toDouble(),
-        lastPaymentDate: (json['lastPaymentDate'] as String?) == null
-            ? null
-            : DateTime.tryParse(json['lastPaymentDate'] as String),
-        isOverdue: json['isOverdue'] as bool?,
-        aprs: (json['aprs'] as List<dynamic>? ?? [])
-            .map((e) => CreditCardApr.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory CreditCardDetails.fromJson(
+    Map<String, dynamic> json,
+  ) => CreditCardDetails(
+    lastStatementBalance: (json['lastStatementBalance'] as num?)?.toDouble(),
+    lastStatementIssueDate: (json['lastStatementIssueDate'] as String?) == null
+        ? null
+        : DateTime.tryParse(json['lastStatementIssueDate'] as String),
+    nextPaymentDueDate: (json['nextPaymentDueDate'] as String?) == null
+        ? null
+        : DateTime.tryParse(json['nextPaymentDueDate'] as String),
+    minimumPaymentAmount: (json['minimumPaymentAmount'] as num?)?.toDouble(),
+    lastPaymentAmount: (json['lastPaymentAmount'] as num?)?.toDouble(),
+    lastPaymentDate: (json['lastPaymentDate'] as String?) == null
+        ? null
+        : DateTime.tryParse(json['lastPaymentDate'] as String),
+    isOverdue: json['isOverdue'] as bool?,
+    aprs: (json['aprs'] as List<dynamic>? ?? [])
+        .map((e) => CreditCardApr.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 /// One account within a [BankConnection] — `GET /finances/connections`'s
@@ -87,6 +90,7 @@ class ConnectionAccount {
   final String? currencyCode;
   final DateTime? balanceUpdatedAt;
   final CreditCardDetails? creditDetails;
+
   /// Set when this account was hidden within a still-connected institution
   /// (Phase 4) — distinct from the *connection's* own [BankConnection.disconnectedAt].
   /// Excluded from net worth from this instant onward; still listed, in its
@@ -108,7 +112,8 @@ class ConnectionAccount {
     this.hiddenAt,
   });
 
-  factory ConnectionAccount.fromJson(Map<String, dynamic> json) => ConnectionAccount(
+  factory ConnectionAccount.fromJson(Map<String, dynamic> json) =>
+      ConnectionAccount(
         externalId: json['externalId'] as String,
         name: json['name'] as String,
         mask: json['mask'] as String?,
@@ -123,7 +128,9 @@ class ConnectionAccount {
             : DateTime.tryParse(json['balanceUpdatedAt'] as String),
         creditDetails: json['creditDetails'] == null
             ? null
-            : CreditCardDetails.fromJson(json['creditDetails'] as Map<String, dynamic>),
+            : CreditCardDetails.fromJson(
+                json['creditDetails'] as Map<String, dynamic>,
+              ),
         hiddenAt: (json['hiddenAt'] as String?) == null
             ? null
             : DateTime.tryParse(json['hiddenAt'] as String),
@@ -133,6 +140,7 @@ class ConnectionAccount {
 enum ConnectionStatus {
   active,
   syncing,
+
   /// A Plaid ITEM error is on file (Phase 6) — bad credentials, an MFA
   /// re-verification, expiring consent. Fixed via update-mode Link
   /// ([BankConnection.errorCode] names the reason), never a disconnect.
@@ -163,15 +171,19 @@ class BankConnection {
   final DateTime? lastSyncedAt;
   final DateTime? disconnectedAt;
   final List<ConnectionAccount> accounts;
+
   /// The Plaid ITEM error code on file (Phase 6) — non-null exactly when
   /// [status] is [ConnectionStatus.needsAttention].
   final String? errorCode;
+
   /// The bank's own website — cached server-side alongside [institutionName]
   /// (`io.nafia.service.InstitutionService`), null until resolved.
   final String? institutionUrl;
+
   /// The bank's brand accent, e.g. `#117ACA` — used to tint [displayName]'s
   /// initial when there's no [institutionLogo] to show instead.
   final String? institutionPrimaryColor;
+
   /// Plaid's own base64-encoded PNG logo, as-is (never a data: URI) — decode
   /// with `base64Decode` before handing to `Image.memory`. Null until the
   /// server has resolved one, or if Plaid has none on file for this bank.
@@ -197,25 +209,26 @@ class BankConnection {
   String get displayName => institutionName ?? 'Bank';
 
   factory BankConnection.fromJson(Map<String, dynamic> json) => BankConnection(
-        externalId: json['externalId'] as String,
-        institutionId: json['institutionId'] as String?,
-        institutionName: json['institutionName'] as String?,
-        status: ConnectionStatus.fromWire(json['status'] as String?),
-        linkedAt: DateTime.tryParse(json['linkedAt'] as String? ?? '') ?? DateTime.now(),
-        lastSyncedAt: (json['lastSyncedAt'] as String?) == null
-            ? null
-            : DateTime.tryParse(json['lastSyncedAt'] as String),
-        disconnectedAt: (json['disconnectedAt'] as String?) == null
-            ? null
-            : DateTime.tryParse(json['disconnectedAt'] as String),
-        accounts: (json['accounts'] as List<dynamic>? ?? [])
-            .map((e) => ConnectionAccount.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        errorCode: json['errorCode'] as String?,
-        institutionUrl: json['institutionUrl'] as String?,
-        institutionPrimaryColor: json['institutionPrimaryColor'] as String?,
-        institutionLogo: json['institutionLogo'] as String?,
-      );
+    externalId: json['externalId'] as String,
+    institutionId: json['institutionId'] as String?,
+    institutionName: json['institutionName'] as String?,
+    status: ConnectionStatus.fromWire(json['status'] as String?),
+    linkedAt:
+        DateTime.tryParse(json['linkedAt'] as String? ?? '') ?? DateTime.now(),
+    lastSyncedAt: (json['lastSyncedAt'] as String?) == null
+        ? null
+        : DateTime.tryParse(json['lastSyncedAt'] as String),
+    disconnectedAt: (json['disconnectedAt'] as String?) == null
+        ? null
+        : DateTime.tryParse(json['disconnectedAt'] as String),
+    accounts: (json['accounts'] as List<dynamic>? ?? [])
+        .map((e) => ConnectionAccount.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    errorCode: json['errorCode'] as String?,
+    institutionUrl: json['institutionUrl'] as String?,
+    institutionPrimaryColor: json['institutionPrimaryColor'] as String?,
+    institutionLogo: json['institutionLogo'] as String?,
+  );
 }
 
 /// `GET /finances/connections`'s whole response — the redesigned Accounts
@@ -237,7 +250,8 @@ class ConnectionsSummary {
     required this.connections,
   });
 
-  factory ConnectionsSummary.fromJson(Map<String, dynamic> json) => ConnectionsSummary(
+  factory ConnectionsSummary.fromJson(Map<String, dynamic> json) =>
+      ConnectionsSummary(
         currency: json['currency'] as String? ?? 'USD',
         netWorth: (json['netWorth'] as num?)?.toDouble() ?? 0.0,
         assets: (json['assets'] as num?)?.toDouble() ?? 0.0,
@@ -249,11 +263,11 @@ class ConnectionsSummary {
       );
 
   static ConnectionsSummary empty() => const ConnectionsSummary(
-        currency: 'USD',
-        netWorth: 0,
-        assets: 0,
-        liabilities: 0,
-        incomplete: false,
-        connections: [],
-      );
+    currency: 'USD',
+    netWorth: 0,
+    assets: 0,
+    liabilities: 0,
+    incomplete: false,
+    connections: [],
+  );
 }

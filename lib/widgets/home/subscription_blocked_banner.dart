@@ -49,8 +49,7 @@ class _Card extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.lock_outline_rounded,
-                  color: nc.negative, size: 22),
+              Icon(Icons.lock_outline_rounded, color: nc.negative, size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

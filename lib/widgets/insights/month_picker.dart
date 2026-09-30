@@ -50,9 +50,18 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr',
-      'May', 'Jun', 'Jul', 'Aug',
-      'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
 
     return SafeArea(
@@ -94,8 +103,9 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                   color: _year < now.year
                       ? context.nc.textPrimary
                       : context.nc.textMuted,
-                  onPressed:
-                      _year < now.year ? () => setState(() => _year++) : null,
+                  onPressed: _year < now.year
+                      ? () => setState(() => _year++)
+                      : null,
                 ),
               ],
             ),
@@ -113,9 +123,11 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
               itemBuilder: (ctx, i) {
                 final monthNum = i + 1;
                 final date = DateTime(_year, monthNum);
-                final isSelected = date.year == widget.selected.year &&
+                final isSelected =
+                    date.year == widget.selected.year &&
                     date.month == widget.selected.month;
-                final isFuture = date.year > now.year ||
+                final isFuture =
+                    date.year > now.year ||
                     (date.year == now.year && monthNum > now.month);
                 return GestureDetector(
                   onTap: isFuture ? null : () => widget.onSelected(date),
@@ -137,13 +149,14 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                       months[i],
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: isSelected
                             ? Colors.white
                             : isFuture
-                                ? context.nc.textMuted
-                                : context.nc.textPrimary,
+                            ? context.nc.textMuted
+                            : context.nc.textPrimary,
                       ),
                     ),
                   ),

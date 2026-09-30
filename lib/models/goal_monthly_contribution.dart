@@ -107,14 +107,18 @@ class GoalMonthlyContribution {
         year: json['year'] as int,
         month: json['month'] as int,
         netFlow: (json['netFlow'] as num).toDouble(),
-        allocationPercentApplied:
-            (json['allocationPercentApplied'] as num).toDouble(),
+        allocationPercentApplied: (json['allocationPercentApplied'] as num)
+            .toDouble(),
         contribution: (json['contribution'] as num).toDouble(),
         cumulativeAmount: (json['cumulativeAmount'] as num).toDouble(),
         isPending: json['isPending'] as bool? ?? false,
         spent: (json['spent'] as num?)?.toDouble() ?? 0.0,
-        linkedTransactions: (json['linkedTransactions'] as List<dynamic>?)
-                ?.map((e) => GoalLinkedTransaction.fromJson(e as Map<String, dynamic>))
+        linkedTransactions:
+            (json['linkedTransactions'] as List<dynamic>?)
+                ?.map(
+                  (e) =>
+                      GoalLinkedTransaction.fromJson(e as Map<String, dynamic>),
+                )
                 .toList() ??
             const [],
         incomplete: json['incomplete'] as bool? ?? false,

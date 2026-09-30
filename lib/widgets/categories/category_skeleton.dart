@@ -9,15 +9,22 @@ class CategorySkeleton extends StatefulWidget {
   State<CategorySkeleton> createState() => _CategorySkeletonState();
 }
 
-class _CategorySkeletonState extends State<CategorySkeleton> with SingleTickerProviderStateMixin {
+class _CategorySkeletonState extends State<CategorySkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -41,13 +48,19 @@ class _CategorySkeletonState extends State<CategorySkeleton> with SingleTickerPr
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(color: context.nc.border, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: context.nc.border,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Container(
                     height: 14,
-                    decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(
+                      color: context.nc.border,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ),
               ],

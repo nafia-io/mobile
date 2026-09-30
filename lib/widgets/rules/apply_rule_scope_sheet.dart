@@ -47,30 +47,46 @@ Future<RuleApplyScope?> showApplyRuleScopeSheet(BuildContext context) {
               const SizedBox(height: 6),
               Text(
                 'It always applies to new transactions from now on. You can also re-sort your past transactions to match.',
-                style: TextStyle(fontSize: 13, height: 1.4, color: ctx.nc.textSecondary),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: ctx.nc.textSecondary,
+                ),
               ),
               const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(RuleApplyScope.upcomingOnly),
+                onPressed: () =>
+                    Navigator.of(ctx).pop(RuleApplyScope.upcomingOnly),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: NafiaColors.brand,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: const Text('Upcoming only', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'Upcoming only',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
               const SizedBox(height: 10),
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(RuleApplyScope.allHistory),
+                onPressed: () =>
+                    Navigator.of(ctx).pop(RuleApplyScope.allHistory),
                 style: TextButton.styleFrom(
                   backgroundColor: ctx.nc.muted,
                   foregroundColor: ctx.nc.textPrimary,
                   minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: const Text('All transactions', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: const Text(
+                  'All transactions',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),

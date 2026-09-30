@@ -5,6 +5,7 @@ class AmanahRecord {
   final AmanahType type;
   final String description;
   final double amount;
+
   /// Native currency of [amount] and [paidAmount] — one obligation, one currency.
   /// A partial payment on a €500 debt is euros, which is what makes capping paid
   /// against amount meaningful, so a contribution is entered in *this* currency
@@ -48,7 +49,8 @@ class AmanahRecord {
     this.reportingPaidAmount,
   });
 
-  double get progress => amount > 0 ? (paidAmount / amount).clamp(0.0, 1.0) : 0.0;
+  double get progress =>
+      amount > 0 ? (paidAmount / amount).clamp(0.0, 1.0) : 0.0;
 
   AmanahRecord copyWith({
     String? id,
@@ -99,7 +101,10 @@ class AmanahRecord {
     // Defaulted so an older server (no currency fields) still parses: the row then
     // reads as USD-in-USD, exactly what the app assumed before these existed.
     currency: json['currency'] as String? ?? 'USD',
-    reportingCurrency: json['reportingCurrency'] as String? ?? json['currency'] as String? ?? 'USD',
+    reportingCurrency:
+        json['reportingCurrency'] as String? ??
+        json['currency'] as String? ??
+        'USD',
     // containsKey, not `as num?`: an *absent* key means an older server that never
     // converts (fall back to the native figure), while a key present and null means
     // this server tried and couldn't cover the currency — which must stay null so the

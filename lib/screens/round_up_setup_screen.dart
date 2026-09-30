@@ -19,6 +19,7 @@ import '../widgets/transaction_skeletons.dart';
 import '../widgets/zakat_filter_chip.dart';
 
 import '../widgets/glass_card.dart';
+
 const _kPhaseLabels = ['Accounts', 'Funds', 'Payment'];
 const _kMaxFunds = 3;
 
@@ -60,7 +61,9 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
   void _prefillFromOverviewIfNeeded(RoundUpsOverview? overview) {
     if (_prefilled || overview == null || !overview.hasSetup) return;
     _prefilled = true;
-    _selectedAccountIds = overview.selectedAccounts.map((a) => a.accountId).toSet();
+    _selectedAccountIds = overview.selectedAccounts
+        .map((a) => a.accountId)
+        .toSet();
     _allocations = [
       for (final (i, alloc) in overview.allocations.indexed)
         AllocationEntry(
@@ -76,20 +79,28 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
   void _goToPhase(int phase) {
     if (phase < 0 || phase > 2 || phase == _phase) return;
     setState(() => _phase = phase);
-    _pageController.animateToPage(phase, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+    _pageController.animateToPage(
+      phase,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
     if (phase == 2) {
       ref.read(donationProvider.notifier).checkPaymentStatus();
     }
   }
 
   bool get _canContinueFromAccounts => _selectedAccountIds.isNotEmpty;
-  bool get _canContinueFromFunds => _allocations.isNotEmpty && AllocationMath.isFullyAllocated(_allocations);
+  bool get _canContinueFromFunds =>
+      _allocations.isNotEmpty && AllocationMath.isFullyAllocated(_allocations);
 
   Future<void> _addFund() async {
     final excludedFundIds = _allocations.map((a) => a.fundId).toSet();
-    final result = await Navigator.of(context, rootNavigator: true).push<(CharityOrganization, CharityFund)>(
-      MaterialPageRoute(builder: (_) => _FundPickerScreen(excludedFundIds: excludedFundIds)),
-    );
+    final result = await Navigator.of(context, rootNavigator: true)
+        .push<(CharityOrganization, CharityFund)>(
+          MaterialPageRoute(
+            builder: (_) => _FundPickerScreen(excludedFundIds: excludedFundIds),
+          ),
+        );
     if (result == null || !mounted) return;
     final (org, fund) = result;
     setState(() {
@@ -100,7 +111,8 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
           label: fund.label,
           sublabel: org.name,
           percent: 0,
-          color: kAllocationColors[_allocations.length % kAllocationColors.length],
+          color:
+              kAllocationColors[_allocations.length % kAllocationColors.length],
         ),
       );
     });
@@ -110,9 +122,13 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
     final paymentMethodId = ref.read(donationProvider).selectedPaymentMethodId;
     if (paymentMethodId == null) return;
     setState(() => _submitting = true);
-    final ok = await ref.read(roundUpsProvider.notifier).saveSetup(
+    final ok = await ref
+        .read(roundUpsProvider.notifier)
+        .saveSetup(
           accountIds: _selectedAccountIds.toList(),
-          allocations: _allocations.map((a) => (fundId: a.fundId, percent: a.percent)).toList(),
+          allocations: _allocations
+              .map((a) => (fundId: a.fundId, percent: a.percent))
+              .toList(),
           paymentMethodId: paymentMethodId,
         );
     if (!mounted) return;
@@ -120,7 +136,9 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
     if (ok) {
       context.pop();
     } else {
-      _showError(ref.read(roundUpsProvider).error ?? 'Could not save round-ups setup');
+      _showError(
+        ref.read(roundUpsProvider).error ?? 'Could not save round-ups setup',
+      );
     }
   }
 
@@ -147,11 +165,18 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-            onPressed: () => _phase == 0 ? Navigator.of(context).maybePop() : _goToPhase(_phase - 1),
+            onPressed: () => _phase == 0
+                ? Navigator.of(context).maybePop()
+                : _goToPhase(_phase - 1),
           ),
           title: Text(
             'Round Ups Setup',
-            style: TextStyle(color: context.nc.textPrimary, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+            style: TextStyle(
+              color: context.nc.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
         body: SafeArea(
@@ -198,16 +223,33 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
               children: [
                 Text(
                   'Track spare change',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.6,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text('Choose which linked accounts to round up', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+                Text(
+                  'Choose which linked accounts to round up',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 18),
                 if (accounts.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: glassSurfaceDecoration(context, radius: 14),
-                    child: Text('No connected accounts yet. Link a bank account first.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+                    child: Text(
+                      'No connected accounts yet. Link a bank account first.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   )
                 else
                   Container(
@@ -218,9 +260,13 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                         for (final account in accounts)
                           _AccountRow(
                             account: account,
-                            selected: _selectedAccountIds.contains(account.accountId),
+                            selected: _selectedAccountIds.contains(
+                              account.accountId,
+                            ),
                             onTap: () => setState(() {
-                              if (_selectedAccountIds.contains(account.accountId)) {
+                              if (_selectedAccountIds.contains(
+                                account.accountId,
+                              )) {
                                 _selectedAccountIds.remove(account.accountId);
                               } else {
                                 _selectedAccountIds.add(account.accountId);
@@ -234,7 +280,12 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
             ),
           ),
         ),
-        _buildBar(context, enabled: _canContinueFromAccounts, label: 'Continue', onTap: () => _goToPhase(1)),
+        _buildBar(
+          context,
+          enabled: _canContinueFromAccounts,
+          label: 'Continue',
+          onTap: () => _goToPhase(1),
+        ),
       ],
     );
   }
@@ -252,16 +303,33 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
               children: [
                 Text(
                   'Choose your funds',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.6,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text('Split your round-ups across up to $_kMaxFunds funds', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+                Text(
+                  'Split your round-ups across up to $_kMaxFunds funds',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 20),
                 if (_allocations.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: glassSurfaceDecoration(context, radius: 14),
-                    child: Text('Add at least one fund to continue.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+                    child: Text(
+                      'Add at least one fund to continue.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   )
                 else
                   Container(
@@ -269,7 +337,8 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                     decoration: glassSurfaceDecoration(context, radius: 16),
                     child: AllocationSlider(
                       entries: _allocations,
-                      onChanged: (updated) => setState(() => _allocations = updated),
+                      onChanged: (updated) =>
+                          setState(() => _allocations = updated),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -282,14 +351,28 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                       decoration: BoxDecoration(
                         color: context.nc.brandLight,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: NafiaColors.brand.withValues(alpha: 0.4), width: 1.4),
+                        border: Border.all(
+                          color: NafiaColors.brand.withValues(alpha: 0.4),
+                          width: 1.4,
+                        ),
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add_circle_rounded, size: 19, color: NafiaColors.brand),
+                          Icon(
+                            Icons.add_circle_rounded,
+                            size: 19,
+                            color: NafiaColors.brand,
+                          ),
                           SizedBox(width: 7),
-                          Text('Add a Fund', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: NafiaColors.brand)),
+                          Text(
+                            'Add a Fund',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: NafiaColors.brand,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -297,7 +380,13 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                 else
                   Align(
                     alignment: Alignment.center,
-                    child: Text('Maximum of $_kMaxFunds funds reached', style: TextStyle(fontSize: 12.5, color: context.nc.textMuted)),
+                    child: Text(
+                      'Maximum of $_kMaxFunds funds reached',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   ),
                 const SizedBox(height: 16),
                 _buildMinimumNote(context),
@@ -305,7 +394,12 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
             ),
           ),
         ),
-        _buildBar(context, enabled: _canContinueFromFunds, label: 'Continue', onTap: () => _goToPhase(2)),
+        _buildBar(
+          context,
+          enabled: _canContinueFromFunds,
+          label: 'Continue',
+          onTap: () => _goToPhase(2),
+        ),
       ],
     );
   }
@@ -313,16 +407,27 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
   Widget _buildMinimumNote(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: context.nc.textSecondary),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: context.nc.textSecondary,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               "Round-ups need to reach at least \$5.00 before they're sent. If you're under that on the transfer date, they carry over to next month automatically.",
-              style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.nc.textSecondary,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -348,24 +453,48 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                   children: [
                     ContextPill(
                       icon: Icons.account_balance_rounded,
-                      label: '${_selectedAccountIds.length} account${_selectedAccountIds.length == 1 ? '' : 's'}',
+                      label:
+                          '${_selectedAccountIds.length} account${_selectedAccountIds.length == 1 ? '' : 's'}',
                       onTap: () => _goToPhase(0),
                     ),
                     ContextPill(
                       icon: Icons.volunteer_activism_rounded,
-                      label: '${_allocations.length} fund${_allocations.length == 1 ? '' : 's'}',
+                      label:
+                          '${_allocations.length} fund${_allocations.length == 1 ? '' : 's'}',
                       onTap: () => _goToPhase(1),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text('Payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.nc.textPrimary, letterSpacing: -0.6)),
+                Text(
+                  'Payment',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textPrimary,
+                    letterSpacing: -0.6,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text('Charged automatically once your round-ups are collected', style: TextStyle(fontSize: 14, color: context.nc.textSecondary)),
+                Text(
+                  'Charged automatically once your round-ups are collected',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 20),
-                Text('Payment Method', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.nc.textSecondary)),
+                Text(
+                  'Payment Method',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 10),
-                if (donationState.isLoading && !donationState.paymentStatusChecked)
+                if (donationState.isLoading &&
+                    !donationState.paymentStatusChecked)
                   const Column(
                     children: [
                       _PaymentMethodSkeleton(),
@@ -377,7 +506,13 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: glassSurfaceDecoration(context, radius: 14),
-                    child: Text('No payment methods on file.', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+                    child: Text(
+                      'No payment methods on file.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   )
                 else
                   Container(
@@ -385,42 +520,88 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                     clipBehavior: Clip.hardEdge,
                     child: Column(
                       children: donationState.paymentMethods.map((pm) {
-                        final selected = pm.paymentMethodId == donationState.selectedPaymentMethodId;
+                        final selected =
+                            pm.paymentMethodId ==
+                            donationState.selectedPaymentMethodId;
                         return GestureDetector(
-                          onTap: () => ref.read(donationProvider.notifier).selectPaymentMethod(pm.paymentMethodId),
+                          onTap: () => ref
+                              .read(donationProvider.notifier)
+                              .selectPaymentMethod(pm.paymentMethodId),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
-                            color: selected ? context.nc.brandLight : context.nc.surface,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            color: selected
+                                ? context.nc.brandLight
+                                : context.nc.surface,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
                             child: Row(
                               children: [
                                 Container(
                                   width: 42,
                                   height: 28,
-                                  decoration: BoxDecoration(color: selected ? NafiaColors.brand : context.nc.muted, borderRadius: BorderRadius.circular(6)),
-                                  child: const Center(child: Text('💳', style: TextStyle(fontSize: 15))),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? NafiaColors.brand
+                                        : context.nc.muted,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Center(
+                                    child: Text(
+                                      '💳',
+                                      style: TextStyle(fontSize: 15),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '${pm.brandLabel}  ••••  ${pm.last4}',
-                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? NafiaColors.brand : context.nc.textPrimary),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: selected
+                                              ? NafiaColors.brand
+                                              : context.nc.textPrimary,
+                                        ),
                                       ),
-                                      Text('Exp ${pm.expMonth.toString().padLeft(2, '0')}/${pm.expYear}', style: TextStyle(fontSize: 11, color: context.nc.textMuted)),
+                                      Text(
+                                        'Exp ${pm.expMonth.toString().padLeft(2, '0')}/${pm.expYear}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: context.nc.textMuted,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 if (selected)
-                                  const Icon(Icons.check_circle_rounded, color: NafiaColors.brand, size: 18)
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: NafiaColors.brand,
+                                    size: 18,
+                                  )
                                 else
                                   SizedBox(
                                     width: 18,
                                     height: 18,
-                                    child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: context.nc.border, width: 1.5)))),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.fromBorderSide(
+                                          BorderSide(
+                                            color: context.nc.border,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
@@ -438,14 +619,28 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                     decoration: BoxDecoration(
                       color: context.nc.brandLight,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: NafiaColors.brand.withValues(alpha: 0.4), width: 1.4),
+                      border: Border.all(
+                        color: NafiaColors.brand.withValues(alpha: 0.4),
+                        width: 1.4,
+                      ),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_circle_rounded, size: 19, color: NafiaColors.brand),
+                        Icon(
+                          Icons.add_circle_rounded,
+                          size: 19,
+                          color: NafiaColors.brand,
+                        ),
                         SizedBox(width: 7),
-                        Text('Add New Card', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: NafiaColors.brand)),
+                        Text(
+                          'Add New Card',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: NafiaColors.brand,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -477,7 +672,9 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
         ),
       );
       await Stripe.instance.presentPaymentSheet();
-      final ok = await ref.read(donationProvider.notifier).confirmSetup(session.setupIntentId);
+      final ok = await ref
+          .read(donationProvider.notifier)
+          .confirmSetup(session.setupIntentId);
       if (!mounted) return;
       if (!ok) {
         _showError(ref.read(donationProvider).error ?? 'Could not save card');
@@ -495,12 +692,20 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
 
   // ── Shared bars ──────────────────────────────────────────────────────────
 
-  Widget _buildBar(BuildContext context, {required bool enabled, required String label, required VoidCallback onTap}) {
+  Widget _buildBar(
+    BuildContext context, {
+    required bool enabled,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return SafeArea(
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        decoration: BoxDecoration(color: context.nc.scaffold, border: Border(top: BorderSide(color: context.nc.border, width: 0.5))),
+        decoration: BoxDecoration(
+          color: context.nc.scaffold,
+          border: Border(top: BorderSide(color: context.nc.border, width: 0.5)),
+        ),
         child: SizedBox(
           width: double.infinity,
           height: 54,
@@ -519,7 +724,14 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                   borderRadius: BorderRadius.circular(16),
                   onTap: enabled ? onTap : null,
                   child: Center(
-                    child: Text(label, style: TextStyle(color: enabled ? Colors.white : context.nc.textMuted, fontSize: 16, fontWeight: FontWeight.w700)),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: enabled ? Colors.white : context.nc.textMuted,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -531,12 +743,16 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
   }
 
   Widget _buildSubmitBar(BuildContext context, DonationState donationState) {
-    final canSubmit = donationState.selectedPaymentMethodId != null && !_submitting;
+    final canSubmit =
+        donationState.selectedPaymentMethodId != null && !_submitting;
     return SafeArea(
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        decoration: BoxDecoration(color: context.nc.scaffold, border: Border(top: BorderSide(color: context.nc.border, width: 0.5))),
+        decoration: BoxDecoration(
+          color: context.nc.scaffold,
+          border: Border(top: BorderSide(color: context.nc.border, width: 0.5)),
+        ),
         child: SizedBox(
           width: double.infinity,
           height: 54,
@@ -556,10 +772,24 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
                   onTap: canSubmit ? _submit : null,
                   child: Center(
                     child: _submitting
-                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
                         : Text(
                             'Save Setup',
-                            style: TextStyle(color: canSubmit ? Colors.white : context.nc.textMuted, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                            style: TextStyle(
+                              color: canSubmit
+                                  ? Colors.white
+                                  : context.nc.textMuted,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                            ),
                           ),
                   ),
                 ),
@@ -579,7 +809,11 @@ class _AccountRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  const _AccountRow({required this.account, required this.selected, required this.onTap});
+  const _AccountRow({
+    required this.account,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -592,29 +826,56 @@ class _AccountRow extends StatelessWidget {
             Container(
               width: 42,
               height: 42,
-              decoration: BoxDecoration(color: selected ? NafiaColors.brand : context.nc.muted, borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.account_balance_rounded, size: 20, color: selected ? Colors.white : context.nc.textMuted),
+              decoration: BoxDecoration(
+                color: selected ? NafiaColors.brand : context.nc.muted,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.account_balance_rounded,
+                size: 20,
+                color: selected ? Colors.white : context.nc.textMuted,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(account.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
                   Text(
-                    account.mask == null ? account.type : '•••• ${account.mask}',
+                    account.name,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    account.mask == null
+                        ? account.type
+                        : '•••• ${account.mask}',
                     style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                   ),
                 ],
               ),
             ),
             if (selected)
-              const Icon(Icons.check_circle_rounded, color: NafiaColors.brand, size: 20)
+              const Icon(
+                Icons.check_circle_rounded,
+                color: NafiaColors.brand,
+                size: 20,
+              )
             else
               SizedBox(
                 width: 20,
                 height: 20,
-                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: context.nc.border, width: 1.5)))),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.fromBorderSide(
+                      BorderSide(color: context.nc.border, width: 1.5),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -632,15 +893,22 @@ class _PaymentMethodSkeleton extends StatefulWidget {
   State<_PaymentMethodSkeleton> createState() => _PaymentMethodSkeletonState();
 }
 
-class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with SingleTickerProviderStateMixin {
+class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -661,15 +929,36 @@ class _PaymentMethodSkeletonState extends State<_PaymentMethodSkeleton> with Sin
             decoration: glassSurfaceDecoration(context, radius: 16),
             child: Row(
               children: [
-                Container(width: 42, height: 28, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: 42,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: context.nc.borderLight,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(height: 13, width: 140, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                      Container(
+                        height: 13,
+                        width: 140,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Container(height: 11, width: 80, decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6))),
+                      Container(
+                        height: 11,
+                        width: 80,
+                        decoration: BoxDecoration(
+                          color: context.nc.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -725,9 +1014,15 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
   /// app — instead of swapping content in place. A chosen fund pops both
   /// routes at once, forwarding the result straight back to the caller.
   Future<void> _selectOrg(CharityOrganization org) async {
-    final result = await Navigator.of(context).push<(CharityOrganization, CharityFund)>(
-      MaterialPageRoute(builder: (_) => _FundListScreen(org: org, excludedFundIds: widget.excludedFundIds)),
-    );
+    final result = await Navigator.of(context)
+        .push<(CharityOrganization, CharityFund)>(
+          MaterialPageRoute(
+            builder: (_) => _FundListScreen(
+              org: org,
+              excludedFundIds: widget.excludedFundIds,
+            ),
+          ),
+        );
     if (result != null && mounted) Navigator.of(context).pop(result);
   }
 
@@ -744,7 +1039,12 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
         ),
         title: Text(
           'Select a Masjid',
-          style: TextStyle(color: context.nc.textPrimary, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+          style: TextStyle(
+            color: context.nc.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
       ),
       body: SafeArea(top: false, child: _buildOrgSearch(context)),
@@ -768,11 +1068,18 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
               decoration: InputDecoration(
                 hintText: 'Search by name, city, or zip...',
                 hintStyle: TextStyle(fontSize: 14, color: context.nc.textMuted),
-                prefixIcon: Icon(Icons.search_rounded, color: context.nc.textMuted, size: 20),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: context.nc.textMuted,
+                  size: 20,
+                ),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
               ),
             ),
           ),
@@ -781,7 +1088,9 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: ZakatFilterChip(
             active: state.zakatOnly,
-            onTap: () => ref.read(charityOrganizationsProvider.notifier).fetch(zakatOnly: !state.zakatOnly),
+            onTap: () => ref
+                .read(charityOrganizationsProvider.notifier)
+                .fetch(zakatOnly: !state.zakatOnly),
           ),
         ),
         Expanded(
@@ -789,25 +1098,36 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
               ? ListView.builder(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   itemCount: 6,
-                  itemBuilder: (_, __) => const Padding(padding: EdgeInsets.only(bottom: 10), child: TransactionSkeleton()),
+                  itemBuilder: (_, __) => const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: TransactionSkeleton(),
+                  ),
                 )
               : state.orgs.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          state.zakatOnly ? 'No masjids with a zakat fund found' : 'No masjids found',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: context.nc.textMuted, fontSize: 14),
-                        ),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      state.zakatOnly
+                          ? 'No masjids with a zakat fund found'
+                          : 'No masjids found',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.nc.textMuted,
+                        fontSize: 14,
                       ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      itemCount: state.orgs.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) => _OrgTile(org: state.orgs[i], onTap: () => _selectOrg(state.orgs[i])),
                     ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  itemCount: state.orgs.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, i) => _OrgTile(
+                    org: state.orgs[i],
+                    onTap: () => _selectOrg(state.orgs[i]),
+                  ),
+                ),
         ),
       ],
     );
@@ -825,7 +1145,8 @@ class _FundListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final funds = [...org.funds]..sort((a, b) => (b.chargesEnabled ? 1 : 0) - (a.chargesEnabled ? 1 : 0));
+    final funds = [...org.funds]
+      ..sort((a, b) => (b.chargesEnabled ? 1 : 0) - (a.chargesEnabled ? 1 : 0));
     return Scaffold(
       backgroundColor: context.nc.scaffold,
       appBar: AppBar(
@@ -837,7 +1158,12 @@ class _FundListScreen extends StatelessWidget {
         ),
         title: Text(
           'Choose a Fund',
-          style: TextStyle(color: context.nc.textPrimary, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+          style: TextStyle(
+            color: context.nc.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
       ),
       body: SafeArea(
@@ -846,7 +1172,11 @@ class _FundListScreen extends StatelessWidget {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
-                  child: Text('No funds are configured for this masjid yet.', textAlign: TextAlign.center, style: TextStyle(color: context.nc.textMuted, fontSize: 14)),
+                  child: Text(
+                    'No funds are configured for this masjid yet.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: context.nc.textMuted, fontSize: 14),
+                  ),
                 ),
               )
             : ListView(
@@ -857,7 +1187,9 @@ class _FundListScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _FundOptionTile(
                         fund: fund,
-                        availability: fund.availability(excludedFundIds: excludedFundIds),
+                        availability: fund.availability(
+                          excludedFundIds: excludedFundIds,
+                        ),
                         onTap: () => Navigator.of(context).pop((org, fund)),
                       ),
                     ),
@@ -903,7 +1235,10 @@ class _OrgTile extends StatelessWidget {
               Container(
                 width: 46,
                 height: 46,
-                decoration: BoxDecoration(color: context.nc.brandLight, borderRadius: BorderRadius.circular(13)),
+                decoration: BoxDecoration(
+                  color: context.nc.brandLight,
+                  borderRadius: BorderRadius.circular(13),
+                ),
                 child: org.logoUrl != null
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(13),
@@ -912,28 +1247,62 @@ class _OrgTile extends StatelessWidget {
                           width: 46,
                           height: 46,
                           fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => const Icon(Icons.mosque_rounded, color: NafiaColors.brand, size: 20),
+                          errorWidget: (_, __, ___) => const Icon(
+                            Icons.mosque_rounded,
+                            color: NafiaColors.brand,
+                            size: 20,
+                          ),
                         ),
                       )
-                    : const Icon(Icons.mosque_rounded, color: NafiaColors.brand, size: 20),
+                    : const Icon(
+                        Icons.mosque_rounded,
+                        color: NafiaColors.brand,
+                        size: 20,
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(org.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
+                    Text(
+                      org.name,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 3),
-                    Text(org.locationLabel, style: TextStyle(fontSize: 12, color: context.nc.textMuted)),
+                    Text(
+                      org.locationLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
               if (org.distanceLabel != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: context.nc.brandLight, borderRadius: BorderRadius.circular(8)),
-                  child: Text(org.distanceLabel!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: NafiaColors.brand)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.nc.brandLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    org.distanceLabel!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: NafiaColors.brand,
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -949,7 +1318,11 @@ class _FundOptionTile extends StatelessWidget {
   final _FundAvailability availability;
   final VoidCallback onTap;
 
-  const _FundOptionTile({required this.fund, required this.availability, required this.onTap});
+  const _FundOptionTile({
+    required this.fund,
+    required this.availability,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -967,7 +1340,10 @@ class _FundOptionTile extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: context.nc.muted,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Icon(fund.icon, size: 20, color: context.nc.textMuted),
               ),
               const SizedBox(width: 14),
@@ -975,21 +1351,50 @@ class _FundOptionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(fund.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.nc.textPrimary)),
-                    Text(fund.description, style: TextStyle(fontSize: 12, color: context.nc.textMuted)),
+                    Text(
+                      fund.label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: context.nc.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      fund.description,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               if (available)
-                Icon(Icons.chevron_right_rounded, color: context.nc.textMuted, size: 20)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: context.nc.textMuted,
+                  size: 20,
+                )
               else
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(color: context.nc.warningSurface, borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.nc.warningSurface,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   child: Text(
-                    availability == _FundAvailability.alreadyAdded ? 'Already added' : 'Coming soon',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.warning),
+                    availability == _FundAvailability.alreadyAdded
+                        ? 'Already added'
+                        : 'Coming soon',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.warning,
+                    ),
                   ),
                 ),
             ],

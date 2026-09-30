@@ -11,7 +11,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('flutter_timezone');
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() => TimeZoneService.debugOverride(null));
   tearDown(() {
@@ -44,16 +45,19 @@ void main() {
     expect(TimeZoneService.current, isNull);
   });
 
-  test('a transient failure does not discard an already-resolved zone', () async {
-    mockPlatform(() => 'Asia/Karachi');
-    await TimeZoneService.refresh();
+  test(
+    'a transient failure does not discard an already-resolved zone',
+    () async {
+      mockPlatform(() => 'Asia/Karachi');
+      await TimeZoneService.refresh();
 
-    mockPlatform(() => throw PlatformException(code: 'unavailable'));
-    await TimeZoneService.refresh();
+      mockPlatform(() => throw PlatformException(code: 'unavailable'));
+      await TimeZoneService.refresh();
 
-    // Downgrading a good zone to none would silently move the user to UTC.
-    expect(TimeZoneService.current, 'Asia/Karachi');
-  });
+      // Downgrading a good zone to none would silently move the user to UTC.
+      expect(TimeZoneService.current, 'Asia/Karachi');
+    },
+  );
 
   test('a blank identifier is ignored rather than cached', () async {
     mockPlatform(() => '   ');

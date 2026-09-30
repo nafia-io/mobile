@@ -9,21 +9,23 @@ class _Result {
 
 Future<_Result> _open(WidgetTester tester) async {
   final result = _Result();
-  await tester.pumpWidget(MaterialApp(
-    theme: NafiaTheme.light,
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () async {
-              result.action = await showBudgetOptionsSheet(context);
-            },
-            child: const Text('open'),
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: NafiaTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                result.action = await showBudgetOptionsSheet(context);
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   return result;
@@ -38,7 +40,9 @@ void main() {
     expect(find.text('Remove Budget'), findsOneWidget);
   });
 
-  testWidgets('tapping Edit Budget resolves with BudgetMenuAction.edit', (tester) async {
+  testWidgets('tapping Edit Budget resolves with BudgetMenuAction.edit', (
+    tester,
+  ) async {
     final result = await _open(tester);
 
     await tester.tap(find.text('Edit Budget'));
@@ -47,7 +51,9 @@ void main() {
     expect(result.action, BudgetMenuAction.edit);
   });
 
-  testWidgets('tapping Remove Budget resolves with BudgetMenuAction.delete', (tester) async {
+  testWidgets('tapping Remove Budget resolves with BudgetMenuAction.delete', (
+    tester,
+  ) async {
     final result = await _open(tester);
 
     await tester.tap(find.text('Remove Budget'));

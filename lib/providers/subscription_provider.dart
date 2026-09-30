@@ -13,7 +13,8 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
 
   /// Called by [AuthNotifier] after every `/auth/me` — cheap, off a request already made.
   void applyFromSession(SubscriptionSummary? summary) {
-    if (summary == null) return; // older server / feature disabled: stay unknown, block nothing
+    if (summary == null)
+      return; // older server / feature disabled: stay unknown, block nothing
     state = state.mergeSummary(summary);
   }
 
@@ -21,7 +22,9 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> refresh() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.fetchSubscriptionStatus()).copyWith(isLoading: false);
+      state = (await ApiService.fetchSubscriptionStatus()).copyWith(
+        isLoading: false,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e);
     }
@@ -30,7 +33,9 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> purchase() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.purchaseSubscription()).copyWith(isLoading: false);
+      state = (await ApiService.purchaseSubscription()).copyWith(
+        isLoading: false,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e);
       rethrow;
@@ -40,7 +45,9 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> cancel() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.cancelSubscription()).copyWith(isLoading: false);
+      state = (await ApiService.cancelSubscription()).copyWith(
+        isLoading: false,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e);
       rethrow;
@@ -54,7 +61,9 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
 }
 
 final subscriptionProvider =
-    NotifierProvider<SubscriptionNotifier, SubscriptionState>(SubscriptionNotifier.new);
+    NotifierProvider<SubscriptionNotifier, SubscriptionState>(
+      SubscriptionNotifier.new,
+    );
 
 /// The one thing the rest of the app reads to decide "may this user act?".
 ///
@@ -68,18 +77,23 @@ final isEntitledProvider = Provider<bool>((ref) {
   return s.entitledAt(DateTime.now().toUtc());
 });
 
-final isReadOnlyProvider = Provider<bool>((ref) => !ref.watch(isEntitledProvider));
+final isReadOnlyProvider = Provider<bool>(
+  (ref) => !ref.watch(isEntitledProvider),
+);
 
 /// Lazy — fetched only when a paywall is about to render.
-final offeringProvider = FutureProvider<Offering>((ref) => ApiService.fetchOffering());
+final offeringProvider = FutureProvider<Offering>(
+  (ref) => ApiService.fetchOffering(),
+);
 
 @visibleForTesting
-SubscriptionState debugEntitledState({Duration validFor = const Duration(days: 5)}) =>
-    SubscriptionState(
-      status: SubscriptionStatus.active,
-      currentPeriodEnd: DateTime.now().toUtc().add(validFor),
-      unknown: false,
-    );
+SubscriptionState debugEntitledState({
+  Duration validFor = const Duration(days: 5),
+}) => SubscriptionState(
+  status: SubscriptionStatus.active,
+  currentPeriodEnd: DateTime.now().toUtc().add(validFor),
+  unknown: false,
+);
 
 /// Wraps a write action so a lapsed user is sent to the renewal screen instead.
 ///
@@ -87,7 +101,11 @@ SubscriptionState debugEntitledState({Duration validFor = const Duration(days: 5
 /// Read-only surfaces that only navigate to a *view* don't need this; and every
 /// unguarded write still falls through to the backend 402 → the renewal screen via
 /// [SubscriptionExpiryService].
-VoidCallback guardedWrite(WidgetRef ref, BuildContext context, VoidCallback action) {
+VoidCallback guardedWrite(
+  WidgetRef ref,
+  BuildContext context,
+  VoidCallback action,
+) {
   return () {
     if (ref.read(isReadOnlyProvider)) {
       SubscriptionEndedPrompt.open(context);

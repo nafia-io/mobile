@@ -12,7 +12,11 @@ void main() {
         unknown: false,
       );
       expect(s.entitledAt(now), isTrue);
-      expect(s.entitledAt(DateTime.utc(2026, 9, 10, 10)), isFalse, reason: 'boundary is exclusive');
+      expect(
+        s.entitledAt(DateTime.utc(2026, 9, 10, 10)),
+        isFalse,
+        reason: 'boundary is exclusive',
+      );
       expect(s.entitledAt(DateTime.utc(2026, 9, 10, 11)), isFalse);
     });
 
@@ -26,14 +30,17 @@ void main() {
       expect(s.entitledAt(now), isTrue);
     });
 
-    test('an ACTIVE label with a past period end is not entitled — the timestamp wins', () {
-      final s = SubscriptionState(
-        status: SubscriptionStatus.active,
-        currentPeriodEnd: now.subtract(const Duration(hours: 1)),
-        unknown: false,
-      );
-      expect(s.entitledAt(now), isFalse);
-    });
+    test(
+      'an ACTIVE label with a past period end is not entitled — the timestamp wins',
+      () {
+        final s = SubscriptionState(
+          status: SubscriptionStatus.active,
+          currentPeriodEnd: now.subtract(const Duration(hours: 1)),
+          unknown: false,
+        );
+        expect(s.entitledAt(now), isFalse);
+      },
+    );
   });
 
   group('SubscriptionSummary.tryFrom', () {
@@ -60,10 +67,12 @@ void main() {
     test('lifts unknown and carries the status through', () {
       const initial = SubscriptionState.initial;
       expect(initial.unknown, isTrue);
-      final merged = initial.mergeSummary(const SubscriptionSummary(
-        status: SubscriptionStatus.active,
-        entitled: true,
-      ));
+      final merged = initial.mergeSummary(
+        const SubscriptionSummary(
+          status: SubscriptionStatus.active,
+          entitled: true,
+        ),
+      );
       expect(merged.unknown, isFalse);
       expect(merged.status, SubscriptionStatus.active);
     });

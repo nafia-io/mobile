@@ -116,8 +116,9 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
   // Unscoped: budgets are never tag-filtered — a budget is a limit on a
   // *category*, and narrowing its spend to a tag would compare a slice of the
   // month against the whole month's limit.
-  final breakdownAsync =
-      ref.watch(spendingBreakdownProvider(InsightsQuery(month: selectedMonth)));
+  final breakdownAsync = ref.watch(
+    spendingBreakdownProvider(InsightsQuery(month: selectedMonth)),
+  );
 
   final seriesByCategory = seriesAsync.maybeWhen(
     data: (s) => {for (final c in s.categories) c.categoryId: c},
@@ -125,7 +126,11 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
   );
 
   final entries = overview.budgets.map((b) {
-    final category = resolveBudgetCategory(categories, b.categoryId, b.categoryName);
+    final category = resolveBudgetCategory(
+      categories,
+      b.categoryId,
+      b.categoryName,
+    );
     return BudgetBoardEntry(
       category: category,
       budgetId: b.id,
@@ -142,10 +147,22 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
   }).toList();
 
   final attention =
-      entries.where((e) => e.status == BudgetStatus.over || e.status == BudgetStatus.atRisk).toList()
+      entries
+          .where(
+            (e) =>
+                e.status == BudgetStatus.over ||
+                e.status == BudgetStatus.atRisk,
+          )
+          .toList()
         ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
   final onTrack =
-      entries.where((e) => e.status == BudgetStatus.watch || e.status == BudgetStatus.onTrack).toList()
+      entries
+          .where(
+            (e) =>
+                e.status == BudgetStatus.watch ||
+                e.status == BudgetStatus.onTrack,
+          )
+          .toList()
         ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
 
   final budgetedIds = overview.budgets.map((b) => b.categoryId).toSet();
@@ -153,10 +170,16 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
     data: (breakdown) {
       final list = breakdown.categories
           .where((c) => c.totalSpent > 0 && !budgetedIds.contains(c.categoryId))
-          .map((c) => UnbudgetedEntry(
-                category: resolveBudgetCategory(categories, c.categoryId, c.categoryName),
-                spent: c.totalSpent,
-              ))
+          .map(
+            (c) => UnbudgetedEntry(
+              category: resolveBudgetCategory(
+                categories,
+                c.categoryId,
+                c.categoryName,
+              ),
+              spent: c.totalSpent,
+            ),
+          )
           .toList();
       list.sort((a, b) => b.spent.compareTo(a.spent));
       return list;

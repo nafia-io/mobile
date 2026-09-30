@@ -7,16 +7,16 @@ import 'package:nafia/models/roundups.dart';
 /// showing only one of them made $30.20 look like one month's spare change.
 void main() {
   Map<String, dynamic> json({Map<String, dynamic> overrides = const {}}) => {
-        'hasSetup': true,
-        'accumulatedTotalCents': 756,
-        'currency': 'USD',
-        'accumulatedByCurrency': {'USD': 756},
-        'accrualPeriodStart': '2026-09-01',
-        'nextChargeTotalCents': 2264,
-        'nextChargeByCurrency': {'USD': 2264},
-        'minimumTransferCents': 500,
-        ...overrides,
-      };
+    'hasSetup': true,
+    'accumulatedTotalCents': 756,
+    'currency': 'USD',
+    'accumulatedByCurrency': {'USD': 756},
+    'accrualPeriodStart': '2026-09-01',
+    'nextChargeTotalCents': 2264,
+    'nextChargeByCurrency': {'USD': 2264},
+    'minimumTransferCents': 500,
+    ...overrides,
+  };
 
   test('parses the accruing month and the next charge as separate figures', () {
     final o = RoundUpsOverview.fromJson(json());
@@ -35,46 +35,67 @@ void main() {
   });
 
   test('the two are flagged as different only when they actually differ', () {
-    expect(RoundUpsOverview.fromJson(json()).nextChargeDiffersFromAccrual, isTrue);
     expect(
-      RoundUpsOverview.fromJson(json(overrides: {'nextChargeTotalCents': 756}))
-          .nextChargeDiffersFromAccrual,
+      RoundUpsOverview.fromJson(json()).nextChargeDiffersFromAccrual,
+      isTrue,
+    );
+    expect(
+      RoundUpsOverview.fromJson(
+        json(overrides: {'nextChargeTotalCents': 756}),
+      ).nextChargeDiffersFromAccrual,
       isFalse,
     );
   });
 
-  test('a server that predates the split falls back to the accumulated total', () {
-    // Before the two were separated they were the same number by definition, so
-    // this is the honest fallback rather than rendering the charge as zero.
-    final o = RoundUpsOverview.fromJson(
-      json(overrides: {'nextChargeTotalCents': null})..remove('nextChargeTotalCents'),
-    );
+  test(
+    'a server that predates the split falls back to the accumulated total',
+    () {
+      // Before the two were separated they were the same number by definition, so
+      // this is the honest fallback rather than rendering the charge as zero.
+      final o = RoundUpsOverview.fromJson(
+        json(overrides: {'nextChargeTotalCents': null})
+          ..remove('nextChargeTotalCents'),
+      );
 
-    expect(o.nextChargeTotalCents, 756);
-  });
+      expect(o.nextChargeTotalCents, 756);
+    },
+  );
 
-  test('the minimum is judged on the charge, never on what is still accruing', () {
-    // On the 2nd those are different piles. Warning about a shortfall in the pile
-    // that is not being charged is simply the wrong number.
-    final o = RoundUpsOverview.fromJson(
-      json(overrides: {'accumulatedTotalCents': 100, 'nextChargeTotalCents': 2264}),
-    );
+  test(
+    'the minimum is judged on the charge, never on what is still accruing',
+    () {
+      // On the 2nd those are different piles. Warning about a shortfall in the pile
+      // that is not being charged is simply the wrong number.
+      final o = RoundUpsOverview.fromJson(
+        json(
+          overrides: {
+            'accumulatedTotalCents': 100,
+            'nextChargeTotalCents': 2264,
+          },
+        ),
+      );
 
-    expect(o.isBelowMinimum, isFalse);
-  });
+      expect(o.isBelowMinimum, isFalse);
+    },
+  );
 
   test('a genuinely short charge is still flagged', () {
     final o = RoundUpsOverview.fromJson(
-      json(overrides: {'accumulatedTotalCents': 2264, 'nextChargeTotalCents': 100}),
+      json(
+        overrides: {'accumulatedTotalCents': 2264, 'nextChargeTotalCents': 100},
+      ),
     );
 
     expect(o.isBelowMinimum, isTrue);
   });
 
-  test('an absent accrual period leaves the label off rather than guessing a date', () {
-    final o = RoundUpsOverview.fromJson(json()..remove('accrualPeriodStart'));
+  test(
+    'an absent accrual period leaves the label off rather than guessing a date',
+    () {
+      final o = RoundUpsOverview.fromJson(json()..remove('accrualPeriodStart'));
 
-    expect(o.accrualPeriodStart, isNull);
-    expect(o.accrualPeriodStartDate, isNull);
-  });
+      expect(o.accrualPeriodStart, isNull);
+      expect(o.accrualPeriodStartDate, isNull);
+    },
+  );
 }

@@ -46,7 +46,10 @@ class TagChip extends StatelessWidget {
               Container(
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 7),
               Text(
@@ -66,7 +69,10 @@ class TagChip extends StatelessWidget {
                   icon: const Icon(Icons.close_rounded, size: 14),
                   color: context.nc.textSecondary,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
                   visualDensity: VisualDensity.compact,
                 ),
               ],

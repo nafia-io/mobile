@@ -26,12 +26,19 @@ import 'package:nafia/widgets/insights/recurring_tab.dart';
 /// [AccountsState.visibleAccounts] is the one that actually excludes it.
 void main() {
   const hiddenLegacyAccount = Account(
-    id: 'a1', itemId: 'i1', institution: 'Bank', name: 'Checking (deleted)',
-    mask: '0000', balance: 100, currency: 'USD', type: 'depository',
+    id: 'a1',
+    itemId: 'i1',
+    institution: 'Bank',
+    name: 'Checking (deleted)',
+    mask: '0000',
+    balance: 100,
+    currency: 'USD',
+    type: 'depository',
     color: Colors.blue,
   );
 
-  ConnectionAccount visibleConnectionAccount({DateTime? hiddenAt}) => ConnectionAccount(
+  ConnectionAccount visibleConnectionAccount({DateTime? hiddenAt}) =>
+      ConnectionAccount(
         externalId: 'a1',
         name: 'Checking',
         accountClass: AccountClass.cash,
@@ -40,7 +47,8 @@ void main() {
         hiddenAt: hiddenAt,
       );
 
-  ConnectionsSummary summaryWith(List<ConnectionAccount> accounts) => ConnectionsSummary(
+  ConnectionsSummary summaryWith(List<ConnectionAccount> accounts) =>
+      ConnectionsSummary(
         currency: 'USD',
         netWorth: 0,
         assets: 0,
@@ -71,8 +79,12 @@ void main() {
         lastFetchedAt: DateTime(2026, 9, 16),
         connections: null,
       );
-      expect(accountsConfirmedEmpty(state), isFalse,
-          reason: 'a failed connections fetch must not be read as "nothing connected"');
+      expect(
+        accountsConfirmedEmpty(state),
+        isFalse,
+        reason:
+            'a failed connections fetch must not be read as "nothing connected"',
+      );
     });
 
     test('false once a fetch found a visible account', () {
@@ -93,7 +105,9 @@ void main() {
         accounts: const [hiddenLegacyAccount],
         syncingItemIds: const {},
         lastFetchedAt: DateTime(2026, 9, 16),
-        connections: summaryWith([visibleConnectionAccount(hiddenAt: DateTime(2026, 9, 15))]),
+        connections: summaryWith([
+          visibleConnectionAccount(hiddenAt: DateTime(2026, 9, 15)),
+        ]),
       );
       expect(accountsConfirmedEmpty(state), isTrue);
     });
@@ -122,35 +136,43 @@ void main() {
   );
 
   Widget wrap(Widget child) => ProviderScope(
-        overrides: [
-          recurringStreamsProvider.overrideWith(
-            (ref) => Completer<RecurringFetch<RecurringStreamsDto>>().future,
+    overrides: [
+      recurringStreamsProvider.overrideWith(
+        (ref) => Completer<RecurringFetch<RecurringStreamsDto>>().future,
+      ),
+    ],
+    child: MaterialApp.router(
+      theme: NafiaTheme.light,
+      routerConfig: GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => Scaffold(body: child),
+          ),
+          GoRoute(
+            path: '/wallet',
+            builder: (_, __) => const Scaffold(body: Text('Wallet')),
           ),
         ],
-        child: MaterialApp.router(
-          theme: NafiaTheme.light,
-          routerConfig: GoRouter(
-            initialLocation: '/',
-            routes: [
-              GoRoute(path: '/', builder: (_, __) => Scaffold(body: child)),
-              GoRoute(path: '/wallet', builder: (_, __) => const Scaffold(body: Text('Wallet'))),
-            ],
-          ),
-        ),
-      );
+      ),
+    ),
+  );
 
   for (final entry in {
     'RecurringTab': (AccountsState s) => RecurringTab(accountsState: s),
   }.entries) {
     group(entry.key, () {
-      testWidgets('shows the connect-account placeholder once accounts are confirmed empty',
-          (tester) async {
-        await tester.pumpWidget(wrap(entry.value(confirmedEmpty)));
-        await tester.pump();
+      testWidgets(
+        'shows the connect-account placeholder once accounts are confirmed empty',
+        (tester) async {
+          await tester.pumpWidget(wrap(entry.value(confirmedEmpty)));
+          await tester.pump();
 
-        expect(find.text('Connect an account'), findsOneWidget);
-        expect(find.text('Go to Wallet'), findsOneWidget);
-      });
+          expect(find.text('Connect an account'), findsOneWidget);
+          expect(find.text('Go to Wallet'), findsOneWidget);
+        },
+      );
 
       testWidgets('the CTA navigates to Wallet', (tester) async {
         await tester.pumpWidget(wrap(entry.value(confirmedEmpty)));

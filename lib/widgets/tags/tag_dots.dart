@@ -68,7 +68,10 @@ class TagDots extends StatelessWidget {
   /// tags load in.
   List<String> get _ordered {
     final wanted = tagIds.toSet();
-    final known = allTags.where((t) => wanted.contains(t.id)).map((t) => t.id).toList();
+    final known = allTags
+        .where((t) => wanted.contains(t.id))
+        .map((t) => t.id)
+        .toList();
     final unknown = tagIds.where((id) => !known.contains(id)).toList();
     return [...known, ...unknown];
   }

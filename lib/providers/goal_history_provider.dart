@@ -97,5 +97,5 @@ class GoalHistoryNotifier extends Notifier<GoalHistoryState> {
 
 final goalHistoryProvider =
     NotifierProvider.family<GoalHistoryNotifier, GoalHistoryState, String>(
-  (goalId) => GoalHistoryNotifier(goalId),
-);
+      (goalId) => GoalHistoryNotifier(goalId),
+    );

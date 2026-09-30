@@ -30,7 +30,10 @@ class WelcomeSlide extends StatelessWidget {
             focus: focus,
             start: 0.2,
             end: 0.6,
-            child: Text('Everyday money.\nEveryday meaning.', style: OnboardingText.headline()),
+            child: Text(
+              'Everyday money.\nEveryday meaning.',
+              style: OnboardingText.headline(),
+            ),
           ),
           const SizedBox(height: 14),
           Reveal(
@@ -124,7 +127,12 @@ class _Caption extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.1),
+          style: TextStyle(
+            color: color,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.1,
+          ),
         ),
       ),
     );

@@ -37,8 +37,10 @@ class MonthPace {
 
     final isCurrentMonth =
         today.year == month.year && today.month == month.month;
-    final isPastMonth = DateTime(month.year, month.month)
-        .isBefore(DateTime(today.year, today.month));
+    final isPastMonth = DateTime(
+      month.year,
+      month.month,
+    ).isBefore(DateTime(today.year, today.month));
     final isFutureMonth = !isCurrentMonth && !isPastMonth;
 
     final int dayOfMonth;

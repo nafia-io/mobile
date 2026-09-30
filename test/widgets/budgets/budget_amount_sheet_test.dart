@@ -15,26 +15,28 @@ Future<void> _open(
   required ValueChanged<double> onSubmit,
   VoidCallback? onRemove,
 }) async {
-  await tester.pumpWidget(MaterialApp(
-    theme: NafiaTheme.light,
-    home: Builder(
-      builder: (context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () => showBudgetAmountSheet(
-              context,
-              category: _dining,
-              existing: existing,
-              series: series,
-              onSubmit: onSubmit,
-              onRemove: onRemove,
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: NafiaTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () => showBudgetAmountSheet(
+                context,
+                category: _dining,
+                existing: existing,
+                series: series,
+                onSubmit: onSubmit,
+                onRemove: onRemove,
+              ),
+              child: const Text('open'),
             ),
-            child: const Text('open'),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
 }
@@ -43,27 +45,36 @@ void main() {
   testWidgets('Set Budget is disabled with an empty field', (tester) async {
     await _open(tester, onSubmit: (_) {});
 
-    final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton).last);
+    final button = tester.widget<ElevatedButton>(
+      find.byType(ElevatedButton).last,
+    );
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('typing a positive amount enables submit and calls onSubmit with it', (tester) async {
-    double? submitted;
-    await _open(tester, onSubmit: (v) => submitted = v);
+  testWidgets(
+    'typing a positive amount enables submit and calls onSubmit with it',
+    (tester) async {
+      double? submitted;
+      await _open(tester, onSubmit: (v) => submitted = v);
 
-    await tester.enterText(find.byType(TextField), '500');
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '500');
+      await tester.pumpAndSettle();
 
-    final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton).last);
-    expect(button.onPressed, isNotNull);
+      final button = tester.widget<ElevatedButton>(
+        find.byType(ElevatedButton).last,
+      );
+      expect(button.onPressed, isNotNull);
 
-    await tester.tap(find.text('Set Budget'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Set Budget'));
+      await tester.pumpAndSettle();
 
-    expect(submitted, 500.0);
-  });
+      expect(submitted, 500.0);
+    },
+  );
 
-  testWidgets('tapping a suggestion chip fills the field and enables submit', (tester) async {
+  testWidgets('tapping a suggestion chip fills the field and enables submit', (
+    tester,
+  ) async {
     // byMonth's LAST entry (520) is the reference/current month, so
     // previousMonthSpend is the one before it: 500.
     const series = CategorySeries(
@@ -87,7 +98,9 @@ void main() {
     expect(submitted, 500.0);
   });
 
-  testWidgets('no suggestion chips when there is no series data', (tester) async {
+  testWidgets('no suggestion chips when there is no series data', (
+    tester,
+  ) async {
     await _open(tester, onSubmit: (_) {});
 
     expect(find.textContaining('Last month'), findsNothing);
@@ -95,28 +108,53 @@ void main() {
     expect(find.textContaining('Round'), findsNothing);
   });
 
-  testWidgets('editing an existing budget shows "Save Changes" and a "Remove Budget" action', (tester) async {
-    const existing = Budget(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450);
-    await _open(tester, existing: existing, onSubmit: (_) {}, onRemove: () {});
+  testWidgets(
+    'editing an existing budget shows "Save Changes" and a "Remove Budget" action',
+    (tester) async {
+      const existing = Budget(
+        id: 'b1',
+        categoryId: 'dining',
+        categoryName: 'Dining',
+        monthlyLimit: 450,
+      );
+      await _open(
+        tester,
+        existing: existing,
+        onSubmit: (_) {},
+        onRemove: () {},
+      );
 
-    expect(find.text('Save Changes'), findsOneWidget);
-    expect(find.text('Set Budget'), findsNothing);
-    expect(find.text('Remove Budget'), findsOneWidget);
+      expect(find.text('Save Changes'), findsOneWidget);
+      expect(find.text('Set Budget'), findsNothing);
+      expect(find.text('Remove Budget'), findsOneWidget);
 
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, '450');
-  });
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, '450');
+    },
+  );
 
-  testWidgets('no "Remove Budget" action when creating a new budget', (tester) async {
+  testWidgets('no "Remove Budget" action when creating a new budget', (
+    tester,
+  ) async {
     await _open(tester, onSubmit: (_) {});
 
     expect(find.text('Remove Budget'), findsNothing);
   });
 
   testWidgets('confirming "Remove Budget" invokes onRemove', (tester) async {
-    const existing = Budget(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450);
+    const existing = Budget(
+      id: 'b1',
+      categoryId: 'dining',
+      categoryName: 'Dining',
+      monthlyLimit: 450,
+    );
     var removed = false;
-    await _open(tester, existing: existing, onSubmit: (_) {}, onRemove: () => removed = true);
+    await _open(
+      tester,
+      existing: existing,
+      onSubmit: (_) {},
+      onRemove: () => removed = true,
+    );
 
     await tester.tap(find.text('Remove Budget'));
     await tester.pumpAndSettle();

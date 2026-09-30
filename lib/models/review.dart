@@ -49,9 +49,33 @@ class ReviewQueuePage {
     final tags = (json['tags'] as Map<String, dynamic>? ?? const {}).map(
       (k, v) => MapEntry(k, (v as List<dynamic>).cast<String>()),
     );
+    // Card id → the other half of its kind (a transfer's counterpart, or the
+    // purchase a refund gives back) — a sibling map like `tags`, attached the
+    // same way. An older server sends none, and every card simply has none.
+    final counterparts =
+        (json['counterparts'] as Map<String, dynamic>? ?? const {}).map(
+          (k, v) =>
+              MapEntry(k, Transaction.fromJson(v as Map<String, dynamic>)),
+        );
+    // Purchase card id → the refunds that gave it back, so a refunded purchase
+    // can say it is linked from its end too. Only refunded purchases appear.
+    final refunds = (json['refunds'] as Map<String, dynamic>? ?? const {}).map(
+      (k, v) => MapEntry(
+        k,
+        (v as List<dynamic>)
+            .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      ),
+    );
     final txs = (json['transactions'] as List<dynamic>? ?? const [])
         .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
         .map((t) => tags[t.id] == null ? t : t.withTags(tags[t.id]!))
+        .map(
+          (t) => counterparts[t.id] == null
+              ? t
+              : t.withCounterpart(counterparts[t.id]),
+        )
+        .map((t) => refunds[t.id] == null ? t : t.withRefunds(refunds[t.id]!))
         .toList();
     return ReviewQueuePage(
       mode: ReviewMode.fromWire(json['mode']),

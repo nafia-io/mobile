@@ -30,11 +30,11 @@ class Tag {
   /// transaction list's tag ids have something to resolve against on the
   /// first frame rather than after a request.
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        if (color != null) 'color': color,
-        'sortOrder': sortOrder,
-      };
+    'id': id,
+    'name': name,
+    if (color != null) 'color': color,
+    'sortOrder': sortOrder,
+  };
 
   Tag copyWith({String? name, String? color}) => Tag(
     id: id,

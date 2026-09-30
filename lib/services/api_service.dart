@@ -869,7 +869,7 @@ class ApiService {
     String? icon,
     String? color,
     bool treatAsSadaqah = false,
-    bool excludeFromSpending = false,
+    bool ignored = false,
     List<String> subcategoryIds = const [],
   }) async {
     final res = await _post(
@@ -880,7 +880,8 @@ class ApiService {
         'icon': icon,
         'color': color,
         'treatAsSadaqah': treatAsSadaqah,
-        'excludeFromSpending': excludeFromSpending,
+        // Wire name unchanged: it is stored in the strict-decoded category document.
+        'excludeFromSpending': ignored,
         'subcategoryIds': subcategoryIds,
       }),
     );
@@ -942,7 +943,7 @@ class ApiService {
     String? icon,
     String? color,
     bool? treatAsSadaqah,
-    bool? excludeFromSpending,
+    bool? ignored,
   }) async {
     final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
@@ -952,8 +953,8 @@ class ApiService {
         if (icon != null) 'icon': icon,
         if (color != null) 'color': color,
         if (treatAsSadaqah != null) 'treatAsSadaqah': treatAsSadaqah,
-        if (excludeFromSpending != null)
-          'excludeFromSpending': excludeFromSpending,
+        // Wire name unchanged: it is stored in the strict-decoded category document.
+        if (ignored != null) 'excludeFromSpending': ignored,
       }),
     );
     if (res.statusCode != 200) throw Exception('updateCategory: ${res.body}');
@@ -1388,7 +1389,6 @@ class ApiService {
       if (f.status != null) 'status': f.status!,
       if (f.seen != null) 'seen': f.seen!,
       if (f.sadaqah != null) 'sadaqah': f.sadaqah!,
-      if (f.excluded != null) 'excluded': f.excluded!,
       if (includeTags) 'includeTags': 'true',
     };
     final uri = Uri.parse(
@@ -1427,42 +1427,74 @@ class ApiService {
     ).withAccount(account: accountName, itemId: '');
   }
 
-  /// Marks or unmarks a transaction as sadaqah. Throws on failure.
-  static Future<void> setTransactionSadaqah(
+  /// Says what a transaction is — normal, a transfer between the user's own
+  /// accounts, a refund of an earlier purchase, or ignored (left out of income
+  /// and spending) — paired with
+  /// [counterpartExternalId] when given (a transfer's other half, or the
+  /// purchase a refund gives back). A person's answer is final: no later sync
+  /// re-classifies it. The server refreshes every figure the change moved
+  /// before answering, and answers with the transaction's full detail (its
+  /// counterpart included) and, in [KindChange.related], every *other* row the
+  /// change moved — the other half a transfer was let go of, the purchase a
+  /// refund now points at or no longer does — each as it now stands. Throws on
+  /// failure.
+  static Future<KindChange> setTransactionKind(
     String externalId,
-    bool isSadaqah,
-  ) async {
+    TransactionKind kind, {
+    String? counterpartExternalId,
+  }) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await _patch(
-      Uri.parse(
-        '${AppConfig.baseUrl}/api/finances/transactions/$encoded/sadaqah',
-      ),
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/transactions/$encoded/kind'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'isSadaqah': isSadaqah}),
+      body: jsonEncode({
+        'kind': kind.wire,
+        if (counterpartExternalId != null)
+          'counterpartExternalId': counterpartExternalId,
+      }),
     );
-    if (res.statusCode != 200)
-      throw Exception('setTransactionSadaqah: ${res.body}');
+    if (res.statusCode != 200) {
+      throw Exception(_apiError(res, 'setTransactionKind'));
+    }
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    Transaction parse(Map<String, dynamic> row) => Transaction.fromJson(
+      row,
+    ).withAccount(account: row['accountName'] as String? ?? '', itemId: '');
+    return KindChange(parse(body), [
+      for (final r in body['related'] as List<dynamic>? ?? const [])
+        parse(r as Map<String, dynamic>),
+    ]);
   }
 
-  /// Takes a transaction out of (or puts it back into) the user's income and
-  /// expenses. The server refreshes every figure that was counting it before it
-  /// answers, so a caller that reads totals afterwards sees the change. Throws
-  /// on failure. The body key is `excludeFromSpending` — the flag's wire name,
-  /// which predates it meaning "income too".
-  static Future<void> setTransactionExclusion(
+  /// What [externalId] could be paired with if it were [kind], most likely
+  /// first — equal-and-opposite rows on the user's other accounts for a
+  /// transfer, earlier purchases (the same merchant first) for a refund.
+  /// List-row shape. Throws on failure.
+  static Future<List<Transaction>> fetchKindCandidates(
     String externalId,
-    bool excluded,
+    TransactionKind kind,
   ) async {
     final encoded = Uri.encodeComponent(externalId);
-    final res = await _patch(
+    final res = await _get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/finances/transactions/$encoded/exclusion',
-      ),
-      headers: await _authHeaders(json: true),
-      body: jsonEncode({'excludeFromSpending': excluded}),
+        '${AppConfig.baseUrl}/api/finances/transactions/$encoded/kind-candidates',
+      ).replace(queryParameters: {'kind': kind.wire}),
+      headers: await _authHeaders(),
     );
-    if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setTransactionExclusion'));
+    if (res.statusCode != 200) {
+      throw Exception(_apiError(res, 'fetchKindCandidates'));
+    }
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    // Purchase id → how much has already come back for it, so a further partial
+    // refund can be picked knowing what is left. Attached like the list's.
+    final refunded = (body['refunded'] as Map<String, dynamic>? ?? const {})
+        .map((k, v) => MapEntry(k, (v as num).toDouble()));
+    return (body['candidates'] as List<dynamic>? ?? const [])
+        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+        .map(
+          (t) => refunded[t.id] == null ? t : t.withRefunded(refunded[t.id]!),
+        )
+        .toList();
   }
 
   // ── Transaction review ──────────────────────────────────────────────────
@@ -2890,4 +2922,14 @@ class ApiService {
 class CurrencyChangedElsewhereException implements Exception {
   @override
   String toString() => 'CurrencyChangedElsewhereException';
+}
+
+/// What `PUT .../kind` answered: the row as it now stands, and every other row
+/// the change moved (each as it now stands), so every holder of any of them can
+/// take the server's word instead of predicting its release rules.
+class KindChange {
+  final Transaction transaction;
+  final List<Transaction> related;
+
+  const KindChange(this.transaction, [this.related = const []]);
 }

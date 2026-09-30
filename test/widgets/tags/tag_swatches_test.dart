@@ -39,13 +39,16 @@ void main() {
       expect(nextTagSwatch([_t('a', null)]), kTagSwatches[1]);
     });
 
-    test('matches hex case-insensitively, and ignores a colour off-palette', () {
-      expect(
-        nextTagSwatch([_t('a', kTagSwatches[0].toLowerCase())]),
-        kTagSwatches[1],
-      );
-      expect(nextTagSwatch([_t('a', '#123456')]), kTagSwatches.first);
-    });
+    test(
+      'matches hex case-insensitively, and ignores a colour off-palette',
+      () {
+        expect(
+          nextTagSwatch([_t('a', kTagSwatches[0].toLowerCase())]),
+          kTagSwatches[1],
+        );
+        expect(nextTagSwatch([_t('a', '#123456')]), kTagSwatches.first);
+      },
+    );
 
     test('is deterministic', () {
       final tags = [_t('a', kTagSwatches[3]), _t('b', null)];

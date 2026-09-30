@@ -75,7 +75,9 @@ class TransactionListItem extends ConsumerWidget {
         : (isIncome ? context.nc.positive : _categoryColor(displayCategory));
     final icon = isTransfer
         ? Icons.swap_horiz_rounded
-        : (isIncome ? Icons.account_balance_outlined : _categoryIcon(displayCategory));
+        : (isIncome
+              ? Icons.account_balance_outlined
+              : _categoryIcon(displayCategory));
     final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
 
     return Padding(
@@ -128,7 +130,10 @@ class TransactionListItem extends ConsumerWidget {
                     Flexible(
                       child: Text(
                         displayCategory,
-                        style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.nc.textMuted,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -154,19 +159,34 @@ class TransactionListItem extends ConsumerWidget {
             children: [
               Text(
                 isTransfer
-                    ? formatAmount(transaction.displayAmount, transaction.isoCurrencyCode)
-                    : formatSignedAmount(isIncome ? transaction.displayAmount : -transaction.displayAmount, transaction.isoCurrencyCode),
+                    ? formatAmount(
+                        transaction.displayAmount,
+                        transaction.isoCurrencyCode,
+                      )
+                    : formatSignedAmount(
+                        isIncome
+                            ? transaction.displayAmount
+                            : -transaction.displayAmount,
+                        transaction.isoCurrencyCode,
+                      ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: isTransfer ? context.nc.textMuted : (isIncome ? context.nc.positive : context.nc.textPrimary),
+                  color: isTransfer
+                      ? context.nc.textMuted
+                      : (isIncome
+                            ? context.nc.positive
+                            : context.nc.textPrimary),
                   letterSpacing: -0.3,
                 ),
               ),
               // "$" alone doesn't say whether this is a USD or CAD row — only
               // worth spelling out when it isn't the currency everything else
               // on screen already is. See currency_format.dart's currencyCodeLabel.
-              if (currencyCodeLabel(transaction.isoCurrencyCode, ref.watch(primaryCurrencyProvider))
+              if (currencyCodeLabel(
+                    transaction.isoCurrencyCode,
+                    ref.watch(primaryCurrencyProvider),
+                  )
                   case final code?) ...[
                 const SizedBox(height: 2),
                 Text(

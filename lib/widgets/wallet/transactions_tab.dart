@@ -537,7 +537,7 @@ class _WalletRow extends ConsumerWidget {
       showPendingStatus: true,
       showNote: true,
       showSadaqah: true,
-      showExcluded: true,
+      showKind: true,
       showSeenState: reviewOn,
       // A toggle, either direction — the only place in the app a transaction
       // can be marked back to unseen; the detail sheet has no such control.
@@ -646,7 +646,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late String? _status;
   late String? _seen;
   late String? _sadaqah;
-  late String? _excluded;
 
   static const _months = [
     'Jan',
@@ -663,14 +662,17 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     'Dec',
   ];
 
+  /// What a transaction is (see `TransactionKind`), as the type filter offers
+  /// it: income and expenses are the ordinary two, and transfer, refund and
+  /// ignored are the other kinds — each shows exactly its own rows. Too many
+  /// for one segmented row on a small phone, so they are pills.
   static const _typeOptions = [
     (null, 'All'),
     ('income', 'Income'),
     ('expense', 'Expenses'),
-    // A card payment matched to its purchase-side counterpart — neither
-    // income nor spending under the accrual credit-card model. See
-    // api/CLAUDE.md's TransferClassifier/CardPaymentMatcher.
     ('transfer', 'Transfers'),
+    ('refund', 'Refunds'),
+    ('ignored', 'Ignored'),
   ];
 
   /// The entire set — Plaid's `Transaction` model carries exactly one
@@ -699,12 +701,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     ('not_sadaqah', 'Not sadaqah'),
   ];
 
-  static const _excludedOptions = [
-    (null, 'All'),
-    ('excluded', 'Excluded'),
-    ('included', 'Included'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -714,7 +710,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     _status = widget.initial.status;
     _seen = widget.initial.seen;
     _sadaqah = widget.initial.sadaqah;
-    _excluded = widget.initial.excluded;
     _category = widget.initial.category;
     // Drop a stale account selection (e.g. the account was unlinked) so it
     // can't linger invisibly in the applied filter.
@@ -1001,10 +996,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   ],
                   const SizedBox(height: 20),
                   _sectionTitle('TRANSACTION TYPE'),
-                  _segmentedRow(
-                    _typeOptions,
-                    _type,
-                    (v) => setState(() => _type = v),
+                  Wrap(
+                    children: [
+                      for (final o in _typeOptions)
+                        _pill(
+                          o.$2,
+                          _type == o.$1,
+                          () => setState(() => _type = o.$1),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   _sectionTitle('STATUS'),
@@ -1031,13 +1031,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     _sadaqahOptions,
                     _sadaqah,
                     (v) => setState(() => _sadaqah = v),
-                  ),
-                  const SizedBox(height: 20),
-                  _sectionTitle('EXCLUDED FROM TOTALS'),
-                  _segmentedRow(
-                    _excludedOptions,
-                    _excluded,
-                    (v) => setState(() => _excluded = v),
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -1085,7 +1078,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         status: _status,
                         seen: ref.read(reviewModeProvider).isOn ? _seen : null,
                         sadaqah: _sadaqah,
-                        excluded: _excluded,
                         category: _category,
                         accountId: _account,
                         tagIds: _tagIds.toList(),

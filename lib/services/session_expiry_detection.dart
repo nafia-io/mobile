@@ -4,7 +4,10 @@
 /// (e.g. a failed login, or a rejected Google/password sign-in). Only a
 /// request that actually attached a Bearer token qualifies, so this never
 /// fires for the public `/auth/...` endpoints.
-bool isSessionExpiredResponse(int statusCode, Map<String, String>? requestHeaders) {
+bool isSessionExpiredResponse(
+  int statusCode,
+  Map<String, String>? requestHeaders,
+) {
   if (statusCode != 401 && statusCode != 403) return false;
   return requestHeaders?.containsKey('Authorization') ?? false;
 }

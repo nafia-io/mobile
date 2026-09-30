@@ -47,7 +47,9 @@ SizeTransition _sizeTransitionAbove(WidgetTester tester, String text) {
 }
 
 void main() {
-  testWidgets('rows present at first mount are not animated in', (tester) async {
+  testWidgets('rows present at first mount are not animated in', (
+    tester,
+  ) async {
     final key = GlobalKey<_HarnessState>();
     await tester.pumpWidget(_Harness(key: key, initial: const ['a:A', 'b:B']));
     await tester.pump();
@@ -56,7 +58,9 @@ void main() {
     expect(_sizeTransitionAbove(tester, 'B').sizeFactor.value, 1.0);
   });
 
-  testWidgets('an inserted row slides + fades in, then settles', (tester) async {
+  testWidgets('an inserted row slides + fades in, then settles', (
+    tester,
+  ) async {
     final key = GlobalKey<_HarnessState>();
     await tester.pumpWidget(_Harness(key: key, initial: const ['a:A', 'b:B']));
     await tester.pump();
@@ -73,36 +77,42 @@ void main() {
     expect(_sizeTransitionAbove(tester, 'C').sizeFactor.value, 1.0);
   });
 
-  testWidgets('a removed row stays through its collapse, then leaves the tree',
-      (tester) async {
-    final key = GlobalKey<_HarnessState>();
-    await tester.pumpWidget(
-      _Harness(key: key, initial: const ['a:A', 'b:B', 'c:C']),
-    );
-    await tester.pump();
+  testWidgets(
+    'a removed row stays through its collapse, then leaves the tree',
+    (tester) async {
+      final key = GlobalKey<_HarnessState>();
+      await tester.pumpWidget(
+        _Harness(key: key, initial: const ['a:A', 'b:B', 'c:C']),
+      );
+      await tester.pump();
 
-    key.currentState!.setItems(const ['a:A', 'c:C']);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
+      key.currentState!.setItems(const ['a:A', 'c:C']);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
 
-    // Still rendered while collapsing...
-    expect(find.text('B'), findsOneWidget);
-    expect(_sizeTransitionAbove(tester, 'B').sizeFactor.value, lessThan(1.0));
+      // Still rendered while collapsing...
+      expect(find.text('B'), findsOneWidget);
+      expect(_sizeTransitionAbove(tester, 'B').sizeFactor.value, lessThan(1.0));
 
-    // ...and gone once the animation finishes.
-    await tester.pumpAndSettle();
-    expect(find.text('B'), findsNothing);
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('C'), findsOneWidget);
-  });
+      // ...and gone once the animation finishes.
+      await tester.pumpAndSettle();
+      expect(find.text('B'), findsNothing);
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text('C'), findsOneWidget);
+    },
+  );
 
-  testWidgets('an in-place field change rebuilds the row without animating',
-      (tester) async {
+  testWidgets('an in-place field change rebuilds the row without animating', (
+    tester,
+  ) async {
     final key = GlobalKey<_HarnessState>();
     await tester.pumpWidget(_Harness(key: key, initial: const ['a:A', 'b:B']));
     await tester.pump();
 
-    key.currentState!.setItems(const ['a:A2', 'b:B']); // same key "a", new label
+    key.currentState!.setItems(const [
+      'a:A2',
+      'b:B',
+    ]); // same key "a", new label
     await tester.pump();
 
     expect(find.text('A2'), findsOneWidget);
@@ -111,8 +121,9 @@ void main() {
     expect(_sizeTransitionAbove(tester, 'A2').sizeFactor.value, 1.0);
   });
 
-  testWidgets('a row re-added before its exit finishes springs back open',
-      (tester) async {
+  testWidgets('a row re-added before its exit finishes springs back open', (
+    tester,
+  ) async {
     final key = GlobalKey<_HarnessState>();
     await tester.pumpWidget(_Harness(key: key, initial: const ['a:A', 'b:B']));
     await tester.pump();

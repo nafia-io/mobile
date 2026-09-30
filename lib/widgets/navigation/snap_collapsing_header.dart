@@ -89,7 +89,8 @@ class SnapCollapsingHeader extends StatefulWidget {
   /// ever touching pointer routing, so buttons inside the body stay tappable
   /// in every header state. Omitting it (or overriding it with a physics
   /// this widget didn't hand you) means that lock silently does nothing.
-  final Widget Function(BuildContext context, ScrollPhysics physics) bodyBuilder;
+  final Widget Function(BuildContext context, ScrollPhysics physics)
+  bodyBuilder;
 
   /// How long a collapse/expand transition takes, once triggered.
   final Duration duration;
@@ -108,7 +109,9 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// One stable instance for the widget's whole lifetime — see the class
   /// doc for why that (rather than swapping physics objects in and out via
   /// `setState`) is what makes locking take effect instantly, same-gesture.
-  late final _LockableScrollPhysics _physics = _LockableScrollPhysics(isLocked: () => _locked);
+  late final _LockableScrollPhysics _physics = _LockableScrollPhysics(
+    isLocked: () => _locked,
+  );
 
   /// Read live by [_physics]. Set the instant a collapse is triggered,
   /// cleared once that collapse animation completes — see [_collapse].
@@ -145,7 +148,11 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration, value: 0);
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: 0,
+    );
   }
 
   @override
@@ -161,12 +168,14 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   void _collapse() {
     if (_controller.value != 0.0) return;
     _locked = true;
-    _controller.animateTo(1.0, duration: widget.duration, curve: widget.curve).whenComplete(() {
-      // Plain assignment, not setState: _LockableScrollPhysics reads this
-      // live on its very next call — nothing here needs a rebuild to take
-      // effect.
-      if (mounted) _locked = false;
-    });
+    _controller
+        .animateTo(1.0, duration: widget.duration, curve: widget.curve)
+        .whenComplete(() {
+          // Plain assignment, not setState: _LockableScrollPhysics reads this
+          // live on its very next call — nothing here needs a rebuild to take
+          // effect.
+          if (mounted) _locked = false;
+        });
   }
 
   /// Only ever called once the body is genuinely at its own scroll top and
@@ -199,13 +208,15 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
   /// only by testing on an actual device, not by the widget tests, which
   /// default to Android's physics.
   double _updateOverscrollPastTop(ScrollNotification notification) {
-    if (notification is ScrollStartNotification || notification is ScrollEndNotification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollEndNotification) {
       return _overscrollPastTop = 0;
     }
     if (notification is OverscrollNotification && notification.overscroll < 0) {
       return _overscrollPastTop -= notification.overscroll;
     }
-    if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
+    if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
       return _overscrollPastTop = notification.metrics.pixels < 0
           ? -notification.metrics.pixels
           : 0;
@@ -260,12 +271,16 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
             // across ticks (nothing here needs the body to rebuild per tick
             // any more, now that there's no per-tick pointer-routing state
             // to recompute).
-            builder: (context, child) =>
-                Transform.translate(offset: Offset(0, travel * (1 - _controller.value)), child: child),
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, travel * (1 - _controller.value)),
+              child: child,
+            ),
             child: RepaintBoundary(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onBodyScroll,
-                child: Builder(builder: (context) => widget.bodyBuilder(context, _physics)),
+                child: Builder(
+                  builder: (context) => widget.bodyBuilder(context, _physics),
+                ),
               ),
             ),
           ),
@@ -277,7 +292,8 @@ class _SnapCollapsingHeaderState extends State<SnapCollapsingHeader>
           child: RepaintBoundary(
             child: AnimatedBuilder(
               animation: _controller,
-              builder: (context, _) => widget.headerBuilder(context, _controller.value),
+              builder: (context, _) =>
+                  widget.headerBuilder(context, _controller.value),
             ),
           ),
         ),
@@ -302,7 +318,10 @@ class _LockableScrollPhysics extends ScrollPhysics {
 
   @override
   _LockableScrollPhysics applyTo(ScrollPhysics? ancestor) {
-    return _LockableScrollPhysics(isLocked: isLocked, parent: buildParent(ancestor));
+    return _LockableScrollPhysics(
+      isLocked: isLocked,
+      parent: buildParent(ancestor),
+    );
   }
 
   @override
@@ -318,7 +337,10 @@ class _LockableScrollPhysics extends ScrollPhysics {
   }
 
   @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
     if (isLocked()) return null;
     return super.createBallisticSimulation(position, velocity);
   }

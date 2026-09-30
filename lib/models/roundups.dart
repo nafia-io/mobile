@@ -1,4 +1,5 @@
 import '../utils/currency_format.dart';
+
 class RoundUpsConnectedAccount {
   final String accountId;
   final String name;
@@ -167,9 +168,11 @@ class RoundUpAccountAccrual {
   bool get unconvertible => chargeMinorUnits == null;
 
   /// `Checking ·· 4021` — the mask only when we have one.
-  String get label => mask == null || mask!.isEmpty ? accountName : '$accountName ·· $mask';
+  String get label =>
+      mask == null || mask!.isEmpty ? accountName : '$accountName ·· $mask';
 
-  factory RoundUpAccountAccrual.fromJson(Map<String, dynamic> json) => RoundUpAccountAccrual(
+  factory RoundUpAccountAccrual.fromJson(Map<String, dynamic> json) =>
+      RoundUpAccountAccrual(
         accountId: json['accountId'] as String? ?? '',
         accountName: json['accountName'] as String? ?? '',
         mask: json['mask'] as String?,
@@ -180,8 +183,18 @@ class RoundUpAccountAccrual {
 }
 
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 class RoundUpsOverview {
@@ -274,6 +287,7 @@ class RoundUpsOverview {
     if (cents == null) return null;
     return '≈ ${formatMinorUnits(cents, reportingCurrency)}';
   }
+
   final bool skipNextCharge;
   final List<RoundUpsAllocation> allocations;
   final List<RoundUpsConnectedAccount> connectedAccounts;
@@ -321,7 +335,8 @@ class RoundUpsOverview {
       accrualPeriodStart: json['accrualPeriodStart'] as String?,
       // Falls back to the accumulated total for a server that doesn't send this
       // yet: before the split those were the same number by definition.
-      nextChargeTotalCents: (json['nextChargeTotalCents'] as num?)?.toInt() ??
+      nextChargeTotalCents:
+          (json['nextChargeTotalCents'] as num?)?.toInt() ??
           (json['accumulatedTotalCents'] as num?)?.toInt() ??
           0,
       nextChargeByCurrency: _minorUnitMap(json['nextChargeByCurrency']),
@@ -339,11 +354,16 @@ class RoundUpsOverview {
           (json['minimumTransferCents'] as num?)?.toInt() ?? 500,
       nextReminderAt: (json['nextReminderAt'] as num?)?.toInt(),
       nextChargeAt: (json['nextChargeAt'] as num?)?.toInt(),
-      accrualByAccount: ((json['accrualByAccount'] as List<dynamic>?) ?? const [])
-          .map((e) => RoundUpAccountAccrual.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      accrualByAccount:
+          ((json['accrualByAccount'] as List<dynamic>?) ?? const [])
+              .map(
+                (e) =>
+                    RoundUpAccountAccrual.fromJson(e as Map<String, dynamic>),
+              )
+              .toList(),
       reportingCurrency: json['reportingCurrency'] as String?,
-      accumulatedReportingCents: (json['accumulatedReportingCents'] as num?)?.toInt(),
+      accumulatedReportingCents: (json['accumulatedReportingCents'] as num?)
+          ?.toInt(),
       skipNextCharge: json['skipNextCharge'] as bool? ?? false,
       allocations: ((json['allocations'] as List<dynamic>?) ?? [])
           .map((e) => RoundUpsAllocation.fromJson(e as Map<String, dynamic>))
@@ -362,8 +382,11 @@ class RoundUpsOverview {
           .map((e) => RoundUpsHistoryEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
       transferHistory: ((json['transferHistory'] as List<dynamic>?) ?? [])
-          .map((e) =>
-              RoundUpsTransferHistoryEntry.fromJson(e as Map<String, dynamic>))
+          .map(
+            (e) => RoundUpsTransferHistoryEntry.fromJson(
+              e as Map<String, dynamic>,
+            ),
+          )
           .toList(),
     );
   }
@@ -447,10 +470,11 @@ class RoundUpsOverview {
   /// than a number the user has to take on trust. The charge currency is excluded —
   /// its rate is always 1.
   List<String> get rateLabels {
-    final entries = estimatedRates.entries
-        .where((e) => e.key.toUpperCase() != currency.toUpperCase())
-        .toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final entries =
+        estimatedRates.entries
+            .where((e) => e.key.toUpperCase() != currency.toUpperCase())
+            .toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
     return [
       for (final e in entries)
         '1 ${e.key.toUpperCase()} ≈ ${formatAmount(e.value, currency, decimalDigits: 4)}',

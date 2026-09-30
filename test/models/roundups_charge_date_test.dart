@@ -6,7 +6,8 @@ import 'package:nafia/models/roundups.dart';
 /// Converting to UTC here would move the displayed date back a day for anyone west
 /// of UTC — the bug that showed "Sep 3" under a "Charged on the 4th" header.
 void main() {
-  RoundUpsOverview overviewWithCharge(DateTime localMidnight) => RoundUpsOverview(
+  RoundUpsOverview overviewWithCharge(DateTime localMidnight) =>
+      RoundUpsOverview(
         hasSetup: true,
         accumulatedTotalCents: 2545,
         minimumTransferCents: 500,
@@ -77,8 +78,11 @@ void _reportingEquivalent() {
         reportingCurrency: 'GBP',
         accumulatedReportingCents: null,
       );
-      expect(o.accumulatedReportingLabel, isNull,
-          reason: 'no equivalent is better than a guessed one');
+      expect(
+        o.accumulatedReportingLabel,
+        isNull,
+        reason: 'no equivalent is better than a guessed one',
+      );
     });
   });
 }

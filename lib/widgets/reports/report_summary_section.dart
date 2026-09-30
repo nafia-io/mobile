@@ -56,12 +56,19 @@ class ReportSummarySection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final key = (query: query, bucketId: selected?.id, subcategoryId: selected == null ? null : selectedPiece?.id);
+    final key = (
+      query: query,
+      bucketId: selected?.id,
+      subcategoryId: selected == null ? null : selectedPiece?.id,
+    );
     final async = ref.watch(reportSummaryProvider(key));
     final title = selected == null
         ? 'Summary'
         : 'Summary of ${(selectedPiece ?? selected!).name}';
-    final color = selected == null ? null : (selectedPiece == null ? null : pieceColor) ?? reportBucketColor(selected!);
+    final color = selected == null
+        ? null
+        : (selectedPiece == null ? null : pieceColor) ??
+              reportBucketColor(selected!);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -149,7 +156,9 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         children: [
           _SummaryRow(
-            label: flow == ReportFlowType.expense ? 'Total spent' : 'Total income',
+            label: flow == ReportFlowType.expense
+                ? 'Total spent'
+                : 'Total income',
             value: loading ? null : (blank ? '—' : money(s.total)),
             trailing: _shareBadge(context, s, blank),
           ),
@@ -168,8 +177,12 @@ class _SummaryCard extends StatelessWidget {
                 ? 'Merchant name · Sep 00'
                 : (canOpenLargest ? _largestDetail(largest) : null),
             detailLoading: loading,
-            value: loading ? null : (canOpenLargest ? money(largest.reportingAmount) : '—'),
-            onTap: canOpenLargest ? () => onOpenTransaction(largest.transaction) : null,
+            value: loading
+                ? null
+                : (canOpenLargest ? money(largest.reportingAmount) : '—'),
+            onTap: canOpenLargest
+                ? () => onOpenTransaction(largest.transaction)
+                : null,
           ),
           const _RowDivider(),
           _SummaryRow(
@@ -185,7 +198,9 @@ class _SummaryCard extends StatelessWidget {
 
   static String _largestDetail(ReportLargestTransaction largest) {
     final tx = largest.transaction;
-    final name = (tx.merchantName?.trim().isNotEmpty ?? false) ? tx.merchantName! : tx.title;
+    final name = (tx.merchantName?.trim().isNotEmpty ?? false)
+        ? tx.merchantName!
+        : tx.title;
     return '$name · ${DateFormat('MMM d').format(tx.date)}';
   }
 
@@ -194,7 +209,10 @@ class _SummaryCard extends StatelessWidget {
     if (s == null) return const ShareBadgeSkeleton();
     final pct = s.percentage;
     if (pct == null || blank) return null;
-    return ShareBadge(percentage: pct, color: sliceColor ?? shareBadgeFallbackColor(context));
+    return ShareBadge(
+      percentage: pct,
+      color: sliceColor ?? shareBadgeFallbackColor(context),
+    );
   }
 }
 
@@ -202,7 +220,8 @@ class _RowDivider extends StatelessWidget {
   const _RowDivider();
 
   @override
-  Widget build(BuildContext context) => Divider(height: 1, thickness: 1, color: context.nc.borderLight);
+  Widget build(BuildContext context) =>
+      Divider(height: 1, thickness: 1, color: context.nc.borderLight);
 }
 
 /// One label-left / value-right row. A null [value] renders a skeleton sized to the value's
@@ -257,30 +276,47 @@ class _SummaryRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: context.nc.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: context.nc.textSecondary,
+                  ),
                 ),
                 if (detailLoading) ...[
                   const SizedBox(height: 2),
-                  SkeletonText(style: detailStyle, sample: detail ?? 'Merchant name · Sep 00'),
+                  SkeletonText(
+                    style: detailStyle,
+                    sample: detail ?? 'Merchant name · Sep 00',
+                  ),
                 ] else if (detail != null) ...[
                   const SizedBox(height: 2),
-                  Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: detailStyle),
+                  Text(
+                    detail!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: detailStyle,
+                  ),
                 ],
               ],
             ),
           ),
           const SizedBox(width: 12),
           if (value == null)
-            SkeletonText(style: valueStyle, sample: valueSample, align: Alignment.centerRight)
+            SkeletonText(
+              style: valueStyle,
+              sample: valueSample,
+              align: Alignment.centerRight,
+            )
           else
             Text(value!, style: valueStyle),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           if (onTap != null) ...[
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: context.nc.textMuted,
+            ),
           ],
         ],
       ),

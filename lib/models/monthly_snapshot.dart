@@ -5,6 +5,7 @@ class MonthlySummaryData {
   final double expenses;
   final double netFlow;
   final double sadaqah;
+
   /// This month dropped a non-zero bucket for want of a rate — show `—` for its
   /// figures *and* for anything derived from them, including the % change.
   final bool incomplete;
@@ -44,9 +45,14 @@ class MonthlySnapshot {
     this.currency = 'USD',
   });
 
-  factory MonthlySnapshot.fromJson(Map<String, dynamic> json) => MonthlySnapshot(
-        current:  MonthlySummaryData.fromJson(json['current']  as Map<String, dynamic>),
-        previous: MonthlySummaryData.fromJson(json['previous'] as Map<String, dynamic>),
+  factory MonthlySnapshot.fromJson(Map<String, dynamic> json) =>
+      MonthlySnapshot(
+        current: MonthlySummaryData.fromJson(
+          json['current'] as Map<String, dynamic>,
+        ),
+        previous: MonthlySummaryData.fromJson(
+          json['previous'] as Map<String, dynamic>,
+        ),
         currency: json['currency'] as String? ?? 'USD',
       );
 
@@ -60,8 +66,9 @@ class MonthlySnapshot {
     return ((current - previous) / previous) * 100;
   }
 
-  double? get incomeChangePct    => _pctChange(current.income,   previous.income);
-  double? get expensesChangePct  => _pctChange(current.expenses, previous.expenses);
-  double? get netFlowChangePct   => _pctChange(current.netFlow,  previous.netFlow);
-  double? get sadaqahChangePct   => _pctChange(current.sadaqah,  previous.sadaqah);
+  double? get incomeChangePct => _pctChange(current.income, previous.income);
+  double? get expensesChangePct =>
+      _pctChange(current.expenses, previous.expenses);
+  double? get netFlowChangePct => _pctChange(current.netFlow, previous.netFlow);
+  double? get sadaqahChangePct => _pctChange(current.sadaqah, previous.sadaqah);
 }

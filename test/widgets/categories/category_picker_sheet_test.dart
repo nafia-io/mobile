@@ -28,7 +28,8 @@ class _StubCategories extends CategoriesNotifier {
 }
 
 void main() {
-  Widget wrap(Widget home, {List<Category> categories = _categories}) => ProviderScope(
+  Widget wrap(Widget home, {List<Category> categories = _categories}) =>
+      ProviderScope(
         overrides: [
           categoriesConfigProvider.overrideWith(
             () => _StubCategories(CategoriesState(categories: categories)),
@@ -38,33 +39,42 @@ void main() {
       );
 
   Widget opener(void Function(BuildContext) onPressed) => Scaffold(
-        body: Center(
-          child: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => onPressed(context),
-              child: const Text('open'),
-            ),
-          ),
+    body: Center(
+      child: Builder(
+        builder: (context) => ElevatedButton(
+          onPressed: () => onPressed(context),
+          child: const Text('open'),
         ),
-      );
+      ),
+    ),
+  );
 
-  testWidgets('lists custom categories under "Your categories" and built-ins under "Built-in"', (tester) async {
-    await tester.pumpWidget(wrap(opener((c) => showCategoryPickerSheet(c))));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'lists custom categories under "Your categories" and built-ins under "Built-in"',
+    (tester) async {
+      await tester.pumpWidget(wrap(opener((c) => showCategoryPickerSheet(c))));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('YOUR CATEGORIES'), findsOneWidget);
-    expect(find.text('BUILT-IN'), findsOneWidget);
-    expect(find.text('Halal Groceries'), findsOneWidget);
-    expect(find.text('Groceries'), findsOneWidget);
-    expect(find.text('Dining'), findsOneWidget);
-  });
+      expect(find.text('YOUR CATEGORIES'), findsOneWidget);
+      expect(find.text('BUILT-IN'), findsOneWidget);
+      expect(find.text('Halal Groceries'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Dining'), findsOneWidget);
+    },
+  );
 
-  testWidgets('tapping a category pops the sheet with that category', (tester) async {
+  testWidgets('tapping a category pops the sheet with that category', (
+    tester,
+  ) async {
     Category? result;
-    await tester.pumpWidget(wrap(opener((c) async {
-      result = await showCategoryPickerSheet(c);
-    })));
+    await tester.pumpWidget(
+      wrap(
+        opener((c) async {
+          result = await showCategoryPickerSheet(c);
+        }),
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dining'));
@@ -86,18 +96,21 @@ void main() {
     expect(find.text('Halal Groceries'), findsNothing);
   });
 
-  testWidgets('always shows a "New category" action, which becomes "Create <query>" when searching', (tester) async {
-    await tester.pumpWidget(wrap(opener((c) => showCategoryPickerSheet(c))));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'always shows a "New category" action, which becomes "Create <query>" when searching',
+    (tester) async {
+      await tester.pumpWidget(wrap(opener((c) => showCategoryPickerSheet(c))));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('New category'), findsOneWidget);
+      expect(find.text('New category'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Widgets');
-    await tester.pumpAndSettle();
-    expect(find.text('New category'), findsNothing);
-    expect(find.text('Create "Widgets"'), findsOneWidget);
-  });
+      await tester.enterText(find.byType(TextField), 'Widgets');
+      await tester.pumpAndSettle();
+      expect(find.text('New category'), findsNothing);
+      expect(find.text('Create "Widgets"'), findsOneWidget);
+    },
+  );
 
   // ── the create-and-return flow ─────────────────────────────────────────────
 
@@ -105,66 +118,89 @@ void main() {
     required void Function(Category?) onResult,
     String? Function()? captureName,
   }) {
-    final stub = _StubCategories(const CategoriesState(categories: _categories));
-    final router = GoRouter(routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => opener((c) async {
-          onResult(await showCategoryPickerSheet(c, title: 'Set category to'));
-        }),
-      ),
-      GoRoute(
-        path: '/categories/new',
-        builder: (context, state) {
-          captureName?.call();
-          return _FakeEditor(
-            name: state.uri.queryParameters['name'],
-            onSave: (c) {
-              const created = Category(id: 'uc_new', name: 'Widgets', builtin: false);
-              stub.add(created);
-              c.pop(created);
-            },
-          );
-        },
-      ),
-    ]);
+    final stub = _StubCategories(
+      const CategoriesState(categories: _categories),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => opener((c) async {
+            onResult(
+              await showCategoryPickerSheet(c, title: 'Set category to'),
+            );
+          }),
+        ),
+        GoRoute(
+          path: '/categories/new',
+          builder: (context, state) {
+            captureName?.call();
+            return _FakeEditor(
+              name: state.uri.queryParameters['name'],
+              onSave: (c) {
+                const created = Category(
+                  id: 'uc_new',
+                  name: 'Widgets',
+                  builtin: false,
+                );
+                stub.add(created);
+                c.pop(created);
+              },
+            );
+          },
+        ),
+      ],
+    );
     return ProviderScope(
       overrides: [categoriesConfigProvider.overrideWith(() => stub)],
       child: MaterialApp.router(theme: NafiaTheme.light, routerConfig: router),
     );
   }
 
-  testWidgets('creating a category from the sheet returns it as the picker result', (tester) async {
+  testWidgets(
+    'creating a category from the sheet returns it as the picker result',
+    (tester) async {
+      Category? result;
+      var resultSet = false;
+      await tester.pumpWidget(
+        routerHarness(
+          onResult: (c) {
+            result = c;
+            resultSet = true;
+          },
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New category'));
+      await tester.pumpAndSettle();
+
+      // We're now on the editor.
+      expect(find.text('fake editor'), findsOneWidget);
+      await tester.tap(find.text('save'));
+      await tester.pumpAndSettle();
+
+      expect(resultSet, isTrue);
+      expect(result?.id, 'uc_new');
+      // The sheet closed behind it.
+      expect(find.text('Set category to'), findsNothing);
+    },
+  );
+
+  testWidgets('cancelling the editor leaves the sheet open with no result', (
+    tester,
+  ) async {
     Category? result;
     var resultSet = false;
-    await tester.pumpWidget(routerHarness(onResult: (c) {
-      result = c;
-      resultSet = true;
-    }));
-
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New category'));
-    await tester.pumpAndSettle();
-
-    // We're now on the editor.
-    expect(find.text('fake editor'), findsOneWidget);
-    await tester.tap(find.text('save'));
-    await tester.pumpAndSettle();
-
-    expect(resultSet, isTrue);
-    expect(result?.id, 'uc_new');
-    // The sheet closed behind it.
-    expect(find.text('Set category to'), findsNothing);
-  });
-
-  testWidgets('cancelling the editor leaves the sheet open with no result', (tester) async {
-    Category? result;
-    var resultSet = false;
-    await tester.pumpWidget(routerHarness(onResult: (c) {
-      result = c;
-      resultSet = true;
-    }));
+    await tester.pumpWidget(
+      routerHarness(
+        onResult: (c) {
+          result = c;
+          resultSet = true;
+        },
+      ),
+    );
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
@@ -178,12 +214,13 @@ void main() {
     expect(result, isNull);
   });
 
-  testWidgets('a search query is carried into the editor as the initial name', (tester) async {
+  testWidgets('a search query is carried into the editor as the initial name', (
+    tester,
+  ) async {
     String? seenName;
-    await tester.pumpWidget(routerHarness(
-      onResult: (_) {},
-      captureName: () => seenName,
-    ));
+    await tester.pumpWidget(
+      routerHarness(onResult: (_) {}, captureName: () => seenName),
+    );
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
@@ -211,8 +248,14 @@ class _FakeEditor extends StatelessWidget {
           children: [
             const Text('fake editor'),
             TextField(controller: TextEditingController(text: name ?? '')),
-            ElevatedButton(onPressed: () => onSave(context), child: const Text('save')),
-            ElevatedButton(onPressed: () => context.pop(), child: const Text('cancel')),
+            ElevatedButton(
+              onPressed: () => onSave(context),
+              child: const Text('save'),
+            ),
+            ElevatedButton(
+              onPressed: () => context.pop(),
+              child: const Text('cancel'),
+            ),
           ],
         ),
       ),

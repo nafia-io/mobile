@@ -19,24 +19,26 @@ Future<Future<InsightsTagScope?>> _open(
   double textScale = 1.0,
 }) async {
   late Future<InsightsTagScope?> result;
-  await tester.pumpWidget(MaterialApp(
-    theme: NafiaTheme.light,
-    home: MediaQuery(
-      data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-      child: Scaffold(
-        body: Builder(
-          builder: (ctx) => TextButton(
-            onPressed: () => result = showInsightsTagFilterSheet(
-              ctx,
-              tags: tags,
-              selected: selected,
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: NafiaTheme.light,
+      home: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        child: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () => result = showInsightsTagFilterSheet(
+                ctx,
+                tags: tags,
+                selected: selected,
+              ),
+              child: const Text('open'),
             ),
-            child: const Text('open'),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   return result;
@@ -63,22 +65,31 @@ void main() {
     expect(await result, InsightsTagScope(['tag_umrah', 'tag_family']));
   });
 
-  testWidgets('Reset applies the empty scope rather than only clearing the list',
-      (tester) async {
-    // "Reset" that empties the ticks but still needs an Apply tap is a button
-    // that looks done and isn't.
-    final result = await _open(tester, selected: InsightsTagScope(['tag_umrah']));
+  testWidgets(
+    'Reset applies the empty scope rather than only clearing the list',
+    (tester) async {
+      // "Reset" that empties the ticks but still needs an Apply tap is a button
+      // that looks done and isn't.
+      final result = await _open(
+        tester,
+        selected: InsightsTagScope(['tag_umrah']),
+      );
 
-    await tester.tap(find.text('Reset'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
 
-    expect(await result, InsightsTagScope.none);
-  });
+      expect(await result, InsightsTagScope.none);
+    },
+  );
 
-  testWidgets('dismissing abandons the change, it does not mean "none"',
-      (tester) async {
+  testWidgets('dismissing abandons the change, it does not mean "none"', (
+    tester,
+  ) async {
     // The rule every committing sheet in this app follows.
-    final result = await _open(tester, selected: InsightsTagScope(['tag_umrah']));
+    final result = await _open(
+      tester,
+      selected: InsightsTagScope(['tag_umrah']),
+    );
 
     Navigator.of(tester.element(find.text('Apply'))).pop();
     await tester.pumpAndSettle();
@@ -86,11 +97,15 @@ void main() {
     expect(await result, isNull);
   });
 
-  testWidgets('the copy says ANY, not ALL, once more than one tag is picked',
-      (tester) async {
+  testWidgets('the copy says ANY, not ALL, once more than one tag is picked', (
+    tester,
+  ) async {
     // The Wallet list's tag filter is ALL; someone who has used it will assume
     // this one is too unless told otherwise.
-    await _open(tester, selected: InsightsTagScope(['tag_umrah', 'tag_family']));
+    await _open(
+      tester,
+      selected: InsightsTagScope(['tag_umrah', 'tag_family']),
+    );
 
     expect(find.textContaining('any of these 2 tags'), findsOneWidget);
   });
@@ -102,7 +117,9 @@ void main() {
 
     await _open(
       tester,
-      tags: const [Tag(id: 'tag_long', name: 'Ramadan groceries 1447', color: '#C4962A')],
+      tags: const [
+        Tag(id: 'tag_long', name: 'Ramadan groceries 1447', color: '#C4962A'),
+      ],
       textScale: 1.6,
     );
 

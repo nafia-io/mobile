@@ -21,7 +21,8 @@ import '../widgets/top_toast.dart';
 /// cards — see `payment_methods_screen.dart`, which is for sadaqah/round-up
 /// donations only), so nothing here ever links into that screen.
 String get _storeName => Platform.isIOS ? 'the App Store' : 'Google Play';
-IconData get _storeIcon => Platform.isIOS ? Icons.apple_rounded : Icons.shop_rounded;
+IconData get _storeIcon =>
+    Platform.isIOS ? Icons.apple_rounded : Icons.shop_rounded;
 
 class SubscriptionScreen extends ConsumerStatefulWidget {
   const SubscriptionScreen({super.key});
@@ -43,9 +44,17 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     setState(() => _busy = true);
     try {
       await ref.read(subscriptionProvider.notifier).purchase();
-      if (mounted) showTopToast(context, message: 'Welcome back — your subscription is active.');
+      if (mounted)
+        showTopToast(
+          context,
+          message: 'Welcome back — your subscription is active.',
+        );
     } catch (_) {
-      if (mounted) showTopToast(context, message: 'Could not start your subscription. Try again.');
+      if (mounted)
+        showTopToast(
+          context,
+          message: 'Could not start your subscription. Try again.',
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -55,7 +64,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     final ok = await showConfirmationSheet(
       context,
       title: 'Cancel subscription?',
-      body: 'You keep full access until the end of your current period. '
+      body:
+          'You keep full access until the end of your current period. '
           'After that Nafia becomes read-only until you resubscribe.',
       confirmLabel: 'Cancel subscription',
       destructive: true,
@@ -65,7 +75,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     try {
       await ref.read(subscriptionProvider.notifier).cancel();
     } catch (_) {
-      if (mounted) showTopToast(context, message: 'Could not cancel. Try again.');
+      if (mounted)
+        showTopToast(context, message: 'Could not cancel. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,7 +87,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     try {
       await ref.read(subscriptionProvider.notifier).retryPayment();
     } catch (_) {
-      if (mounted) showTopToast(context, message: 'Retry failed. Check your payment method in $_storeName.');
+      if (mounted)
+        showTopToast(
+          context,
+          message: 'Retry failed. Check your payment method in $_storeName.',
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -85,7 +100,20 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   String _dateLabel(DateTime? d) {
     if (d == null) return '';
     final local = d.toLocal();
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[local.month - 1]} ${local.day}, ${local.year}';
   }
 
@@ -150,14 +178,24 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: NafiaColors.brand,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _busy
                     ? const SizedBox(
-                        width: 20, height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(sub.cancelAtPeriodEnd ? 'Resume subscription' : 'Resubscribe'),
+                    : Text(
+                        sub.cancelAtPeriodEnd
+                            ? 'Resume subscription'
+                            : 'Resubscribe',
+                      ),
               ),
             ),
           const SizedBox(height: 14),
@@ -185,7 +223,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.background, required this.foreground});
+  const _Badge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
 
   final String label;
   final Color background;
@@ -195,7 +237,10 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(50)),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(50),
+      ),
       child: Text(
         label,
         style: TextStyle(
@@ -231,7 +276,9 @@ class _SubscriptionHero extends StatelessWidget {
           : 'Subscribe to unlock everything';
     }
     final price = formatAmount(offering!.priceCents / 100, offering!.currency);
-    final trial = offering!.trialEnabled ? ' · ${offering!.trialDays}-day free trial' : '';
+    final trial = offering!.trialEnabled
+        ? ' · ${offering!.trialDays}-day free trial'
+        : '';
     return '$price / month$trial';
   }
 
@@ -240,17 +287,43 @@ class _SubscriptionHero extends StatelessWidget {
     final nc = context.nc;
 
     final (icon, badgeLabel, headline) = switch (status) {
-      SubscriptionStatus.trialing => (Icons.hourglass_top_rounded, 'FREE TRIAL', 'Your trial is active'),
-      SubscriptionStatus.active => (Icons.check_circle_rounded, 'ACTIVE', 'You\'re subscribed'),
-      SubscriptionStatus.pastDue => (Icons.error_outline_rounded, 'ACTION NEEDED', 'Payment failed'),
-      SubscriptionStatus.canceled => (Icons.event_busy_rounded, 'ENDING', 'Subscription cancelled'),
-      SubscriptionStatus.expired => (Icons.lock_outline_rounded, 'EXPIRED', 'Not subscribed'),
-      SubscriptionStatus.none => (Icons.lock_outline_rounded, 'INACTIVE', 'Not subscribed'),
+      SubscriptionStatus.trialing => (
+        Icons.hourglass_top_rounded,
+        'FREE TRIAL',
+        'Your trial is active',
+      ),
+      SubscriptionStatus.active => (
+        Icons.check_circle_rounded,
+        'ACTIVE',
+        'You\'re subscribed',
+      ),
+      SubscriptionStatus.pastDue => (
+        Icons.error_outline_rounded,
+        'ACTION NEEDED',
+        'Payment failed',
+      ),
+      SubscriptionStatus.canceled => (
+        Icons.event_busy_rounded,
+        'ENDING',
+        'Subscription cancelled',
+      ),
+      SubscriptionStatus.expired => (
+        Icons.lock_outline_rounded,
+        'EXPIRED',
+        'Not subscribed',
+      ),
+      SubscriptionStatus.none => (
+        Icons.lock_outline_rounded,
+        'INACTIVE',
+        'Not subscribed',
+      ),
     };
 
     final subtitle = switch (status) {
       SubscriptionStatus.trialing =>
-        trialEndLabel == null ? 'Enjoy full access during your trial' : 'Trial ends $trialEndLabel',
+        trialEndLabel == null
+            ? 'Enjoy full access during your trial'
+            : 'Trial ends $trialEndLabel',
       SubscriptionStatus.active => 'Renews $periodEndLabel',
       SubscriptionStatus.pastDue => 'Access continues until $periodEndLabel',
       SubscriptionStatus.canceled => 'Access ends $periodEndLabel',
@@ -262,15 +335,22 @@ class _SubscriptionHero extends StatelessWidget {
     // cancellation already in motion, or a lapsed subscription all get a
     // calmer, neutral card instead, so the gradient itself never
     // contradicts the badge sitting on it.
-    final bright = status == SubscriptionStatus.active || status == SubscriptionStatus.trialing;
+    final bright =
+        status == SubscriptionStatus.active ||
+        status == SubscriptionStatus.trialing;
 
     final (badgeBg, badgeFg) = switch (status) {
-      SubscriptionStatus.active || SubscriptionStatus.trialing =>
-        (nc.positive.withValues(alpha: 0.16), nc.positive),
-      SubscriptionStatus.pastDue =>
-        (nc.warning.withValues(alpha: 0.16), nc.warning),
+      SubscriptionStatus.active || SubscriptionStatus.trialing => (
+        nc.positive.withValues(alpha: 0.16),
+        nc.positive,
+      ),
+      SubscriptionStatus.pastDue => (
+        nc.warning.withValues(alpha: 0.16),
+        nc.warning,
+      ),
       SubscriptionStatus.canceled => (nc.surface, nc.textSecondary),
-      SubscriptionStatus.expired || SubscriptionStatus.none => (nc.surface, nc.textMuted),
+      SubscriptionStatus.expired ||
+      SubscriptionStatus.none => (nc.surface, nc.textMuted),
     };
 
     return Container(
@@ -299,17 +379,25 @@ class _SubscriptionHero extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: bright
                       ? Colors.white.withValues(alpha: 0.18)
-                      : (entitled ? NafiaColors.brand.withValues(alpha: 0.10) : nc.surface),
+                      : (entitled
+                            ? NafiaColors.brand.withValues(alpha: 0.10)
+                            : nc.surface),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
                   size: 22,
-                  color: bright ? Colors.white : (entitled ? NafiaColors.brand : nc.textMuted),
+                  color: bright
+                      ? Colors.white
+                      : (entitled ? NafiaColors.brand : nc.textMuted),
                 ),
               ),
               const Spacer(),
-              _Badge(label: badgeLabel, background: badgeBg, foreground: badgeFg),
+              _Badge(
+                label: badgeLabel,
+                background: badgeBg,
+                foreground: badgeFg,
+              ),
             ],
           ),
           const SizedBox(height: 18),
@@ -326,7 +414,9 @@ class _SubscriptionHero extends StatelessWidget {
           Text(
             subtitle,
             style: TextStyle(
-              color: bright ? Colors.white.withValues(alpha: 0.82) : nc.textSecondary,
+              color: bright
+                  ? Colors.white.withValues(alpha: 0.82)
+                  : nc.textSecondary,
               fontSize: 13,
             ),
           ),
@@ -354,19 +444,22 @@ class _PlanDetailsCard extends StatelessWidget {
   final Offering? offering;
 
   String get _statusLabel => switch (status) {
-        SubscriptionStatus.trialing => 'Free trial',
-        SubscriptionStatus.active => 'Active',
-        SubscriptionStatus.pastDue => 'Payment failed',
-        SubscriptionStatus.canceled => 'Cancelling',
-        SubscriptionStatus.expired => 'Expired',
-        SubscriptionStatus.none => 'Not subscribed',
-      };
+    SubscriptionStatus.trialing => 'Free trial',
+    SubscriptionStatus.active => 'Active',
+    SubscriptionStatus.pastDue => 'Payment failed',
+    SubscriptionStatus.canceled => 'Cancelling',
+    SubscriptionStatus.expired => 'Expired',
+    SubscriptionStatus.none => 'Not subscribed',
+  };
 
   @override
   Widget build(BuildContext context) {
     final nc = context.nc;
-    TextStyle valueStyle() =>
-        TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: nc.textPrimary);
+    TextStyle valueStyle() => TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: nc.textPrimary,
+    );
 
     final rows = <Widget>[
       GroupedActionRow(
@@ -387,41 +480,51 @@ class _PlanDetailsCard extends StatelessWidget {
       final dateValue = status == SubscriptionStatus.trialing
           ? (trialEndLabel ?? periodEndLabel)
           : periodEndLabel;
-      rows.add(GroupedActionRow(
-        icon: Icons.event_outlined,
-        iconColor: NafiaColors.brand,
-        title: dateTitle,
-        trailing: Text(dateValue, style: valueStyle()),
-      ));
-      rows.add(GroupedActionRow(
-        icon: Icons.autorenew_rounded,
-        iconColor: NafiaColors.brand,
-        title: 'Auto-renew',
-        trailing: Text(cancelAtPeriodEnd ? 'Off' : 'On', style: valueStyle()),
-      ));
-    } else if (offering != null) {
-      rows.add(GroupedActionRow(
-        icon: Icons.calendar_view_month_rounded,
-        iconColor: NafiaColors.brand,
-        title: 'Plan',
-        trailing: Text('Monthly', style: valueStyle()),
-      ));
-      rows.add(GroupedActionRow(
-        icon: Icons.sell_outlined,
-        iconColor: NafiaColors.brand,
-        title: 'Price',
-        trailing: Text(
-          '${formatAmount(offering!.priceCents / 100, offering!.currency)} / mo',
-          style: valueStyle(),
-        ),
-      ));
-      if (offering!.trialEnabled) {
-        rows.add(GroupedActionRow(
-          icon: Icons.hourglass_top_rounded,
+      rows.add(
+        GroupedActionRow(
+          icon: Icons.event_outlined,
           iconColor: NafiaColors.brand,
-          title: 'Free trial',
-          trailing: Text('${offering!.trialDays} days', style: valueStyle()),
-        ));
+          title: dateTitle,
+          trailing: Text(dateValue, style: valueStyle()),
+        ),
+      );
+      rows.add(
+        GroupedActionRow(
+          icon: Icons.autorenew_rounded,
+          iconColor: NafiaColors.brand,
+          title: 'Auto-renew',
+          trailing: Text(cancelAtPeriodEnd ? 'Off' : 'On', style: valueStyle()),
+        ),
+      );
+    } else if (offering != null) {
+      rows.add(
+        GroupedActionRow(
+          icon: Icons.calendar_view_month_rounded,
+          iconColor: NafiaColors.brand,
+          title: 'Plan',
+          trailing: Text('Monthly', style: valueStyle()),
+        ),
+      );
+      rows.add(
+        GroupedActionRow(
+          icon: Icons.sell_outlined,
+          iconColor: NafiaColors.brand,
+          title: 'Price',
+          trailing: Text(
+            '${formatAmount(offering!.priceCents / 100, offering!.currency)} / mo',
+            style: valueStyle(),
+          ),
+        ),
+      );
+      if (offering!.trialEnabled) {
+        rows.add(
+          GroupedActionRow(
+            icon: Icons.hourglass_top_rounded,
+            iconColor: NafiaColors.brand,
+            title: 'Free trial',
+            trailing: Text('${offering!.trialDays} days', style: valueStyle()),
+          ),
+        );
       }
     }
 
@@ -504,7 +607,11 @@ class _BillingIssueCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'We couldn\'t process your renewal',
-                  style: TextStyle(color: nc.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: nc.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],

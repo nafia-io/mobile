@@ -83,41 +83,33 @@ void main() {
       },
     );
 
-    test(
-      'maps a raw Plaid code to a friendly name via codeNames before the '
-      'raw string leaks to the UI',
-      () {
-        final tx = _tx(
-          categoryId: null,
-          category: 'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
-        );
-        expect(
-          resolveCategoryDisplayName(
-            categories,
-            tx,
-            codeNames: const {
-              'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS': 'Transfers',
-            },
-          ),
-          'Transfers',
-        );
-      },
-    );
+    test('maps a raw Plaid code to a friendly name via codeNames before the '
+        'raw string leaks to the UI', () {
+      final tx = _tx(
+        categoryId: null,
+        category: 'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
+      );
+      expect(
+        resolveCategoryDisplayName(
+          categories,
+          tx,
+          codeNames: const {'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS': 'Transfers'},
+        ),
+        'Transfers',
+      );
+    });
 
-    test(
-      'still shows the raw string when codeNames has not loaded yet '
-      '(cold start before /auth/me)',
-      () {
-        final tx = _tx(
-          categoryId: null,
-          category: 'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
-        );
-        expect(
-          resolveCategoryDisplayName(categories, tx, codeNames: const {}),
-          'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
-        );
-      },
-    );
+    test('still shows the raw string when codeNames has not loaded yet '
+        '(cold start before /auth/me)', () {
+      final tx = _tx(
+        categoryId: null,
+        category: 'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
+      );
+      expect(
+        resolveCategoryDisplayName(categories, tx, codeNames: const {}),
+        'TRANSFER_OUT_TRANSFER_OUT_FROM_APPS',
+      );
+    });
 
     test('a resolved categoryId always wins over codeNames', () {
       final tx = _tx(categoryId: 'entertainment', category: 'RAW_CODE');
@@ -133,20 +125,29 @@ void main() {
   });
 
   group('approxReportingAmountLabel', () {
-    test('nothing to show when the server never inlined a reporting currency', () {
-      // An older server, or a list row (which never carries either field).
-      final tx = _txWithCurrency(isoCurrencyCode: 'GBP', reportingCurrency: null);
-      expect(approxReportingAmountLabel(tx), isNull);
-    });
+    test(
+      'nothing to show when the server never inlined a reporting currency',
+      () {
+        // An older server, or a list row (which never carries either field).
+        final tx = _txWithCurrency(
+          isoCurrencyCode: 'GBP',
+          reportingCurrency: null,
+        );
+        expect(approxReportingAmountLabel(tx), isNull);
+      },
+    );
 
-    test('nothing to show when the transaction is already in the reporting currency', () {
-      final tx = _txWithCurrency(
-        isoCurrencyCode: 'GBP',
-        reportingCurrency: 'GBP',
-        reportingAmount: 42.5,
-      );
-      expect(approxReportingAmountLabel(tx), isNull);
-    });
+    test(
+      'nothing to show when the transaction is already in the reporting currency',
+      () {
+        final tx = _txWithCurrency(
+          isoCurrencyCode: 'GBP',
+          reportingCurrency: 'GBP',
+          reportingAmount: 42.5,
+        );
+        expect(approxReportingAmountLabel(tx), isNull);
+      },
+    );
 
     test('the comparison is case-insensitive', () {
       final tx = _txWithCurrency(
@@ -189,23 +190,40 @@ void main() {
     /// something different — "already the reporting currency") would get
     /// wrong for a bank transaction: it would report "same currency" and hide
     /// the line even when the reporting currency is genuinely something else.
-    test('a null isoCurrencyCode is resolved to USD before comparing, never skipped', () {
-      final tx = _txWithCurrency(
-        isoCurrencyCode: null,
-        reportingCurrency: 'GBP',
-        reportingAmount: 34.0,
-      );
-      expect(approxReportingAmountLabel(tx), isNotNull);
-    });
+    test(
+      'a null isoCurrencyCode is resolved to USD before comparing, never skipped',
+      () {
+        final tx = _txWithCurrency(
+          isoCurrencyCode: null,
+          reportingCurrency: 'GBP',
+          reportingAmount: 34.0,
+        );
+        expect(approxReportingAmountLabel(tx), isNotNull);
+      },
+    );
 
-    test('a null isoCurrencyCode against a USD reporting currency shows nothing', () {
-      final tx = _txWithCurrency(isoCurrencyCode: null, reportingCurrency: 'USD', reportingAmount: 42.5);
-      expect(approxReportingAmountLabel(tx), isNull);
-    });
+    test(
+      'a null isoCurrencyCode against a USD reporting currency shows nothing',
+      () {
+        final tx = _txWithCurrency(
+          isoCurrencyCode: null,
+          reportingCurrency: 'USD',
+          reportingAmount: 42.5,
+        );
+        expect(approxReportingAmountLabel(tx), isNull);
+      },
+    );
 
-    test('an unconvertible currency reads "rate unavailable" rather than hiding', () {
-      final tx = _txWithCurrency(isoCurrencyCode: 'PKR', reportingCurrency: 'USD', reportingAmount: null);
-      expect(approxReportingAmountLabel(tx), 'rate unavailable');
-    });
+    test(
+      'an unconvertible currency reads "rate unavailable" rather than hiding',
+      () {
+        final tx = _txWithCurrency(
+          isoCurrencyCode: 'PKR',
+          reportingCurrency: 'USD',
+          reportingAmount: null,
+        );
+        expect(approxReportingAmountLabel(tx), 'rate unavailable');
+      },
+    );
   });
 }

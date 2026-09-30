@@ -12,18 +12,22 @@ import 'monthly_summary_provider.dart';
 /// other date-filtered screen in the app does: one chosen month, defaulting to
 /// the current one, changed via the month/year picker — not a row of preset
 /// period chips ("This Month"/"Last 3mo"/"This Year"/"All Time").
-final selectedSadaqahMonthProvider = NotifierProvider<SelectedMonthNotifier, DateTime>(
-  SelectedMonthNotifier.new,
-);
+final selectedSadaqahMonthProvider =
+    NotifierProvider<SelectedMonthNotifier, DateTime>(
+      SelectedMonthNotifier.new,
+    );
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
 class SadaqahState {
   final double? total;
+
   /// The currency [total] is expressed in (the user's primary currency).
   final String currency;
+
   /// Raw native per-currency sums behind [total] — for the breakdown sheet.
   final Map<String, double> byCurrency;
+
   /// Buckets with no available exchange rate; excluded from [total].
   final Map<String, double> unconvertible;
   final bool isLoadingTotal;
@@ -63,20 +67,19 @@ class SadaqahState {
     int? page,
     String? error,
     bool clearTotal = false,
-  }) =>
-      SadaqahState(
-        total: clearTotal ? null : (total ?? this.total),
-        currency: currency ?? this.currency,
-        byCurrency: byCurrency ?? this.byCurrency,
-        unconvertible: unconvertible ?? this.unconvertible,
-        isLoadingTotal: isLoadingTotal ?? this.isLoadingTotal,
-        items: items ?? this.items,
-        isLoadingItems: isLoadingItems ?? this.isLoadingItems,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        hasMore: hasMore ?? this.hasMore,
-        page: page ?? this.page,
-        error: error,
-      );
+  }) => SadaqahState(
+    total: clearTotal ? null : (total ?? this.total),
+    currency: currency ?? this.currency,
+    byCurrency: byCurrency ?? this.byCurrency,
+    unconvertible: unconvertible ?? this.unconvertible,
+    isLoadingTotal: isLoadingTotal ?? this.isLoadingTotal,
+    items: items ?? this.items,
+    isLoadingItems: isLoadingItems ?? this.isLoadingItems,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    hasMore: hasMore ?? this.hasMore,
+    page: page ?? this.page,
+    error: error,
+  );
 }
 
 // ── Notifier ──────────────────────────────────────────────────────────────────
@@ -123,8 +126,13 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
 
   Future<void> _fetchFeedPage(int page, DateTime month) async {
     try {
-      final result = await ApiService.fetchSadaqahFeed(month: month, page: page);
-      final combined = page == 0 ? result.items : [...state.items, ...result.items];
+      final result = await ApiService.fetchSadaqahFeed(
+        month: month,
+        page: page,
+      );
+      final combined = page == 0
+          ? result.items
+          : [...state.items, ...result.items];
       state = state.copyWith(
         items: combined,
         isLoadingItems: false,
@@ -172,17 +180,21 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
   /// sadaqah toggle to begin with.
   void onTransactionSadaqahChanged(Transaction tx, bool isSadaqah) {
     final inList = state.items.any(
-      (i) => i.source == SadaqahSource.flagged && i.transactionExternalId == tx.id,
+      (i) =>
+          i.source == SadaqahSource.flagged && i.transactionExternalId == tx.id,
     );
     // The optimistic local subtraction only holds when `total` and the
     // transaction are in the same, single currency — otherwise `tx.amount`
     // (native) can't be taken off a converted, multi-currency total, so refetch.
-    final sameCurrencyOnly = state.byCurrency.length <= 1 &&
+    final sameCurrencyOnly =
+        state.byCurrency.length <= 1 &&
         (tx.isoCurrencyCode ?? state.currency).toUpperCase() ==
             state.currency.toUpperCase();
     if (!isSadaqah && inList && sameCurrencyOnly) {
       state = state.copyWith(
-        items: state.items.where((i) => i.transactionExternalId != tx.id).toList(),
+        items: state.items
+            .where((i) => i.transactionExternalId != tx.id)
+            .toList(),
         total: state.total == null ? null : state.total! - tx.amount,
       );
     } else {
@@ -198,5 +210,6 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
   }
 }
 
-final sadaqahProvider =
-    NotifierProvider<SadaqahNotifier, SadaqahState>(SadaqahNotifier.new);
+final sadaqahProvider = NotifierProvider<SadaqahNotifier, SadaqahState>(
+  SadaqahNotifier.new,
+);

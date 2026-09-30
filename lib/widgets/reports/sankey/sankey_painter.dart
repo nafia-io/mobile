@@ -7,7 +7,12 @@ import '../../../utils/category_color.dart';
 import 'sankey_model.dart';
 
 /// How a ribbon is coloured — see [sankeyRibbonStyle].
-typedef SankeyRibbonStyle = ({Color color, Color? endColor, double alphaAtSource, double alphaAtTarget});
+typedef SankeyRibbonStyle = ({
+  Color color,
+  Color? endColor,
+  double alphaAtSource,
+  double alphaAtTarget,
+});
 
 /// A ribbon is **one hue**, faded towards the hub: strong where it meets its category, soft where
 /// it meets the hub. Into the hub it is its source's colour; out of the hub it is its target's.
@@ -27,12 +32,27 @@ SankeyRibbonStyle sankeyRibbonStyle({
   const strong = 0.86;
   const soft = 0.24;
   if (targetIsHub && !sourceIsHub) {
-    return (color: sourceColor, endColor: null, alphaAtSource: strong, alphaAtTarget: soft);
+    return (
+      color: sourceColor,
+      endColor: null,
+      alphaAtSource: strong,
+      alphaAtTarget: soft,
+    );
   }
   if (sourceIsHub && !targetIsHub) {
-    return (color: targetColor, endColor: null, alphaAtSource: soft, alphaAtTarget: strong);
+    return (
+      color: targetColor,
+      endColor: null,
+      alphaAtSource: soft,
+      alphaAtTarget: strong,
+    );
   }
-  return (color: sourceColor, endColor: targetColor, alphaAtSource: 0.7, alphaAtTarget: 0.7);
+  return (
+    color: sourceColor,
+    endColor: targetColor,
+    alphaAtSource: 0.7,
+    alphaAtTarget: 0.7,
+  );
 }
 
 /// Draws a computed [SankeyLayout]: ribbons first, so the node bars sit crisply on top of them, then
@@ -157,21 +177,44 @@ class SankeyPainter extends CustomPainter {
           selectedId == 'node:${link.targetId}' ||
           selectedId == 'link:${link.sourceId}->${link.targetId}';
       // A dimmed ribbon keeps its shape at a fraction of its strength.
-      final placeholder = source.id.startsWith('skeleton:') || target.id.startsWith('skeleton:');
+      final placeholder =
+          source.id.startsWith('skeleton:') ||
+          target.id.startsWith('skeleton:');
       final strength =
-          (isSelected ? 1.0 : dimmedAlpha / 0.7) * link.alpha * (placeholder ? placeholderOpacity : 1.0);
+          (isSelected ? 1.0 : dimmedAlpha / 0.7) *
+          link.alpha *
+          (placeholder ? placeholderOpacity : 1.0);
       if (strength <= 0.004) continue;
 
-      final sourceX = link.sourceX ?? link.sourceColumn * (size.width - nodeThickness) / columns + nodeThickness;
-      final targetX = link.targetX ?? link.targetColumn * (size.width - nodeThickness) / columns;
+      final sourceX =
+          link.sourceX ??
+          link.sourceColumn * (size.width - nodeThickness) / columns +
+              nodeThickness;
+      final targetX =
+          link.targetX ??
+          link.targetColumn * (size.width - nodeThickness) / columns;
       final midX = sourceX + (targetX - sourceX) / 2;
 
       final path = Path()
         ..moveTo(sourceX, link.sourceTop)
         ..lineTo(sourceX, link.sourceBottom)
-        ..cubicTo(midX, link.sourceBottom, midX, link.targetBottom, targetX, link.targetBottom)
+        ..cubicTo(
+          midX,
+          link.sourceBottom,
+          midX,
+          link.targetBottom,
+          targetX,
+          link.targetBottom,
+        )
         ..lineTo(targetX, link.targetTop)
-        ..cubicTo(midX, link.targetTop, midX, link.sourceTop, sourceX, link.sourceTop)
+        ..cubicTo(
+          midX,
+          link.targetTop,
+          midX,
+          link.sourceTop,
+          sourceX,
+          link.sourceTop,
+        )
         ..close();
 
       final style = sankeyRibbonStyle(
@@ -183,7 +226,9 @@ class SankeyPainter extends CustomPainter {
       final gradient = LinearGradient(
         colors: [
           style.color.withValues(alpha: style.alphaAtSource * strength),
-          (style.endColor ?? style.color).withValues(alpha: style.alphaAtTarget * strength),
+          (style.endColor ?? style.color).withValues(
+            alpha: style.alphaAtTarget * strength,
+          ),
         ],
       );
       final rect = Rect.fromLTRB(
@@ -201,12 +246,20 @@ class SankeyPainter extends CustomPainter {
     final base = baseTextStyle ?? const TextStyle();
     for (final node in layout.nodes) {
       if (node.alpha <= 0.004) continue;
-      final x = node.x ??
-          (layout.columnCount <= 1 ? 0.0 : node.column * (size.width - nodeThickness) / (layout.columnCount - 1));
+      final x =
+          node.x ??
+          (layout.columnCount <= 1
+              ? 0.0
+              : node.column *
+                    (size.width - nodeThickness) /
+                    (layout.columnCount - 1));
       final rect = Rect.fromLTWH(x, node.top, nodeThickness, node.height);
-      final isSelected = selectedId == null || highlightedNodeIds.contains(node.id);
+      final isSelected =
+          selectedId == null || highlightedNodeIds.contains(node.id);
       // A loading placeholder pulses; everything else is as visible as the layout says.
-      final nodeAlpha = node.alpha * (node.id.startsWith('skeleton:') ? placeholderOpacity : 1.0);
+      final nodeAlpha =
+          node.alpha *
+          (node.id.startsWith('skeleton:') ? placeholderOpacity : 1.0);
 
       final fill = Paint();
       if (node.kind == 'hub') {
@@ -217,12 +270,20 @@ class SankeyPainter extends CustomPainter {
         fill.shader = LinearGradient(
           begin: NafiaGradients.brand.begin,
           end: NafiaGradients.brand.end,
-          colors: [for (final c in NafiaGradients.brand.colors) c.withValues(alpha: dim)],
+          colors: [
+            for (final c in NafiaGradients.brand.colors)
+              c.withValues(alpha: dim),
+          ],
         ).createShader(rect);
       } else {
-        fill.color = colorForNode(node).withValues(alpha: (isSelected ? 1 : 0.35) * nodeAlpha);
+        fill.color = colorForNode(
+          node,
+        ).withValues(alpha: (isSelected ? 1 : 0.35) * nodeAlpha);
       }
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), fill);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+        fill,
+      );
 
       // The hub node's raw name is always "Income" (it's the single
       // pass-through aggregating all income sources before they fan out to
@@ -242,7 +303,9 @@ class SankeyPainter extends CustomPainter {
 
       final nameStyle = base.merge(
         TextStyle(
-          color: labelColor.withValues(alpha: (isSelected ? 1 : 0.5) * node.labelAlpha),
+          color: labelColor.withValues(
+            alpha: (isSelected ? 1 : 0.5) * node.labelAlpha,
+          ),
           fontSize: 12,
           // A fixed, snug line height: a label is a pill about the height of the bar spacing, and a
           // typeface's own (taller) default would make neighbouring labels not fit side by side.
@@ -252,7 +315,9 @@ class SankeyPainter extends CustomPainter {
       );
       // The tapped bar always gets its amount, however small: it is what tapping is for.
       final tapped = selectedId == 'node:${node.id}' || pinnedNodeId == node.id;
-      final amount = formatValue != null && (node.height >= twoLineLabelMinHeight || tapped)
+      final amount =
+          formatValue != null &&
+              (node.height >= twoLineLabelMinHeight || tapped)
           ? formatValue!(node.value)
           : null;
       final painter = TextPainter(
@@ -266,7 +331,9 @@ class SankeyPainter extends CustomPainter {
                 text: '\n$amount',
                 style: base.merge(
                   TextStyle(
-                    color: labelColor.withValues(alpha: (isSelected ? 0.62 : 0.3) * node.labelAlpha),
+                    color: labelColor.withValues(
+                      alpha: (isSelected ? 0.62 : 0.3) * node.labelAlpha,
+                    ),
                     fontSize: 11,
                     height: 1.2,
                     fontWeight: FontWeight.w500,
@@ -293,9 +360,15 @@ class SankeyPainter extends CustomPainter {
       final fromMiddle = l.rect.center.dx - size.width / 2;
       return fromMiddle.abs() <= 1 ? middleLabelOnRight : fromMiddle < 0;
     }
+
     final groups = <String, List<_NodeLabel>>{};
     for (final label in labels) {
-      groups.putIfAbsent('${onLeftSide(label)}:${label.rect.left.round()}', () => []).add(label);
+      groups
+          .putIfAbsent(
+            '${onLeftSide(label)}:${label.rect.left.round()}',
+            () => [],
+          )
+          .add(label);
     }
     final toDraw = <(_NodeLabel, double)>[];
     for (final column in groups.values) {
@@ -314,7 +387,12 @@ class SankeyPainter extends CustomPainter {
           toDraw.add((column[i], top));
         } else if (column[i].tapped) {
           final ideal = column[i].rect.center.dy - heights[i] / 2;
-          toDraw.add((column[i], ideal.clamp(0.0, math.max(size.height - heights[i], 0.0)).toDouble()));
+          toDraw.add((
+            column[i],
+            ideal
+                .clamp(0.0, math.max(size.height - heights[i], 0.0))
+                .toDouble(),
+          ));
         }
       }
     }
@@ -336,7 +414,10 @@ class SankeyPainter extends CustomPainter {
       if (labelBackground != null) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(pill, const Radius.circular(7)),
-          Paint()..color = labelBackground!.withValues(alpha: (label.isSelected ? 0.86 : 0.5) * label.node.labelAlpha),
+          Paint()
+            ..color = labelBackground!.withValues(
+              alpha: (label.isSelected ? 0.86 : 0.5) * label.node.labelAlpha,
+            ),
         );
       }
       textPainter.paint(canvas, Offset(pill.left + padX, pill.top + padY));
@@ -362,7 +443,13 @@ class _NodeLabel {
   final bool isSelected;
   final bool tapped;
 
-  const _NodeLabel(this.node, this.rect, this.painter, this.isSelected, this.tapped);
+  const _NodeLabel(
+    this.node,
+    this.rect,
+    this.painter,
+    this.isSelected,
+    this.tapped,
+  );
 }
 
 /// Which of a column's labels to draw, and where. [centers] is the vertical centre of each bar in
@@ -392,9 +479,13 @@ List<double?> chooseSankeyLabelPositions({
     });
   final placed = <(double, double)>[]; // (top, bottom)
   for (final i in order) {
-    final top = (centers[i] - heights[i] / 2).clamp(0.0, math.max(limit - heights[i], 0.0)).toDouble();
+    final top = (centers[i] - heights[i] / 2)
+        .clamp(0.0, math.max(limit - heights[i], 0.0))
+        .toDouble();
     final bottom = top + heights[i];
-    final clear = placed.every((p) => bottom + gap <= p.$1 + 1e-9 || top >= p.$2 + gap - 1e-9);
+    final clear = placed.every(
+      (p) => bottom + gap <= p.$1 + 1e-9 || top >= p.$2 + gap - 1e-9,
+    );
     if (!clear) continue;
     result[i] = top;
     placed.add((top, bottom));

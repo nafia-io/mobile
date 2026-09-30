@@ -38,12 +38,12 @@ class _EmptyCategoryTransactionsNotifier extends CategoryTransactionsNotifier {
 
   @override
   CategoryTransactionsState build() => const CategoryTransactionsState(
-        transactions: [],
-        isLoading: false,
-        isLoadingMore: false,
-        hasMore: false,
-        page: 0,
-      );
+    transactions: [],
+    isLoading: false,
+    isLoadingMore: false,
+    hasMore: false,
+    page: 0,
+  );
 }
 
 const _dining = Category(id: 'dining', name: 'Dining');
@@ -67,11 +67,12 @@ Widget _wrap({
       categoriesConfigProvider.overrideWith(() => _FixedCategoriesNotifier()),
       budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
       selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
-      categoryTransactionsProvider('dining').overrideWith(
-        () => _EmptyCategoryTransactionsNotifier('dining'),
-      ),
+      categoryTransactionsProvider(
+        'dining',
+      ).overrideWith(() => _EmptyCategoryTransactionsNotifier('dining')),
       spendingSeriesProvider.overrideWith(
-        (ref, month) async => SpendingSeries(months: const [], categories: const []),
+        (ref, month) async =>
+            SpendingSeries(months: const [], categories: const []),
       ),
     ],
     child: MaterialApp(
@@ -138,14 +139,21 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            categoriesConfigProvider.overrideWith(() => _FixedCategoriesNotifier()),
-            budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(loadingState)),
-            selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
-            categoryTransactionsProvider('dining').overrideWith(
-              () => _EmptyCategoryTransactionsNotifier('dining'),
+            categoriesConfigProvider.overrideWith(
+              () => _FixedCategoriesNotifier(),
             ),
+            budgetsProvider.overrideWith(
+              () => _FixedBudgetsNotifier(loadingState),
+            ),
+            selectedBudgetMonthProvider.overrideWith(
+              () => _FixedMonthNotifier(),
+            ),
+            categoryTransactionsProvider(
+              'dining',
+            ).overrideWith(() => _EmptyCategoryTransactionsNotifier('dining')),
             spendingSeriesProvider.overrideWith(
-              (ref, month) async => SpendingSeries(months: const [], categories: const []),
+              (ref, month) async =>
+                  SpendingSeries(months: const [], categories: const []),
             ),
           ],
           child: MaterialApp(

@@ -307,7 +307,8 @@ void main() {
       expect(
         midY,
         greaterThan(restY),
-        reason: 'dismissing should sink the toast back down as it exits, '
+        reason:
+            'dismissing should sink the toast back down as it exits, '
             'not hold it at rest until it abruptly vanishes',
       );
 

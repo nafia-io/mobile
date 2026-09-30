@@ -15,9 +15,17 @@ void main() {
       expect(back.setCategory, 'dining');
     });
 
-    test('is omitted from the payload when unset, so an older server never sees the key', () {
-      expect(const RuleActions(setCategory: 'dining').toJson().containsKey('linkGoal'), isFalse);
-    });
+    test(
+      'is omitted from the payload when unset, so an older server never sees the key',
+      () {
+        expect(
+          const RuleActions(
+            setCategory: 'dining',
+          ).toJson().containsKey('linkGoal'),
+          isFalse,
+        );
+      },
+    );
 
     test('a payload from before goals existed parses with no goal', () {
       expect(RuleActions.fromJson({'setCategory': 'dining'}).linkGoal, isNull);

@@ -15,23 +15,27 @@ import 'package:flutter_test/flutter_test.dart';
 /// provider here fetches through the static `ApiService` and populating them would
 /// mean real HTTP.
 void main() {
-  test('the account-deleted sweep covers every money provider a deletion can change', () {
-    final sweep = _sweep();
+  test(
+    'the account-deleted sweep covers every money provider a deletion can change',
+    () {
+      final sweep = _sweep();
 
-    for (final provider in const [
-      'roundUpsProvider',
-      'accountsProvider',
-      'upcomingBillsProvider',
-      'homeSummaryProvider',
-      'netWorthHistoryProvider',
-    ]) {
-      expect(
-        sweep.contains(provider),
-        isTrue,
-        reason: '$provider can be affected by an account deletion but is not refreshed',
-      );
-    }
-  });
+      for (final provider in const [
+        'roundUpsProvider',
+        'accountsProvider',
+        'upcomingBillsProvider',
+        'homeSummaryProvider',
+        'netWorthHistoryProvider',
+      ]) {
+        expect(
+          sweep.contains(provider),
+          isTrue,
+          reason:
+              '$provider can be affected by an account deletion but is not refreshed',
+        );
+      }
+    },
+  );
 
   test('demand-driven providers are refetched, never invalidated', () {
     // build() returns empty and a screen calls fetch() from initState — see
@@ -48,7 +52,8 @@ void main() {
       expect(
         sweep.contains('ref.invalidate($provider)'),
         isFalse,
-        reason: '$provider does not auto-fetch in build(); invalidating it leaves '
+        reason:
+            '$provider does not auto-fetch in build(); invalidating it leaves '
             'its screen permanently empty. Refetch it instead.',
       );
       expect(
@@ -59,19 +64,33 @@ void main() {
     }
   });
 
-  test('the net-worth chart is invalidated, not refetched — it is a FutureProvider family', () {
-    expect(_sweep().contains('ref.invalidate(netWorthHistoryProvider)'), isTrue);
-  });
+  test(
+    'the net-worth chart is invalidated, not refetched — it is a FutureProvider family',
+    () {
+      expect(
+        _sweep().contains('ref.invalidate(netWorthHistoryProvider)'),
+        isTrue,
+      );
+    },
+  );
 
-  test('the account-deleted sweep also runs the ordinary transaction-data cascade', () {
-    // recurringStreamsProvider and the Insights FutureProviders live there.
-    expect(_sweep().contains('refreshAfterDataChange(ref)'), isTrue);
-  });
+  test(
+    'the account-deleted sweep also runs the ordinary transaction-data cascade',
+    () {
+      // recurringStreamsProvider and the Insights FutureProviders live there.
+      expect(_sweep().contains('refreshAfterDataChange(ref)'), isTrue);
+    },
+  );
 
-  test('deleting an account calls the wider sweep, not the plain data-change one', () {
-    final source = File('lib/widgets/wallet/accounts_tab.dart').readAsStringSync();
-    expect(source.contains('refreshForAccountDeleted()'), isTrue);
-  });
+  test(
+    'deleting an account calls the wider sweep, not the plain data-change one',
+    () {
+      final source = File(
+        'lib/widgets/wallet/accounts_tab.dart',
+      ).readAsStringSync();
+      expect(source.contains('refreshForAccountDeleted()'), isTrue);
+    },
+  );
 }
 
 /// The body of `refreshAfterAccountDeleted`, from its signature to the end of the

@@ -58,7 +58,15 @@ extension RuleFieldWire on RuleField {
   };
 }
 
-enum RuleOp { contains, notContains, greaterThan, lessThan, between, equals, notEquals }
+enum RuleOp {
+  contains,
+  notContains,
+  greaterThan,
+  lessThan,
+  between,
+  equals,
+  notEquals,
+}
 
 extension RuleOpWire on RuleOp {
   String get wire => switch (this) {
@@ -100,7 +108,11 @@ class ConditionType {
   final RuleOp op;
   final String label;
 
-  const ConditionType({required this.field, required this.op, required this.label});
+  const ConditionType({
+    required this.field,
+    required this.op,
+    required this.label,
+  });
 
   bool matches(ConditionLeaf leaf) => leaf.field == field && leaf.op == op;
 
@@ -109,15 +121,51 @@ class ConditionType {
 
 /// Every condition phrase the editor offers, in picker order.
 const kConditionTypes = <ConditionType>[
-  ConditionType(field: RuleField.text, op: RuleOp.contains, label: 'Description contains'),
-  ConditionType(field: RuleField.text, op: RuleOp.notContains, label: 'Description does not contain'),
-  ConditionType(field: RuleField.amount, op: RuleOp.greaterThan, label: 'Amount is over'),
-  ConditionType(field: RuleField.amount, op: RuleOp.lessThan, label: 'Amount is under'),
-  ConditionType(field: RuleField.amount, op: RuleOp.between, label: 'Amount is between'),
-  ConditionType(field: RuleField.account, op: RuleOp.equals, label: 'Account is'),
-  ConditionType(field: RuleField.account, op: RuleOp.notEquals, label: 'Account is not'),
-  ConditionType(field: RuleField.category, op: RuleOp.equals, label: 'Category is'),
-  ConditionType(field: RuleField.category, op: RuleOp.notEquals, label: 'Category is not'),
+  ConditionType(
+    field: RuleField.text,
+    op: RuleOp.contains,
+    label: 'Description contains',
+  ),
+  ConditionType(
+    field: RuleField.text,
+    op: RuleOp.notContains,
+    label: 'Description does not contain',
+  ),
+  ConditionType(
+    field: RuleField.amount,
+    op: RuleOp.greaterThan,
+    label: 'Amount is over',
+  ),
+  ConditionType(
+    field: RuleField.amount,
+    op: RuleOp.lessThan,
+    label: 'Amount is under',
+  ),
+  ConditionType(
+    field: RuleField.amount,
+    op: RuleOp.between,
+    label: 'Amount is between',
+  ),
+  ConditionType(
+    field: RuleField.account,
+    op: RuleOp.equals,
+    label: 'Account is',
+  ),
+  ConditionType(
+    field: RuleField.account,
+    op: RuleOp.notEquals,
+    label: 'Account is not',
+  ),
+  ConditionType(
+    field: RuleField.category,
+    op: RuleOp.equals,
+    label: 'Category is',
+  ),
+  ConditionType(
+    field: RuleField.category,
+    op: RuleOp.notEquals,
+    label: 'Category is not',
+  ),
 ];
 
 /// The type describing [leaf]. Falls back to a synthesised phrase for a leaf
@@ -139,7 +187,8 @@ enum RuleMatchType { all, any }
 extension RuleMatchTypeWire on RuleMatchType {
   String get wire => this == RuleMatchType.all ? 'ALL' : 'ANY';
 
-  static RuleMatchType fromWire(String wire) => wire == 'ANY' ? RuleMatchType.any : RuleMatchType.all;
+  static RuleMatchType fromWire(String wire) =>
+      wire == 'ANY' ? RuleMatchType.any : RuleMatchType.all;
 }
 
 class ConditionLeaf {
@@ -229,12 +278,18 @@ class RuleCondition {
   final RuleMatchType match;
   final List<ConditionLeaf> conditions;
 
-  const RuleCondition({this.v = 1, this.match = RuleMatchType.all, required this.conditions});
+  const RuleCondition({
+    this.v = 1,
+    this.match = RuleMatchType.all,
+    required this.conditions,
+  });
 
   factory RuleCondition.fromJson(Map<String, dynamic> json) => RuleCondition(
     v: json['v'] as int? ?? 1,
     match: RuleMatchTypeWire.fromWire(json['match'] as String? ?? 'ALL'),
-    conditions: (json['conditions'] as List).map((e) => ConditionLeaf.fromJson(e as Map<String, dynamic>)).toList(),
+    conditions: (json['conditions'] as List)
+        .map((e) => ConditionLeaf.fromJson(e as Map<String, dynamic>))
+        .toList(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -258,11 +313,11 @@ class RuleCondition {
 ///
 /// [setSadaqah] is three-state: null = leave it to the category's own default,
 /// true = always count, false = never count (overrides a sadaqah-eligible
-/// category). [excludeFromSpending] is the same shape: null = the category's
-/// own flag, true = always leave this transaction out of income and expenses,
-/// false = always count it even if its category is itself excluded. (The name
-/// is the wire name and predates the flag also covering income.) At least one
-/// action must be set — [isEmpty] is what the editor gates Save on.
+/// category). [ignored] is the same shape, for the transaction's type: null =
+/// the category's own default, true = always make it Ignored (left out of income
+/// and spending), false = always count it as normal even if its category is
+/// itself ignored. (Its wire name is still `excludeFromSpending`: rules are
+/// stored in a strict-decoded document.) At least one action must be set — [isEmpty] is what the editor gates Save on.
 class RuleActions {
   final String? setCategory;
   final bool? setSadaqah;
@@ -272,7 +327,7 @@ class RuleActions {
   /// transaction is agreement rather than a conflict to arbitrate.
   final List<String> addTags;
 
-  final bool? excludeFromSpending;
+  final bool? ignored;
 
   /// The id of the goal a matching expense is counted toward, or null.
   final String? linkGoal;
@@ -288,7 +343,7 @@ class RuleActions {
     this.setCategory,
     this.setSadaqah,
     this.addTags = const [],
-    this.excludeFromSpending,
+    this.ignored,
     this.linkGoal,
     this.flagForReview,
   });
@@ -297,7 +352,7 @@ class RuleActions {
       setCategory == null &&
       setSadaqah == null &&
       addTags.isEmpty &&
-      excludeFromSpending == null &&
+      ignored == null &&
       linkGoal == null &&
       flagForReview == null;
 
@@ -305,7 +360,7 @@ class RuleActions {
     setCategory: json['setCategory'] as String?,
     setSadaqah: json['setSadaqah'] as bool?,
     addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
-    excludeFromSpending: json['excludeFromSpending'] as bool?,
+    ignored: json['excludeFromSpending'] as bool?,
     linkGoal: json['linkGoal'] as String?,
     flagForReview: json['flagForReview'] as bool?,
   );
@@ -314,7 +369,7 @@ class RuleActions {
     if (setCategory != null) 'setCategory': setCategory,
     if (setSadaqah != null) 'setSadaqah': setSadaqah,
     if (addTags.isNotEmpty) 'addTags': addTags,
-    if (excludeFromSpending != null) 'excludeFromSpending': excludeFromSpending,
+    if (ignored != null) 'excludeFromSpending': ignored,
     if (linkGoal != null) 'linkGoal': linkGoal,
     if (flagForReview != null) 'flagForReview': flagForReview,
   };
@@ -323,22 +378,23 @@ class RuleActions {
     String? setCategory,
     bool? setSadaqah,
     List<String>? addTags,
-    bool? excludeFromSpending,
+    bool? ignored,
     String? linkGoal,
     bool? flagForReview,
     bool clearCategory = false,
     bool clearSadaqah = false,
-    bool clearExcludeFromSpending = false,
+    bool clearIgnored = false,
     bool clearGoal = false,
     bool clearFlagForReview = false,
   }) => RuleActions(
     setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
     setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
     addTags: addTags ?? this.addTags,
-    excludeFromSpending:
-        clearExcludeFromSpending ? null : (excludeFromSpending ?? this.excludeFromSpending),
+    ignored: clearIgnored ? null : (ignored ?? this.ignored),
     linkGoal: clearGoal ? null : (linkGoal ?? this.linkGoal),
-    flagForReview: clearFlagForReview ? null : (flagForReview ?? this.flagForReview),
+    flagForReview: clearFlagForReview
+        ? null
+        : (flagForReview ?? this.flagForReview),
   );
 }
 
@@ -379,7 +435,9 @@ class Rule {
     name: json['name'] as String,
     priority: json['priority'] as int,
     enabled: json['enabled'] as bool,
-    condition: RuleCondition.fromJson(json['condition'] as Map<String, dynamic>),
+    condition: RuleCondition.fromJson(
+      json['condition'] as Map<String, dynamic>,
+    ),
     actions: RuleActions.fromJson(json['actions'] as Map<String, dynamic>),
   );
 }

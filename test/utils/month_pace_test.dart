@@ -65,19 +65,22 @@ void main() {
       expect(pace.dayOfMonth, pace.daysInMonth);
     });
 
-    test('a future month has zero elapsed fraction and no days remaining computed as "not started"', () {
-      final pace = MonthPace.forMonth(
-        DateTime(2026, 12, 1),
-        now: DateTime(2026, 8, 12),
-      );
+    test(
+      'a future month has zero elapsed fraction and no days remaining computed as "not started"',
+      () {
+        final pace = MonthPace.forMonth(
+          DateTime(2026, 12, 1),
+          now: DateTime(2026, 8, 12),
+        );
 
-      expect(pace.isFutureMonth, isTrue);
-      expect(pace.isCurrentMonth, isFalse);
-      expect(pace.isPastMonth, isFalse);
-      expect(pace.elapsedFraction, 0.0);
-      expect(pace.dayOfMonth, 0);
-      expect(pace.daysRemaining, pace.daysInMonth);
-    });
+        expect(pace.isFutureMonth, isTrue);
+        expect(pace.isCurrentMonth, isFalse);
+        expect(pace.isPastMonth, isFalse);
+        expect(pace.elapsedFraction, 0.0);
+        expect(pace.dayOfMonth, 0);
+        expect(pace.daysRemaining, pace.daysInMonth);
+      },
+    );
   });
 
   group('MonthPace.expectedSpendAt', () {
@@ -101,22 +104,28 @@ void main() {
       expect(pace.dailyAllowance(190.0), closeTo(10.0, 1e-9));
     });
 
-    test('is null when there are no days remaining (last day / past month)', () {
-      final pace = MonthPace.forMonth(
-        DateTime(2026, 4, 1),
-        now: DateTime(2026, 4, 30),
-      );
+    test(
+      'is null when there are no days remaining (last day / past month)',
+      () {
+        final pace = MonthPace.forMonth(
+          DateTime(2026, 4, 1),
+          now: DateTime(2026, 4, 30),
+        );
 
-      expect(pace.dailyAllowance(100.0), isNull);
-    });
+        expect(pace.dailyAllowance(100.0), isNull);
+      },
+    );
 
-    test('can be negative when already over budget — a negative daily allowance', () {
-      final pace = MonthPace.forMonth(
-        DateTime(2026, 8, 1),
-        now: DateTime(2026, 8, 12),
-      );
+    test(
+      'can be negative when already over budget — a negative daily allowance',
+      () {
+        final pace = MonthPace.forMonth(
+          DateTime(2026, 8, 1),
+          now: DateTime(2026, 8, 12),
+        );
 
-      expect(pace.dailyAllowance(-38.0), closeTo(-2.0, 1e-9));
-    });
+        expect(pace.dailyAllowance(-38.0), closeTo(-2.0, 1e-9));
+      },
+    );
   });
 }

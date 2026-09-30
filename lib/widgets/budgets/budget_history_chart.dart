@@ -73,9 +73,15 @@ class _BudgetHistoryChartState extends State<BudgetHistoryChart> {
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
             show: true,
-            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
@@ -91,9 +97,15 @@ class _BudgetHistoryChartState extends State<BudgetHistoryChart> {
             ),
           ),
           extraLinesData: limit > 0
-              ? ExtraLinesData(horizontalLines: [
-                  HorizontalLine(y: limit, color: context.nc.border, strokeWidth: 1),
-                ])
+              ? ExtraLinesData(
+                  horizontalLines: [
+                    HorizontalLine(
+                      y: limit,
+                      color: context.nc.border,
+                      strokeWidth: 1,
+                    ),
+                  ],
+                )
               : const ExtraLinesData(),
           barTouchData: BarTouchData(
             handleBuiltInTouches: false,

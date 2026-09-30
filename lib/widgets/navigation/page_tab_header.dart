@@ -57,14 +57,13 @@ class PageTabHeader extends StatelessWidget {
     final key = '$title|${scaler.scale(reference)}';
     final perPoint = _titleWidthPerPoint[key] ??=
         (TextPainter(
-              text: TextSpan(
-                text: title,
-                style: _frauncesTitle.copyWith(fontSize: reference),
-              ),
-              textDirection: TextDirection.ltr,
-              textScaler: scaler,
-            )..layout())
-            .width /
+          text: TextSpan(
+            text: title,
+            style: _frauncesTitle.copyWith(fontSize: reference),
+          ),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout()).width /
         reference;
     return perPoint * fontSize;
   }

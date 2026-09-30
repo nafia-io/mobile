@@ -4,19 +4,20 @@ import 'package:nafia/config/theme.dart';
 import 'package:nafia/services/push/push_service.dart';
 import 'package:nafia/widgets/notifications/notification_priming_sheet.dart';
 
-Widget _wrap({required void Function(NotificationPrimingResult) onResult}) => MaterialApp(
-  theme: NafiaTheme.light,
-  home: Scaffold(
-    body: Builder(
-      builder: (context) => ElevatedButton(
-        onPressed: () async {
-          onResult(await showNotificationPrimingSheet(context));
-        },
-        child: const Text('open'),
+Widget _wrap({required void Function(NotificationPrimingResult) onResult}) =>
+    MaterialApp(
+      theme: NafiaTheme.light,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () async {
+              onResult(await showNotificationPrimingSheet(context));
+            },
+            child: const Text('open'),
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
   tearDown(() => PushService.debugOverrideRequestPermission(null));
@@ -45,7 +46,9 @@ void main() {
     expect(find.text('Zakat reminders and giving updates'), findsOneWidget);
   });
 
-  testWidgets('"Not now" declines without calling requestPermission', (tester) async {
+  testWidgets('"Not now" declines without calling requestPermission', (
+    tester,
+  ) async {
     useTallSurface(tester);
     var called = false;
     PushService.debugOverrideRequestPermission(() async {
@@ -66,42 +69,52 @@ void main() {
     expect(find.text('Stay in the loop, inshaAllah'), findsNothing);
   });
 
-  testWidgets('"Enable notifications" calls requestPermission and reports granted', (tester) async {
-    useTallSurface(tester);
-    var called = false;
-    PushService.debugOverrideRequestPermission(() async {
-      called = true;
-      return NotificationPermissionResult.granted;
-    });
-    NotificationPrimingResult? result;
+  testWidgets(
+    '"Enable notifications" calls requestPermission and reports granted',
+    (tester) async {
+      useTallSurface(tester);
+      var called = false;
+      PushService.debugOverrideRequestPermission(() async {
+        called = true;
+        return NotificationPermissionResult.granted;
+      });
+      NotificationPrimingResult? result;
 
-    await tester.pumpWidget(_wrap(onResult: (r) => result = r));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_wrap(onResult: (r) => result = r));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Enable notifications'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Enable notifications'));
+      await tester.pumpAndSettle();
 
-    expect(called, isTrue);
-    expect(result, NotificationPrimingResult.granted);
-  });
+      expect(called, isTrue);
+      expect(result, NotificationPrimingResult.granted);
+    },
+  );
 
-  testWidgets('"Enable notifications" reports requestDenied when the OS declines', (tester) async {
-    useTallSurface(tester);
-    PushService.debugOverrideRequestPermission(() async => NotificationPermissionResult.denied);
-    NotificationPrimingResult? result;
+  testWidgets(
+    '"Enable notifications" reports requestDenied when the OS declines',
+    (tester) async {
+      useTallSurface(tester);
+      PushService.debugOverrideRequestPermission(
+        () async => NotificationPermissionResult.denied,
+      );
+      NotificationPrimingResult? result;
 
-    await tester.pumpWidget(_wrap(onResult: (r) => result = r));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_wrap(onResult: (r) => result = r));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Enable notifications'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Enable notifications'));
+      await tester.pumpAndSettle();
 
-    expect(result, NotificationPrimingResult.requestDenied);
-  });
+      expect(result, NotificationPrimingResult.requestDenied);
+    },
+  );
 
-  testWidgets('swiping the sheet away reports dismissed, not declined', (tester) async {
+  testWidgets('swiping the sheet away reports dismissed, not declined', (
+    tester,
+  ) async {
     useTallSurface(tester);
     NotificationPrimingResult? result;
 

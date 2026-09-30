@@ -789,19 +789,60 @@ void main() {
   group('computeSankeyLayout with a long tail of tiny nodes', () {
     const tiny = 40;
     final nodes = [
-      const ReportFlowNode(id: 'income:wages', name: 'Wages', kind: 'income', total: 1000),
-      const ReportFlowNode(id: 'hub:income', name: 'Income', kind: 'hub', total: 1000),
-      const ReportFlowNode(id: 'expense:big', name: 'Big', kind: 'category', total: 700),
-      const ReportFlowNode(id: 'expense:mid', name: 'Mid', kind: 'category', total: 200),
+      const ReportFlowNode(
+        id: 'income:wages',
+        name: 'Wages',
+        kind: 'income',
+        total: 1000,
+      ),
+      const ReportFlowNode(
+        id: 'hub:income',
+        name: 'Income',
+        kind: 'hub',
+        total: 1000,
+      ),
+      const ReportFlowNode(
+        id: 'expense:big',
+        name: 'Big',
+        kind: 'category',
+        total: 700,
+      ),
+      const ReportFlowNode(
+        id: 'expense:mid',
+        name: 'Mid',
+        kind: 'category',
+        total: 200,
+      ),
       for (var i = 0; i < tiny; i++)
-        ReportFlowNode(id: 'expense:t$i', name: 'Tiny $i', kind: 'category', total: 2.5),
+        ReportFlowNode(
+          id: 'expense:t$i',
+          name: 'Tiny $i',
+          kind: 'category',
+          total: 2.5,
+        ),
     ];
     final links = [
-      const ReportFlowLink(source: 'income:wages', target: 'hub:income', amount: 1000),
-      const ReportFlowLink(source: 'hub:income', target: 'expense:big', amount: 700),
-      const ReportFlowLink(source: 'hub:income', target: 'expense:mid', amount: 200),
+      const ReportFlowLink(
+        source: 'income:wages',
+        target: 'hub:income',
+        amount: 1000,
+      ),
+      const ReportFlowLink(
+        source: 'hub:income',
+        target: 'expense:big',
+        amount: 700,
+      ),
+      const ReportFlowLink(
+        source: 'hub:income',
+        target: 'expense:mid',
+        amount: 200,
+      ),
       for (var i = 0; i < tiny; i++)
-        ReportFlowLink(source: 'hub:income', target: 'expense:t$i', amount: 2.5),
+        ReportFlowLink(
+          source: 'hub:income',
+          target: 'expense:t$i',
+          amount: 2.5,
+        ),
     ];
 
     for (final global in [false, true]) {
@@ -834,66 +875,131 @@ void main() {
         }
       });
 
-      test('the big nodes keep their proportions while the tiny ones sit at the minimum ($label)', () {
-        final layout = computeSankeyLayout(
-          nodes: nodes,
-          links: links,
-          width: 400,
-          height: 800,
-          options: SankeyLayoutOptions(globalColumnScale: global),
-        );
+      test(
+        'the big nodes keep their proportions while the tiny ones sit at the minimum ($label)',
+        () {
+          final layout = computeSankeyLayout(
+            nodes: nodes,
+            links: links,
+            width: 400,
+            height: 800,
+            options: SankeyLayoutOptions(globalColumnScale: global),
+          );
 
-        double h(String id) => layout.nodeById(id)!.height;
-        expect(h('expense:big'), closeTo(3.5 * h('expense:mid'), 0.01));
-        expect(h('expense:t0'), 4);
-        expect(h('expense:t39'), 4);
-      });
+          double h(String id) => layout.nodeById(id)!.height;
+          expect(h('expense:big'), closeTo(3.5 * h('expense:mid'), 0.01));
+          expect(h('expense:t0'), 4);
+          expect(h('expense:t39'), 4);
+        },
+      );
     }
 
-    test('when even the floors and gaps will not fit, the gaps close up rather than the column overflowing', () {
-      // 61 nodes × (4px floor + 12px gap) is ~980px; the canvas holds 400.
-      final many = [
-        const ReportFlowNode(id: 'income:w', name: 'W', kind: 'income', total: 1000),
-        const ReportFlowNode(id: 'hub:income', name: 'Income', kind: 'hub', total: 1000),
-        for (var i = 0; i < 60; i++)
-          ReportFlowNode(id: 'expense:$i', name: 'E$i', kind: 'category', total: 1000 / 60),
-      ];
-      final manyLinks = [
-        const ReportFlowLink(source: 'income:w', target: 'hub:income', amount: 1000),
-        for (var i = 0; i < 60; i++)
-          ReportFlowLink(source: 'hub:income', target: 'expense:$i', amount: 1000 / 60),
-      ];
-      for (final global in [false, true]) {
-        final layout = computeSankeyLayout(
-          nodes: many,
-          links: manyLinks,
-          width: 400,
-          height: 400,
-          options: SankeyLayoutOptions(globalColumnScale: global),
-        );
+    test(
+      'when even the floors and gaps will not fit, the gaps close up rather than the column overflowing',
+      () {
+        // 61 nodes × (4px floor + 12px gap) is ~980px; the canvas holds 400.
+        final many = [
+          const ReportFlowNode(
+            id: 'income:w',
+            name: 'W',
+            kind: 'income',
+            total: 1000,
+          ),
+          const ReportFlowNode(
+            id: 'hub:income',
+            name: 'Income',
+            kind: 'hub',
+            total: 1000,
+          ),
+          for (var i = 0; i < 60; i++)
+            ReportFlowNode(
+              id: 'expense:$i',
+              name: 'E$i',
+              kind: 'category',
+              total: 1000 / 60,
+            ),
+        ];
+        final manyLinks = [
+          const ReportFlowLink(
+            source: 'income:w',
+            target: 'hub:income',
+            amount: 1000,
+          ),
+          for (var i = 0; i < 60; i++)
+            ReportFlowLink(
+              source: 'hub:income',
+              target: 'expense:$i',
+              amount: 1000 / 60,
+            ),
+        ];
+        for (final global in [false, true]) {
+          final layout = computeSankeyLayout(
+            nodes: many,
+            links: manyLinks,
+            width: 400,
+            height: 400,
+            options: SankeyLayoutOptions(globalColumnScale: global),
+          );
 
-        final column = layout.nodes.where((n) => n.column == 2).toList()..sort((a, b) => a.top.compareTo(b.top));
-        expect(column, hasLength(60));
-        expect(column.first.top, greaterThanOrEqualTo(0), reason: 'global=$global');
-        expect(column.last.bottom, lessThanOrEqualTo(400), reason: 'global=$global');
-        for (var i = 1; i < column.length; i++) {
-          expect(column[i].top, greaterThanOrEqualTo(column[i - 1].bottom - 1e-9), reason: 'global=$global node $i');
+          final column = layout.nodes.where((n) => n.column == 2).toList()
+            ..sort((a, b) => a.top.compareTo(b.top));
+          expect(column, hasLength(60));
+          expect(
+            column.first.top,
+            greaterThanOrEqualTo(0),
+            reason: 'global=$global',
+          );
+          expect(
+            column.last.bottom,
+            lessThanOrEqualTo(400),
+            reason: 'global=$global',
+          );
+          for (var i = 1; i < column.length; i++) {
+            expect(
+              column[i].top,
+              greaterThanOrEqualTo(column[i - 1].bottom - 1e-9),
+              reason: 'global=$global node $i',
+            );
+          }
         }
-      }
-    });
+      },
+    );
 
     test('nothing changes when no node is small enough to be floored', () {
       final layout = computeSankeyLayout(
         nodes: const [
           ReportFlowNode(id: 'income:a', name: 'A', kind: 'income', total: 600),
-          ReportFlowNode(id: 'hub:income', name: 'Income', kind: 'hub', total: 600),
-          ReportFlowNode(id: 'expense:x', name: 'X', kind: 'category', total: 400),
-          ReportFlowNode(id: 'expense:y', name: 'Y', kind: 'category', total: 200),
+          ReportFlowNode(
+            id: 'hub:income',
+            name: 'Income',
+            kind: 'hub',
+            total: 600,
+          ),
+          ReportFlowNode(
+            id: 'expense:x',
+            name: 'X',
+            kind: 'category',
+            total: 400,
+          ),
+          ReportFlowNode(
+            id: 'expense:y',
+            name: 'Y',
+            kind: 'category',
+            total: 200,
+          ),
         ],
         links: const [
           ReportFlowLink(source: 'income:a', target: 'hub:income', amount: 600),
-          ReportFlowLink(source: 'hub:income', target: 'expense:x', amount: 400),
-          ReportFlowLink(source: 'hub:income', target: 'expense:y', amount: 200),
+          ReportFlowLink(
+            source: 'hub:income',
+            target: 'expense:x',
+            amount: 400,
+          ),
+          ReportFlowLink(
+            source: 'hub:income',
+            target: 'expense:y',
+            amount: 200,
+          ),
         ],
         width: 400,
         height: 300,

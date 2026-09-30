@@ -12,9 +12,9 @@ class DateRange {
   /// `DateTime` rolls month 13 into January of the next year, so December
   /// needs no special case.
   factory DateRange.month(DateTime month) => DateRange(
-        from: DateTime(month.year, month.month, 1),
-        to: DateTime(month.year, month.month + 1, 1),
-      );
+    from: DateTime(month.year, month.month, 1),
+    to: DateTime(month.year, month.month + 1, 1),
+  );
 
   String get fromParam => _isoDate(from);
   String get toParam => _isoDate(to);

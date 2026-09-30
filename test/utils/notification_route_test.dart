@@ -8,50 +8,51 @@ import 'package:nafia/utils/notification_route.dart';
 /// matter are here: a plain path, a shell-nested one, a parameterised one, and
 /// everything the server might send that this build has no screen for.
 GoRouter _router() => GoRouter(
-      initialLocation: '/home',
-      routes: [
-        GoRoute(path: '/home', builder: (_, _) => const _Stub()),
-        GoRoute(
-          path: '/insights',
-          builder: (_, _) => const _Stub(),
-          routes: [GoRoute(path: 'round-ups', builder: (_, _) => const _Stub())],
-        ),
-        GoRoute(
-          path: '/goals',
-          builder: (_, _) => const _Stub(),
-          routes: [GoRoute(path: ':id', builder: (_, _) => const _Stub())],
-        ),
-      ],
-    );
-
+  initialLocation: '/home',
+  routes: [
+    GoRoute(path: '/home', builder: (_, _) => const _Stub()),
+    GoRoute(
+      path: '/insights',
+      builder: (_, _) => const _Stub(),
+      routes: [GoRoute(path: 'round-ups', builder: (_, _) => const _Stub())],
+    ),
+    GoRoute(
+      path: '/goals',
+      builder: (_, _) => const _Stub(),
+      routes: [GoRoute(path: ':id', builder: (_, _) => const _Stub())],
+    ),
+  ],
+);
 
 /// A minimal stand-in for the real app's shell: two `StatefulShellBranch`es,
 /// one nested route, and a plain (non-shell) top-level route to open from —
 /// the same shape as the real router's Insights branch reached from a
 /// root-pushed screen like the notifications list.
 GoRouter _shellRouter() => GoRouter(
-      initialLocation: '/home',
-      routes: [
-        StatefulShellRoute.indexedStack(
-          builder: (context, state, shell) => shell,
-          branches: [
-            StatefulShellBranch(
-              routes: [GoRoute(path: '/home', builder: (_, _) => const _Stub())],
-            ),
-            StatefulShellBranch(
+  initialLocation: '/home',
+  routes: [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) => shell,
+      branches: [
+        StatefulShellBranch(
+          routes: [GoRoute(path: '/home', builder: (_, _) => const _Stub())],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/insights',
+              builder: (_, _) => const _Stub(),
               routes: [
-                GoRoute(
-                  path: '/insights',
-                  builder: (_, _) => const _Stub(),
-                  routes: [GoRoute(path: 'round-ups', builder: (_, _) => const _Stub())],
-                ),
+                GoRoute(path: 'round-ups', builder: (_, _) => const _Stub()),
               ],
             ),
           ],
         ),
-        GoRoute(path: '/notifications', builder: (_, _) => const _Stub()),
       ],
-    );
+    ),
+    GoRoute(path: '/notifications', builder: (_, _) => const _Stub()),
+  ],
+);
 
 void main() {
   late GoRouter router;
@@ -101,24 +102,30 @@ void main() {
     // right back at Round-Ups (push again). `go` — which re-derives the whole
     // route tree fresh rather than layering another page onto what's there —
     // must not reproduce it.
-    testWidgets('re-opening a route already visited, after pushing something in between, does not crash', (tester) async {
-      final router = _shellRouter();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
+    testWidgets(
+      're-opening a route already visited, after pushing something in between, does not crash',
+      (tester) async {
+        final router = _shellRouter();
+        addTearDown(router.dispose);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
 
-      router.push('/insights/round-ups');
-      await tester.pumpAndSettle();
-      router.push('/notifications');
-      await tester.pumpAndSettle();
+        router.push('/insights/round-ups');
+        await tester.pumpAndSettle();
+        router.push('/notifications');
+        await tester.pumpAndSettle();
 
-      // The notification tap: crosses back into the branch a second time.
-      final context = tester.element(find.byType(_Stub).last);
-      expect(() => openNotificationRoute(context, '/insights/round-ups'), returnsNormally);
-      await tester.pumpAndSettle();
+        // The notification tap: crosses back into the branch a second time.
+        final context = tester.element(find.byType(_Stub).last);
+        expect(
+          () => openNotificationRoute(context, '/insights/round-ups'),
+          returnsNormally,
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-    });
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
 

@@ -33,6 +33,7 @@ class AuthState {
   final String? email;
   final String? displayName;
   final Map<String, String> categoryNames;
+
   /// The currency all cross-currency figures are reported in (from /auth/me).
   final String primaryCurrency;
 
@@ -71,18 +72,18 @@ class AuthState {
     List<String>? supportedCurrencies,
     bool? primaryCurrencySupported,
     bool? hasLinkedAccounts,
-  }) =>
-      AuthState(
-        status: status ?? this.status,
-        userId: userId ?? this.userId,
-        email: email ?? this.email,
-        displayName: displayName ?? this.displayName,
-        categoryNames: categoryNames ?? this.categoryNames,
-        primaryCurrency: primaryCurrency ?? this.primaryCurrency,
-        supportedCurrencies: supportedCurrencies ?? this.supportedCurrencies,
-        primaryCurrencySupported: primaryCurrencySupported ?? this.primaryCurrencySupported,
-        hasLinkedAccounts: hasLinkedAccounts ?? this.hasLinkedAccounts,
-      );
+  }) => AuthState(
+    status: status ?? this.status,
+    userId: userId ?? this.userId,
+    email: email ?? this.email,
+    displayName: displayName ?? this.displayName,
+    categoryNames: categoryNames ?? this.categoryNames,
+    primaryCurrency: primaryCurrency ?? this.primaryCurrency,
+    supportedCurrencies: supportedCurrencies ?? this.supportedCurrencies,
+    primaryCurrencySupported:
+        primaryCurrencySupported ?? this.primaryCurrencySupported,
+    hasLinkedAccounts: hasLinkedAccounts ?? this.hasLinkedAccounts,
+  );
 
   static AuthState initial() => const AuthState(status: AuthStatus.unknown);
   bool get isAuthenticated => status == AuthStatus.authenticated;
@@ -102,7 +103,8 @@ class AuthState {
 /// config. Fired in parallel because these three have no dependency on each
 /// other and this sits on the splash path — sequentially it would be three
 /// round trips of startup latency for data the modern path gets in zero.
-Future<({int version, Map<String, dynamic> data})> _fetchCategoriesForSync() async {
+Future<({int version, Map<String, dynamic> data})>
+_fetchCategoriesForSync() async {
   final results = await Future.wait([
     ApiService.fetchCategories(),
     ApiService.fetchSubcategories(),
@@ -137,7 +139,8 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   /// back out.
   Future<AuthState> _checkSession({bool allowCacheFallback = true}) async {
     final token = await AuthService.getToken();
-    if (token == null) return const AuthState(status: AuthStatus.unauthenticated);
+    if (token == null)
+      return const AuthState(status: AuthStatus.unauthenticated);
     final (email, displayName) = _identityFromToken(token);
     try {
       // Tell the server what this device already holds. Null means "nothing" —
@@ -166,7 +169,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         // feature off) leaves the subscription "unknown", which blocks nothing.
         ref.read(subscriptionProvider.notifier).applyFromSession(subscription);
         final cachedNames = await AuthService.getCachedCategoryNames();
-        final categoryNames = freshNames.isNotEmpty ? freshNames : (cachedNames ?? const {});
+        final categoryNames = freshNames.isNotEmpty
+            ? freshNames
+            : (cachedNames ?? const {});
         if (freshNames.isNotEmpty) {
           await AuthService.saveCategoryNames(freshNames);
         }
@@ -192,12 +197,13 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
             // and fetching what's stale. A current server sends null here only
             // when this device is already up to date, in which case reconcile
             // correctly does nothing.
-            final updated = await ConfigSyncService.reconcile(
-              revisions,
-              {categoriesConfigNamespace: _fetchCategoriesForSync},
-            );
+            final updated = await ConfigSyncService.reconcile(revisions, {
+              categoriesConfigNamespace: _fetchCategoriesForSync,
+            });
             if (updated.contains(categoriesConfigNamespace)) {
-              await ref.read(categoriesConfigProvider.notifier).reloadFromCache();
+              await ref
+                  .read(categoriesConfigProvider.notifier)
+                  .reloadFromCache();
             }
           }
         } catch (_) {
@@ -235,18 +241,23 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     } on SocketException catch (_) {
       // Network unreachable — trust the stored token and use whatever's
       // cached, if anything; otherwise there's nothing to fall back to.
-      if (!allowCacheFallback) return const AuthState(status: AuthStatus.connectionError);
+      if (!allowCacheFallback)
+        return const AuthState(status: AuthStatus.connectionError);
       return await _buildFromCache(email: email, displayName: displayName);
     } catch (_) {
       // Server reachable but the response was unusable (5xx, a proxy/tunnel
       // error page, malformed JSON) — same: use cache if there is one,
       // otherwise this is a connection problem, not a login problem.
-      if (!allowCacheFallback) return const AuthState(status: AuthStatus.connectionError);
+      if (!allowCacheFallback)
+        return const AuthState(status: AuthStatus.connectionError);
       return await _buildFromCache(email: email, displayName: displayName);
     }
   }
 
-  Future<AuthState> _buildFromCache({String? email, String? displayName}) async {
+  Future<AuthState> _buildFromCache({
+    String? email,
+    String? displayName,
+  }) async {
     final cachedCategories = await ConfigStore.read(categoriesConfigNamespace);
     if (cachedCategories == null) {
       return const AuthState(status: AuthStatus.connectionError);
@@ -283,12 +294,14 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     );
     final current = state.value;
     if (current != null) {
-      state = AsyncValue.data(current.copyWith(
-        primaryCurrency: normalised,
-        // The picker only offers supported codes, so a successful change is
-        // always to a supported one.
-        primaryCurrencySupported: true,
-      ));
+      state = AsyncValue.data(
+        current.copyWith(
+          primaryCurrency: normalised,
+          // The picker only offers supported codes, so a successful change is
+          // always to a supported one.
+          primaryCurrencySupported: true,
+        ),
+      );
     }
   }
 
@@ -351,34 +364,33 @@ final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(
 /// fetched from the backend on session validation.
 /// The user's reporting currency; 'USD' until /auth/me resolves.
 final primaryCurrencyProvider = Provider<String>((ref) {
-  return ref.watch(authProvider).maybeWhen(
-        data: (s) => s.primaryCurrency,
-        orElse: () => 'USD',
-      );
+  return ref
+      .watch(authProvider)
+      .maybeWhen(data: (s) => s.primaryCurrency, orElse: () => 'USD');
 });
 
 /// Reporting currencies the picker may offer (from /auth/me). Empty ⇒ don't
 /// filter — an older server or a not-yet-resolved session.
 final supportedCurrenciesProvider = Provider<List<String>>((ref) {
-  return ref.watch(authProvider).maybeWhen(
-        data: (s) => s.supportedCurrencies,
-        orElse: () => const [],
-      );
+  return ref
+      .watch(authProvider)
+      .maybeWhen(data: (s) => s.supportedCurrencies, orElse: () => const []);
 });
 
 /// False when the user's current reporting currency can't be converted by the
 /// backend — Settings surfaces a prompt to switch.
 final primaryCurrencySupportedProvider = Provider<bool>((ref) {
-  return ref.watch(authProvider).maybeWhen(
-        data: (s) => s.primaryCurrencySupported,
-        orElse: () => true,
-      );
+  return ref
+      .watch(authProvider)
+      .maybeWhen(data: (s) => s.primaryCurrencySupported, orElse: () => true);
 });
 
 final categoryNamesProvider = Provider<Map<String, String>>((ref) {
-  return ref.watch(authProvider).when(
-    data: (s) => s.categoryNames,
-    loading: () => const {},
-    error: (_, __) => const {},
-  );
+  return ref
+      .watch(authProvider)
+      .when(
+        data: (s) => s.categoryNames,
+        loading: () => const {},
+        error: (_, __) => const {},
+      );
 });

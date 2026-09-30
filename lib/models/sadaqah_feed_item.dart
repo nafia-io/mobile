@@ -62,33 +62,35 @@ class SadaqahFeedItem {
   /// until that resolves. Only meaningful for [SadaqahSource.flagged] items
   /// (donation-sourced items open a different, read-only detail sheet).
   Transaction toTransactionSeed() => Transaction(
-        id: transactionExternalId ?? id,
-        accountExternalId: '',
-        title: title,
-        amount: amount,
-        date: date,
-        category: category,
-        categoryIconUrl: categoryIconUrl,
-        pending: pending ?? false,
-        isSadaqah: true,
-      );
+    id: transactionExternalId ?? id,
+    accountExternalId: '',
+    title: title,
+    amount: amount,
+    date: date,
+    category: category,
+    categoryIconUrl: categoryIconUrl,
+    pending: pending ?? false,
+    kind: TransactionKind.sadaqah,
+  );
 
-  factory SadaqahFeedItem.fromJson(Map<String, dynamic> json) => SadaqahFeedItem(
-        id: json['id'] as String,
-        source: SadaqahSource.fromJson(json['source'] as String),
-        title: json['title'] as String,
-        subtitle: json['subtitle'] as String?,
-        amount: (json['amount'] as num).toDouble(),
-        currency: json['currency'] as String,
-        // ISO yyyy-MM-dd calendar date. Parse it naively (local midnight) — it is a
-        // date, not an instant; treating it as one shifted the feed a day west of UTC.
-        date: DateTime.parse(json['date'] as String),
-        status: json['status'] as String?,
-        transactionExternalId: json['transactionExternalId'] as String?,
-        category: json['category'] as String?,
-        categoryIconUrl: json['categoryIconUrl'] as String?,
-        pending: json['pending'] as bool?,
-      );
+  factory SadaqahFeedItem.fromJson(
+    Map<String, dynamic> json,
+  ) => SadaqahFeedItem(
+    id: json['id'] as String,
+    source: SadaqahSource.fromJson(json['source'] as String),
+    title: json['title'] as String,
+    subtitle: json['subtitle'] as String?,
+    amount: (json['amount'] as num).toDouble(),
+    currency: json['currency'] as String,
+    // ISO yyyy-MM-dd calendar date. Parse it naively (local midnight) — it is a
+    // date, not an instant; treating it as one shifted the feed a day west of UTC.
+    date: DateTime.parse(json['date'] as String),
+    status: json['status'] as String?,
+    transactionExternalId: json['transactionExternalId'] as String?,
+    category: json['category'] as String?,
+    categoryIconUrl: json['categoryIconUrl'] as String?,
+    pending: json['pending'] as bool?,
+  );
 }
 
 class SadaqahFeedPage {
@@ -97,7 +99,8 @@ class SadaqahFeedPage {
 
   const SadaqahFeedPage({required this.items, required this.hasMore});
 
-  factory SadaqahFeedPage.fromJson(Map<String, dynamic> json) => SadaqahFeedPage(
+  factory SadaqahFeedPage.fromJson(Map<String, dynamic> json) =>
+      SadaqahFeedPage(
         items: (json['items'] as List<dynamic>)
             .map((e) => SadaqahFeedItem.fromJson(e as Map<String, dynamic>))
             .toList(),

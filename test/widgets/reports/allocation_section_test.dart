@@ -32,16 +32,17 @@ Future<void> _pump(
   WidgetTester tester,
   MonthlySnapshot snapshot, {
   DebtSummary? debt,
-}) =>
-    tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: Scaffold(
-        body: Padding(
-          padding: const EdgeInsets.all(20),
-          child: AllocationSection(snapshot: snapshot, debt: debt),
-        ),
+}) => tester.pumpWidget(
+  MaterialApp(
+    theme: NafiaTheme.light,
+    home: Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: AllocationSection(snapshot: snapshot, debt: debt),
       ),
-    ));
+    ),
+  ),
+);
 
 void main() {
   testWidgets('has no legend — income is not restated below the bar', (
@@ -136,8 +137,14 @@ void main() {
       expect(find.text('Saved · €1,800 · 36%'), findsOneWidget);
 
       // Income is the bar's edge here, so nothing is marked on it.
-      expect(find.byKey(const ValueKey('allocation-income-tick')), findsNothing);
-      expect(find.byKey(const ValueKey('allocation-over-income')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('allocation-income-tick')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('allocation-over-income')),
+        findsNothing,
+      );
       expect(find.text(AllocationSection.subtitle), findsOneWidget);
     });
 
@@ -174,7 +181,10 @@ void main() {
       await tester.tap(find.byType(ChartTooltip).last);
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Saved · €200 · 20%'), findsOneWidget);
-      expect(find.byKey(const ValueKey('allocation-income-tick')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('allocation-income-tick')),
+        findsNothing,
+      );
     });
 
     testWidgets('a month with no spending is all Saved, with no empty sliver '
@@ -192,31 +202,44 @@ void main() {
   });
 
   group('income marker', () {
-    testWidgets('an overspent month marks income on the bar and fades the rest', (
-      tester,
-    ) async {
-      await _pump(tester, _snapshot());
+    testWidgets(
+      'an overspent month marks income on the bar and fades the rest',
+      (tester) async {
+        await _pump(tester, _snapshot());
 
-      expect(find.byKey(const ValueKey('allocation-income-tick')), findsOneWidget);
-      expect(find.byKey(const ValueKey('allocation-income-label')), findsOneWidget);
-      expect(find.byKey(const ValueKey('allocation-over-income')), findsOneWidget);
-      // No Saved segment to draw when nothing was saved.
-      expect(find.text('Saved'), findsNothing);
-    });
+        expect(
+          find.byKey(const ValueKey('allocation-income-tick')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('allocation-income-label')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('allocation-over-income')),
+          findsOneWidget,
+        );
+        // No Saved segment to draw when nothing was saved.
+        expect(find.text('Saved'), findsNothing);
+      },
+    );
 
-    testWidgets('the tick stands at income\'s share of everything that went out', (
-      tester,
-    ) async {
-      await _pump(tester, _snapshot());
+    testWidgets(
+      'the tick stands at income\'s share of everything that went out',
+      (tester) async {
+        await _pump(tester, _snapshot());
 
-      // Padding 20 each side of an 800px view → a 760px bar. The bar spans
-      // 4595 + 147 = 4742; income is 930 of it.
-      const expected = 20 + 760 * 930 / 4742;
-      expect(
-        tester.getCenter(find.byKey(const ValueKey('allocation-income-tick'))).dx,
-        closeTo(expected, 1),
-      );
-    });
+        // Padding 20 each side of an 800px view → a 760px bar. The bar spans
+        // 4595 + 147 = 4742; income is 930 of it.
+        const expected = 20 + 760 * 930 / 4742;
+        expect(
+          tester
+              .getCenter(find.byKey(const ValueKey('allocation-income-tick')))
+              .dx,
+          closeTo(expected, 1),
+        );
+      },
+    );
 
     testWidgets('the subtitle stays the same static line — it no longer '
         'restates the overspend', (tester) async {
@@ -259,21 +282,23 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(
-        theme: NafiaTheme.light,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(1.6),
-          ),
-          child: Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.all(20),
-              child: AllocationSection(snapshot: _snapshot()),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NafiaTheme.light,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.6),
+            ),
+            child: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(20),
+                child: AllocationSection(snapshot: _snapshot()),
+              ),
             ),
           ),
         ),
-      ));
+      );
 
       expect(tester.takeException(), isNull);
     });
@@ -337,20 +362,21 @@ void main() {
       );
     });
 
-    testWidgets('stops short of the edge when debt is under a month\'s income', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        _snapshot(income: 5000, expenses: 3000, sadaqah: 0, netFlow: 2000),
-        debt: const DebtSummary(owed: 1000),
-      );
+    testWidgets(
+      'stops short of the edge when debt is under a month\'s income',
+      (tester) async {
+        await _pump(
+          tester,
+          _snapshot(income: 5000, expenses: 3000, sadaqah: 0, netFlow: 2000),
+          debt: const DebtSummary(owed: 1000),
+        );
 
-      expect(tester.getSize(lane()).width, closeTo(760 * 1000 / 5000, 1));
-      final decoration =
-          tester.widget<DecoratedBox>(lane()).decoration as BoxDecoration;
-      expect(decoration.gradient, isNull);
-    });
+        expect(tester.getSize(lane()).width, closeTo(760 * 1000 / 5000, 1));
+        final decoration =
+            tester.widget<DecoratedBox>(lane()).decoration as BoxDecoration;
+        expect(decoration.gradient, isNull);
+      },
+    );
 
     testWidgets('debt longer than the whole bar stops at the edge and fades', (
       tester,
@@ -406,7 +432,10 @@ void main() {
       await tester.tap(find.byType(ChartTooltip).at(1));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Saved · €2,000 · 40%'), findsOneWidget);
-      expect(find.byKey(const ValueKey('allocation-income-tick')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('allocation-income-tick')),
+        findsNothing,
+      );
 
       await tester.pump(const Duration(seconds: 6));
       await tester.tap(find.byType(ChartTooltip).at(2));
@@ -422,10 +451,11 @@ void main() {
       await _pump(tester, _snapshot());
       final baseline = tester.widgetList(unmarked).length;
       expect(
-        tester.widget<AnimatedOpacity>(find.ancestor(
-          of: lane(),
-          matching: find.byType(AnimatedOpacity),
-        )).opacity,
+        tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(of: lane(), matching: find.byType(AnimatedOpacity)),
+            )
+            .opacity,
         0,
       );
 
@@ -440,15 +470,16 @@ void main() {
       expect(tester.widgetList(unmarked).length, baseline);
     });
 
-    testWidgets('the income tick is still touchable where debt runs beneath it', (
-      tester,
-    ) async {
-      await _pump(tester, _snapshot(), debt: const DebtSummary(owed: 3377));
+    testWidgets(
+      'the income tick is still touchable where debt runs beneath it',
+      (tester) async {
+        await _pump(tester, _snapshot(), debt: const DebtSummary(owed: 3377));
 
-      await tester.tap(find.byType(ChartTooltip).last);
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Income · €930'), findsOneWidget);
-    });
+        await tester.tap(find.byType(ChartTooltip).last);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Income · €930'), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('an incomplete month draws no segments to touch', (tester) async {
@@ -472,16 +503,20 @@ void main() {
     await _pump(tester, _snapshot());
     final real = tester.getSize(find.byType(AllocationSection)).height;
 
-    await tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: const Scaffold(
-        body: Padding(
-          padding: EdgeInsets.all(20),
-          child: AllocationSectionSkeleton(),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(20),
+            child: AllocationSectionSkeleton(),
+          ),
         ),
       ),
-    ));
-    final skeleton = tester.getSize(find.byType(AllocationSectionSkeleton)).height;
+    );
+    final skeleton = tester
+        .getSize(find.byType(AllocationSectionSkeleton))
+        .height;
 
     expect(skeleton, real);
   });

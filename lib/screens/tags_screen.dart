@@ -19,7 +19,8 @@ class TagsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(tagsProvider);
-    final tags = [...state.tags]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final tags = [...state.tags]
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final isLoading = state.isLoading && tags.isEmpty;
     final hasError = !isLoading && state.error != null && tags.isEmpty;
 
@@ -32,7 +33,11 @@ class TagsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Row(
               children: [
-                Icon(Icons.info_outline_rounded, size: 15, color: context.nc.textMuted),
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 15,
+                  color: context.nc.textMuted,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -47,7 +52,11 @@ class TagsScreen extends ConsumerWidget {
             child: isLoading
                 ? const _TagsSkeleton()
                 : hasError
-                ? Center(child: FetchErrorState(onRetry: () => ref.read(tagsProvider.notifier).fetch()))
+                ? Center(
+                    child: FetchErrorState(
+                      onRetry: () => ref.read(tagsProvider.notifier).fetch(),
+                    ),
+                  )
                 : tags.isEmpty
                 ? _EmptyState(onCreate: () => showTagEditorSheet(context))
                 : ListView(
@@ -64,7 +73,8 @@ class TagsScreen extends ConsumerWidget {
                               _TagListRow(
                                 tag: tags[i],
                                 showDivider: i < tags.length - 1,
-                                onTap: () => showTagEditorSheet(context, tag: tags[i]),
+                                onTap: () =>
+                                    showTagEditorSheet(context, tag: tags[i]),
                               ),
                           ],
                         ),
@@ -87,7 +97,11 @@ class _TagListRow extends StatelessWidget {
   final bool showDivider;
   final VoidCallback onTap;
 
-  const _TagListRow({required this.tag, required this.showDivider, required this.onTap});
+  const _TagListRow({
+    required this.tag,
+    required this.showDivider,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +119,10 @@ class _TagListRow extends StatelessWidget {
                   Container(
                     width: 12,
                     height: 12,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -120,14 +137,23 @@ class _TagListRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: context.nc.textMuted,
+                  ),
                 ],
               ),
             ),
           ),
         ),
         if (showDivider)
-          Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.border),
+          Divider(
+            height: 1,
+            indent: 16,
+            endIndent: 16,
+            color: context.nc.border,
+          ),
       ],
     );
   }
@@ -149,13 +175,21 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'No tags yet',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: context.nc.textPrimary,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Create a tag here, or add one straight from a transaction.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.nc.textSecondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -186,13 +220,19 @@ class _TagsSkeleton extends StatelessWidget {
           children: [
             for (var i = 0; i < 6; i++) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     Container(
                       width: 12,
                       height: 12,
-                      decoration: BoxDecoration(color: context.nc.borderLight, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: context.nc.borderLight,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Container(
@@ -206,7 +246,13 @@ class _TagsSkeleton extends StatelessWidget {
                   ],
                 ),
               ),
-              if (i < 5) Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.border),
+              if (i < 5)
+                Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: context.nc.border,
+                ),
             ],
           ],
         ),

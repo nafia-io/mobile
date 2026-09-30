@@ -11,7 +11,11 @@ void main() {
   test('consume returns the stashed value and clears it in one call', () {
     PendingDeepLink.set('/review');
     expect(PendingDeepLink.consume(), '/review');
-    expect(PendingDeepLink.consume(), isNull, reason: 'one-shot — a second read finds nothing');
+    expect(
+      PendingDeepLink.consume(),
+      isNull,
+      reason: 'one-shot — a second read finds nothing',
+    );
   });
 
   test('a later set replaces whatever was stashed before', () {

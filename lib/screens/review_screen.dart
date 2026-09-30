@@ -9,6 +9,7 @@ import '../config/theme.dart';
 import '../models/transaction.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/review_provider.dart';
+import '../providers/transaction_edits.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/review/review_card_deck.dart';
@@ -37,7 +38,9 @@ class ReviewScreen extends ConsumerStatefulWidget {
 
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final _deckKey = GlobalKey<ReviewCardDeckState>();
-  late final ReviewQueueNotifier _queue = ref.read(reviewQueueProvider.notifier);
+  late final ReviewQueueNotifier _queue = ref.read(
+    reviewQueueProvider.notifier,
+  );
 
   /// Set the first time this screen sees something actually waiting, and
   /// never cleared — it's what tells the empty state apart from a genuine
@@ -50,10 +53,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
-      if (!ref.read(reviewQueueProvider).isFresh(DateTime.now())) await _queue.refresh();
+      if (!ref.read(reviewQueueProvider).isFresh(DateTime.now()))
+        await _queue.refresh();
       if (!mounted) return;
       // Account names for the cards' meta strip; demand-driven elsewhere.
-      if (ref.read(accountsProvider).isStale) unawaited(ref.read(accountsProvider.notifier).fetch());
+      if (ref.read(accountsProvider).isStale)
+        unawaited(ref.read(accountsProvider.notifier).fetch());
     });
   }
 
@@ -78,7 +83,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Mark all as reviewed?',
-      body: "You'll skip reviewing the remaining $remaining "
+      body:
+          "You'll skip reviewing the remaining $remaining "
           "${remaining == 1 ? 'transaction' : 'transactions'}. You can still fix any of "
           'them later from Wallet.',
       confirmLabel: 'Mark all reviewed',
@@ -87,7 +93,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     HapticFeedback.mediumImpact();
     final ok = await _queue.acknowledgeAll();
     if (!ok && mounted) {
-      showTopToast(context, message: "Couldn't mark everything reviewed. Try again.");
+      showTopToast(
+        context,
+        message: "Couldn't mark everything reviewed. Try again.",
+      );
     }
   }
 
@@ -96,15 +105,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final state = ref.watch(reviewQueueProvider);
     final done = state.reviewed.length;
     if (state.cards.isNotEmpty || state.remaining > 0) _hadWork = true;
-    final justFinished = _hadWork && state.cards.isEmpty && state.remaining == 0;
+    final justFinished =
+        _hadWork && state.cards.isEmpty && state.remaining == 0;
 
     final Widget body;
-    if (state.cards.isEmpty && (state.isLoading || state.isLoadingMore || !state.loaded)) {
+    if (state.cards.isEmpty &&
+        (state.isLoading || state.isLoadingMore || !state.loaded)) {
       body = const _CardSkeleton();
     } else if (state.cards.isEmpty && state.error != null && done == 0) {
       body = Center(child: FetchErrorState(onRetry: _queue.refresh));
     } else if (state.cards.isEmpty) {
-      body = justFinished ? _JustFinished(reviewedCount: done, onDone: _close) : _CaughtUp(onDone: _close);
+      body = justFinished
+          ? _JustFinished(reviewedCount: done, onDone: _close)
+          : _CaughtUp(onDone: _close);
     } else {
       body = ReviewCardDeck(
         key: _deckKey,
@@ -133,7 +146,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
-                  child: KeyedSubtree(key: ValueKey(body.runtimeType), child: body),
+                  child: KeyedSubtree(
+                    key: ValueKey(body.runtimeType),
+                    child: body,
+                  ),
                 ),
               ),
             ),
@@ -189,7 +205,10 @@ class _Header extends StatelessWidget {
                     opacity: 0,
                     child: IconButton(
                       onPressed: null,
-                      icon: Icon(Icons.playlist_add_check_rounded, color: context.nc.textPrimary),
+                      icon: Icon(
+                        Icons.playlist_add_check_rounded,
+                        color: context.nc.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -213,14 +232,20 @@ class _Header extends StatelessWidget {
                       transitionBuilder: (child, anim) => FadeTransition(
                         opacity: anim,
                         child: SlideTransition(
-                          position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(anim),
+                          position: Tween(
+                            begin: const Offset(0, 0.4),
+                            end: Offset.zero,
+                          ).animate(anim),
                           child: child,
                         ),
                       ),
                       child: Text(
                         remaining == 0 ? 'All caught up' : '$remaining to go',
                         key: ValueKey(remaining),
-                        style: TextStyle(fontSize: 12.5, color: context.nc.textMuted),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.nc.textMuted,
+                        ),
                       ),
                     ),
                   ],
@@ -232,7 +257,10 @@ class _Header extends StatelessWidget {
                 child: IconButton(
                   tooltip: 'Mark all as reviewed',
                   onPressed: canAcknowledgeAll ? onAcknowledgeAll : null,
-                  icon: Icon(Icons.playlist_add_check_rounded, color: context.nc.textPrimary),
+                  icon: Icon(
+                    Icons.playlist_add_check_rounded,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
               ),
               AnimatedOpacity(
@@ -288,33 +316,31 @@ class _Footer extends StatelessWidget {
 
 // ── Card ──────────────────────────────────────────────────────────────────────
 
-/// One card: the transaction in full, editable in place. Holds its own copy so
-/// an edit made here shows at once, exactly as the detail sheet does.
-class _ReviewCard extends ConsumerStatefulWidget {
+/// One card: the transaction in full, editable in place. It holds no copy of
+/// its own — an edit made here is published on the shared channel
+/// (`providers/transaction_edits.dart`), which is also how the deck (and the
+/// Wallet list, and any open sheet) update, so the card simply shows whatever
+/// the deck now holds. The same is true in reverse: a change made anywhere else
+/// reaches this card the same way.
+class _ReviewCard extends ConsumerWidget {
   final Transaction transaction;
 
   const _ReviewCard({required this.transaction});
 
   @override
-  ConsumerState<_ReviewCard> createState() => _ReviewCardState();
-}
-
-class _ReviewCardState extends ConsumerState<_ReviewCard> {
-  late Transaction _tx = widget.transaction;
-
-  void _applyEdit(Transaction Function(Transaction current) edit) {
-    if (mounted) setState(() => _tx = edit(_tx));
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // The queue's rows carry no account name; resolve it the way the Wallet
     // list does, and fall back to the strip's own placeholder until it loads.
     final accounts = ref.watch(accountsProvider.select((s) => s.accounts));
-    final account = accounts.where((a) => a.id == _tx.accountExternalId).firstOrNull;
-    final tx = account == null || _tx.account.isNotEmpty
-        ? _tx
-        : _tx.withAccount(account: account.name, itemId: account.itemId);
+    final account = accounts
+        .where((a) => a.id == transaction.accountExternalId)
+        .firstOrNull;
+    final tx = account == null || transaction.account.isNotEmpty
+        ? transaction
+        : transaction.withAccount(
+            account: account.name,
+            itemId: account.itemId,
+          );
 
     // No white/bordered box here any more — ReviewCardContent paints the
     // whole card itself (its gradient hero band, then its own surface
@@ -333,7 +359,11 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
-        child: ReviewCardContent(transaction: tx, onEdit: _applyEdit),
+        child: ReviewCardContent(
+          transaction: tx,
+          onEdit: (edit) =>
+              transactionEditsFor(context).publish(transaction.id, edit),
+        ),
       ),
     );
   }
@@ -347,7 +377,8 @@ class _CardSkeleton extends StatefulWidget {
   State<_CardSkeleton> createState() => _CardSkeletonState();
 }
 
-class _CardSkeletonState extends State<_CardSkeleton> with SingleTickerProviderStateMixin {
+class _CardSkeletonState extends State<_CardSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -360,19 +391,22 @@ class _CardSkeletonState extends State<_CardSkeleton> with SingleTickerProviderS
   }
 
   Widget _bar(double width, double height) => Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: NafiaColors.borderLight,
-          borderRadius: BorderRadius.circular(height / 2),
-        ),
-      );
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: NafiaColors.borderLight,
+      borderRadius: BorderRadius.circular(height / 2),
+    ),
+  );
 
   Widget _pill(double width) => Container(
-        width: width,
-        height: 34,
-        decoration: BoxDecoration(color: NafiaColors.borderLight, borderRadius: BorderRadius.circular(100)),
-      );
+    width: width,
+    height: 34,
+    decoration: BoxDecoration(
+      color: NafiaColors.borderLight,
+      borderRadius: BorderRadius.circular(100),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -396,7 +430,10 @@ class _CardSkeletonState extends State<_CardSkeleton> with SingleTickerProviderS
                       Container(
                         width: 60,
                         height: 60,
-                        decoration: BoxDecoration(color: NafiaColors.borderLight, borderRadius: BorderRadius.circular(18)),
+                        decoration: BoxDecoration(
+                          color: NafiaColors.borderLight,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _bar(140, 15),
@@ -445,7 +482,8 @@ class _CaughtUp extends StatelessWidget {
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 560),
             curve: Curves.easeOutBack,
-            builder: (context, t, child) => Transform.scale(scale: t, child: child),
+            builder: (context, t, child) =>
+                Transform.scale(scale: t, child: child),
             child: Container(
               width: 88,
               height: 88,
@@ -453,7 +491,11 @@ class _CaughtUp extends StatelessWidget {
                 color: context.nc.positive.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.check_rounded, size: 44, color: context.nc.positive),
+              child: Icon(
+                Icons.check_rounded,
+                size: 44,
+                color: context.nc.positive,
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -472,7 +514,11 @@ class _CaughtUp extends StatelessWidget {
             child: Text(
               'Nothing waiting for a look right now. New ones will show up here, inshaAllah.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.4, color: context.nc.textMuted),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: context.nc.textMuted,
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -502,14 +548,16 @@ class _JustFinished extends StatefulWidget {
   State<_JustFinished> createState() => _JustFinishedState();
 }
 
-class _JustFinishedState extends State<_JustFinished> with SingleTickerProviderStateMixin {
+class _JustFinishedState extends State<_JustFinished>
+    with SingleTickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 1100);
 
-  late final AnimationController _controller = AnimationController(vsync: this, duration: _duration)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) widget.onDone();
-    })
-    ..forward();
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: _duration)
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed) widget.onDone();
+        })
+        ..forward();
 
   late final Animation<double> _scale = CurvedAnimation(
     parent: _controller,
@@ -540,7 +588,8 @@ class _JustFinishedState extends State<_JustFinished> with SingleTickerProviderS
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) => Opacity(opacity: 1 - _exit.value, child: child),
+      builder: (context, child) =>
+          Opacity(opacity: 1 - _exit.value, child: child),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -554,7 +603,11 @@ class _JustFinishedState extends State<_JustFinished> with SingleTickerProviderS
                   color: context.nc.positive.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.check_rounded, size: 44, color: context.nc.positive),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 44,
+                  color: context.nc.positive,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -582,9 +635,13 @@ class _JustFinishedState extends State<_JustFinished> with SingleTickerProviderS
                   widget.reviewedCount == 0
                       ? 'Marked everything as reviewed.'
                       : 'You went through ${widget.reviewedCount} '
-                          '${widget.reviewedCount == 1 ? 'transaction' : 'transactions'}. Barakallahu feek.',
+                            '${widget.reviewedCount == 1 ? 'transaction' : 'transactions'}. Barakallahu feek.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, height: 1.4, color: context.nc.textMuted),
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: context.nc.textMuted,
+                  ),
                 ),
               ),
             ),

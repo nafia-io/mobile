@@ -111,9 +111,8 @@ Future<ConnectBankChoice?> showConnectBankSheet(
               const SizedBox(height: 16),
               Center(
                 child: TextButton.icon(
-                  onPressed: () => Navigator.of(
-                    sheetCtx,
-                  ).pop(const ConnectBankChoiceNew()),
+                  onPressed: () =>
+                      Navigator.of(sheetCtx).pop(const ConnectBankChoiceNew()),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Connect a new bank'),
                   style: TextButton.styleFrom(

@@ -267,9 +267,12 @@ SankeyLayout computeSankeyLayout({
     final gapCount = ids.length - 1;
     // The height the column really takes: floored nodes at their floor, not their share.
     final heights = {
-      for (final id in ids) id: math.max(sizingTotal[id]! * scale, options.minNodeHeight),
+      for (final id in ids)
+        id: math.max(sizingTotal[id]! * scale, options.minNodeHeight),
     };
-    final columnHeight = heights.values.fold<double>(0, (sum, h) => sum + h) + gapCount * columnGap[c];
+    final columnHeight =
+        heights.values.fold<double>(0, (sum, h) => sum + h) +
+        gapCount * columnGap[c];
     var cursor = options.verticalInset + (effectiveHeight - columnHeight) / 2;
     for (final id in ids) {
       final source = nodesById[id]!;

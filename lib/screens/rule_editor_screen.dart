@@ -56,7 +56,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   String? _categoryId;
   bool? _setSadaqah;
   List<String> _addTags = const [];
-  bool? _excludeFromSpending;
+  bool? _ignored;
   bool? _flagForReview;
   String? _goalId;
   bool _saving = false;
@@ -67,7 +67,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   Rule? get _existing {
     if (widget.ruleId == null) return null;
     try {
-      return ref.read(rulesProvider).rules.firstWhere((r) => r.id == widget.ruleId);
+      return ref
+          .read(rulesProvider)
+          .rules
+          .firstWhere((r) => r.id == widget.ruleId);
     } catch (_) {
       return null;
     }
@@ -103,7 +106,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     _categoryId = r.actions.setCategory;
     _setSadaqah = r.actions.setSadaqah;
     _addTags = r.actions.addTags;
-    _excludeFromSpending = r.actions.excludeFromSpending;
+    _ignored = r.actions.ignored;
     _flagForReview = r.actions.flagForReview;
     _goalId = r.actions.linkGoal;
   }
@@ -127,12 +130,13 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     if (_categoryId == null &&
         _setSadaqah == null &&
         _addTags.isEmpty &&
-        _excludeFromSpending == null &&
+        _ignored == null &&
         _goalId == null &&
         _flagForReview == null) {
-      return 'Set a category, add a tag, count toward a goal, mark as sadaqah, exclude from totals, or flag for review';
+      return 'Set a category, add a tag, count toward a goal, set the type, or flag for review';
     }
-    if (_goalIsStale) return 'That goal is no longer active. Pick another or clear it.';
+    if (_goalIsStale)
+      return 'That goal is no longer active. Pick another or clear it.';
     return null;
   }
 
@@ -142,7 +146,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     return e.actions.setCategory != _categoryId ||
         e.actions.setSadaqah != _setSadaqah ||
         !_listEquals(e.actions.addTags, _addTags) ||
-        e.actions.excludeFromSpending != _excludeFromSpending ||
+        e.actions.ignored != _ignored ||
         e.actions.linkGoal != _goalId;
   }
 
@@ -154,7 +158,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       _categoryId == null &&
       _setSadaqah == null &&
       _addTags.isEmpty &&
-      _excludeFromSpending == null &&
+      _ignored == null &&
       _goalId == null;
 
   /// Goals a rule may count spending toward: the ones still open. A completed
@@ -222,10 +226,12 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     if (!_removing.contains(index)) return;
     setState(() {
       _conditions = [
-        for (var i = 0; i < _conditions.length; i++) if (i != index) _conditions[i],
+        for (var i = 0; i < _conditions.length; i++)
+          if (i != index) _conditions[i],
       ];
       _conditionKeys = [
-        for (var i = 0; i < _conditionKeys.length; i++) if (i != index) _conditionKeys[i],
+        for (var i = 0; i < _conditionKeys.length; i++)
+          if (i != index) _conditionKeys[i],
       ];
       _removing.clear();
     });
@@ -248,7 +254,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   Future<void> _pickGoal() async {
     final goals = _activeGoals;
     if (goals.isEmpty) {
-      showTopToast(context, message: 'Create a goal first to count spending toward it.');
+      showTopToast(
+        context,
+        message: 'Create a goal first to count spending toward it.',
+      );
       return;
     }
     // '' stands for "None": the picker returns null for a dismissal, which must
@@ -268,6 +277,46 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     setState(() => _goalId = chosen.isEmpty ? null : chosen);
   }
 
+  /// The rule's type action, as one choice. Stored as two actions — `ignored` and
+  /// `setSadaqah`, whose wire names are unchanged so no rule document had to be
+  /// migrated — because a transaction used to carry two independent facts. It is one
+  /// answer now (Ignored, Sadaqah or Normal), so it is edited as one.
+  _RuleType get _ruleType {
+    if (_ignored == true) return _RuleType.ignored;
+    if (_setSadaqah == true) return _RuleType.sadaqah;
+    if (_ignored == false || _setSadaqah == false) return _RuleType.normal;
+    return _RuleType.follow;
+  }
+
+  Future<void> _pickType() async {
+    final chosen = await showOptionPickerSheet<_RuleType>(
+      context,
+      title: 'Then make it',
+      options: _RuleType.values,
+      labelOf: (t) => t.pickerLabel,
+      selected: _ruleType,
+    );
+    if (chosen == null) return;
+    setState(() {
+      switch (chosen) {
+        case _RuleType.follow:
+          _ignored = null;
+          _setSadaqah = null;
+        case _RuleType.normal:
+          // Not ignored and not sadaqah, even in a category that says either.
+          _ignored = false;
+          _setSadaqah = false;
+        case _RuleType.sadaqah:
+          // "Not ignored" first: an ignored category would otherwise win.
+          _ignored = false;
+          _setSadaqah = true;
+        case _RuleType.ignored:
+          _ignored = true;
+          _setSadaqah = null;
+      }
+    });
+  }
+
   Future<void> _pickCategory() async {
     final chosen = await showCategoryPickerSheet(
       context,
@@ -283,7 +332,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     // Skip the scope prompt on a pure rename — nothing about matching changed,
     // so "upcoming only" is the only sensible reading anyway.
     var reapplyAll = false;
-    if ((_isNew || _conditionChanged || _actionsChanged) && !_reviewIsOnlyAction) {
+    if ((_isNew || _conditionChanged || _actionsChanged) &&
+        !_reviewIsOnlyAction) {
       final scope = await showApplyRuleScopeSheet(context);
       if (scope == null || !mounted) return; // dismissed → abandon the save
       reapplyAll = scope == RuleApplyScope.allHistory;
@@ -295,25 +345,29 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       setCategory: _categoryId,
       setSadaqah: _setSadaqah,
       addTags: _addTags,
-      excludeFromSpending: _excludeFromSpending,
+      ignored: _ignored,
       linkGoal: _goalId,
       flagForReview: _flagForReview,
     );
     final ok = _isNew
-        ? (await ref.read(rulesProvider.notifier).create(
-              name: name,
-              condition: _condition,
-              actions: actions,
-              reapplyAll: reapplyAll,
-            )) !=
-            null
-        : await ref.read(rulesProvider.notifier).update(
-              widget.ruleId!,
-              name: name,
-              condition: _condition,
-              actions: actions,
-              reapplyAll: reapplyAll,
-            );
+        ? (await ref
+                  .read(rulesProvider.notifier)
+                  .create(
+                    name: name,
+                    condition: _condition,
+                    actions: actions,
+                    reapplyAll: reapplyAll,
+                  )) !=
+              null
+        : await ref
+              .read(rulesProvider.notifier)
+              .update(
+                widget.ruleId!,
+                name: name,
+                condition: _condition,
+                actions: actions,
+                reapplyAll: reapplyAll,
+              );
     if (!mounted) return;
     if (ok) {
       if (reapplyAll) {
@@ -369,7 +423,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
         actions: [
           if (!_isNew)
             IconButton(
-              icon: Icon(Icons.delete_outline_rounded, color: context.nc.negative),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: context.nc.negative,
+              ),
               onPressed: _saving ? null : _delete,
             ),
         ],
@@ -401,7 +458,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                       counterText: '',
                       filled: true,
                       fillColor: context.nc.muted,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -412,8 +472,16 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                   _RuleSentence(
                     condition: _condition,
                     labelFor: (field, id) => switch (field) {
-                      RuleField.account => accounts.where((a) => a.id == id).map((a) => a.name).firstOrNull,
-                      RuleField.category => categories.where((c) => c.id == id).map((c) => c.name).firstOrNull,
+                      RuleField.account =>
+                        accounts
+                            .where((a) => a.id == id)
+                            .map((a) => a.name)
+                            .firstOrNull,
+                      RuleField.category =>
+                        categories
+                            .where((c) => c.id == id)
+                            .map((c) => c.name)
+                            .firstOrNull,
                       _ => null,
                     },
                   ),
@@ -454,7 +522,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                                       _Segment(RuleMatchType.all, 'All'),
                                       _Segment(RuleMatchType.any, 'Any'),
                                     ],
-                                    onChanged: (m) => setState(() => _match = m),
+                                    onChanged: (m) =>
+                                        setState(() => _match = m),
                                   ),
                                 ],
                               )
@@ -476,14 +545,19 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         leaf: _conditions[i],
                         accounts: accounts,
                         categories: categories,
-                        onChanged: (leaf) => setState(() => _conditions[i] = leaf),
-                        onRemove: _conditions.length == 1 ? () {} : () => _startRemove(i),
+                        onChanged: (leaf) =>
+                            setState(() => _conditions[i] = leaf),
+                        onRemove: _conditions.length == 1
+                            ? () {}
+                            : () => _startRemove(i),
                       ),
                     ),
                   Row(
                     children: [
                       TextButton.icon(
-                        onPressed: _conditions.length >= 10 ? null : _addCondition,
+                        onPressed: _conditions.length >= 10
+                            ? null
+                            : _addCondition,
                         icon: const Icon(Icons.add_rounded, size: 18),
                         label: const Text('Add condition'),
                       ),
@@ -491,7 +565,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         const Spacer(),
                         Text(
                           '${_conditions.length}/10',
-                          style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.nc.textMuted,
+                          ),
                         ),
                       ],
                     ],
@@ -514,7 +591,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             ? iconForSlug(targetCategory.icon)
                             : Icons.category_outlined,
                         iconColor: targetCategory != null
-                            ? parseCategoryColor(targetCategory.color, NafiaColors.brand)
+                            ? parseCategoryColor(
+                                targetCategory.color,
+                                NafiaColors.brand,
+                              )
                             : context.nc.textMuted,
                         title: 'Category',
                         onTap: _pickCategory,
@@ -532,7 +612,11 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: context.nc.textMuted,
+                            ),
                           ],
                         ),
                       ),
@@ -573,46 +657,44 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: context.nc.textMuted,
+                            ),
                           ],
                         ),
                       ),
                       GroupedActionRow(
-                        icon: Icons.volunteer_activism_outlined,
-                        iconColor: switch (_setSadaqah) {
-                          true => NafiaColors.gold,
-                          false => context.nc.negative,
-                          null => context.nc.textMuted,
+                        icon: _ruleType.icon,
+                        iconColor: switch (_ruleType) {
+                          _RuleType.follow => context.nc.textMuted,
+                          _RuleType.sadaqah => NafiaColors.gold,
+                          _ => NafiaColors.brand,
                         },
-                        title: 'Sadaqah',
-                        subtitle: 'Counts as sadaqah',
-                        trailing: _SegmentedPill<bool?>(
-                          value: _setSadaqah,
-                          segmentWidth: 52,
-                          segments: const [
-                            _Segment<bool?>(null, 'Default'),
-                            _Segment<bool?>(true, 'Always'),
-                            _Segment<bool?>(false, 'Never'),
+                        title: 'Type',
+                        subtitle: _ruleType.explanation,
+                        onTap: _pickType,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _ruleType.label,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _ruleType == _RuleType.follow
+                                    ? context.nc.textSecondary
+                                    : context.nc.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: context.nc.textMuted,
+                            ),
                           ],
-                          onChanged: (v) => setState(() => _setSadaqah = v),
-                        ),
-                      ),
-                      GroupedActionRow(
-                        icon: Icons.visibility_off_outlined,
-                        iconColor: _excludeFromSpending == null
-                            ? context.nc.textMuted
-                            : NafiaColors.brand,
-                        title: 'Exclude from totals',
-                        subtitle: 'Left out of income & expenses',
-                        trailing: _SegmentedPill<bool?>(
-                          value: _excludeFromSpending,
-                          segmentWidth: 52,
-                          segments: const [
-                            _Segment<bool?>(null, 'Default'),
-                            _Segment<bool?>(true, 'Always'),
-                            _Segment<bool?>(false, 'Never'),
-                          ],
-                          onChanged: (v) => setState(() => _excludeFromSpending = v),
                         ),
                       ),
                       GroupedActionRow(
@@ -625,7 +707,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         // setting that lives elsewhere.
                         subtitle: switch (ref.watch(reviewModeProvider)) {
                           ReviewMode.off => 'Review is off in Settings',
-                          ReviewMode.all => 'New matches — you review everything',
+                          ReviewMode.all =>
+                            'New matches — you review everything',
                           ReviewMode.rules => 'New matches go to your review',
                         },
                         trailing: _SegmentedPill<bool?>(
@@ -729,7 +812,10 @@ class _AnimatedConditionSlotState extends State<_AnimatedConditionSlot>
       child: FadeTransition(
         opacity: _curve,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, -0.06), end: Offset.zero).animate(_curve),
+          position: Tween<Offset>(
+            begin: const Offset(0, -0.06),
+            end: Offset.zero,
+          ).animate(_curve),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: widget.child,
@@ -778,7 +864,9 @@ class _SegmentedPill<T> extends StatelessWidget {
             duration: _kMotion,
             curve: Curves.easeOutCubic,
             alignment: Alignment(
-              segments.length == 1 ? 0 : (selectedIndex / (segments.length - 1)) * 2 - 1,
+              segments.length == 1
+                  ? 0
+                  : (selectedIndex / (segments.length - 1)) * 2 - 1,
               0,
             ),
             child: FractionallySizedBox(
@@ -789,7 +877,11 @@ class _SegmentedPill<T> extends StatelessWidget {
                   context,
                   radius: 7,
                   shadow: const [
-                    BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1)),
+                    BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
                   ],
                 ),
               ),
@@ -808,7 +900,9 @@ class _SegmentedPill<T> extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: i == selectedIndex ? NafiaColors.brand : context.nc.textMuted,
+                          color: i == selectedIndex
+                              ? NafiaColors.brand
+                              : context.nc.textMuted,
                         ),
                         maxLines: 1,
                         softWrap: false,
@@ -846,7 +940,10 @@ class _TagsGroupedRow extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (resolved.isEmpty)
-            Text('None', style: TextStyle(fontSize: 14, color: context.nc.textSecondary))
+            Text(
+              'None',
+              style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
+            )
           else
             Flexible(
               child: Wrap(
@@ -857,7 +954,11 @@ class _TagsGroupedRow extends ConsumerWidget {
               ),
             ),
           const SizedBox(width: 4),
-          Icon(Icons.chevron_right_rounded, size: 18, color: context.nc.textMuted),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: context.nc.textMuted,
+          ),
         ],
       ),
     );
@@ -904,11 +1005,48 @@ class _RuleSentence extends StatelessWidget {
               fontSize: 14.5,
               height: 1.4,
               fontWeight: FontWeight.w600,
-              color: incomplete ? context.nc.textSecondary : context.nc.textPrimary,
+              color: incomplete
+                  ? context.nc.textSecondary
+                  : context.nc.textPrimary,
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// What a rule can make a matching transaction. `follow` leaves it to the
+/// category's own default.
+enum _RuleType {
+  follow(
+    'Default',
+    'Default — follows the category',
+    'Follows the category',
+    Icons.receipt_long_outlined,
+  ),
+  normal(
+    'Normal',
+    'Normal',
+    'Counted as income or spending',
+    Icons.receipt_long_outlined,
+  ),
+  sadaqah(
+    'Sadaqah',
+    'Sadaqah',
+    'Counted as sadaqah',
+    Icons.volunteer_activism_outlined,
+  ),
+  ignored(
+    'Ignored',
+    'Ignored',
+    'Left out of income and spending',
+    Icons.visibility_off_outlined,
+  );
+
+  const _RuleType(this.label, this.pickerLabel, this.explanation, this.icon);
+  final String label;
+  final String pickerLabel;
+  final String explanation;
+  final IconData icon;
 }

@@ -30,7 +30,10 @@ class OnboardingCallout extends StatelessWidget {
       start: start,
       end: end,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: emphasize ? 16 : 12, vertical: emphasize ? 10 : 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: emphasize ? 16 : 12,
+          vertical: emphasize ? 10 : 8,
+        ),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(999),
@@ -43,7 +46,10 @@ class OnboardingCallout extends StatelessWidget {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 8),
             ],

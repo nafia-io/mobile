@@ -5,16 +5,18 @@ import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/transaction.dart';
 import 'package:nafia/models/review.dart';
 import 'package:nafia/providers/categories_provider.dart';
+import 'package:nafia/providers/transaction_edits.dart';
 import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/providers/transactions_provider.dart';
 import 'package:nafia/services/root_container.dart';
-import 'package:nafia/widgets/nafia_switch.dart';
 import 'package:nafia/widgets/top_toast.dart';
+import 'package:nafia/widgets/nafia_switch.dart';
 import 'package:nafia/widgets/transaction_detail_sheet.dart';
 
 /// The transaction sheet keeps two things in front — category and tags — and folds
-/// note, sadaqah, goal and exclusion behind "More options". The fold is only
-/// acceptable because the collapsed header still names what is switched on.
+/// the Type row (what the transaction *is*), sadaqah, goal and note behind "More
+/// options". The fold is only acceptable because the collapsed header still names
+/// what is switched on, a non-Normal type included.
 class _StubCategories extends CategoriesNotifier {
   @override
   CategoriesState build() => const CategoriesState();
@@ -29,30 +31,35 @@ void main() {
   Transaction seed({
     double amount = 12.5,
     bool sadaqah = false,
-    bool excluded = false,
+    bool ignored = false,
     bool transfer = false,
     String? goalId,
     bool hasNote = false,
     String? notes,
     bool seen = true,
-  }) =>
-      Transaction(
-        id: 't-sheet-1',
-        accountExternalId: 'acc-1',
-        title: "Kaiser's Pizza & Pub",
-        amount: amount,
-        date: DateTime(2026, 9, 21),
-        category: 'Restaurants',
-        isSadaqah: sadaqah,
-        isExcluded: excluded,
-        isTransfer: transfer,
-        goalId: goalId,
-        hasNote: hasNote,
-        notes: notes,
-        account: 'Checking',
-        itemId: 'item-1',
-        seen: seen,
-      );
+    double refunded = 0,
+  }) => Transaction(
+    id: 't-sheet-1',
+    accountExternalId: 'acc-1',
+    title: "Kaiser's Pizza & Pub",
+    amount: amount,
+    date: DateTime(2026, 9, 21),
+    category: 'Restaurants',
+    kind: ignored
+        ? TransactionKind.ignored
+        : transfer
+        ? TransactionKind.transfer
+        : sadaqah
+        ? TransactionKind.sadaqah
+        : TransactionKind.normal,
+    goalId: goalId,
+    hasNote: hasNote,
+    notes: notes,
+    account: 'Checking',
+    itemId: 'item-1',
+    seen: seen,
+    refundedAmount: refunded,
+  );
 
   Future<void> open(
     WidgetTester tester,
@@ -65,33 +72,33 @@ void main() {
     tester.view.padding = FakeViewPadding(top: topInset * 2);
     tester.view.viewPadding = FakeViewPadding(top: topInset * 2);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
-      child: MaterialApp(
-        theme: NafiaTheme.light,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showTransactionDetail(context, tx),
-                child: const Text('open'),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showTransactionDetail(context, tx),
+                  child: const Text('open'),
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
 
-  Future<void> expand(WidgetTester tester) async {
-    await tester.tap(find.text('More options'));
-    await tester.pumpAndSettle();
-  }
-
-  double excludedPillOpacity(WidgetTester tester) {
-    final pill = find.ancestor(of: find.text('Excluded'), matching: find.byType(AnimatedOpacity));
+  double ignoredPillOpacity(WidgetTester tester) {
+    final pill = find.ancestor(
+      of: find.text('Ignored'),
+      matching: find.byType(AnimatedOpacity),
+    );
     return tester.widget<AnimatedOpacity>(pill.first).opacity;
   }
 
@@ -117,58 +124,81 @@ void main() {
   ///     exactly why an earlier version of this test — built on a fresh,
   ///     empty `rootContainer` — passed whether or not the fix was applied:
   ///     the very call the fix defers was never actually reached.
-  testWidgets('opening an unseen transaction while review is on does not throw, '
-      'and still patches the Wallet list', (tester) async {
-    final tx = seed(seen: false);
-    rootContainer.read(transactionsProvider.notifier).state =
-        TransactionsState.initial().copyWith(transactions: [tx]);
-    addTearDown(() => rootContainer.invalidate(transactionsProvider));
+  testWidgets(
+    'opening an unseen transaction while review is on does not throw, '
+    'and still patches the Wallet list',
+    (tester) async {
+      final tx = seed(seen: false);
+      rootContainer.read(transactionsProvider.notifier).state =
+          TransactionsState.initial().copyWith(transactions: [tx]);
+      addTearDown(() => rootContainer.invalidate(transactionsProvider));
 
-    final container = ProviderContainer(
-      overrides: [
-        categoriesConfigProvider.overrideWith(_StubCategories.new),
-        reviewModeProvider.overrideWith(_AlwaysOnReviewMode.new),
-      ],
-    );
-    addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          categoriesConfigProvider.overrideWith(_StubCategories.new),
+          reviewModeProvider.overrideWith(_AlwaysOnReviewMode.new),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: NafiaTheme.light,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => showTransactionDetail(context, tx),
-                child: const Text('open'),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: NafiaTheme.light,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => showTransactionDetail(context, tx),
+                    child: const Text('open'),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ));
-    await tester.tap(find.text('open'));
-    expect(tester.takeException(), isNull);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+      );
+      await tester.tap(find.text('open'));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
-    // The deferred call did actually run and correctly patch the real
-    // Wallet-list cache — not just "didn't throw".
-    expect(rootContainer.read(transactionsProvider).transactions.single.seen, isTrue);
-  });
+      // The deferred call did actually run and correctly patch the real
+      // Wallet-list cache — not just "didn't throw".
+      expect(
+        rootContainer.read(transactionsProvider).transactions.single.seen,
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('category and tags are in front; the rest is folded away', (tester) async {
+  testWidgets('everything is in front — nothing is folded away', (
+    tester,
+  ) async {
     await open(tester, seed());
 
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('Tags'), findsOneWidget);
-    expect(find.text('More options'), findsOneWidget);
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text('Link to a Goal'), findsOneWidget);
+    expect(find.text('Note'), findsOneWidget);
 
+    // With sadaqah a type rather than a switch there is too little left to hide.
+    expect(find.text('More options'), findsNothing);
     expect(find.text('Count as Sadaqah'), findsNothing);
-    expect(find.text('Link to a Goal'), findsNothing);
-    expect(find.text('Note'), findsNothing);
-    expect(find.text('Exclude from totals'), findsNothing);
+    expect(find.byType(NafiaSwitch), findsNothing);
+  });
+
+  testWidgets('sadaqah reads as the transaction\'s type', (tester) async {
+    await open(tester, seed(sadaqah: true));
+
+    expect(
+      find.text('Sadaqah'),
+      findsOneWidget,
+      reason: 'the Type row\'s value',
+    );
+    expect(find.text('Normal'), findsNothing);
   });
 
   testWidgets('account and date are one quiet strip, not rows', (tester) async {
@@ -180,75 +210,99 @@ void main() {
     expect(find.text('Mon, Sep 21, 2026'), findsOneWidget);
   });
 
-  testWidgets('opening "More options" reveals all four, and closing folds them away again', (tester) async {
+  testWidgets('an edit made elsewhere reaches an open sheet at once', (
+    tester,
+  ) async {
     await open(tester, seed());
+    expect(find.text('Normal'), findsOneWidget);
 
-    await expand(tester);
-    expect(find.text('Count as Sadaqah'), findsOneWidget);
-    expect(find.text('Link to a Goal'), findsOneWidget);
-    expect(find.text('Note'), findsOneWidget);
-    expect(find.text('Exclude from totals'), findsOneWidget);
+    // The Wallet list, the review deck — anything that changes this
+    // transaction says so on the shared channel, and the sheet listens.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    container
+        .read(transactionEditsProvider)
+        .publish(seed().id, (t) => t.withKind(TransactionKind.sadaqah));
+    await tester.pumpAndSettle();
 
-    await expand(tester);
-    expect(find.text('Count as Sadaqah'), findsNothing);
+    expect(find.text('Normal'), findsNothing);
+    expect(find.text('Sadaqah'), findsOneWidget);
   });
 
-  testWidgets('with nothing set, the header hints at what is inside', (tester) async {
+  testWidgets(
+    'an edit for a different transaction leaves an open sheet alone',
+    (tester) async {
+      await open(tester, seed());
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+
+      container
+          .read(transactionEditsProvider)
+          .publish(
+            'some-other-transaction',
+            (t) => t.withKind(TransactionKind.ignored),
+          );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Normal'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the "Ignored" pill shows for an ignored transaction and only then',
+    (tester) async {
+      await open(tester, seed(ignored: true));
+      expect(ignoredPillOpacity(tester), 1);
+    },
+  );
+
+  testWidgets('a counted transaction has the pill at zero opacity', (
+    tester,
+  ) async {
     await open(tester, seed());
-
-    expect(find.text('Sadaqah, goal, note, exclusion'), findsOneWidget);
+    expect(ignoredPillOpacity(tester), 0);
   });
 
-  testWidgets('with options set, the folded header names them so their state is never hidden', (tester) async {
-    await open(tester, seed(sadaqah: true, goalId: 'g1', hasNote: true, excluded: true));
-
-    expect(find.text('Sadaqah · Goal · Note · Excluded'), findsOneWidget);
-    expect(find.text('Sadaqah, goal, note, exclusion'), findsNothing);
-  });
-
-  testWidgets('the "Excluded" pill shows for an excluded transaction and only then', (tester) async {
-    await open(tester, seed(excluded: true));
-    expect(excludedPillOpacity(tester), 1);
-  });
-
-  testWidgets('a counted transaction has the pill at zero opacity', (tester) async {
-    await open(tester, seed());
-    expect(excludedPillOpacity(tester), 0);
-  });
-
-  testWidgets('income offers no goal link but does offer exclusion', (tester) async {
+  testWidgets('income offers no goal link, but still offers a Type', (
+    tester,
+  ) async {
     await open(tester, seed(amount: -2000));
-    await expand(tester);
 
     expect(find.text('Link to a Goal'), findsNothing);
-    expect(find.text('Exclude from totals'), findsOneWidget);
+    expect(find.text('Type'), findsOneWidget);
   });
 
-  testWidgets('a card payment (transfer) offers neither — it is already out of the totals', (tester) async {
+  testWidgets('a transfer offers no goal link — it is not spending', (
+    tester,
+  ) async {
     await open(tester, seed(transfer: true));
-    await expand(tester);
 
     expect(find.text('Link to a Goal'), findsNothing);
-    expect(find.text('Exclude from totals'), findsNothing);
-    expect(find.text('Count as Sadaqah'), findsOneWidget);
+    expect(find.text('Transfer'), findsOneWidget);
   });
 
-  testWidgets('lays out without overflow on a small phone with everything set and expanded', (tester) async {
+  testWidgets('lays out without overflow on a small phone with everything set', (
+    tester,
+  ) async {
     // A flutter_test overflow throws, so simply building this is the assertion.
     await open(
       tester,
       Transaction(
         id: 't-sheet-narrow',
         accountExternalId: 'acc-1',
-        title: 'A merchant with a rather long name that will not fit on one line',
-        merchantName: 'A merchant with a rather long name that will not fit on one line',
-        description: 'WITHDRAWAL DEBIT CARD BONUS POINTS KAISERS PIZZA AND PUB EXTRA LONG',
+        title:
+            'A merchant with a rather long name that will not fit on one line',
+        merchantName:
+            'A merchant with a rather long name that will not fit on one line',
+        description:
+            'WITHDRAWAL DEBIT CARD BONUS POINTS KAISERS PIZZA AND PUB EXTRA LONG',
         amount: 97,
         date: DateTime(2026, 9, 21),
         datetime: DateTime.utc(2026, 9, 21, 16, 12),
         category: 'Restaurants',
-        isSadaqah: true,
-        isExcluded: true,
+        kind: TransactionKind.ignored,
         goalId: 'g1',
         hasNote: true,
         notes: 'a note',
@@ -257,87 +311,316 @@ void main() {
       ),
       logicalSize: const Size(320, 800),
     );
-    await expand(tester);
 
-    expect(find.text('Exclude from totals'), findsOneWidget);
+    expect(find.text('Note'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a failed toggle puts the switch back and says so', (tester) async {
+  testWidgets('a failed type change leaves the row as it was and says so', (
+    tester,
+  ) async {
     // No API is reachable in a widget test, so the request fails — exactly the
-    // path that must not leave the switch claiming a change that never happened.
+    // path that must not leave the sheet claiming a change that never happened.
     await open(tester, seed());
-    await expand(tester);
 
-    await tester.tap(find.text('Exclude from totals'));
+    await tester.tap(find.text('Type'));
+    await tester.pumpAndSettle();
+    // The kind sheet's own option (its explanation is unique on screen).
+    // Tapping a type is the answer — there is nothing to save.
+    await tester.tap(find.text('Left out of income and spending altogether'));
     // The request runs on real async (a platform channel + an HTTP client), which
     // the fake clock never advances on its own — let it actually fail.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
     await tester.pumpAndSettle();
 
-    final excludeSwitch = find.descendant(
-      of: find.ancestor(of: find.text('Exclude from totals'), matching: find.byType(InkWell)).first,
-      matching: find.byType(NafiaSwitch),
+    expect(find.text('Could not update what this is.'), findsOneWidget);
+    expect(
+      find.text('Normal'),
+      findsOneWidget,
+      reason: 'the Type row still says Normal',
     );
-    expect(tester.widget<NafiaSwitch>(excludeSwitch).value, isFalse);
-    expect(find.text('Could not update exclusion.'), findsOneWidget);
-    // Nothing was excluded, so nothing is claimed in the folded header either.
-    expect(excludedPillOpacity(tester), 0);
+    expect(
+      ignoredPillOpacity(tester),
+      0,
+      reason: 'nothing was ignored, so nothing is claimed',
+    );
 
     dismissTopToast();
     await tester.pumpAndSettle();
   });
 
-  testWidgets('the sheet stays below the top safe area and scrolls inside when it is taller than the screen', (tester) async {
-    const topInset = 60.0;
-    await open(tester, seed(), logicalSize: const Size(360, 700), topInset: topInset);
-    await expand(tester);
+  testWidgets(
+    'the sheet stays below the top safe area and scrolls inside when it is taller than the screen',
+    (tester) async {
+      const topInset = 60.0;
+      await open(
+        tester,
+        seed(),
+        logicalSize: const Size(360, 700),
+        topInset: topInset,
+      );
 
-    final sheet = find.byType(BottomSheet);
-    expect(tester.getTopLeft(sheet).dy, greaterThanOrEqualTo(topInset));
+      final sheet = find.byType(BottomSheet);
+      expect(tester.getTopLeft(sheet).dy, greaterThanOrEqualTo(topInset));
 
-    final scrollable = find.descendant(
-      of: find.descendant(of: sheet, matching: find.byType(SingleChildScrollView)),
-      matching: find.byType(Scrollable),
+      final scrollable = find.descendant(
+        of: find.descendant(
+          of: sheet,
+          matching: find.byType(SingleChildScrollView),
+        ),
+        matching: find.byType(Scrollable),
+      );
+      final state = tester.state<ScrollableState>(scrollable);
+      expect(state.position.maxScrollExtent, greaterThan(0));
+
+      // …and the rows below the fold are reachable by scrolling.
+      await tester.drag(scrollable, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(state.position.pixels, greaterThan(0));
+      expect(find.text('Note'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a fully refunded purchase says so under its merchant', (
+    tester,
+  ) async {
+    await open(tester, seed(amount: 30, refunded: 30));
+
+    expect(find.text('Refunded in full'), findsOneWidget);
+  });
+
+  testWidgets('a partly refunded purchase says how much of it came back', (
+    tester,
+  ) async {
+    await open(tester, seed(amount: 84.99, refunded: 25));
+
+    expect(find.text('\$25.00 of \$84.99 refunded'), findsOneWidget);
+  });
+
+  testWidgets('a refunded purchase\'s Type reads Refunded, not Normal', (
+    tester,
+  ) async {
+    await open(tester, seed(amount: 30, refunded: 30));
+
+    expect(find.text('Refunded'), findsOneWidget);
+    expect(find.text('Normal'), findsNothing);
+  });
+
+  testWidgets('an ordinary purchase says nothing about refunds', (
+    tester,
+  ) async {
+    await open(tester, seed());
+
+    expect(find.textContaining('efunded'), findsNothing);
+  });
+
+  // ── The link to a paired transaction extends the Type row ────────────────
+
+  Transaction purchaseRow({String id = 'buy', String title = 'Uniqlo'}) =>
+      Transaction(
+        id: id,
+        accountExternalId: 'acc-1',
+        title: title,
+        amount: 80,
+        date: DateTime(2026, 8, 3),
+        category: 'Shopping',
+        account: 'Card',
+        itemId: 'item-1',
+      );
+
+  Transaction creditRow({
+    String id = 'back',
+    double amount = -80,
+    Transaction? of,
+  }) {
+    final t = Transaction(
+      id: id,
+      accountExternalId: 'acc-1',
+      title: 'Refund',
+      amount: amount,
+      date: DateTime(2026, 8, 9),
+      category: 'Shopping',
+      account: 'Card',
+      itemId: 'item-1',
     );
-    final state = tester.state<ScrollableState>(scrollable);
-    expect(state.position.maxScrollExtent, greaterThan(0));
+    return of == null ? t : t.withKind(TransactionKind.refund, counterpart: of);
+  }
 
-    // …and the rows below the fold are reachable by scrolling.
-    await tester.drag(scrollable, const Offset(0, -300));
+  // One per linked transaction, each keyed by that transaction's id.
+  final links = find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey &&
+        '${(w.key as ValueKey).value}'.startsWith('linked-item-'),
+  );
+
+  double sheetHeight(WidgetTester tester) =>
+      tester.getSize(find.byType(BottomSheet)).height;
+
+  ProviderContainer containerOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+
+  testWidgets('a refund names the purchase it gives back, under the Type row', (
+    tester,
+  ) async {
+    await open(tester, creditRow(of: purchaseRow()));
+
+    expect(links, findsOneWidget);
+    expect(
+      find.descendant(of: links, matching: find.text('Refund of Uniqlo')),
+      findsOneWidget,
+    );
+    // It hangs off the Type row: below it, above the Goal row, no divider between.
+    final typeY = tester.getTopLeft(find.text('Type')).dy;
+    final linkY = tester.getTopLeft(links).dy;
+    final goalY = tester.getTopLeft(find.text('Note')).dy;
+    expect(linkY, greaterThan(typeY));
+    expect(linkY, lessThan(goalY));
+  });
+
+  testWidgets('a transfer names its other half the same way', (tester) async {
+    final other = purchaseRow(
+      id: 'in',
+      title: 'Savings',
+    ).withKind(TransactionKind.normal);
+    final transfer = Transaction(
+      id: 'out',
+      accountExternalId: 'acc-1',
+      title: 'Transfer',
+      amount: 300,
+      date: DateTime(2026, 8, 9),
+      account: 'Checking',
+      itemId: 'item-1',
+    ).withKind(TransactionKind.transfer, counterpart: other);
+    await open(tester, transfer);
+
+    expect(
+      find.descendant(of: links, matching: find.text('Other half')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('tapping the link opens the other transaction', (tester) async {
+    await open(tester, creditRow(of: purchaseRow(title: 'Uniqlo Store')));
+    await tester.tap(links);
     await tester.pumpAndSettle();
-    expect(state.position.pixels, greaterThan(0));
-    expect(find.text('Exclude from totals'), findsOneWidget);
+
+    // The purchase\'s own sheet is up on top.
+    expect(find.text('Uniqlo Store'), findsWidgets);
+    expect(find.text('Category'), findsWidgets);
   });
 
-  testWidgets('expanding "More options" scrolls the sheet to the bottom so the rows are in view', (tester) async {
-    await open(tester, seed(), logicalSize: const Size(360, 700), topInset: 60);
+  testWidgets('a purchase lists each refund that came back for it', (
+    tester,
+  ) async {
+    final a = creditRow(id: 'a', amount: -30, of: purchaseRow());
+    final b = creditRow(id: 'b', amount: -50, of: purchaseRow());
+    await open(tester, purchaseRow().withRefunds([a, b]));
 
-    await expand(tester);
-
-    final scrollable = find.descendant(
-      of: find.descendant(of: find.byType(BottomSheet), matching: find.byType(SingleChildScrollView)),
-      matching: find.byType(Scrollable),
+    expect(links, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: links.first,
+        matching: find.textContaining(r'$30.00'),
+      ),
+      findsOneWidget,
     );
-    final position = tester.state<ScrollableState>(scrollable).position;
-    expect(position.maxScrollExtent, greaterThan(0));
-    expect(position.pixels, position.maxScrollExtent);
-  });
-
-  testWidgets('closing it does not scroll anywhere', (tester) async {
-    await open(tester, seed(), logicalSize: const Size(360, 700), topInset: 60);
-    await expand(tester);
-    final scrollable = find.descendant(
-      of: find.descendant(of: find.byType(BottomSheet), matching: find.byType(SingleChildScrollView)),
-      matching: find.byType(Scrollable),
+    expect(
+      find.descendant(of: links.last, matching: find.textContaining(r'$50.00')),
+      findsOneWidget,
     );
-    final position = tester.state<ScrollableState>(scrollable).position;
-    position.jumpTo(0);
-    await tester.pump();
-
-    await expand(tester); // closes
-
-    expect(find.text('Exclude from totals'), findsNothing);
-    expect(position.pixels, 0);
   });
+
+  testWidgets('an ignored purchase keeps its refund links', (tester) async {
+    final ignoredBuy = purchaseRow()
+        .withRefunds([creditRow(of: purchaseRow())])
+        .withKind(TransactionKind.ignored);
+    await open(tester, ignoredBuy);
+    expect(links, findsOneWidget);
+  });
+
+  testWidgets('a plain transaction has no link', (tester) async {
+    await open(tester, seed());
+    expect(links, findsNothing);
+  });
+
+  testWidgets(
+    'the link expands under the row when it arrives, and folds away when it goes',
+    (tester) async {
+      // A list row knows it is paired before the detail fetch brings the other
+      // row: nothing yet, and no placeholder to pulse if it never lands.
+      final seedOnlyId = Transaction.fromJson({
+        'externalId': 'back-3',
+        'accountExternalId': 'acc-1',
+        'name': 'Refund',
+        'amount': -80,
+        'date': '2026-08-09',
+        'kind': 'REFUND',
+        'counterpartExternalId': 'buy',
+      });
+      await open(tester, seedOnlyId);
+      expect(links, findsNothing);
+      final folded = sheetHeight(tester);
+
+      // The other row arrives (the detail fetch, or anything on the shared channel).
+      containerOf(tester)
+          .read(transactionEditsProvider)
+          .publish('back-3', (t) => t.withCounterpart(purchaseRow()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final midway = sheetHeight(tester);
+      expect(links, findsOneWidget, reason: 'on its way in');
+      expect(midway, greaterThan(folded));
+
+      await tester.pumpAndSettle();
+      final open_ = sheetHeight(tester);
+      expect(
+        open_,
+        greaterThan(midway),
+        reason: 'it eased in rather than jumping',
+      );
+
+      // Unlinking folds it away again, animated.
+      containerOf(tester)
+          .read(transactionEditsProvider)
+          .publish('back-3', (t) => t.withKind(TransactionKind.normal));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(sheetHeight(tester), lessThan(open_), reason: 'on its way out');
+      expect(
+        sheetHeight(tester),
+        greaterThan(folded),
+        reason: '…not gone in a frame',
+      );
+
+      await tester.pumpAndSettle();
+      expect(links, findsNothing);
+      expect(sheetHeight(tester), lessThan(open_));
+    },
+  );
+
+  testWidgets(
+    'the Type row says who decided, and no longer spells out the link',
+    (tester) async {
+      await open(tester, creditRow(of: purchaseRow()));
+      expect(find.text('Set by you'), findsOneWidget);
+      expect(find.textContaining('Detected ·'), findsNothing);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      final detected = Transaction.fromJson({
+        'externalId': 'back-2',
+        'accountExternalId': 'acc-1',
+        'name': 'Refund',
+        'amount': -80,
+        'date': '2026-08-09',
+        'kind': 'REFUND',
+        'kindSource': 'AUTO',
+        'counterpartExternalId': 'buy',
+      });
+      await open(tester, detected);
+      expect(find.text('Detected automatically'), findsOneWidget);
+    },
+  );
 }

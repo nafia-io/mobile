@@ -29,7 +29,8 @@ class CurrencyChangeItem {
   /// converted figure it has no real rate for.
   final double? toAmount;
 
-  factory CurrencyChangeItem.fromJson(Map<String, dynamic> json) => CurrencyChangeItem(
+  factory CurrencyChangeItem.fromJson(Map<String, dynamic> json) =>
+      CurrencyChangeItem(
         id: json['id'] as String? ?? '',
         label: json['label'] as String? ?? '',
         fromAmount: (json['fromAmount'] as num?)?.toDouble() ?? 0,
@@ -65,7 +66,8 @@ class CurrencyChangePreview {
   /// real rate to convert it with.
   bool get canConvert => !nothingToConvert && rate != null;
 
-  factory CurrencyChangePreview.fromJson(Map<String, dynamic> json) => CurrencyChangePreview(
+  factory CurrencyChangePreview.fromJson(Map<String, dynamic> json) =>
+      CurrencyChangePreview(
         from: json['from'] as String? ?? 'USD',
         to: json['to'] as String? ?? 'USD',
         rate: (json['rate'] as num?)?.toDouble(),

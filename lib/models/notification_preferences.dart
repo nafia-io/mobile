@@ -1,7 +1,14 @@
 /// Topics the backend's `NotificationTopic` enum defines — kept in lockstep
 /// with `io.nafia.domain.NotificationTopic` since both sides serialize the
 /// same SCREAMING_SNAKE wire values.
-enum NotificationTopic { transactions, budgets, giving, reminders, account, goals }
+enum NotificationTopic {
+  transactions,
+  budgets,
+  giving,
+  reminders,
+  account,
+  goals,
+}
 
 extension NotificationTopicWire on NotificationTopic {
   String get wire => switch (this) {

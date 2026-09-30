@@ -33,7 +33,11 @@ import 'report_tab_body.dart';
 /// loads on demand (the pieces are fetched when a slice is selected); so does the second (the
 /// piece's Summary), each behind its own skeleton.
 class BreakdownTab extends ConsumerWidget {
-  const BreakdownTab({super.key, required this.flow, required this.emptyMessage});
+  const BreakdownTab({
+    super.key,
+    required this.flow,
+    required this.emptyMessage,
+  });
 
   final ReportFlowType flow;
   final String emptyMessage;
@@ -49,7 +53,9 @@ class BreakdownTab extends ConsumerWidget {
     final selectedId = ref.watch(reportSelectionProvider(flow));
     final selection = ref.read(reportSelectionProvider(flow).notifier);
     final selectedPieceId = ref.watch(reportPieceSelectionProvider(flow));
-    final pieceSelection = ref.read(reportPieceSelectionProvider(flow).notifier);
+    final pieceSelection = ref.read(
+      reportPieceSelectionProvider(flow).notifier,
+    );
     final queryNotifier = ref.read(reportQueryProvider.notifier);
 
     final breakdown = breakdownAsync.value;
@@ -63,47 +69,59 @@ class BreakdownTab extends ConsumerWidget {
     // put through a load (it sits over the skeleton too) so switching never makes it blink.
     // Not over a failed load: the error state is centred content of its own to keep clear of.
     Widget withGroupByToggle(Widget chart) => Stack(
-          children: [
-            chart,
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: 0,
-              child: Center(
-                child: ReportGroupByToggle(
-                  value: query.groupBy,
-                  onChanged: queryNotifier.setGroupBy,
-                ),
-              ),
+      children: [
+        chart,
+        Positioned(
+          top: 0,
+          bottom: 0,
+          right: 0,
+          child: Center(
+            child: ReportGroupByToggle(
+              value: query.groupBy,
+              onChanged: queryNotifier.setGroupBy,
             ),
-          ],
-        );
+          ),
+        ),
+      ],
+    );
 
     // What the selected slice breaks into — only a category pie has subcategories. Watched
     // here (not just in the list beneath) because the pie draws the same pieces; a slice still
     // loading, or one that failed to load, simply leaves the pie whole.
-    final subcategoryKey = selected != null && query.groupBy == ReportGroupBy.category
+    final subcategoryKey =
+        selected != null && query.groupBy == ReportGroupBy.category
         ? (query: query, bucketId: selected.id)
         : null;
-    final subcategories =
-        subcategoryKey == null ? null : ref.watch(reportSubcategoriesProvider(subcategoryKey)).value;
+    final subcategories = subcategoryKey == null
+        ? null
+        : ref.watch(reportSubcategoriesProvider(subcategoryKey)).value;
 
     // The selected piece: only one the loaded pieces actually contain (a refresh can drop it), and
     // the colour it wears on the pie and in the list.
     final pieceIndex = selectedPieceId == null || subcategories == null
         ? -1
         : subcategories.buckets.indexWhere((b) => b.id == selectedPieceId);
-    final ReportBucket? selectedPiece = pieceIndex < 0 ? null : subcategories!.buckets[pieceIndex];
+    final ReportBucket? selectedPiece = pieceIndex < 0
+        ? null
+        : subcategories!.buckets[pieceIndex];
     final Color? pieceColor = selectedPiece == null || selected == null
         ? null
-        : reportSubcategoryColors(reportBucketColor(selected), subcategories!.buckets.length)[pieceIndex];
+        : reportSubcategoryColors(
+            reportBucketColor(selected),
+            subcategories!.buckets.length,
+          )[pieceIndex];
 
     Future<void> onRefresh() async {
       ref.invalidate(reportBreakdownProvider(query));
       ref.invalidate(
-        reportSummaryProvider((query: query, bucketId: selected?.id, subcategoryId: selectedPiece?.id)),
+        reportSummaryProvider((
+          query: query,
+          bucketId: selected?.id,
+          subcategoryId: selectedPiece?.id,
+        )),
       );
-      if (subcategoryKey != null) ref.invalidate(reportSubcategoriesProvider(subcategoryKey));
+      if (subcategoryKey != null)
+        ref.invalidate(reportSubcategoriesProvider(subcategoryKey));
     }
 
     // A month with nothing in it: no chart, legend or Summary — one centred placeholder.
@@ -111,15 +129,17 @@ class BreakdownTab extends ConsumerWidget {
       return ReportTabBody(
         onRefresh: onRefresh,
         emptyState: EmptyStatePlaceholder(
-          icon: query.tags.isActive ? Icons.sell_outlined : Icons.insert_chart_outlined_rounded,
+          icon: query.tags.isActive
+              ? Icons.sell_outlined
+              : Icons.insert_chart_outlined_rounded,
           title: query.tags.isActive
               ? 'Nothing tagged this month'
               : flow == ReportFlowType.expense
-                  ? 'No spending this month'
-                  : 'No income this month',
+              ? 'No spending this month'
+              : 'No income this month',
           subtitle: query.tags.isActive
               ? 'Nothing this month carries the tags you picked. '
-                  'Try another month, or change the filter.'
+                    'Try another month, or change the filter.'
               : "Once transactions come in for this month, they'll show up here, inshaAllah.",
         ),
       );
@@ -131,7 +151,8 @@ class BreakdownTab extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: breakdownAsync.when(
-            loading: () => withGroupByToggle(const ReportBreakdownChartSkeleton()),
+            loading: () =>
+                withGroupByToggle(const ReportBreakdownChartSkeleton()),
             error: (e, st) => SizedBox(
               height: 280,
               child: FetchErrorState(
@@ -167,8 +188,9 @@ class BreakdownTab extends ConsumerWidget {
             buckets: breakdown.buckets,
             selectedId: selected?.id,
             onSelectionChanged: selection.select,
-            searchLabel:
-                query.groupBy == ReportGroupBy.category ? 'Search categories' : 'Search merchants',
+            searchLabel: query.groupBy == ReportGroupBy.category
+                ? 'Search categories'
+                : 'Search merchants',
           ),
           // What the selected slice is made of comes straight after the chart it opens out of —
           // before the Summary, which then describes whichever of the slice or a piece is

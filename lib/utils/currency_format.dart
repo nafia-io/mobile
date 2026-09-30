@@ -15,8 +15,9 @@ import 'package:intl/intl.dart';
 /// currency capture still renders sensibly.
 const String kDefaultCurrency = 'USD';
 
-String _normalize(String? code) =>
-    (code == null || code.trim().isEmpty) ? kDefaultCurrency : code.trim().toUpperCase();
+String _normalize(String? code) => (code == null || code.trim().isEmpty)
+    ? kDefaultCurrency
+    : code.trim().toUpperCase();
 
 /// The normalized (uppercased, USD-defaulted) form of a currency code — the
 /// canonical string every "is this row's currency the same as that one" check
@@ -48,8 +49,11 @@ NumberFormat _formatFor(String? currencyCode, int? decimalDigits) {
 
 /// Formats a major-unit amount (dollars, euros — not cents) in [currencyCode].
 /// [decimalDigits] defaults to the currency's own convention (2 for USD, 0 for JPY).
-String formatAmount(double amount, String? currencyCode, {int? decimalDigits}) =>
-    _formatFor(currencyCode, decimalDigits).format(amount);
+String formatAmount(
+  double amount,
+  String? currencyCode, {
+  int? decimalDigits,
+}) => _formatFor(currencyCode, decimalDigits).format(amount);
 
 /// The memoised `NumberFormat` itself, for a call site that formats many values and
 /// wants to hold onto one instance. Prefer [formatAmount] for a single value.
@@ -68,9 +72,30 @@ String formatSignedAmount(double amount, String? currencyCode) {
 /// exposes no equivalent lookup, so the exceptions are listed and everything else
 /// falls back to 2.
 const Map<String, int> _minorUnitExponents = {
-  'BIF': 0, 'CLP': 0, 'DJF': 0, 'GNF': 0, 'ISK': 0, 'JPY': 0, 'KMF': 0, 'KRW': 0,
-  'PYG': 0, 'RWF': 0, 'UGX': 0, 'UYI': 0, 'VND': 0, 'VUV': 0, 'XAF': 0, 'XOF': 0, 'XPF': 0,
-  'BHD': 3, 'IQD': 3, 'JOD': 3, 'KWD': 3, 'LYD': 3, 'OMR': 3, 'TND': 3,
+  'BIF': 0,
+  'CLP': 0,
+  'DJF': 0,
+  'GNF': 0,
+  'ISK': 0,
+  'JPY': 0,
+  'KMF': 0,
+  'KRW': 0,
+  'PYG': 0,
+  'RWF': 0,
+  'UGX': 0,
+  'UYI': 0,
+  'VND': 0,
+  'VUV': 0,
+  'XAF': 0,
+  'XOF': 0,
+  'XPF': 0,
+  'BHD': 3,
+  'IQD': 3,
+  'JOD': 3,
+  'KWD': 3,
+  'LYD': 3,
+  'OMR': 3,
+  'TND': 3,
 };
 
 int minorUnitExponentFor(String? currencyCode) =>
@@ -97,7 +122,8 @@ String formatMinorUnits(int amountMinorUnits, String? currencyCode) {
 
 /// Just the symbol (e.g. `$`, `€`) for [currencyCode] — for composing an amount live
 /// in an entry field rather than formatting a finished string.
-String currencySymbolFor(String? currencyCode) => _formatFor(currencyCode, null).currencySymbol;
+String currencySymbolFor(String? currencyCode) =>
+    _formatFor(currencyCode, null).currencySymbol;
 
 /// The ISO code to show next to an amount when it's actually ambiguous —
 /// [currencyCode] differs from [referenceCurrencyCode] (a user's reporting
@@ -144,10 +170,12 @@ String formatCompactAmount(double amount, String? currencyCode) {
     final fixed = v < 10
         ? v.toStringAsFixed(2)
         : v < 100
-            ? v.toStringAsFixed(1)
-            : v.toStringAsFixed(0);
+        ? v.toStringAsFixed(1)
+        : v.toStringAsFixed(0);
     return fixed.contains('.')
-        ? fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+        ? fixed
+              .replaceFirst(RegExp(r'0+$'), '')
+              .replaceFirst(RegExp(r'\.$'), '')
         : fixed;
   }
 

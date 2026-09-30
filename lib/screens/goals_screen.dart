@@ -14,6 +14,7 @@ import '../widgets/floating_add_button.dart';
 import '../widgets/goals/goals_widgets.dart';
 
 import '../widgets/glass_card.dart';
+
 class GoalsScreen extends ConsumerStatefulWidget {
   /// Opens the create-goal sheet automatically once this screen has loaded
   /// — used when navigating here specifically to add a goal (e.g. the home
@@ -241,19 +242,19 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
-        sliver: SliverToBoxAdapter(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: context.nc.textMuted,
-              letterSpacing: 1.0,
-            ),
-          ),
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+    sliver: SliverToBoxAdapter(
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: context.nc.textMuted,
+          letterSpacing: 1.0,
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// A group of goal cards rendered as one continuous rounded card with hairline
@@ -271,31 +272,31 @@ class _GoalCardGroup extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(primaryCurrencyProvider);
     return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-        sliver: SliverToBoxAdapter(
-          child: Container(
-            decoration: glassSurfaceDecoration(context, radius: 20),
-            child: Column(
-              children: [
-                for (int i = 0; i < goals.length; i++) ...[
-                  GoalCard(
-                    goal: goals[i],
-                    color: goalColor(colorIndexOf(goals[i])),
-                    currency: currency,
-                    onTap: () => context.push('/goals/${goals[i].id}'),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+      sliver: SliverToBoxAdapter(
+        child: Container(
+          decoration: glassSurfaceDecoration(context, radius: 20),
+          child: Column(
+            children: [
+              for (int i = 0; i < goals.length; i++) ...[
+                GoalCard(
+                  goal: goals[i],
+                  color: goalColor(colorIndexOf(goals[i])),
+                  currency: currency,
+                  onTap: () => context.push('/goals/${goals[i].id}'),
+                ),
+                if (i < goals.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 68,
+                    endIndent: 16,
+                    color: context.nc.borderLight,
                   ),
-                  if (i < goals.length - 1)
-                    Divider(
-                      height: 1,
-                      indent: 68,
-                      endIndent: 16,
-                      color: context.nc.borderLight,
-                    ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    );
   }
 }

@@ -6,12 +6,12 @@ import 'package:nafia/config/theme.dart';
 import 'package:nafia/widgets/home/subscription_blocked_banner.dart';
 
 Widget _host({required bool readOnly}) => ProviderScope(
-      overrides: [isReadOnlyProvider.overrideWithValue(readOnly)],
-      child: MaterialApp(
-        theme: NafiaTheme.light,
-        home: const Scaffold(body: SubscriptionBlockedBanner()),
-      ),
-    );
+  overrides: [isReadOnlyProvider.overrideWithValue(readOnly)],
+  child: MaterialApp(
+    theme: NafiaTheme.light,
+    home: const Scaffold(body: SubscriptionBlockedBanner()),
+  ),
+);
 
 void main() {
   testWidgets('shows when read-only', (tester) async {

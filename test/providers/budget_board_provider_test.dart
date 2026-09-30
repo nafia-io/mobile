@@ -67,13 +67,17 @@ void main() {
         budgetsProvider.overrideWith(() => _FixedBudgetsNotifier(budgetsState)),
         selectedBudgetMonthProvider.overrideWith(() => _FixedMonthNotifier()),
         categoriesConfigProvider.overrideWith(
-          () => _FixedCategoriesNotifier(CategoriesState(categories: categories)),
+          () =>
+              _FixedCategoriesNotifier(CategoriesState(categories: categories)),
         ),
         spendingBreakdownProvider.overrideWith(
           (ref, query) async => SpendingBreakdown(
             year: query.year,
             month: query.monthNumber,
-            totalExpenses: breakdownCategories.fold(0.0, (s, c) => s + c.totalSpent),
+            totalExpenses: breakdownCategories.fold(
+              0.0,
+              (s, c) => s + c.totalSpent,
+            ),
             hasData: breakdownCategories.isNotEmpty,
             categories: breakdownCategories,
           ),
@@ -92,7 +96,9 @@ void main() {
     final month = container.read(selectedBudgetMonthProvider);
     // FutureProviders start in AsyncLoading; the derived budgetBoardProvider
     // only sees their resolved data once these have settled.
-    await container.read(spendingBreakdownProvider(InsightsQuery(month: month)).future);
+    await container.read(
+      spendingBreakdownProvider(InsightsQuery(month: month)).future,
+    );
     await container.read(spendingSeriesProvider(month).future);
     return container.read(budgetBoardProvider);
   }
@@ -100,8 +106,20 @@ void main() {
   test('splits budgeted entries into attention vs onTrack by status', () async {
     final container = buildContainer(
       budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450, spent: 684),
-        BudgetWithSpending(id: 'b2', categoryId: 'groceries', categoryName: 'Groceries', monthlyLimit: 250, spent: 50),
+        BudgetWithSpending(
+          id: 'b1',
+          categoryId: 'dining',
+          categoryName: 'Dining',
+          monthlyLimit: 450,
+          spent: 684,
+        ),
+        BudgetWithSpending(
+          id: 'b2',
+          categoryId: 'groceries',
+          categoryName: 'Groceries',
+          monthlyLimit: 250,
+          spent: 50,
+        ),
       ],
       breakdownCategories: const [],
     );
@@ -114,62 +132,128 @@ void main() {
     expect(board.onTrack.map((e) => e.category.id), ['groceries']);
   });
 
-  test('unbudgeted entries exclude budgeted categories and sort by spend descending', () async {
-    final container = buildContainer(
-      budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450, spent: 100),
-      ],
-      breakdownCategories: const [
-        CategoryBreakdown(categoryId: 'dining', categoryName: 'Dining', totalSpent: 100, percentage: 10, transactionCount: 3),
-        CategoryBreakdown(categoryId: 'travel', categoryName: 'Travel', totalSpent: 633, percentage: 60, transactionCount: 2),
-        CategoryBreakdown(categoryId: 'groceries', categoryName: 'Groceries', totalSpent: 50, percentage: 5, transactionCount: 1),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'unbudgeted entries exclude budgeted categories and sort by spend descending',
+    () async {
+      final container = buildContainer(
+        budgets: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            monthlyLimit: 450,
+            spent: 100,
+          ),
+        ],
+        breakdownCategories: const [
+          CategoryBreakdown(
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            totalSpent: 100,
+            percentage: 10,
+            transactionCount: 3,
+          ),
+          CategoryBreakdown(
+            categoryId: 'travel',
+            categoryName: 'Travel',
+            totalSpent: 633,
+            percentage: 60,
+            transactionCount: 2,
+          ),
+          CategoryBreakdown(
+            categoryId: 'groceries',
+            categoryName: 'Groceries',
+            totalSpent: 50,
+            percentage: 5,
+            transactionCount: 1,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    final board = await readBoard(container);
+      final board = await readBoard(container);
 
-    expect(board.unbudgeted.map((e) => e.category.id), ['travel', 'groceries']);
-    expect(board.unbudgeted.fold(0.0, (s, e) => s + e.spent), 683.0);
-  });
+      expect(board.unbudgeted.map((e) => e.category.id), [
+        'travel',
+        'groceries',
+      ]);
+      expect(board.unbudgeted.fold(0.0, (s, e) => s + e.spent), 683.0);
+    },
+  );
 
-  test('totalBudgeted/totalSpent come from the budgets overview, not the breakdown', () async {
-    final container = buildContainer(
-      budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450, spent: 100),
-      ],
-      breakdownCategories: const [
-        CategoryBreakdown(categoryId: 'dining', categoryName: 'Dining', totalSpent: 100, percentage: 100, transactionCount: 1),
-        CategoryBreakdown(categoryId: 'travel', categoryName: 'Travel', totalSpent: 633, percentage: 0, transactionCount: 2),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'totalBudgeted/totalSpent come from the budgets overview, not the breakdown',
+    () async {
+      final container = buildContainer(
+        budgets: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            monthlyLimit: 450,
+            spent: 100,
+          ),
+        ],
+        breakdownCategories: const [
+          CategoryBreakdown(
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            totalSpent: 100,
+            percentage: 100,
+            transactionCount: 1,
+          ),
+          CategoryBreakdown(
+            categoryId: 'travel',
+            categoryName: 'Travel',
+            totalSpent: 633,
+            percentage: 0,
+            transactionCount: 2,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    final board = await readBoard(container);
+      final board = await readBoard(container);
 
-    expect(board.totalBudgeted, 450.0);
-    expect(board.totalSpent, 100.0); // NOT 100 + 633
-  });
+      expect(board.totalBudgeted, 450.0);
+      expect(board.totalSpent, 100.0); // NOT 100 + 633
+    },
+  );
 
-  test('a renamed category resolves live rather than the budget\'s stale snapshot name', () async {
-    final container = buildContainer(
-      budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Old Dining Name', monthlyLimit: 450, spent: 100),
-      ],
-      breakdownCategories: const [],
-      categories: const [Category(id: 'dining', name: 'Dining (renamed)')],
-    );
-    addTearDown(container.dispose);
+  test(
+    'a renamed category resolves live rather than the budget\'s stale snapshot name',
+    () async {
+      final container = buildContainer(
+        budgets: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'dining',
+            categoryName: 'Old Dining Name',
+            monthlyLimit: 450,
+            spent: 100,
+          ),
+        ],
+        breakdownCategories: const [],
+        categories: const [Category(id: 'dining', name: 'Dining (renamed)')],
+      );
+      addTearDown(container.dispose);
 
-    final board = await readBoard(container);
+      final board = await readBoard(container);
 
-    expect(board.onTrack.single.category.name, 'Dining (renamed)');
-  });
+      expect(board.onTrack.single.category.name, 'Dining (renamed)');
+    },
+  );
 
   test('an empty breakdown produces no unbudgeted entries', () async {
     final container = buildContainer(
       budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450, spent: 100),
+        BudgetWithSpending(
+          id: 'b1',
+          categoryId: 'dining',
+          categoryName: 'Dining',
+          monthlyLimit: 450,
+          spent: 100,
+        ),
       ],
       breakdownCategories: const [],
     );
@@ -180,20 +264,33 @@ void main() {
     expect(board.unbudgeted, isEmpty);
   });
 
-  test('series data attaches to the matching budgeted entry by categoryId', () async {
-    final container = buildContainer(
-      budgets: const [
-        BudgetWithSpending(id: 'b1', categoryId: 'dining', categoryName: 'Dining', monthlyLimit: 450, spent: 100),
-      ],
-      breakdownCategories: const [],
-      series: const [
-        CategorySeries(categoryId: 'dining', categoryName: 'Dining', byMonth: [300.0, 400.0, 100.0]),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'series data attaches to the matching budgeted entry by categoryId',
+    () async {
+      final container = buildContainer(
+        budgets: const [
+          BudgetWithSpending(
+            id: 'b1',
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            monthlyLimit: 450,
+            spent: 100,
+          ),
+        ],
+        breakdownCategories: const [],
+        series: const [
+          CategorySeries(
+            categoryId: 'dining',
+            categoryName: 'Dining',
+            byMonth: [300.0, 400.0, 100.0],
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    final board = await readBoard(container);
+      final board = await readBoard(container);
 
-    expect(board.onTrack.single.series?.byMonth, [300.0, 400.0, 100.0]);
-  });
+      expect(board.onTrack.single.series?.byMonth, [300.0, 400.0, 100.0]);
+    },
+  );
 }

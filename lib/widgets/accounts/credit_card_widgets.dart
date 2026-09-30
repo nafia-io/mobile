@@ -90,7 +90,11 @@ class CreditUtilizationBar extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 '$percent% used',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
               ),
             ],
           ),
@@ -131,7 +135,11 @@ class DueDatePill extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -150,7 +158,11 @@ class DueDatePill extends StatelessWidget {
 class CreditCardDetailPanel extends StatelessWidget {
   final ConnectionAccount account;
   final DateTime now;
-  const CreditCardDetailPanel({super.key, required this.account, required this.now});
+  const CreditCardDetailPanel({
+    super.key,
+    required this.account,
+    required this.now,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +234,7 @@ class CreditCardDetailPanel extends StatelessWidget {
             value: details.lastPaymentAmount == null
                 ? null
                 : '${formatAmount(details.lastPaymentAmount!, currency)}'
-                    '${details.lastPaymentDate != null ? ' · ${_shortDate(details.lastPaymentDate!)}' : ''}',
+                      '${details.lastPaymentDate != null ? ' · ${_shortDate(details.lastPaymentDate!)}' : ''}',
           ),
           if (apr?.aprPercentage != null)
             _DetailRow(
@@ -239,7 +251,20 @@ class CreditCardDetailPanel extends StatelessWidget {
   }
 
   static String _shortDate(DateTime d) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[d.month - 1]} ${d.day}';
   }
 }
@@ -248,7 +273,11 @@ class _Stat extends StatelessWidget {
   final String label;
   final String value;
   final bool emphasis;
-  const _Stat({required this.label, required this.value, this.emphasis = false});
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.emphasis = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +328,10 @@ class _DetailRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 13.5, color: context.nc.textSecondary)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 13.5, color: context.nc.textSecondary),
+          ),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
@@ -325,7 +357,11 @@ class _InterestCallout extends StatelessWidget {
   final double amount;
   final String currency;
   final CreditDueInfo due;
-  const _InterestCallout({required this.amount, required this.currency, required this.due});
+  const _InterestCallout({
+    required this.amount,
+    required this.currency,
+    required this.due,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -349,13 +385,21 @@ class _InterestCallout extends StatelessWidget {
               children: [
                 Text(
                   'Interest charged · ${formatAmount(amount, currency)}',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Paying the full statement balance by the due date is what stops '
                   'interest accruing on this card.',
-                  style: TextStyle(fontSize: 12, height: 1.4, color: context.nc.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: context.nc.textSecondary,
+                  ),
                 ),
               ],
             ),

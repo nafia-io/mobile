@@ -27,21 +27,32 @@ class EmptyStatePlaceholder extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(color: context.nc.muted, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              shape: BoxShape.circle,
+            ),
             child: Icon(icon, size: 28, color: context.nc.textMuted),
           ),
           const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textPrimary,
+            ),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
             Text(
               subtitle!,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.nc.textMuted,
+                height: 1.5,
+              ),
             ),
           ],
         ],

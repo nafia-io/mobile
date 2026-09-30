@@ -35,7 +35,11 @@ List<Color> reportSubcategoryColors(Color base, int count) {
   final step = count > 1 ? math.min(0.11, 0.33 / (count - 1)) : 0.0;
   return [
     for (var i = 0; i < count; i++)
-      hsl.withLightness((start + direction * step * i).clamp(0.15, 0.88).toDouble()).toColor(),
+      hsl
+          .withLightness(
+            (start + direction * step * i).clamp(0.15, 0.88).toDouble(),
+          )
+          .toColor(),
   ];
 }
 
@@ -88,10 +92,14 @@ class ReportBreakdownChart extends StatelessWidget {
   DonutSplit? _split() {
     final id = selectedId;
     final sub = subcategories;
-    if (id == null || sub == null || sub.incomplete || sub.buckets.length < 2) return null;
+    if (id == null || sub == null || sub.incomplete || sub.buckets.length < 2)
+      return null;
     final parent = breakdown.buckets.where((b) => b.id == id).firstOrNull;
     if (parent == null) return null;
-    final shades = reportSubcategoryColors(reportBucketColor(parent), sub.buckets.length);
+    final shades = reportSubcategoryColors(
+      reportBucketColor(parent),
+      sub.buckets.length,
+    );
     return DonutSplit(
       parentId: id,
       pieces: [
@@ -123,7 +131,9 @@ class ReportBreakdownChart extends StatelessWidget {
           percentage: bucket.percentage,
           // A slice short a dropped currency shows "—" rather than an understated
           // figure, same rule as everywhere else money is blanked.
-          amountLabel: breakdown.incomplete ? '—' : formatAmount(bucket.amount, currency),
+          amountLabel: breakdown.incomplete
+              ? '—'
+              : formatAmount(bucket.amount, currency),
         ),
     ];
 
@@ -138,7 +148,9 @@ class ReportBreakdownChart extends StatelessWidget {
       selectedPieceId: selectedPieceId,
       onPieceSelected: onPieceSelected,
       centerLabel: _CenterTotal(
-        text: breakdown.incomplete ? '—' : formatAmount(breakdown.total, currency, decimalDigits: 0),
+        text: breakdown.incomplete
+            ? '—'
+            : formatAmount(breakdown.total, currency, decimalDigits: 0),
       ),
     );
   }
@@ -146,16 +158,19 @@ class ReportBreakdownChart extends StatelessWidget {
 
 /// The centre label's two text styles, shared by the real label and its skeleton so the
 /// skeleton's boxes are the real text's boxes — the swap moves nothing.
-TextStyle _centerLabelStyle(BuildContext context) =>
-    TextStyle(fontSize: 13, color: context.nc.textMuted, fontWeight: FontWeight.w600);
+TextStyle _centerLabelStyle(BuildContext context) => TextStyle(
+  fontSize: 13,
+  color: context.nc.textMuted,
+  fontWeight: FontWeight.w600,
+);
 
 TextStyle _centerAmountStyle(BuildContext context) => TextStyle(
-      fontSize: 26,
-      fontWeight: FontWeight.w800,
-      color: context.nc.textPrimary,
-      fontFamily: 'monospace',
-      letterSpacing: -1,
-    );
+  fontSize: 26,
+  fontWeight: FontWeight.w800,
+  color: context.nc.textPrimary,
+  fontFamily: 'monospace',
+  letterSpacing: -1,
+);
 
 // Comfortably inside the hole (148 wide), leaving room to breathe against the ring.
 const _kCenterLabelWidth = 116.0;
@@ -236,7 +251,8 @@ class _SkeletonRingPainter extends CustomPainter {
       ..strokeWidth = kDonutRadius
       ..strokeCap = StrokeCap.butt;
 
-    final gap = _gapPx / midRadius; // arc length → radians, at the ring's mid-line
+    final gap =
+        _gapPx / midRadius; // arc length → radians, at the ring's mid-line
     var start = 0.0; // fl_chart's own start: 3 o'clock, sweeping clockwise
     for (final share in _shares) {
       final sweep = share * 2 * math.pi;
@@ -275,7 +291,11 @@ class _CenterTotal extends StatelessWidget {
             height: _lineHeight(context, _centerAmountStyle(context)),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(text, maxLines: 1, style: _centerAmountStyle(context)),
+              child: Text(
+                text,
+                maxLines: 1,
+                style: _centerAmountStyle(context),
+              ),
             ),
           ),
         ],
@@ -288,7 +308,10 @@ class _CenterTotal extends StatelessWidget {
 /// style merged in and the user's text scale applied — the same box `SkeletonText` reserves.
 double _lineHeight(BuildContext context, TextStyle style) {
   final painter = TextPainter(
-    text: TextSpan(text: '0', style: DefaultTextStyle.of(context).style.merge(style)),
+    text: TextSpan(
+      text: '0',
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,

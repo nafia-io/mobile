@@ -19,10 +19,7 @@ import '../models/app_notification.dart';
 /// "the app is telling you something", so a notification now reads as part of the
 /// app's own voice instead of shouting over the header.
 class NotificationPalette {
-  const NotificationPalette({
-    required this.accent,
-    required this.surface,
-  });
+  const NotificationPalette({required this.accent, required this.surface});
 
   /// Icon, icon plate and hairline border. The only saturated colour on the card.
   final Color accent;
@@ -50,19 +47,37 @@ class NotificationPalette {
 NotificationPalette paletteFor(NotificationStyle style, BuildContext context) {
   switch (style) {
     case NotificationStyle.brand:
-      return NotificationPalette(accent: NafiaColors.brand, surface: context.nc.brandLight);
+      return NotificationPalette(
+        accent: NafiaColors.brand,
+        surface: context.nc.brandLight,
+      );
     case NotificationStyle.success:
-      return NotificationPalette(accent: context.nc.positive, surface: context.nc.positiveSurface);
+      return NotificationPalette(
+        accent: context.nc.positive,
+        surface: context.nc.positiveSurface,
+      );
     case NotificationStyle.danger:
-      return NotificationPalette(accent: context.nc.negative, surface: context.nc.negativeSurface);
+      return NotificationPalette(
+        accent: context.nc.negative,
+        surface: context.nc.negativeSurface,
+      );
     case NotificationStyle.warning:
-      return NotificationPalette(accent: context.nc.warning, surface: context.nc.warningSurface);
+      return NotificationPalette(
+        accent: context.nc.warning,
+        surface: context.nc.warningSurface,
+      );
     case NotificationStyle.gold:
-      return NotificationPalette(accent: NafiaColors.gold, surface: context.nc.goldLight);
+      return NotificationPalette(
+        accent: NafiaColors.gold,
+        surface: context.nc.goldLight,
+      );
     case NotificationStyle.info:
       // Neutral by design — "info" is the register with no status attached, so it
       // borrows the app's plain muted surface rather than inventing a sixth hue.
-      return NotificationPalette(accent: context.nc.textSecondary, surface: context.nc.muted);
+      return NotificationPalette(
+        accent: context.nc.textSecondary,
+        surface: context.nc.muted,
+      );
   }
 }
 

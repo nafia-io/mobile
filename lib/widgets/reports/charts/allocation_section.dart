@@ -96,8 +96,7 @@ class AllocationSection extends StatelessWidget {
     // Income only becomes a mark on the bar when it is no longer the bar's edge.
     final showIncomeMarker = hasIncome && snap.netFlow < 0 && outflow > income;
 
-    double fractionOf(double v) =>
-        hasIncome ? (v / whole).clamp(0.0, 1.0) : 0;
+    double fractionOf(double v) => hasIncome ? (v / whole).clamp(0.0, 1.0) : 0;
     String pctLabel(double v) =>
         hasIncome ? '${((v / income) * 100).round()}%' : '—';
     String money(double v) => incomplete ? '—' : currencyFmt.format(v);
@@ -467,8 +466,9 @@ class _AllocationBar extends StatelessWidget {
         .clamp(0.0, math.max(0.0, width - _labelWidth))
         .toDouble();
     const hit = 24.0;
-    final hitLeft =
-        (x - hit / 2).clamp(0.0, math.max(0.0, width - hit)).toDouble();
+    final hitLeft = (x - hit / 2)
+        .clamp(0.0, math.max(0.0, width - hit))
+        .toDouble();
 
     return [
       Positioned(

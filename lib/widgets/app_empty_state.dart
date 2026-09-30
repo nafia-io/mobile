@@ -63,7 +63,10 @@ class AppEmptyState extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(color: context.nc.muted, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              shape: BoxShape.circle,
+            ),
             child: Icon(icon, color: context.nc.textMuted, size: 28),
           ),
           const SizedBox(height: 16),
@@ -80,7 +83,11 @@ class AppEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+            style: TextStyle(
+              fontSize: 13,
+              color: context.nc.textMuted,
+              height: 1.5,
+            ),
           ),
           if (buttonLabel != null) ...[
             const SizedBox(height: 24),
@@ -96,12 +103,19 @@ class AppEmptyState extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.4),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.4),
+                        width: 1.4,
+                      ),
                     ),
                     child: Center(
                       child: Text(
                         buttonLabel!,
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: accentColor),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: accentColor,
+                        ),
                       ),
                     ),
                   ),

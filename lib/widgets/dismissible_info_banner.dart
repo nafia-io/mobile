@@ -175,7 +175,11 @@ class _InfoBannerCard extends StatelessWidget {
                   // that textMuted's contrast against them reads as barely
                   // legible; textSecondary is still visually de-emphasized
                   // relative to the title but stays comfortably readable.
-                  style: TextStyle(fontSize: 12, color: context.nc.textSecondary, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.nc.textSecondary,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -184,7 +188,11 @@ class _InfoBannerCard extends StatelessWidget {
             width: 32,
             height: 32,
             child: IconButton(
-              icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: context.nc.textMuted,
+              ),
               padding: EdgeInsets.zero,
               onPressed: onDismiss,
             ),

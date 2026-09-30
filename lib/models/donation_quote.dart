@@ -51,18 +51,18 @@ class DonationQuote {
   });
 
   factory DonationQuote.fromJson(Map<String, dynamic> json) => DonationQuote(
-        enteredAmount: (json['enteredAmount'] as num).toInt(),
-        enteredCurrency: json['enteredCurrency'] as String? ?? kDefaultCurrency,
-        chargeAmount: (json['chargeAmount'] as num).toInt(),
-        chargeCurrency: json['chargeCurrency'] as String? ?? kDefaultCurrency,
-        exchangeRate: (json['exchangeRate'] as num?)?.toDouble(),
-        processingFeeAmount: (json['processingFeeAmount'] as num?)?.toInt() ?? 0,
-        platformFeeAmount: (json['platformFeeAmount'] as num?)?.toInt() ?? 0,
-        fundReceivesAmount: (json['fundReceivesAmount'] as num?)?.toInt() ?? 0,
-        processingFeeCoveredByPlatform:
-            json['processingFeeCoveredByPlatform'] as bool? ?? true,
-        coveredFeeAmount: (json['coveredFeeAmount'] as num?)?.toInt() ?? 0,
-      );
+    enteredAmount: (json['enteredAmount'] as num).toInt(),
+    enteredCurrency: json['enteredCurrency'] as String? ?? kDefaultCurrency,
+    chargeAmount: (json['chargeAmount'] as num).toInt(),
+    chargeCurrency: json['chargeCurrency'] as String? ?? kDefaultCurrency,
+    exchangeRate: (json['exchangeRate'] as num?)?.toDouble(),
+    processingFeeAmount: (json['processingFeeAmount'] as num?)?.toInt() ?? 0,
+    platformFeeAmount: (json['platformFeeAmount'] as num?)?.toInt() ?? 0,
+    fundReceivesAmount: (json['fundReceivesAmount'] as num?)?.toInt() ?? 0,
+    processingFeeCoveredByPlatform:
+        json['processingFeeCoveredByPlatform'] as bool? ?? true,
+    coveredFeeAmount: (json['coveredFeeAmount'] as num?)?.toInt() ?? 0,
+  );
 
   /// True when the donor's money is converted before we charge it.
   bool get isConverted => exchangeRate != null;

@@ -27,7 +27,11 @@ String relativeDayLabel(
 }) {
   final reference = now ?? DateTime.now();
   final today = DateTime(reference.year, reference.month, reference.day);
-  final yesterday = DateTime(reference.year, reference.month, reference.day - 1);
+  final yesterday = DateTime(
+    reference.year,
+    reference.month,
+    reference.day - 1,
+  );
   final d = DateTime(day.year, day.month, day.day);
   if (d == today) return 'Today';
   if (d == yesterday) return 'Yesterday';

@@ -145,8 +145,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       child: AnimatedBuilder(
                         animation: _breathController,
                         builder: (context, child) {
-                          final t = Curves.easeInOut.transform(_breathController.value);
-                          return Opacity(opacity: 0.35 + (0.65 * t), child: child);
+                          final t = Curves.easeInOut.transform(
+                            _breathController.value,
+                          );
+                          return Opacity(
+                            opacity: 0.35 + (0.65 * t),
+                            child: child,
+                          );
                         },
                         child: const NafiaMark(height: 64),
                       ),
@@ -270,7 +275,11 @@ class _RetryButtonState extends State<_RetryButton> {
                     ),
                   ]
                 : [
-                    Icon(Icons.refresh_rounded, size: 18, color: NafiaColors.brand),
+                    Icon(
+                      Icons.refresh_rounded,
+                      size: 18,
+                      color: NafiaColors.brand,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Try again',

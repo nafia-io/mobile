@@ -31,7 +31,10 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
   }
 
   Future<void> _openOptionsSheet(bool skipNextCharge) async {
-    final action = await showRoundUpsOptionsSheet(context, skipNextCharge: skipNextCharge);
+    final action = await showRoundUpsOptionsSheet(
+      context,
+      skipNextCharge: skipNextCharge,
+    );
     if (!mounted || action == null) return;
     switch (action) {
       case RoundUpsMenuAction.editSetup:
@@ -45,7 +48,9 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
 
   Future<void> _skipNextCharge(bool alreadySkipped) async {
     if (alreadySkipped) {
-      final ok = await ref.read(roundUpsProvider.notifier).skipNextCharge(skip: false);
+      final ok = await ref
+          .read(roundUpsProvider.notifier)
+          .skipNextCharge(skip: false);
       if (!ok && mounted) _showError('Could not undo the skip');
       return;
     }
@@ -96,7 +101,10 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
         actions: [
           if (overview != null && overview.hasSetup)
             IconButton(
-              icon: Icon(Icons.more_vert_rounded, color: context.nc.textPrimary),
+              icon: Icon(
+                Icons.more_vert_rounded,
+                color: context.nc.textPrimary,
+              ),
               onPressed: () => _openOptionsSheet(overview.skipNextCharge),
             ),
         ],
@@ -125,7 +133,8 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
                                 icon: Icons.currency_exchange_rounded,
                                 accentColor: context.nc.positive,
                                 title: 'Set up Round Ups',
-                                message: 'Select the accounts you want to track and choose when your accumulated round ups should be charged.',
+                                message:
+                                    'Select the accounts you want to track and choose when your accumulated round ups should be charged.',
                                 buttonLabel: 'Set Up Round Ups',
                                 onButtonTap: _openSetup,
                               ),

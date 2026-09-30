@@ -12,29 +12,32 @@ MonthlySummaryData _month({
   double sadaqah = 150,
   bool incomplete = false,
   int month = 9,
-}) =>
-    MonthlySummaryData(
-      year: 2026,
-      month: month,
-      income: income,
-      expenses: expenses,
-      netFlow: netFlow,
-      sadaqah: sadaqah,
-      incomplete: incomplete,
-    );
+}) => MonthlySummaryData(
+  year: 2026,
+  month: month,
+  income: income,
+  expenses: expenses,
+  netFlow: netFlow,
+  sadaqah: sadaqah,
+  incomplete: incomplete,
+);
 
 Future<void> _pump(WidgetTester tester, MonthlySnapshot snapshot) =>
-    tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: MonthlySnapshotCard(snapshot: snapshot),
+    tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MonthlySnapshotCard(snapshot: snapshot),
+          ),
         ),
       ),
-    ));
+    );
 
 void main() {
-  testWidgets('the stat cards render in the reporting currency', (tester) async {
+  testWidgets('the stat cards render in the reporting currency', (
+    tester,
+  ) async {
     // The screen used to format with `currencyFormatFor(null)`, i.e. USD for
     // everyone, regardless of what the server had converted into.
     await _pump(
@@ -47,7 +50,9 @@ void main() {
     expect(find.textContaining(r'$363'), findsNothing);
   });
 
-  testWidgets('an incomplete month blanks the figures and the deltas', (tester) async {
+  testWidgets('an incomplete month blanks the figures and the deltas', (
+    tester,
+  ) async {
     // Short, not approximate — an understated number is worse than no number, and
     // a percentage change computed against one is worse still.
     await _pump(
@@ -71,7 +76,12 @@ void main() {
       await _pump(
         tester,
         MonthlySnapshot(
-          current: _month(income: 300, expenses: 500, netFlow: -200, sadaqah: 100),
+          current: _month(
+            income: 300,
+            expenses: 500,
+            netFlow: -200,
+            sadaqah: 100,
+          ),
           previous: _month(
             income: 100,
             expenses: 400,
@@ -116,7 +126,13 @@ void main() {
         tester,
         MonthlySnapshot(
           current: _month(),
-          previous: _month(income: 0, expenses: 0, netFlow: 0, sadaqah: 0, month: 8),
+          previous: _month(
+            income: 0,
+            expenses: 0,
+            netFlow: 0,
+            sadaqah: 0,
+            month: 8,
+          ),
           currency: 'INR',
         ),
       );
@@ -132,31 +148,35 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(
-        theme: NafiaTheme.light,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(1.6),
-          ),
-          child: Scaffold(
-            body: MonthlySnapshotCard(
-              snapshot: MonthlySnapshot(
-                current: _month(income: 1000, expenses: 5000),
-                previous: _month(income: 100, expenses: 100, month: 8),
-                currency: 'INR',
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NafiaTheme.light,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.6),
+            ),
+            child: Scaffold(
+              body: MonthlySnapshotCard(
+                snapshot: MonthlySnapshot(
+                  current: _month(income: 1000, expenses: 5000),
+                  previous: _month(income: 100, expenses: 100, month: 8),
+                  currency: 'INR',
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
 
       expect(tester.takeException(), isNull);
     });
   });
 
   group('allocation key dots', () {
-    testWidgets('Spent and Sadaqah carry their bar segment colour', (tester) async {
+    testWidgets('Spent and Sadaqah carry their bar segment colour', (
+      tester,
+    ) async {
       await _pump(
         tester,
         MonthlySnapshot(current: _month(), previous: _month(), currency: 'INR'),
@@ -211,7 +231,10 @@ void main() {
         MonthlySnapshot(current: _month(), previous: _month(), currency: 'INR'),
       );
 
-      expect(find.byKey(const ValueKey('allocation-key-Net saved')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('allocation-key-Net saved')),
+        findsNothing,
+      );
     });
 
     testWidgets('the Net saved dot never moves its label off the tile centre', (
@@ -232,7 +255,9 @@ void main() {
       );
     });
 
-    testWidgets('a dot never moves its label off the tile centre', (tester) async {
+    testWidgets('a dot never moves its label off the tile centre', (
+      tester,
+    ) async {
       // The whole point of putting the key on the label: it must not shift
       // anything. Each label is centred in its tile, so it should sit on the
       // same vertical axis as the amount beneath it, dot or no dot.
@@ -241,7 +266,11 @@ void main() {
         MonthlySnapshot(current: _month(), previous: _month(), currency: 'INR'),
       );
 
-      for (final entry in {'Spent': '₹544', 'Sadaqah': '₹150', 'Income': '₹363'}.entries) {
+      for (final entry in {
+        'Spent': '₹544',
+        'Sadaqah': '₹150',
+        'Income': '₹363',
+      }.entries) {
         expect(
           tester.getCenter(find.text(entry.key)).dx,
           closeTo(tester.getCenter(find.text(entry.value)).dx, 0.01),
@@ -262,12 +291,14 @@ void main() {
           l: tester.getCenter(find.text(l)),
       };
 
-      await tester.pumpWidget(MaterialApp(
-        theme: NafiaTheme.light,
-        home: const Scaffold(
-          body: SingleChildScrollView(child: MonthlySnapshotCardSkeleton()),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: NafiaTheme.light,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: MonthlySnapshotCardSkeleton()),
+          ),
         ),
-      ));
+      );
 
       for (final l in real.keys) {
         expect(tester.getCenter(find.text(l)), real[l], reason: l);

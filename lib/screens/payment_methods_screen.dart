@@ -24,7 +24,8 @@ class PaymentMethodsScreen extends ConsumerStatefulWidget {
   const PaymentMethodsScreen({super.key});
 
   @override
-  ConsumerState<PaymentMethodsScreen> createState() => _PaymentMethodsScreenState();
+  ConsumerState<PaymentMethodsScreen> createState() =>
+      _PaymentMethodsScreenState();
 }
 
 class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
@@ -65,7 +66,10 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
       await _load();
     } on StripeException catch (e) {
       if (e.error.code != FailureCode.Canceled && mounted) {
-        showTopToast(context, message: e.error.localizedMessage ?? 'Card setup failed');
+        showTopToast(
+          context,
+          message: e.error.localizedMessage ?? 'Card setup failed',
+        );
       }
     } catch (e) {
       if (mounted) showTopToast(context, message: 'Could not add card: $e');
@@ -78,7 +82,8 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
     final ok = await showConfirmationSheet(
       context,
       title: 'Remove card?',
-      body: 'This card ending ${pm.last4} will be removed. You can add it again later.',
+      body:
+          'This card ending ${pm.last4} will be removed. You can add it again later.',
       confirmLabel: 'Remove',
       destructive: true,
     );
@@ -139,14 +144,26 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.credit_card_off_rounded, size: 40, color: nc.textMuted),
+              Icon(
+                Icons.credit_card_off_rounded,
+                size: 40,
+                color: nc.textMuted,
+              ),
               const SizedBox(height: 12),
-              Text('No cards saved yet',
-                  style: TextStyle(color: nc.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
+              Text(
+                'No cards saved yet',
+                style: TextStyle(
+                  color: nc.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text('Add one to give sadaqah or set up round-ups',
-                  style: TextStyle(color: nc.textSecondary, fontSize: 12.5),
-                  textAlign: TextAlign.center),
+              Text(
+                'Add one to give sadaqah or set up round-ups',
+                style: TextStyle(color: nc.textSecondary, fontSize: 12.5),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -167,7 +184,11 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
             ),
             child: Row(
               children: [
-                Icon(Icons.credit_card_rounded, color: nc.textSecondary, size: 22),
+                Icon(
+                  Icons.credit_card_rounded,
+                  color: nc.textSecondary,
+                  size: 22,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -217,7 +238,11 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: nc.textSecondary),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: nc.textSecondary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -248,7 +273,9 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
       case 'discover':
         return 'Discover';
       default:
-        return brand.isEmpty ? 'Card' : brand[0].toUpperCase() + brand.substring(1);
+        return brand.isEmpty
+            ? 'Card'
+            : brand[0].toUpperCase() + brand.substring(1);
     }
   }
 }

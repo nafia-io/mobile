@@ -8,20 +8,20 @@ enum NetWorthRange {
   all;
 
   String get wire => switch (this) {
-        NetWorthRange.oneMonth => '1M',
-        NetWorthRange.threeMonths => '3M',
-        NetWorthRange.sixMonths => '6M',
-        NetWorthRange.oneYear => '1Y',
-        NetWorthRange.all => 'ALL',
-      };
+    NetWorthRange.oneMonth => '1M',
+    NetWorthRange.threeMonths => '3M',
+    NetWorthRange.sixMonths => '6M',
+    NetWorthRange.oneYear => '1Y',
+    NetWorthRange.all => 'ALL',
+  };
 
   String get label => switch (this) {
-        NetWorthRange.oneMonth => '1M',
-        NetWorthRange.threeMonths => '3M',
-        NetWorthRange.sixMonths => '6M',
-        NetWorthRange.oneYear => '1Y',
-        NetWorthRange.all => 'All',
-      };
+    NetWorthRange.oneMonth => '1M',
+    NetWorthRange.threeMonths => '3M',
+    NetWorthRange.sixMonths => '6M',
+    NetWorthRange.oneYear => '1Y',
+    NetWorthRange.all => 'All',
+  };
 }
 
 /// One point on the chart — already converted into the reporting currency.
@@ -51,13 +51,13 @@ class NetWorthPoint {
   });
 
   factory NetWorthPoint.fromJson(Map<String, dynamic> json) => NetWorthPoint(
-        date: DateTime.parse(json['date'] as String),
-        netWorth: (json['netWorth'] as num).toDouble(),
-        assets: (json['assets'] as num).toDouble(),
-        liabilities: (json['liabilities'] as num).toDouble(),
-        estimated: json['estimated'] as bool? ?? false,
-        incomplete: json['incomplete'] as bool? ?? false,
-      );
+    date: DateTime.parse(json['date'] as String),
+    netWorth: (json['netWorth'] as num).toDouble(),
+    assets: (json['assets'] as num).toDouble(),
+    liabilities: (json['liabilities'] as num).toDouble(),
+    estimated: json['estimated'] as bool? ?? false,
+    incomplete: json['incomplete'] as bool? ?? false,
+  );
 }
 
 /// `GET /finances/net-worth/history`'s whole response.
@@ -74,7 +74,8 @@ class NetWorthHistory {
     required this.change,
   });
 
-  factory NetWorthHistory.fromJson(Map<String, dynamic> json) => NetWorthHistory(
+  factory NetWorthHistory.fromJson(Map<String, dynamic> json) =>
+      NetWorthHistory(
         currency: json['currency'] as String? ?? 'USD',
         granularity: json['granularity'] as String? ?? 'DAILY',
         points: (json['points'] as List<dynamic>? ?? [])
@@ -84,9 +85,9 @@ class NetWorthHistory {
       );
 
   static NetWorthHistory empty() => const NetWorthHistory(
-        currency: 'USD',
-        granularity: 'DAILY',
-        points: [],
-        change: null,
-      );
+    currency: 'USD',
+    granularity: 'DAILY',
+    points: [],
+    change: null,
+  );
 }

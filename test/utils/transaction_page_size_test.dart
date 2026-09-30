@@ -11,10 +11,7 @@ void main() {
     });
 
     test('never returns less than kTransactionPageSize', () {
-      expect(
-        transactionPageSizeForScreenHeight(1),
-        kTransactionPageSize,
-      );
+      expect(transactionPageSizeForScreenHeight(1), kTransactionPageSize);
     });
 
     test('never returns more than kMaxTransactionPageSize', () {
@@ -27,8 +24,8 @@ void main() {
     test('covers roughly two screens of rows for a typical phone height', () {
       const screenHeight = 850.0;
       final result = transactionPageSizeForScreenHeight(screenHeight);
-      final expected =
-          (2 * screenHeight / kEstimatedTransactionRowHeight).ceil();
+      final expected = (2 * screenHeight / kEstimatedTransactionRowHeight)
+          .ceil();
       expect(result, expected);
     });
   });

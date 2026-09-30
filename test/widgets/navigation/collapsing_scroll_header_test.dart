@@ -30,7 +30,9 @@ void main() {
     );
   }
 
-  testWidgets('hands the collapse travel to the child as bottom padding', (tester) async {
+  testWidgets('hands the collapse travel to the child as bottom padding', (
+    tester,
+  ) async {
     late EdgeInsets seen;
     await tester.pumpWidget(
       host(
@@ -49,28 +51,33 @@ void main() {
     expect(seen.bottom, 100);
   });
 
-  testWidgets('that padding flows into navBarClearance, so a tab clears both the bar and the clip', (tester) async {
-    late double clearance;
-    await tester.pumpWidget(
-      host(
-        expanded: 124,
-        collapsed: 58,
-        child: Builder(
-          builder: (context) {
-            clearance = context.navBarClearance;
-            return const SizedBox.expand();
-          },
+  testWidgets(
+    'that padding flows into navBarClearance, so a tab clears both the bar and the clip',
+    (tester) async {
+      late double clearance;
+      await tester.pumpWidget(
+        host(
+          expanded: 124,
+          collapsed: 58,
+          child: Builder(
+            builder: (context) {
+              clearance = context.navBarClearance;
+              return const SizedBox.expand();
+            },
+          ),
         ),
-      ),
-    );
+      );
 
-    // navBarClearance is just the inherited bottom padding (see
-    // scaffold_with_nav_bar_test.dart for why it no longer adds
-    // kNafiaNavBarHeight on top) — the device inset (34) + the travel (66).
-    expect(clearance, 34 + 66);
-  });
+      // navBarClearance is just the inherited bottom padding (see
+      // scaffold_with_nav_bar_test.dart for why it no longer adds
+      // kNafiaNavBarHeight on top) — the device inset (34) + the travel (66).
+      expect(clearance, 34 + 66);
+    },
+  );
 
-  testWidgets('a header with no travel leaves the inset untouched', (tester) async {
+  testWidgets('a header with no travel leaves the inset untouched', (
+    tester,
+  ) async {
     late EdgeInsets seen;
     await tester.pumpWidget(
       host(

@@ -25,7 +25,8 @@ class RenewSubscriptionScreen extends ConsumerStatefulWidget {
 }
 
 class _RenewSubscriptionScreenState
-    extends ConsumerState<RenewSubscriptionScreen> with TickerProviderStateMixin {
+    extends ConsumerState<RenewSubscriptionScreen>
+    with TickerProviderStateMixin {
   late final AnimationController _entrance;
   late final AnimationController _glow;
   bool _renewing = false;
@@ -52,19 +53,19 @@ class _RenewSubscriptionScreenState
   }
 
   Animation<double> _fade(double s, double e) => CurvedAnimation(
-        parent: _entrance,
-        curve: Interval(s, e, curve: Curves.easeOutCubic),
-      );
+    parent: _entrance,
+    curve: Interval(s, e, curve: Curves.easeOutCubic),
+  );
 
   Animation<Offset> _rise(double s, double e) => Tween<Offset>(
-        begin: const Offset(0, 0.12),
-        end: Offset.zero,
-      ).animate(_fade(s, e));
+    begin: const Offset(0, 0.12),
+    end: Offset.zero,
+  ).animate(_fade(s, e));
 
   Widget _staggered(double s, double e, Widget child) => FadeTransition(
-        opacity: _fade(s, e),
-        child: SlideTransition(position: _rise(s, e), child: child),
-      );
+    opacity: _fade(s, e),
+    child: SlideTransition(position: _rise(s, e), child: child),
+  );
 
   Future<void> _renew() async {
     setState(() => _renewing = true);
@@ -72,7 +73,10 @@ class _RenewSubscriptionScreenState
       await ref.read(subscriptionProvider.notifier).purchase();
       if (!mounted) return;
       Navigator.of(context).pop();
-      showTopToast(context, message: 'Welcome back — your subscription is active.');
+      showTopToast(
+        context,
+        message: 'Welcome back — your subscription is active.',
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _renewing = false);
@@ -86,7 +90,7 @@ class _RenewSubscriptionScreenState
     final priceLabel = offering == null
         ? '—'
         : '${currencySymbolFor(offering.currency)}'
-            '${(offering.priceCents / 100).toStringAsFixed(2)}';
+              '${(offering.priceCents / 100).toStringAsFixed(2)}';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -107,7 +111,10 @@ class _RenewSubscriptionScreenState
                     padding: const EdgeInsets.fromLTRB(0, 4, 8, 0),
                     child: IconButton(
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white70,
+                      ),
                     ),
                   ),
                 ),
@@ -138,8 +145,9 @@ class _RenewSubscriptionScreenState
                           0.45,
                           Text(
                             'Your subscription has ended',
-                            style: OnboardingText.headline(fontSize: 27)
-                                .copyWith(color: Colors.white),
+                            style: OnboardingText.headline(
+                              fontSize: 27,
+                            ).copyWith(color: Colors.white),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -197,7 +205,9 @@ class _RenewSubscriptionScreenState
                   1.0,
                   TextButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    style: TextButton.styleFrom(foregroundColor: Colors.white60),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white60,
+                    ),
                     child: const Text('Not now'),
                   ),
                 ),
@@ -211,104 +221,107 @@ class _RenewSubscriptionScreenState
   }
 
   Widget _icon() => AnimatedBuilder(
-        animation: Listenable.merge([_entrance, _glow]),
-        builder: (context, _) {
-          final t = Curves.elasticOut.transform(_fade(0, 0.5).value);
-          final g = _glow.value;
-          return Transform.scale(
-            scale: 0.6 + 0.4 * t,
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [NafiaColors.gold, Color(0xFFE8C468)],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: NafiaColors.gold.withValues(alpha: 0.25 + 0.2 * g),
-                    blurRadius: 30 + 14 * g,
-                    spreadRadius: 2 + 3 * g,
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.autorenew_rounded,
-                  color: Color(0xFF0A1128), size: 46),
+    animation: Listenable.merge([_entrance, _glow]),
+    builder: (context, _) {
+      final t = Curves.elasticOut.transform(_fade(0, 0.5).value);
+      final g = _glow.value;
+      return Transform.scale(
+        scale: 0.6 + 0.4 * t,
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [NafiaColors.gold, Color(0xFFE8C468)],
             ),
-          );
-        },
+            boxShadow: [
+              BoxShadow(
+                color: NafiaColors.gold.withValues(alpha: 0.25 + 0.2 * g),
+                blurRadius: 30 + 14 * g,
+                spreadRadius: 2 + 3 * g,
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.autorenew_rounded,
+            color: Color(0xFF0A1128),
+            size: 46,
+          ),
+        ),
       );
+    },
+  );
 
   Widget _priceCard(String priceLabel) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          'Nafia subscription',
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              'Nafia subscription',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Text(
-              '$priceLabel / mo',
-              style: NafiaNumberText.style(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: -0.4,
-              ),
-            ),
-          ],
+        Text(
+          '$priceLabel / mo',
+          style: NafiaNumberText.style(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            letterSpacing: -0.4,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _cta() => AnimatedBuilder(
-        animation: _glow,
-        builder: (context, _) => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: NafiaShadows.brandGlow(),
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton(
-              onPressed: _renewing ? null : _renew,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: NafiaColors.brandDeep,
-                disabledBackgroundColor: Colors.white70,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: _renewing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: NafiaColors.brandDeep,
-                      ),
-                    )
-                  : const Text(
-                      'Renew subscription',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
+    animation: _glow,
+    builder: (context, _) => DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: NafiaShadows.brandGlow(),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 56,
+        child: ElevatedButton(
+          onPressed: _renewing ? null : _renew,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: NafiaColors.brandDeep,
+            disabledBackgroundColor: Colors.white70,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
+          child: _renewing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: NafiaColors.brandDeep,
+                  ),
+                )
+              : const Text(
+                  'Renew subscription',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
         ),
-      );
+      ),
+    ),
+  );
 }

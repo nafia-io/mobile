@@ -36,7 +36,12 @@ class IslamicLatticePainter extends CustomPainter {
     }
   }
 
-  void _drawEightPointStar(Canvas canvas, Offset center, double r, Paint paint) {
+  void _drawEightPointStar(
+    Canvas canvas,
+    Offset center,
+    double r,
+    Paint paint,
+  ) {
     final squareA = Path();
     final squareB = Path();
     for (int i = 0; i < 4; i++) {
@@ -79,8 +84,11 @@ class IslamicLatticeBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (gradient != null) DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
-        const Positioned.fill(child: CustomPaint(painter: IslamicLatticePainter())),
+        if (gradient != null)
+          DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
+        const Positioned.fill(
+          child: CustomPaint(painter: IslamicLatticePainter()),
+        ),
         child,
       ],
     );

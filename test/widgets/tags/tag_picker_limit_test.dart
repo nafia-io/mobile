@@ -106,7 +106,9 @@ Future<void> _open(
 Future<void> _typeQuery(WidgetTester tester, String query) async {
   await tester.enterText(find.byType(TextField), query);
   await tester.pump();
-  await tester.pump(kSheetContentResizeDuration + const Duration(milliseconds: 20));
+  await tester.pump(
+    kSheetContentResizeDuration + const Duration(milliseconds: 20),
+  );
 }
 
 Finder _swatch(String hex) =>

@@ -31,14 +31,14 @@ class CharityFund {
   });
 
   factory CharityFund.fromJson(Map<String, dynamic> json) => CharityFund(
-        id: (json['id'] as num).toInt(),
-        label: json['label'] as String,
-        description: json['description'] as String,
-        iconKey: json['iconKey'] as String,
-        isZakat: json['isZakat'] as bool? ?? false,
-        currency: json['currency'] as String? ?? 'usd',
-        chargesEnabled: json['chargesEnabled'] as bool? ?? false,
-      );
+    id: (json['id'] as num).toInt(),
+    label: json['label'] as String,
+    description: json['description'] as String,
+    iconKey: json['iconKey'] as String,
+    isZakat: json['isZakat'] as bool? ?? false,
+    currency: json['currency'] as String? ?? 'usd',
+    chargesEnabled: json['chargesEnabled'] as bool? ?? false,
+  );
 
   static const _icons = {
     'zakat': Icons.auto_graph_rounded,
@@ -87,7 +87,8 @@ class CharityOrganization {
     this.funds = const [],
   });
 
-  factory CharityOrganization.fromJson(Map<String, dynamic> json) => CharityOrganization(
+  factory CharityOrganization.fromJson(Map<String, dynamic> json) =>
+      CharityOrganization(
         id: (json['id'] as num).toInt(),
         name: json['name'] as String,
         type: CharityOrganizationType.fromJson(json['type'] as String),

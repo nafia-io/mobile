@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
 import '../glass_card.dart';
+
 // ── Frequency toggle (One-time / Recurring) ───────────────────────────────────
 // Sliding-pill segmented control, matching the same mechanic as the app's tab
 // switchers (see `_SubTabBar` in deen_widgets.dart): an AnimatedPositioned
@@ -11,7 +12,11 @@ class FrequencyToggle extends StatelessWidget {
   final bool isRecurring;
   final ValueChanged<bool> onChanged;
 
-  const FrequencyToggle({super.key, required this.isRecurring, required this.onChanged});
+  const FrequencyToggle({
+    super.key,
+    required this.isRecurring,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +91,13 @@ class SlidingSegmentedControl extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (icons != null) ...[
-                              Icon(icons![i], size: 16, color: selected ? NafiaColors.brand : context.nc.textSecondary),
+                              Icon(
+                                icons![i],
+                                size: 16,
+                                color: selected
+                                    ? NafiaColors.brand
+                                    : context.nc.textSecondary,
+                              ),
                               const SizedBox(width: 6),
                             ],
                             AnimatedDefaultTextStyle(
@@ -94,7 +105,9 @@ class SlidingSegmentedControl extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: fontSize,
                                 fontWeight: FontWeight.w700,
-                                color: selected ? NafiaColors.brand : context.nc.textSecondary,
+                                color: selected
+                                    ? NafiaColors.brand
+                                    : context.nc.textSecondary,
                               ),
                               child: Text(labels[i]),
                             ),
@@ -119,7 +132,12 @@ class ContextPill extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
-  const ContextPill({super.key, required this.icon, required this.label, this.onTap});
+  const ContextPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +191,8 @@ class ContextPill extends StatelessWidget {
 // numbered circle steps with animated connector lines, driven by a caller-
 // supplied label list so each wizard can have its own phase names.
 
-const _kWizardCircleSlot = 30.0; // fixed slot the circle animates within, so its center never shifts
+const _kWizardCircleSlot =
+    30.0; // fixed slot the circle animates within, so its center never shifts
 const _kWizardLineHeight = 2.0;
 
 class WizardStepIndicator extends StatelessWidget {
@@ -200,7 +219,9 @@ class WizardStepIndicator extends StatelessWidget {
           final filled = (i ~/ 2) < currentPhase;
           return Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: _kWizardCircleSlot / 2 - _kWizardLineHeight / 2),
+              padding: const EdgeInsets.only(
+                top: _kWizardCircleSlot / 2 - _kWizardLineHeight / 2,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: _WizardAnimatedProgressLine(filled: filled),
@@ -228,20 +249,34 @@ class WizardStepIndicator extends StatelessWidget {
                     height: isCurrent ? _kWizardCircleSlot : 26,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: (isDone || isCurrent) ? NafiaColors.brand : context.nc.muted,
+                      color: (isDone || isCurrent)
+                          ? NafiaColors.brand
+                          : context.nc.muted,
                       boxShadow: isCurrent
-                          ? [BoxShadow(color: NafiaColors.brand.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2))]
+                          ? [
+                              BoxShadow(
+                                color: NafiaColors.brand.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
                           : null,
                     ),
                     child: Center(
                       child: isDone
-                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            )
                           : Text(
                               '${step + 1}',
                               style: NafiaNumberText.style(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: isCurrent ? Colors.white : context.nc.textMuted,
+                                color: isCurrent
+                                    ? Colors.white
+                                    : context.nc.textMuted,
                               ),
                             ),
                     ),
@@ -254,7 +289,9 @@ class WizardStepIndicator extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
-                  color: isCurrent ? context.nc.textPrimary : context.nc.textMuted,
+                  color: isCurrent
+                      ? context.nc.textPrimary
+                      : context.nc.textMuted,
                 ),
               ),
             ],
@@ -295,7 +332,9 @@ class _WizardAnimatedProgressLine extends StatelessWidget {
               alignment: Alignment.centerLeft,
               widthFactor: t,
               heightFactor: 1,
-              child: DecoratedBox(decoration: BoxDecoration(color: NafiaColors.brand)),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: NafiaColors.brand),
+              ),
             ),
           ),
         ),

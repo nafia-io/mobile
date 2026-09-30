@@ -19,7 +19,8 @@ class _StuckAuthNotifier extends AuthNotifier {
 // resolution and land the user on a home screen with nothing loaded.
 class _ConnectionErrorAuthNotifier extends AuthNotifier {
   @override
-  Future<AuthState> build() async => const AuthState(status: AuthStatus.connectionError);
+  Future<AuthState> build() async =>
+      const AuthState(status: AuthStatus.connectionError);
 }
 
 void main() {
@@ -33,20 +34,25 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('stays on the breathing logo before the watchdog fires', (tester) async {
+  testWidgets('stays on the breathing logo before the watchdog fires', (
+    tester,
+  ) async {
     await pumpSplash(tester);
 
     expect(find.text("Can't reach Nafia right now"), findsNothing);
   });
 
-  testWidgets('shows a connection-trouble message once resolution takes too long', (tester) async {
-    await pumpSplash(tester);
+  testWidgets(
+    'shows a connection-trouble message once resolution takes too long',
+    (tester) async {
+      await pumpSplash(tester);
 
-    await tester.pump(const Duration(seconds: 9));
+      await tester.pump(const Duration(seconds: 9));
 
-    expect(find.text("Can't reach Nafia right now"), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
-  });
+      expect(find.text("Can't reach Nafia right now"), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'tapping "Try again" shows a loading state on the button and keeps the message',
@@ -90,7 +96,9 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authProvider.overrideWith(() => _ConnectionErrorAuthNotifier())],
+          overrides: [
+            authProvider.overrideWith(() => _ConnectionErrorAuthNotifier()),
+          ],
           child: const MaterialApp(home: SplashScreen()),
         ),
       );

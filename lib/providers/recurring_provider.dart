@@ -4,5 +4,5 @@ import '../services/api_service.dart';
 
 final recurringStreamsProvider =
     FutureProvider<RecurringFetch<RecurringStreamsDto>>(
-  (ref) => ApiService.fetchRecurringStreams(),
-);
+      (ref) => ApiService.fetchRecurringStreams(),
+    );

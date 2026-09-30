@@ -21,7 +21,8 @@ class IllustrationCanvas extends StatelessWidget {
   /// 1 pulls it toward the bottom, 0 centers it.
   final double verticalBias;
 
-  final List<Widget> Function(Offset Function(double svgX, double svgY) anchor) overlays;
+  final List<Widget> Function(Offset Function(double svgX, double svgY) anchor)
+  overlays;
 
   @override
   Widget build(BuildContext context) {

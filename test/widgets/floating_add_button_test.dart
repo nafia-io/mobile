@@ -7,7 +7,9 @@ Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 void main() {
   testWidgets('enabled: tapping fires onTap', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(_wrap(FloatingAddButton(onTap: () => tapped = true)));
+    await tester.pumpWidget(
+      _wrap(FloatingAddButton(onTap: () => tapped = true)),
+    );
 
     await tester.tap(find.byType(GestureDetector));
     expect(tapped, isTrue);
@@ -21,11 +23,17 @@ void main() {
         _wrap(FloatingAddButton(enabled: false, onTap: () => tapped = true)),
       );
 
-      final detector = tester.widget<GestureDetector>(find.byType(GestureDetector));
+      final detector = tester.widget<GestureDetector>(
+        find.byType(GestureDetector),
+      );
       expect(detector.onTap, isNotNull);
 
       await tester.tap(find.byType(GestureDetector));
-      expect(tapped, isFalse, reason: 'onTap itself must never fire while disabled');
+      expect(
+        tapped,
+        isFalse,
+        reason: 'onTap itself must never fire while disabled',
+      );
     },
   );
 
@@ -34,18 +42,23 @@ void main() {
     (tester) async {
       var tapped = false;
       await tester.pumpWidget(
-        _wrap(FloatingAddButton(
-          enabled: false,
-          subscriptionLocked: false,
-          onTap: () => tapped = true,
-        )),
+        _wrap(
+          FloatingAddButton(
+            enabled: false,
+            subscriptionLocked: false,
+            onTap: () => tapped = true,
+          ),
+        ),
       );
 
-      final detector = tester.widget<GestureDetector>(find.byType(GestureDetector));
+      final detector = tester.widget<GestureDetector>(
+        find.byType(GestureDetector),
+      );
       expect(
         detector.onTap,
         isNull,
-        reason: 'a tap while merely debounced (not subscription-locked) must not open the renewal prompt',
+        reason:
+            'a tap while merely debounced (not subscription-locked) must not open the renewal prompt',
       );
 
       await tester.tap(find.byType(GestureDetector));
@@ -53,12 +66,22 @@ void main() {
     },
   );
 
-  testWidgets('disabled with subscriptionLocked: true keeps a tap handler', (tester) async {
+  testWidgets('disabled with subscriptionLocked: true keeps a tap handler', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      _wrap(FloatingAddButton(enabled: false, subscriptionLocked: true, onTap: () {})),
+      _wrap(
+        FloatingAddButton(
+          enabled: false,
+          subscriptionLocked: true,
+          onTap: () {},
+        ),
+      ),
     );
 
-    final detector = tester.widget<GestureDetector>(find.byType(GestureDetector));
+    final detector = tester.widget<GestureDetector>(
+      find.byType(GestureDetector),
+    );
     expect(detector.onTap, isNotNull);
   });
 }

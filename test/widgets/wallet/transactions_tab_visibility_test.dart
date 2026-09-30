@@ -43,20 +43,19 @@ Future<void> _pump(
 void main() {
   final loading = TransactionsState.initial().copyWith(isLoading: true);
 
-  testWidgets(
-    'search row shows on a cold start before accounts have loaded',
-    (tester) async {
-      await _pump(
-        tester,
-        accountsState: AccountsState.initial(), // lastFetchedAt == null
-        txState: loading,
-      );
-      // The search box is collapsed behind its icon by default now — a
-      // TextField appears only once it's tapped open.
-      expect(find.byIcon(Icons.search_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
-    },
-  );
+  testWidgets('search row shows on a cold start before accounts have loaded', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      accountsState: AccountsState.initial(), // lastFetchedAt == null
+      txState: loading,
+    );
+    // The search box is collapsed behind its icon by default now — a
+    // TextField appears only once it's tapped open.
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+  });
 
   testWidgets('search row hides once we confirm there are no accounts', (
     tester,

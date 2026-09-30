@@ -20,17 +20,30 @@ import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 
 import '../widgets/glass_card.dart';
+
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// A goal's target keeps the currency it was typed in — it is never converted at
 /// read, or it would drift with the daily rate. Falls back to the shared reporting
 /// formatter when they agree, which is the normal case.
 NumberFormat _targetFmt(Goal goal, String? reportingCurrency) =>
-    currencyFormatFor(goal.currency == reportingCurrency ? reportingCurrency : goal.currency,
-        decimalDigits: 0);
+    currencyFormatFor(
+      goal.currency == reportingCurrency ? reportingCurrency : goal.currency,
+      decimalDigits: 0,
+    );
 
 class GoalDetailScreen extends ConsumerWidget {
   final String goalId;
@@ -48,7 +61,12 @@ class GoalDetailScreen extends ConsumerWidget {
       return Scaffold(
         backgroundColor: context.nc.scaffold,
         appBar: AppBar(backgroundColor: context.nc.scaffold, elevation: 0),
-        body: const Center(child: CircularProgressIndicator(color: NafiaColors.brand, strokeWidth: 2)),
+        body: const Center(
+          child: CircularProgressIndicator(
+            color: NafiaColors.brand,
+            strokeWidth: 2,
+          ),
+        ),
       );
     }
 
@@ -60,10 +78,13 @@ class GoalDetailScreen extends ConsumerWidget {
     final allEntries = historyState.entries;
     final historyEntries = (isGoalAchieved && allEntries.length > 1)
         ? allEntries
-            .where((e) => !(e.isPending &&
-                e.contribution == 0 &&
-                e.linkedTransactions.isEmpty))
-            .toList()
+              .where(
+                (e) =>
+                    !(e.isPending &&
+                        e.contribution == 0 &&
+                        e.linkedTransactions.isEmpty),
+              )
+              .toList()
         : allEntries;
 
     return Scaffold(
@@ -86,7 +107,11 @@ class GoalDetailScreen extends ConsumerWidget {
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               leading: IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: context.nc.textPrimary),
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 18,
+                  color: context.nc.textPrimary,
+                ),
                 onPressed: () => Navigator.of(context).pop(),
               ),
               title: Text(
@@ -101,7 +126,10 @@ class GoalDetailScreen extends ConsumerWidget {
               centerTitle: false,
               actions: [
                 IconButton(
-                  icon: Icon(Icons.more_vert_rounded, color: context.nc.textPrimary),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    color: context.nc.textPrimary,
+                  ),
                   onPressed: () => _openOptionsSheet(context, ref, goal),
                 ),
                 const SizedBox(width: 4),
@@ -109,7 +137,9 @@ class GoalDetailScreen extends ConsumerWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              sliver: SliverToBoxAdapter(child: _GoalHero(goal: goal, currency: currency)),
+              sliver: SliverToBoxAdapter(
+                child: _GoalHero(goal: goal, currency: currency),
+              ),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
@@ -163,7 +193,9 @@ class GoalDetailScreen extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 sliver: SliverList.separated(
-                  itemCount: historyEntries.length + (historyState.isLoadingMore ? 2 : 0),
+                  itemCount:
+                      historyEntries.length +
+                      (historyState.isLoadingMore ? 2 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
                     if (i >= historyEntries.length) {
@@ -186,8 +218,15 @@ class GoalDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openOptionsSheet(BuildContext context, WidgetRef ref, Goal goal) async {
-    final action = await showGoalOptionsSheet(context, isCompleted: goal.isCompleted);
+  Future<void> _openOptionsSheet(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+  ) async {
+    final action = await showGoalOptionsSheet(
+      context,
+      isCompleted: goal.isCompleted,
+    );
     if (!context.mounted || action == null) return;
     switch (action) {
       case GoalMenuAction.addSpend:
@@ -201,7 +240,11 @@ class GoalDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _showAddSpendSheet(BuildContext context, WidgetRef ref, Goal goal) async {
+  Future<void> _showAddSpendSheet(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+  ) async {
     final added = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
@@ -236,11 +279,15 @@ class GoalDetailScreen extends ConsumerWidget {
     Goal goal,
     GoalLinkedTransaction tx,
   ) async {
-    final fmt = currencyFormatFor(ref.read(primaryCurrencyProvider), decimalDigits: 0);
+    final fmt = currencyFormatFor(
+      ref.read(primaryCurrencyProvider),
+      decimalDigits: 0,
+    );
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Remove this payment?',
-      body: '${fmt.format(tx.nativeAmount)} for “${tx.name}” will no longer count '
+      body:
+          '${fmt.format(tx.nativeAmount)} for “${tx.name}” will no longer count '
           'toward what you’ve spent on this goal.',
       confirmLabel: 'Remove',
       destructive: true,
@@ -263,14 +310,20 @@ class GoalDetailScreen extends ConsumerWidget {
   /// failure just means the warning is left out — it must never block the action.
   Future<bool> _hasRulesCountingToward(String goalId) async {
     try {
-      final rules = await ApiService.fetchRules().timeout(const Duration(seconds: 2));
+      final rules = await ApiService.fetchRules().timeout(
+        const Duration(seconds: 2),
+      );
       return rules.any((r) => r.actions.linkGoal == goalId);
     } catch (_) {
       return false;
     }
   }
 
-  Future<void> _toggleComplete(BuildContext context, WidgetRef ref, Goal goal) async {
+  Future<void> _toggleComplete(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+  ) async {
     final completing = !goal.isCompleted;
     if (completing) {
       final hasRules = await _hasRulesCountingToward(goal.id);
@@ -280,7 +333,8 @@ class GoalDetailScreen extends ConsumerWidget {
         title: 'Mark as complete?',
         // Said plainly because it is visible: a goal that hasn't reached its target
         // can see its progress tick down as this month's share moves to its siblings.
-        body: '“${goal.name}” will be marked done and stop taking a share of your '
+        body:
+            '“${goal.name}” will be marked done and stop taking a share of your '
             'monthly savings. You can reopen it any time.'
             '${hasRules ? _kRulesEndNote : ''}',
         confirmLabel: 'Mark complete',
@@ -288,18 +342,21 @@ class GoalDetailScreen extends ConsumerWidget {
       if (confirmed != true || !context.mounted) return;
     }
 
-    final ok = await ref.read(goalsProvider.notifier).setCompleted(goal.id, completing);
+    final ok = await ref
+        .read(goalsProvider.notifier)
+        .setCompleted(goal.id, completing);
     if (!context.mounted) return;
     if (!ok) {
-      showTopToast(context, message: "Couldn't update this goal. Try again, inshaAllah.");
+      showTopToast(
+        context,
+        message: "Couldn't update this goal. Try again, inshaAllah.",
+      );
       return;
     }
     ref.invalidate(goalHistoryProvider(goal.id));
     showTopToast(
       context,
-      message: completing
-          ? 'Goal completed. Alhamdulillah.'
-          : 'Goal reopened.',
+      message: completing ? 'Goal completed. Alhamdulillah.' : 'Goal reopened.',
     );
   }
 
@@ -315,39 +372,47 @@ class GoalDetailScreen extends ConsumerWidget {
       builder: (ctx) => GoalFormSheet(
         existing: goal,
         currency: ref.read(primaryCurrencyProvider),
-        onSubmit: ({
-          required name,
-          required emoji,
-          required targetAmount,
-          required allocationPercent,
-          required initialAmount,
-          targetDate,
-          clearTargetDate = false,
-        }) async {
-          await ref.read(goalsProvider.notifier).update(
-            goal.id,
-            name: name,
-            emoji: emoji,
-            targetAmount: targetAmount,
-            allocationPercent: allocationPercent,
-            initialAmount: initialAmount,
-            targetDate: targetDate,
-            clearTargetDate: clearTargetDate,
-          );
-          ref.invalidate(goalHistoryProvider(goal.id));
-          return goal;
-        },
+        onSubmit:
+            ({
+              required name,
+              required emoji,
+              required targetAmount,
+              required allocationPercent,
+              required initialAmount,
+              targetDate,
+              clearTargetDate = false,
+            }) async {
+              await ref
+                  .read(goalsProvider.notifier)
+                  .update(
+                    goal.id,
+                    name: name,
+                    emoji: emoji,
+                    targetAmount: targetAmount,
+                    allocationPercent: allocationPercent,
+                    initialAmount: initialAmount,
+                    targetDate: targetDate,
+                    clearTargetDate: clearTargetDate,
+                  );
+              ref.invalidate(goalHistoryProvider(goal.id));
+              return goal;
+            },
       ),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Goal goal) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Goal goal,
+  ) async {
     final hasRules = await _hasRulesCountingToward(goal.id);
     if (!context.mounted) return;
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Delete Goal?',
-      body: 'Remove "${goal.name}"? Any allocated savings will be untracked.'
+      body:
+          'Remove "${goal.name}"? Any allocated savings will be untracked.'
           '${hasRules ? _kRulesEndNote : ''}',
       confirmLabel: 'Delete',
       destructive: true,
@@ -363,7 +428,8 @@ class GoalDetailScreen extends ConsumerWidget {
 /// toward the goal. A rule is a standing instruction, so it ends with its goal —
 /// and one that did nothing else is removed outright, which is worth saying
 /// before it happens rather than after. What was already counted stays.
-const _kRulesEndNote = ' Rules that count spending toward it will stop, and any that '
+const _kRulesEndNote =
+    ' Rules that count spending toward it will stop, and any that '
     'did nothing else are removed. What they already counted stays.';
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
@@ -383,8 +449,9 @@ class _GoalHero extends StatelessWidget {
     final incomplete = goal.incomplete;
     final isCompleted = goal.isCompleted;
     final isReached = !incomplete && goal.isReached;
-    final accentColor =
-        (isReached || isCompleted) ? context.nc.positive : NafiaColors.brand;
+    final accentColor = (isReached || isCompleted)
+        ? context.nc.positive
+        : NafiaColors.brand;
     final percent = (goal.progress * 100).round();
     String money(double v) => incomplete ? '—' : fmt.format(v);
 
@@ -509,7 +576,11 @@ class _GoalHero extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Icon(Icons.shopping_bag_outlined, size: 16, color: NafiaColors.gold),
+              Icon(
+                Icons.shopping_bag_outlined,
+                size: 16,
+                color: NafiaColors.gold,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -602,7 +673,8 @@ class _TargetDateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateStr = DateFormat('MMM d, yyyy').format(due);
-    final reachedAhead = goal.isReached && !goal.incomplete && !goal.isCompleted;
+    final reachedAhead =
+        goal.isReached && !goal.incomplete && !goal.isCompleted;
     final days = calendarDaysBetween(DateTime.now(), due);
 
     final String hint;
@@ -728,7 +800,10 @@ class _MonthRow extends StatelessWidget {
                       // forward from whatever the allocation was set to at
                       // the time, so later changes never rewrite this.
                       'Total: ${incomplete ? '—' : fmt.format(entry.cumulativeAmount)} · ${entry.allocationPercentApplied.round()}% applied',
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -763,15 +838,15 @@ class _MonthRow extends StatelessWidget {
                 onTap: tx.manual
                     ? () => onDeleteManualSpend?.call(tx)
                     : () => showTransactionDetail(
-                          context,
-                          Transaction(
-                            id: tx.externalId,
-                            accountExternalId: '',
-                            title: tx.name,
-                            amount: tx.nativeAmount,
-                            date: tx.date,
-                          ),
+                        context,
+                        Transaction(
+                          id: tx.externalId,
+                          accountExternalId: '',
+                          title: tx.name,
+                          amount: tx.nativeAmount,
+                          date: tx.date,
                         ),
+                      ),
                 child: Row(
                   children: [
                     Icon(

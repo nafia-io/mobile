@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ConfigStore {
   static const _prefix = 'config_v1_';
 
-  static Future<({int version, Map<String, dynamic> data})?> read(String namespace) async {
+  static Future<({int version, Map<String, dynamic> data})?> read(
+    String namespace,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('$_prefix$namespace');
     if (raw == null) return null;
@@ -21,9 +23,16 @@ class ConfigStore {
     );
   }
 
-  static Future<void> write(String namespace, int version, Map<String, dynamic> data) async {
+  static Future<void> write(
+    String namespace,
+    int version,
+    Map<String, dynamic> data,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('$_prefix$namespace', jsonEncode({'version': version, 'data': data}));
+    await prefs.setString(
+      '$_prefix$namespace',
+      jsonEncode({'version': version, 'data': data}),
+    );
   }
 
   static Future<void> clear(String namespace) async {

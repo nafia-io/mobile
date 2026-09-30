@@ -50,7 +50,10 @@ class CopyableLine extends StatelessWidget {
               // same widget type, and a test (or anything else walking the
               // tree by type) needs to tell the measuring ghost apart from
               // the one that's actually interactive.
-              child: CopyIconButton(key: const ValueKey('copyable_line_ghost'), value: copyValue),
+              child: CopyIconButton(
+                key: const ValueKey('copyable_line_ghost'),
+                value: copyValue,
+              ),
             ),
           ),
         ),
@@ -63,7 +66,10 @@ class CopyableLine extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        CopyIconButton(key: const ValueKey('copyable_line_button'), value: copyValue),
+        CopyIconButton(
+          key: const ValueKey('copyable_line_button'),
+          value: copyValue,
+        ),
       ],
     );
   }

@@ -26,12 +26,12 @@ class AllocationEntry {
   });
 
   AllocationEntry copyWith({double? percent}) => AllocationEntry(
-        fundId: fundId,
-        label: label,
-        sublabel: sublabel,
-        percent: percent ?? this.percent,
-        color: color,
-      );
+    fundId: fundId,
+    label: label,
+    sublabel: sublabel,
+    percent: percent ?? this.percent,
+    color: color,
+  );
 }
 
 /// Pure allocation math for [AllocationSlider], factored out so it can be
@@ -52,7 +52,8 @@ abstract final class AllocationMath {
     return raw.abs() < _epsilon ? 0.0 : raw.clamp(0.0, 100.0);
   }
 
-  static bool isFullyAllocated(List<AllocationEntry> entries) => unallocated(entries) < _epsilon;
+  static bool isFullyAllocated(List<AllocationEntry> entries) =>
+      unallocated(entries) < _epsilon;
 
   /// Sets the fund matching [fundId] to [newPercent], clamped between 0 and
   /// its current percent plus whatever's currently unallocated (i.e. it can
@@ -63,17 +64,23 @@ abstract final class AllocationMath {
     int fundId,
     double newPercent,
   ) {
-    final othersSum = entries.where((e) => e.fundId != fundId).fold<double>(0, (sum, e) => sum + e.percent);
+    final othersSum = entries
+        .where((e) => e.fundId != fundId)
+        .fold<double>(0, (sum, e) => sum + e.percent);
     final maxForTarget = (100.0 - othersSum).clamp(0.0, 100.0);
     final clamped = newPercent.clamp(0.0, maxForTarget);
-    return entries.map((e) => e.fundId == fundId ? e.copyWith(percent: clamped) : e).toList();
+    return entries
+        .map((e) => e.fundId == fundId ? e.copyWith(percent: clamped) : e)
+        .toList();
   }
 
   /// Removes the entry matching [fundId]. Its percentage simply becomes
   /// unallocated rather than being redistributed — consistent with
   /// [adjustSingle] never touching a fund the user didn't drag.
-  static List<AllocationEntry> remove(List<AllocationEntry> entries, int fundId) =>
-      entries.where((e) => e.fundId != fundId).toList();
+  static List<AllocationEntry> remove(
+    List<AllocationEntry> entries,
+    int fundId,
+  ) => entries.where((e) => e.fundId != fundId).toList();
 
   /// Appends [newEntry] and rebalances everyone to an equal split — the
   /// simplest, most predictable default when a fund is first added, and easy
@@ -84,7 +91,9 @@ abstract final class AllocationMath {
   ) {
     final combined = [...entries, newEntry];
     final equalShare = 100.0 / combined.length;
-    final updated = combined.map((e) => e.copyWith(percent: equalShare)).toList();
+    final updated = combined
+        .map((e) => e.copyWith(percent: equalShare))
+        .toList();
     final drift = 100.0 - updated.fold<double>(0, (sum, e) => sum + e.percent);
     if (drift.abs() > 0.0001) {
       updated[0] = updated[0].copyWith(percent: updated[0].percent + drift);
@@ -101,7 +110,10 @@ class _AllocationSummaryBar extends StatelessWidget {
   final List<AllocationEntry> entries;
   final double unallocatedPercent;
 
-  const _AllocationSummaryBar({required this.entries, required this.unallocatedPercent});
+  const _AllocationSummaryBar({
+    required this.entries,
+    required this.unallocatedPercent,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -144,12 +156,24 @@ class _UnallocatedBanner extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Icon(complete ? Icons.check_circle_rounded : Icons.pie_chart_outline_rounded, size: 15, color: color),
+          Icon(
+            complete
+                ? Icons.check_circle_rounded
+                : Icons.pie_chart_outline_rounded,
+            size: 15,
+            color: color,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              complete ? 'Fully allocated' : '${percent.round()}% unallocated — drag a slider up to assign it',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
+              complete
+                  ? 'Fully allocated'
+                  : '${percent.round()}% unallocated — drag a slider up to assign it',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -167,7 +191,11 @@ class AllocationSlider extends StatelessWidget {
   final List<AllocationEntry> entries;
   final ValueChanged<List<AllocationEntry>> onChanged;
 
-  const AllocationSlider({super.key, required this.entries, required this.onChanged});
+  const AllocationSlider({
+    super.key,
+    required this.entries,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +203,10 @@ class AllocationSlider extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AllocationSummaryBar(entries: entries, unallocatedPercent: unallocated),
+        _AllocationSummaryBar(
+          entries: entries,
+          unallocatedPercent: unallocated,
+        ),
         _UnallocatedBanner(percent: unallocated),
         const SizedBox(height: 12),
         for (final entry in entries)
@@ -184,8 +215,13 @@ class AllocationSlider extends StatelessWidget {
             child: _AllocationFundControl(
               key: ValueKey(entry.fundId),
               entry: entry,
-              onChanged: (value) => onChanged(AllocationMath.adjustSingle(entries, entry.fundId, value)),
-              onRemove: entries.length > 1 ? () => onChanged(AllocationMath.remove(entries, entry.fundId)) : null,
+              onChanged: (value) => onChanged(
+                AllocationMath.adjustSingle(entries, entry.fundId, value),
+              ),
+              onRemove: entries.length > 1
+                  ? () =>
+                        onChanged(AllocationMath.remove(entries, entry.fundId))
+                  : null,
             ),
           ),
       ],
@@ -215,7 +251,10 @@ class _AllocationFundControl extends StatelessWidget {
             Container(
               width: 12,
               height: 12,
-              decoration: BoxDecoration(color: entry.color, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: entry.color,
+                shape: BoxShape.circle,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -224,14 +263,21 @@ class _AllocationFundControl extends StatelessWidget {
                 children: [
                   Text(
                     entry.label,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (entry.sublabel != null)
                     Text(
                       entry.sublabel!,
-                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -240,14 +286,22 @@ class _AllocationFundControl extends StatelessWidget {
             ),
             Text(
               '${entry.percent.round()}%',
-              style: NafiaNumberText.style(fontSize: 15, fontWeight: FontWeight.w800, color: context.nc.textPrimary),
+              style: NafiaNumberText.style(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: context.nc.textPrimary,
+              ),
             ),
             if (onRemove != null)
               SizedBox(
                 width: 40,
                 height: 40,
                 child: IconButton(
-                  icon: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: context.nc.textMuted,
+                  ),
                   onPressed: onRemove,
                   padding: EdgeInsets.zero,
                 ),

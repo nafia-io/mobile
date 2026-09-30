@@ -21,14 +21,14 @@ class ReportBucket {
   });
 
   factory ReportBucket.fromJson(Map<String, dynamic> json) => ReportBucket(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        icon: json['icon'] as String?,
-        color: json['color'] as String?,
-        amount: (json['amount'] as num).toDouble(),
-        percentage: (json['percentage'] as num).toDouble(),
-        transactionCount: json['transactionCount'] as int,
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    icon: json['icon'] as String?,
+    color: json['color'] as String?,
+    amount: (json['amount'] as num).toDouble(),
+    percentage: (json['percentage'] as num).toDouble(),
+    transactionCount: json['transactionCount'] as int,
+  );
 }
 
 /// `GET /api/reports/breakdown` — backs the Pie/Donut chart and its legend.
@@ -47,7 +47,8 @@ class ReportBreakdown {
     required this.buckets,
   });
 
-  factory ReportBreakdown.fromJson(Map<String, dynamic> json) => ReportBreakdown(
+  factory ReportBreakdown.fromJson(Map<String, dynamic> json) =>
+      ReportBreakdown(
         total: (json['total'] as num).toDouble(),
         currency: json['currency'] as String,
         hasData: json['hasData'] as bool,

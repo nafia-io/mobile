@@ -6,6 +6,7 @@ import '../../models/transaction.dart';
 import '../stat_chip.dart';
 
 import '../glass_card.dart';
+
 // ── Budget card widget ────────────────────────────────────────────────────────
 
 class BudgetCard extends StatelessWidget {
@@ -74,10 +75,7 @@ class BudgetCard extends StatelessWidget {
                   SizedBox(height: 2),
                   Text(
                     'Set a monthly limit to track spending',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.nc.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: context.nc.textMuted),
                   ),
                 ],
               ),
@@ -223,7 +221,11 @@ class BudgetCard extends StatelessWidget {
                     StatChip(
                       label: 'Remaining',
                       value: remaining >= 0
-                          ? formatAmount(remaining, currencyCode, decimalDigits: 0)
+                          ? formatAmount(
+                              remaining,
+                              currencyCode,
+                              decimalDigits: 0,
+                            )
                           : '−${formatAmount(-remaining, currencyCode, decimalDigits: 0)}',
                       valueColor: overBudget
                           ? context.nc.negative
@@ -232,7 +234,11 @@ class BudgetCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     StatChip(
                       label: 'Budget',
-                      value: formatAmount(total, currencyCode, decimalDigits: 0),
+                      value: formatAmount(
+                        total,
+                        currencyCode,
+                        decimalDigits: 0,
+                      ),
                       valueColor: context.nc.textSecondary,
                     ),
                     const SizedBox(width: 8),
@@ -247,7 +253,6 @@ class BudgetCard extends StatelessWidget {
               ],
             ),
           ),
-
         ],
       ),
     );
@@ -383,7 +388,11 @@ class CategoryEmptyBox extends StatelessWidget {
   final IconData icon;
   final String message;
 
-  const CategoryEmptyBox({super.key, required this.icon, required this.message});
+  const CategoryEmptyBox({
+    super.key,
+    required this.icon,
+    required this.message,
+  });
 
   @override
   Widget build(BuildContext context) {

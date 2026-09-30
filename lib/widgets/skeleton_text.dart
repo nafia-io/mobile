@@ -38,8 +38,10 @@ class _SkeletonOpacityPulseState extends State<SkeletonOpacityPulse>
   }
 
   void _rebuildTween() {
-    _opacity = Tween<double>(begin: widget.minOpacity, end: widget.maxOpacity)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _opacity = Tween<double>(
+      begin: widget.minOpacity,
+      end: widget.maxOpacity,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -165,7 +167,12 @@ class SkeletonText extends StatelessWidget {
         // Invisible sizer — reserves the real text's box.
         Opacity(
           opacity: 0,
-          child: Text(sample, style: style, maxLines: maxLines, softWrap: false),
+          child: Text(
+            sample,
+            style: style,
+            maxLines: maxLines,
+            softWrap: false,
+          ),
         ),
         Positioned.fill(
           child: Align(
@@ -232,8 +239,10 @@ class SkeletonParagraph extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
-                widthFactor:
-                    (i == lines - 1 ? lastLineFactor : 1.0).clamp(0.0, 1.0),
+                widthFactor: (i == lines - 1 ? lastLineFactor : 1.0).clamp(
+                  0.0,
+                  1.0,
+                ),
                 heightFactor: heightFactor.clamp(0.0, 1.0),
                 child: SkeletonPulse(borderRadius: borderRadius, color: color),
               ),

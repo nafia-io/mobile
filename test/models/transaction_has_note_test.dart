@@ -10,31 +10,43 @@ import 'package:nafia/models/transaction.dart';
 /// `notes` is actually correct.
 void main() {
   Map<String, dynamic> txJson(String id) => {
-        'externalId': id,
-        'accountExternalId': 'acc-1',
-        'name': 'Publix',
-        'amount': 43.14,
-        'date': '2026-09-07',
-        'pending': false,
-        'isSadaqah': false,
-      };
+    'externalId': id,
+    'accountExternalId': 'acc-1',
+    'name': 'Publix',
+    'amount': 43.14,
+    'date': '2026-09-07',
+    'pending': false,
+    'isSadaqah': false,
+  };
 
   group('Transaction.fromJson', () {
-    test('the list shape: hasNote true, notes null — the glyph must trust hasNote', () {
-      final tx = Transaction.fromJson({...txJson('t-note-1'), 'hasNote': true});
+    test(
+      'the list shape: hasNote true, notes null — the glyph must trust hasNote',
+      () {
+        final tx = Transaction.fromJson({
+          ...txJson('t-note-1'),
+          'hasNote': true,
+        });
 
-      expect(tx.hasNote, isTrue);
-      expect(tx.notes, isNull);
-    });
+        expect(tx.hasNote, isTrue);
+        expect(tx.notes, isNull);
+      },
+    );
 
-    test('the detail shape: the real text, with hasNote absent from the wire', () {
-      // The detail endpoint doesn't send hasNote at all — it doesn't need to,
-      // since notes itself already answers the question — so this pins that
-      // an absent key doesn't crash the parse.
-      final tx = Transaction.fromJson({...txJson('t-note-2'), 'notes': 'Gift for mom'});
+    test(
+      'the detail shape: the real text, with hasNote absent from the wire',
+      () {
+        // The detail endpoint doesn't send hasNote at all — it doesn't need to,
+        // since notes itself already answers the question — so this pins that
+        // an absent key doesn't crash the parse.
+        final tx = Transaction.fromJson({
+          ...txJson('t-note-2'),
+          'notes': 'Gift for mom',
+        });
 
-      expect(tx.notes, 'Gift for mom');
-    });
+        expect(tx.notes, 'Gift for mom');
+      },
+    );
 
     test('no note at all: both false/null, matching an untouched row', () {
       final tx = Transaction.fromJson(txJson('t-note-3'));
@@ -68,23 +80,33 @@ void main() {
       expect(cleared.hasNote, isFalse);
     });
 
-    test('a blank/whitespace-only note normalizes to no note, hasNote included', () {
-      final edited = base.withNotes('   ');
+    test(
+      'a blank/whitespace-only note normalizes to no note, hasNote included',
+      () {
+        final edited = base.withNotes('   ');
 
-      expect(edited.notes, isNull);
-      expect(edited.hasNote, isFalse);
-    });
+        expect(edited.notes, isNull);
+        expect(edited.hasNote, isFalse);
+      },
+    );
 
     /// A copy that never touches notes must leave hasNote exactly as it
     /// was — this is what keeps a list row's hasNote correct (true) even
     /// though its notes stays null through every unrelated edit.
     test('a copy that does not touch notes leaves hasNote untouched', () {
-      final listRow = Transaction.fromJson({...txJson('t-note-5'), 'hasNote': true});
+      final listRow = Transaction.fromJson({
+        ...txJson('t-note-5'),
+        'hasNote': true,
+      });
       expect(listRow.notes, isNull, reason: 'the list shape');
 
-      final afterUnrelatedEdit = listRow.withSadaqah(true);
+      final afterUnrelatedEdit = listRow.withKind(TransactionKind.sadaqah);
 
-      expect(afterUnrelatedEdit.hasNote, isTrue, reason: 'untouched by an edit that never mentioned notes');
+      expect(
+        afterUnrelatedEdit.hasNote,
+        isTrue,
+        reason: 'untouched by an edit that never mentioned notes',
+      );
       expect(afterUnrelatedEdit.notes, isNull);
     });
   });

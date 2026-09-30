@@ -5,8 +5,10 @@ import 'package:nafia/widgets/animated_banner.dart';
 import 'package:nafia/widgets/dismissible_info_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget _wrap(Widget child) =>
-    MaterialApp(theme: NafiaTheme.light, home: Scaffold(body: child));
+Widget _wrap(Widget child) => MaterialApp(
+  theme: NafiaTheme.light,
+  home: Scaffold(body: child),
+);
 
 void main() {
   setUp(() {
@@ -71,36 +73,37 @@ void main() {
     expect(tester.getSize(find.byType(AnimatedBanner)).height, 0);
   });
 
-  testWidgets('dismissal persists — a fresh mount for the same key stays hidden', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrap(
-        const DismissibleInfoBanner(
-          storageKey: 'test_banner_persist',
-          message: 'Just an explanation.',
+  testWidgets(
+    'dismissal persists — a fresh mount for the same key stays hidden',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const DismissibleInfoBanner(
+            storageKey: 'test_banner_persist',
+            message: 'Just an explanation.',
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
 
-    // Remount the widget tree entirely, simulating navigating back to the
-    // screen (or a fresh app launch) after the flag was already persisted.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(
-      _wrap(
-        const DismissibleInfoBanner(
-          storageKey: 'test_banner_persist',
-          message: 'Just an explanation.',
+      // Remount the widget tree entirely, simulating navigating back to the
+      // screen (or a fresh app launch) after the flag was already persisted.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrap(
+          const DismissibleInfoBanner(
+            storageKey: 'test_banner_persist',
+            message: 'Just an explanation.',
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Just an explanation.'), findsNothing);
-  });
+      expect(find.text('Just an explanation.'), findsNothing);
+    },
+  );
 
   testWidgets('a different storageKey is dismissed independently', (
     tester,

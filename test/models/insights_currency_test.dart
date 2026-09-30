@@ -42,7 +42,10 @@ void main() {
 
     test('an older server without the fields still parses', () {
       final b = SpendingBreakdown.fromJson({
-        'year': 2026, 'month': 9, 'totalExpenses': 10.0, 'hasData': true,
+        'year': 2026,
+        'month': 9,
+        'totalExpenses': 10.0,
+        'hasData': true,
         'categories': <dynamic>[],
       });
       expect(b.currency, 'USD');
@@ -52,40 +55,52 @@ void main() {
 
   group('MonthlySnapshot', () {
     Map<String, dynamic> month(double income, {bool incomplete = false}) => {
-          'year': 2026, 'month': 9, 'income': income, 'expenses': 0.0,
-          'netFlow': income, 'sadaqah': 0.0,
-          if (incomplete) 'incomplete': true,
-        };
+      'year': 2026,
+      'month': 9,
+      'income': income,
+      'expenses': 0.0,
+      'netFlow': income,
+      'sadaqah': 0.0,
+      if (incomplete) 'incomplete': true,
+    };
 
     test('carries the reporting currency', () {
       final s = MonthlySnapshot.fromJson({
-        'current': month(100), 'previous': month(50), 'currency': 'INR',
+        'current': month(100),
+        'previous': month(50),
+        'currency': 'INR',
       });
       expect(s.currency, 'INR');
       expect(s.current.incomplete, isFalse);
     });
 
-    test('a percentage change against an incomplete month is null, not a number', () {
-      // A change computed from a figure known to be short is wrong, not
-      // approximate — the UI renders null as "—".
-      final s = MonthlySnapshot.fromJson({
-        'current': month(100, incomplete: true), 'previous': month(50),
-      });
-      expect(s.current.incomplete, isTrue);
-      expect(s.incomeChangePct, isNull);
-      expect(s.netFlowChangePct, isNull);
-    });
+    test(
+      'a percentage change against an incomplete month is null, not a number',
+      () {
+        // A change computed from a figure known to be short is wrong, not
+        // approximate — the UI renders null as "—".
+        final s = MonthlySnapshot.fromJson({
+          'current': month(100, incomplete: true),
+          'previous': month(50),
+        });
+        expect(s.current.incomplete, isTrue);
+        expect(s.incomeChangePct, isNull);
+        expect(s.netFlowChangePct, isNull);
+      },
+    );
 
     test('an incomplete previous month also blanks the change', () {
       final s = MonthlySnapshot.fromJson({
-        'current': month(100), 'previous': month(50, incomplete: true),
+        'current': month(100),
+        'previous': month(50, incomplete: true),
       });
       expect(s.incomeChangePct, isNull);
     });
 
     test('an ordinary month still computes its change', () {
       final s = MonthlySnapshot.fromJson({
-        'current': month(150), 'previous': month(100),
+        'current': month(150),
+        'previous': month(100),
       });
       expect(s.incomeChangePct, closeTo(50.0, 0.001));
     });

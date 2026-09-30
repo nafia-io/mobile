@@ -64,10 +64,13 @@ class BudgetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final remaining = limit - spent;
     final over = remaining < 0;
-    final color = spentIncomplete ? context.nc.textSecondary : colorForBudgetStatus(context, status);
+    final color = spentIncomplete
+        ? context.nc.textSecondary
+        : colorForBudgetStatus(context, status);
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
     final sym = currencySymbolFor(currencyCode);
-    const avatarIndent = 52.0; // 40px avatar + 12px gap, so bars line up under the name.
+    const avatarIndent =
+        52.0; // 40px avatar + 12px gap, so bars line up under the name.
 
     return Material(
       color: Colors.transparent,
@@ -102,8 +105,8 @@ class BudgetRow extends StatelessWidget {
                         spentIncomplete
                             ? '$sym— left'
                             : over
-                                ? '${currFmt.format(-remaining)} over'
-                                : '${currFmt.format(remaining)} left',
+                            ? '${currFmt.format(-remaining)} over'
+                            : '${currFmt.format(remaining)} left',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -163,7 +166,10 @@ class BudgetRow extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         'avg ${currFmt.format(series!.averageOfPriorMonths(3))}/mo',
-                        style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.nc.textMuted,
+                        ),
                       ),
                     ],
                   ),

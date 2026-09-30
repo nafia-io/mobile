@@ -24,13 +24,20 @@ class TransactionsDto {
     // every transaction simply comes back untagged.
     final tags = (json['tags'] as Map<String, dynamic>?) ?? const {};
 
+    // Likewise `externalId -> amount refunded`, for the purchases on this page
+    // that were refunded — a refund is a different row, so a list row can't
+    // carry it. Absent (an older server) means nothing is shown as refunded.
+    final refunded = (json['refunded'] as Map<String, dynamic>?) ?? const {};
+
     return TransactionsDto(
       transactions: (json['transactions'] as List<dynamic>).map((e) {
-        final tx = Transaction.fromJson(e as Map<String, dynamic>);
+        var tx = Transaction.fromJson(e as Map<String, dynamic>);
         final ids = tags[tx.id];
-        return ids == null
-            ? tx
-            : tx.withTags((ids as List<dynamic>).cast<String>());
+        if (ids != null)
+          tx = tx.withTags((ids as List<dynamic>).cast<String>());
+        final back = refunded[tx.id];
+        if (back != null) tx = tx.withRefunded((back as num).toDouble());
+        return tx;
       }).toList(),
       syncingExternalIds: syncingIds,
     );

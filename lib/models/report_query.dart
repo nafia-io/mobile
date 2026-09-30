@@ -88,10 +88,8 @@ class ReportQuery {
       other.limit == limit;
 
   @override
-  int get hashCode =>
-      Object.hash(range, flow, groupBy, tags, limit);
+  int get hashCode => Object.hash(range, flow, groupBy, tags, limit);
 
   @override
-  String toString() =>
-      'ReportQuery($range, $flow, $groupBy, $tags, $limit)';
+  String toString() => 'ReportQuery($range, $flow, $groupBy, $tags, $limit)';
 }

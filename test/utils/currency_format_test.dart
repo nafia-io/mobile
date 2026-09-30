@@ -68,14 +68,17 @@ void main() {
     // deliberately not disambiguated at the symbol level. Where two dollar
     // amounts could actually sit side by side, [currencyCodeLabel] is what
     // surfaces the difference, not a symbol variant baked into every "$".
-    test('does not disambiguate other dollar-denominated currencies from USD', () {
-      expect(currencySymbolFor('CAD'), r'$');
-      expect(currencySymbolFor('AUD'), r'$');
-      expect(currencySymbolFor('NZD'), r'$');
-      expect(currencySymbolFor('HKD'), r'$');
-      expect(currencySymbolFor('SGD'), r'$');
-      expect(currencySymbolFor('MXN'), r'$');
-    });
+    test(
+      'does not disambiguate other dollar-denominated currencies from USD',
+      () {
+        expect(currencySymbolFor('CAD'), r'$');
+        expect(currencySymbolFor('AUD'), r'$');
+        expect(currencySymbolFor('NZD'), r'$');
+        expect(currencySymbolFor('HKD'), r'$');
+        expect(currencySymbolFor('SGD'), r'$');
+        expect(currencySymbolFor('MXN'), r'$');
+      },
+    );
   });
 
   group('formatAmount', () {
@@ -84,11 +87,14 @@ void main() {
       expect(formatAmount(12.5, 'gbp'), '£12.50');
     });
 
-    test('null or blank currency falls back to USD (the server NULL convention)', () {
-      expect(formatAmount(3, null), r'$3.00');
-      expect(formatAmount(3, ''), r'$3.00');
-      expect(formatAmount(3, '   '), r'$3.00');
-    });
+    test(
+      'null or blank currency falls back to USD (the server NULL convention)',
+      () {
+        expect(formatAmount(3, null), r'$3.00');
+        expect(formatAmount(3, ''), r'$3.00');
+        expect(formatAmount(3, '   '), r'$3.00');
+      },
+    );
 
     test('honours an explicit decimalDigits', () {
       expect(formatAmount(1234.56, 'usd', decimalDigits: 0), r'$1,235');
@@ -98,10 +104,13 @@ void main() {
       expect(formatAmount(1234567.89, 'usd'), r'$1,234,567.89');
     });
 
-    test('a CAD amount reads the same as a USD one — no symbol disambiguation', () {
-      expect(formatAmount(500, 'CAD'), r'$500.00');
-      expect(formatAmount(500, 'USD'), r'$500.00');
-    });
+    test(
+      'a CAD amount reads the same as a USD one — no symbol disambiguation',
+      () {
+        expect(formatAmount(500, 'CAD'), r'$500.00');
+        expect(formatAmount(500, 'USD'), r'$500.00');
+      },
+    );
   });
 
   group('normalizeCurrencyCode', () {
@@ -121,15 +130,21 @@ void main() {
 
     test('the ISO code when they differ', () {
       expect(currencyCodeLabel('CAD', 'USD'), 'CAD');
-      expect(currencyCodeLabel(null, 'CAD'), 'USD'); // null tx currency defaults to USD
+      expect(
+        currencyCodeLabel(null, 'CAD'),
+        'USD',
+      ); // null tx currency defaults to USD
     });
   });
 
   group('formatSignedAmount', () {
-    test('prefixes + for a positive amount and − (minus sign) for a negative', () {
-      expect(formatSignedAmount(5, 'usd'), r'+$5.00');
-      expect(formatSignedAmount(-5, 'usd'), '−\$5.00');
-    });
+    test(
+      'prefixes + for a positive amount and − (minus sign) for a negative',
+      () {
+        expect(formatSignedAmount(5, 'usd'), r'+$5.00');
+        expect(formatSignedAmount(-5, 'usd'), '−\$5.00');
+      },
+    );
   });
 
   group('formatMinorUnits null fallback', () {
@@ -177,7 +192,18 @@ void main() {
     });
 
     test('never exceeds six characters for a positive amount', () {
-      for (final v in [100.0, 999.0, 1000.0, 9995.0, 25710.0, 99950.0, 412300.0, 999499.0, 5.5e6, 7.7e9]) {
+      for (final v in [
+        100.0,
+        999.0,
+        1000.0,
+        9995.0,
+        25710.0,
+        99950.0,
+        412300.0,
+        999499.0,
+        5.5e6,
+        7.7e9,
+      ]) {
         final out = formatCompactAmount(v, 'eur');
         expect(out.length, lessThanOrEqualTo(6), reason: '$v -> $out');
       }
@@ -187,8 +213,11 @@ void main() {
       expect(formatCompactAmount(71078.32, 'CAD'), r'$71.1K');
     });
 
-    test('keeps the minus sign in front of the symbol for a negative amount', () {
-      expect(formatCompactAmount(-23016.5, 'usd'), r'-$23K');
-    });
+    test(
+      'keeps the minus sign in front of the symbol for a negative amount',
+      () {
+        expect(formatCompactAmount(-23016.5, 'usd'), r'-$23K');
+      },
+    );
   });
 }

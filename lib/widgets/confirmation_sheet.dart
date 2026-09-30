@@ -63,8 +63,9 @@ Future<bool?> showConfirmationSheet(
             ElevatedButton(
               onPressed: () => Navigator.pop(sheetCtx, true),
               style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    destructive ? sheetCtx.nc.negative : NafiaColors.brand,
+                backgroundColor: destructive
+                    ? sheetCtx.nc.negative
+                    : NafiaColors.brand,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(

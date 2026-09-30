@@ -100,7 +100,9 @@ class PushService {
       importance: Importance.high,
     );
     await _localNotifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.createNotificationChannel(channel);
 
     // A message that arrives while the app is in the foreground is not
@@ -111,7 +113,9 @@ class PushService {
 
     // App was backgrounded, not terminated, and the user tapped the
     // notification to bring it to the foreground.
-    FirebaseMessaging.onMessageOpenedApp.listen((message) => PushRouter.handleTap(message.data));
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (message) => PushRouter.handleTap(message.data),
+    );
 
     // App was launched (cold start) by tapping a notification.
     final initialMessage = await _messaging.getInitialMessage();
@@ -158,11 +162,14 @@ class PushService {
     return _map(settings.authorizationStatus);
   }
 
-  static Future<NotificationPermissionResult> Function()? _debugCurrentStatusOverride;
+  static Future<NotificationPermissionResult> Function()?
+  _debugCurrentStatusOverride;
 
   /// Test seam, same rationale as [debugOverrideRequestPermission].
   @visibleForTesting
-  static void debugOverrideCurrentStatus(Future<NotificationPermissionResult> Function()? fn) {
+  static void debugOverrideCurrentStatus(
+    Future<NotificationPermissionResult> Function()? fn,
+  ) {
     _debugCurrentStatusOverride = fn;
   }
 
@@ -191,7 +198,8 @@ class PushService {
     return result;
   }
 
-  static Future<NotificationPermissionResult> Function()? _debugRequestPermissionOverride;
+  static Future<NotificationPermissionResult> Function()?
+  _debugRequestPermissionOverride;
 
   /// Test seam — `flutter test` has no platform channels, so a widget test
   /// exercising the priming sheet's "Enable" button cannot call the real
@@ -199,7 +207,9 @@ class PushService {
   /// `SessionExpiryService.debugOverrideOnExpire`. Pass `null` to restore
   /// the real implementation.
   @visibleForTesting
-  static void debugOverrideRequestPermission(Future<NotificationPermissionResult> Function()? fn) {
+  static void debugOverrideRequestPermission(
+    Future<NotificationPermissionResult> Function()? fn,
+  ) {
     _debugRequestPermissionOverride = fn;
   }
 
@@ -208,21 +218,25 @@ class PushService {
   /// covering explicitly, and every other call in this file already goes
   /// through it.
   @visibleForTesting
-  static NotificationPermissionResult mapAuthorizationStatus(AuthorizationStatus status) =>
-      _map(status);
+  static NotificationPermissionResult mapAuthorizationStatus(
+    AuthorizationStatus status,
+  ) => _map(status);
 
-  static NotificationPermissionResult _map(AuthorizationStatus status) => switch (status) {
-    AuthorizationStatus.authorized => NotificationPermissionResult.granted,
-    AuthorizationStatus.provisional => NotificationPermissionResult.provisional,
-    // deniedPermanently is Android 13+ only (the OS won't show the prompt
-    // again); denied covers both "just said no" and iOS's only denial
-    // state. Both drive the same UI here — a permission-denied banner with
-    // an escape hatch to system settings — so there's no need for the
-    // domain enum to distinguish them.
-    AuthorizationStatus.denied ||
-    AuthorizationStatus.deniedPermanently => NotificationPermissionResult.denied,
-    AuthorizationStatus.notDetermined => NotificationPermissionResult.notDetermined,
-  };
+  static NotificationPermissionResult _map(AuthorizationStatus status) =>
+      switch (status) {
+        AuthorizationStatus.authorized => NotificationPermissionResult.granted,
+        AuthorizationStatus.provisional =>
+          NotificationPermissionResult.provisional,
+        // deniedPermanently is Android 13+ only (the OS won't show the prompt
+        // again); denied covers both "just said no" and iOS's only denial
+        // state. Both drive the same UI here — a permission-denied banner with
+        // an escape hatch to system settings — so there's no need for the
+        // domain enum to distinguish them.
+        AuthorizationStatus.denied || AuthorizationStatus.deniedPermanently =>
+          NotificationPermissionResult.denied,
+        AuthorizationStatus.notDetermined =>
+          NotificationPermissionResult.notDetermined,
+      };
 
   static Future<void> openSystemSettings() =>
       AppSettings.openAppSettings(type: AppSettingsType.notification);
@@ -244,7 +258,8 @@ class PushService {
     final platform = Platform.isIOS ? 'IOS' : 'ANDROID';
     String? locale;
     try {
-      locale = WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+      locale = WidgetsBinding.instance.platformDispatcher.locale
+          .toLanguageTag();
     } catch (_) {
       // Non-fatal — locale is diagnostic only.
     }

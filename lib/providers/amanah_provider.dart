@@ -7,14 +7,21 @@ class AmanahState {
   final bool isLoading;
   final String? error;
 
-  const AmanahState({required this.records, required this.isLoading, this.error});
+  const AmanahState({
+    required this.records,
+    required this.isLoading,
+    this.error,
+  });
 
-  AmanahState copyWith({List<AmanahRecord>? records, bool? isLoading, String? error}) =>
-      AmanahState(
-        records: records ?? this.records,
-        isLoading: isLoading ?? this.isLoading,
-        error: error,
-      );
+  AmanahState copyWith({
+    List<AmanahRecord>? records,
+    bool? isLoading,
+    String? error,
+  }) => AmanahState(
+    records: records ?? this.records,
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+  );
 
   List<AmanahRecord> byType(AmanahType type) {
     final filtered = records.where((r) => r.type == type && !r.isPaid).toList();
@@ -65,9 +72,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
         notes: notes,
         currency: currency,
       );
-      state = state.copyWith(
-        records: _sortedInsert(state.records, record),
-      );
+      state = state.copyWith(records: _sortedInsert(state.records, record));
       return record;
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -92,9 +97,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
         dueDate: dueDate,
         notes: notes,
       );
-      state = state.copyWith(
-        records: _sortedReplace(state.records, updated),
-      );
+      state = state.copyWith(records: _sortedReplace(state.records, updated));
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -148,9 +151,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     );
     try {
       final updated = await ApiService.contributeAmanah(id, amount);
-      state = state.copyWith(
-        records: _sortedReplace(state.records, updated),
-      );
+      state = state.copyWith(records: _sortedReplace(state.records, updated));
     } catch (e) {
       await fetch();
     }
@@ -174,7 +175,10 @@ List<AmanahRecord> _sortedInsert(List<AmanahRecord> list, AmanahRecord record) {
   return result;
 }
 
-List<AmanahRecord> _sortedReplace(List<AmanahRecord> list, AmanahRecord updated) {
+List<AmanahRecord> _sortedReplace(
+  List<AmanahRecord> list,
+  AmanahRecord updated,
+) {
   final result = list.map((r) => r.id == updated.id ? updated : r).toList();
   result.sort(_compareByDueDate);
   return result;

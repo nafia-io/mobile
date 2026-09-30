@@ -13,7 +13,8 @@ class CategorizationBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(categorizationStatusProvider);
-    if (status == null || status.state == 'idle') return const SizedBox.shrink();
+    if (status == null || status.state == 'idle')
+      return const SizedBox.shrink();
 
     if (status.state == 'failed') {
       final negative = context.nc.negative;
@@ -27,16 +28,25 @@ class CategorizationBanner extends ConsumerWidget {
             Expanded(
               child: Text(
                 "Couldn't finish updating your categories",
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: negative),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: negative,
+                ),
               ),
             ),
             TextButton(
-              onPressed: () => ref.read(categorizationStatusProvider.notifier).checkNow(),
-              child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: () =>
+                  ref.read(categorizationStatusProvider.notifier).checkNow(),
+              child: const Text(
+                'Retry',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 18),
-              onPressed: () => ref.read(categorizationStatusProvider.notifier).dismiss(),
+              onPressed: () =>
+                  ref.read(categorizationStatusProvider.notifier).dismiss(),
               color: negative,
             ),
           ],
@@ -53,13 +63,22 @@ class CategorizationBanner extends ConsumerWidget {
           const SizedBox(
             width: 14,
             height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: NafiaColors.brand),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: NafiaColors.brand,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              rows != null && rows > 0 ? 'Updating your transactions… $rows so far' : 'Updating your transactions…',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: NafiaColors.brand),
+              rows != null && rows > 0
+                  ? 'Updating your transactions… $rows so far'
+                  : 'Updating your transactions…',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: NafiaColors.brand,
+              ),
             ),
           ),
         ],

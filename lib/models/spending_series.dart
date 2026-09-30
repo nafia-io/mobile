@@ -54,7 +54,10 @@ class CategorySeries {
     final priorCount = byMonth.length - 1;
     if (priorCount <= 0) return 0.0;
     final take = n.clamp(1, priorCount);
-    final slice = byMonth.sublist(byMonth.length - 1 - take, byMonth.length - 1);
+    final slice = byMonth.sublist(
+      byMonth.length - 1 - take,
+      byMonth.length - 1,
+    );
     if (slice.isEmpty) return 0.0;
     return slice.reduce((a, b) => a + b) / slice.length;
   }
@@ -103,7 +106,11 @@ class DailySpending {
   final int month;
   final List<DailySpendingDay> days;
 
-  const DailySpending({required this.year, required this.month, required this.days});
+  const DailySpending({
+    required this.year,
+    required this.month,
+    required this.days,
+  });
 
   factory DailySpending.fromJson(Map<String, dynamic> json) => DailySpending(
     year: json['year'] as int,

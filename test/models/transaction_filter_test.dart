@@ -31,7 +31,10 @@ void main() {
       expect(const TransactionFilter().activeCount, 0);
       expect(const TransactionFilter(accountId: 'acc-1').activeCount, 1);
       expect(
-        const TransactionFilter(accountId: 'acc-1', type: 'expense').activeCount,
+        const TransactionFilter(
+          accountId: 'acc-1',
+          type: 'expense',
+        ).activeCount,
         2,
       );
     });
@@ -65,7 +68,10 @@ void main() {
     test('counts toward activeCount', () {
       expect(const TransactionFilter(status: 'pending').activeCount, 1);
       expect(
-        const TransactionFilter(status: 'pending', accountId: 'acc-1').activeCount,
+        const TransactionFilter(
+          status: 'pending',
+          accountId: 'acc-1',
+        ).activeCount,
         2,
       );
     });
@@ -133,41 +139,10 @@ void main() {
     test('counts toward activeCount', () {
       expect(const TransactionFilter(sadaqah: 'sadaqah').activeCount, 1);
       expect(
-        const TransactionFilter(sadaqah: 'sadaqah', accountId: 'acc-1').activeCount,
-        2,
-      );
-    });
-  });
-
-  group('TransactionFilter.excluded', () {
-    test('copyWith sets and clears excluded independently', () {
-      const base = TransactionFilter();
-      final withExcluded = base.copyWith(excluded: 'excluded');
-      expect(withExcluded.excluded, 'excluded');
-
-      final keptOnUnrelatedChange = withExcluded.copyWith(type: 'expense');
-      expect(keptOnUnrelatedChange.excluded, 'excluded');
-
-      final cleared = withExcluded.copyWith(clearExcluded: true);
-      expect(cleared.excluded, isNull);
-    });
-
-    test('participates in equality and hashCode', () {
-      const a = TransactionFilter(excluded: 'excluded');
-      const b = TransactionFilter(excluded: 'excluded');
-      const c = TransactionFilter(excluded: 'included');
-      const none = TransactionFilter();
-
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-      expect(a, isNot(equals(c)));
-      expect(a, isNot(equals(none)));
-    });
-
-    test('counts toward activeCount', () {
-      expect(const TransactionFilter(excluded: 'excluded').activeCount, 1);
-      expect(
-        const TransactionFilter(excluded: 'excluded', accountId: 'acc-1').activeCount,
+        const TransactionFilter(
+          sadaqah: 'sadaqah',
+          accountId: 'acc-1',
+        ).activeCount,
         2,
       );
     });

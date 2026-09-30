@@ -52,7 +52,20 @@ class CreditDueInfo {
       status == CreditDueStatus.dueSoon;
 }
 
-const _kMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _kMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /// "Due in N days" is counted in **calendar days**, not 24-hour blocks — a
 /// payment due tomorrow morning reads as "Due tomorrow" whether it's now 9am
@@ -67,7 +80,10 @@ CreditDueInfo creditDueInfo({
     // The issuer flagged it overdue without giving us a date — still worth
     // saying, since it's the one state the user has to act on.
     if (overdue == true) {
-      return const CreditDueInfo(status: CreditDueStatus.overdue, label: 'Overdue');
+      return const CreditDueInfo(
+        status: CreditDueStatus.overdue,
+        label: 'Overdue',
+      );
     }
     return const CreditDueInfo(status: CreditDueStatus.unknown);
   }
@@ -77,16 +93,32 @@ CreditDueInfo creditDueInfo({
   final days = due.difference(today).inDays;
 
   if (overdue == true || days < 0) {
-    return CreditDueInfo(status: CreditDueStatus.overdue, daysUntil: days, label: 'Overdue');
+    return CreditDueInfo(
+      status: CreditDueStatus.overdue,
+      daysUntil: days,
+      label: 'Overdue',
+    );
   }
   if (days == 0) {
-    return CreditDueInfo(status: CreditDueStatus.dueToday, daysUntil: 0, label: 'Due today');
+    return CreditDueInfo(
+      status: CreditDueStatus.dueToday,
+      daysUntil: 0,
+      label: 'Due today',
+    );
   }
   if (days == 1) {
-    return CreditDueInfo(status: CreditDueStatus.dueSoon, daysUntil: 1, label: 'Due tomorrow');
+    return CreditDueInfo(
+      status: CreditDueStatus.dueSoon,
+      daysUntil: 1,
+      label: 'Due tomorrow',
+    );
   }
   if (days <= 7) {
-    return CreditDueInfo(status: CreditDueStatus.dueSoon, daysUntil: days, label: 'Due in $days days');
+    return CreditDueInfo(
+      status: CreditDueStatus.dueSoon,
+      daysUntil: days,
+      label: 'Due in $days days',
+    );
   }
   return CreditDueInfo(
     status: CreditDueStatus.scheduled,
@@ -143,6 +175,8 @@ String aprTypeLabel(String aprType) {
 /// as "20%" rather than "20.0%".
 String formatAprPercentage(double value) {
   final fixed = value.toStringAsFixed(2);
-  final trimmed = fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
+  final trimmed = fixed.endsWith('.00')
+      ? fixed.substring(0, fixed.length - 3)
+      : fixed;
   return '$trimmed%';
 }

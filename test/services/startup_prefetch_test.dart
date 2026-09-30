@@ -35,7 +35,10 @@ Future<void> _tick() => Future<void>.delayed(Duration.zero);
 void main() {
   setUp(StartupPrefetch.debugReset);
 
-  ProviderContainer makeContainer(_FakeAuthNotifier auth, _SpyAccountsNotifier acc) {
+  ProviderContainer makeContainer(
+    _FakeAuthNotifier auth,
+    _SpyAccountsNotifier acc,
+  ) {
     final c = ProviderContainer(
       overrides: [
         accountsProvider.overrideWith(() => acc),
@@ -56,19 +59,22 @@ void main() {
     expect(acc.fetchCalls, 1);
   });
 
-  test('does not warm while unauthenticated, then warms on the transition', () async {
-    final acc = _SpyAccountsNotifier();
-    final auth = _FakeAuthNotifier(_unauthed);
-    final c = makeContainer(auth, acc);
+  test(
+    'does not warm while unauthenticated, then warms on the transition',
+    () async {
+      final acc = _SpyAccountsNotifier();
+      final auth = _FakeAuthNotifier(_unauthed);
+      final c = makeContainer(auth, acc);
 
-    c.read(startupPrefetchProvider);
-    await _tick();
-    expect(acc.fetchCalls, 0);
+      c.read(startupPrefetchProvider);
+      await _tick();
+      expect(acc.fetchCalls, 0);
 
-    auth.emit(_authed);
-    await _tick();
-    expect(acc.fetchCalls, 1);
-  });
+      auth.emit(_authed);
+      await _tick();
+      expect(acc.fetchCalls, 1);
+    },
+  );
 
   test('is idempotent across repeated authenticated emissions', () async {
     final acc = _SpyAccountsNotifier();

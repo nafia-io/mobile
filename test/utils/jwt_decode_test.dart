@@ -7,9 +7,7 @@ import 'package:nafia/utils/jwt_decode.dart';
 String _fakeJwt(Map<String, dynamic> payload) {
   String segment(Object value) =>
       base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  return '${segment({
-        'alg': 'HS256',
-      })}.${segment(payload)}.signature';
+  return '${segment({'alg': 'HS256'})}.${segment(payload)}.signature';
 }
 
 void main() {

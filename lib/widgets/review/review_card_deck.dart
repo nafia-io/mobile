@@ -43,7 +43,8 @@ import '../../models/transaction.dart';
 /// it flies back in from the side it last left by.
 class ReviewCardDeck extends StatefulWidget {
   final List<Transaction> cards;
-  final Widget Function(BuildContext context, Transaction tx, bool isTop) cardBuilder;
+  final Widget Function(BuildContext context, Transaction tx, bool isTop)
+  cardBuilder;
   final ValueChanged<Transaction> onReviewed;
 
   const ReviewCardDeck({
@@ -57,7 +58,8 @@ class ReviewCardDeck extends StatefulWidget {
   State<ReviewCardDeck> createState() => ReviewCardDeckState();
 }
 
-class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProviderStateMixin {
+class ReviewCardDeckState extends State<ReviewCardDeck>
+    with SingleTickerProviderStateMixin {
   /// How far (as a fraction of the width) a card must travel to be thrown.
   static const _commitFraction = 0.32;
   static const _commitVelocity = 900.0;
@@ -66,6 +68,7 @@ class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProvide
   static const _maxBehind = 2;
 
   late final AnimationController _anim = AnimationController(vsync: this);
+
   /// The drag/throw offset — deliberately a plain [ValueNotifier], not a
   /// `setState` field. See the class doc's performance note: this is what
   /// lets a 60fps tick rebuild only the cheap transform wrapper in each
@@ -110,7 +113,13 @@ class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProvide
     _throw(direction, 0);
   }
 
-  void _animateTo(double x, double y, Duration duration, Curve curve, {VoidCallback? then}) {
+  void _animateTo(
+    double x,
+    double y,
+    Duration duration,
+    Curve curve, {
+    VoidCallback? then,
+  }) {
     final token = ++_token;
     final fromX = _dx;
     final fromY = _dy;
@@ -208,7 +217,10 @@ class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProvide
         return Semantics(
           customSemanticsActions: widget.cards.isEmpty
               ? null
-              : {const CustomSemanticsAction(label: 'Mark as reviewed'): () => throwTop()},
+              : {
+                  const CustomSemanticsAction(label: 'Mark as reviewed'): () =>
+                      throwTop(),
+                },
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onHorizontalDragStart: _onStart,
@@ -279,21 +291,28 @@ class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProvide
   /// on a drag/throw tick. See the class doc's performance note.
   Widget _slot(BuildContext context, Transaction tx, int index) {
     final isTop = index == 0;
-    final content = Positioned.fill(child: widget.cardBuilder(context, tx, isTop));
+    final content = Positioned.fill(
+      child: widget.cardBuilder(context, tx, isTop),
+    );
 
     return Positioned.fill(
       key: ValueKey(tx.id),
       child: ValueListenableBuilder<Offset>(
         valueListenable: _drag,
         builder: (context, drag, child) {
-          final progress = (drag.dx.abs() / (_width * _commitFraction)).clamp(0.0, 1.0);
+          final progress = (drag.dx.abs() / (_width * _commitFraction)).clamp(
+            0.0,
+            1.0,
+          );
           // One unit of range beyond `_maxBehind`: the queued card (the one
           // held in reserve past what's ever meant to be *seen*) starts
           // there and its depth falls into the visible range as the pile
           // advances — see `opacity` below for why that's what makes it
           // slide into view instead of popping in once the shrunk `cards`
           // list makes it newly fall inside `take(...)`.
-          final depth = isTop ? 0.0 : (index - progress).clamp(0.0, _maxBehind + 1.0);
+          final depth = isTop
+              ? 0.0
+              : (index - progress).clamp(0.0, _maxBehind + 1.0);
           final scale = 1 - 0.05 * depth;
           final lift = 8.0 * depth;
           // Side is a continuous function of *depth*, not of which card
@@ -317,7 +336,12 @@ class ReviewCardDeckState extends State<ReviewCardDeck> with SingleTickerProvide
           final opacity = 1.0 - (depth - _maxBehind).clamp(0.0, 1.0);
 
           final matrix = Matrix4.identity()
-            ..translateByDouble(isTop ? drag.dx : shift, isTop ? drag.dy : lift, 0, 1)
+            ..translateByDouble(
+              isTop ? drag.dx : shift,
+              isTop ? drag.dy : lift,
+              0,
+              1,
+            )
             // Only the actively dragged top card rotates — see `_fanShift`.
             ..rotateZ(isTop ? drag.dx / _width * 0.3 : 0.0)
             ..scaleByDouble(scale, scale, 1, 1);
@@ -384,7 +408,12 @@ class _ReviewedStamp extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               'Reviewed',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.4),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: color,
+                letterSpacing: 0.4,
+              ),
             ),
           ],
         ),

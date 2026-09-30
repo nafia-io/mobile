@@ -43,8 +43,10 @@ List<String> _make(int n) => List.generate(n, (i) => 'item $i');
 /// The number of rows the list is currently willing to build (the revealed
 /// window, plus any trailing loading skeletons) — deterministic regardless of
 /// viewport height or cache extent.
-int _revealedCount(WidgetTester tester) =>
-    tester.widget<SliverList>(find.byType(SliverList)).delegate.estimatedChildCount!;
+int _revealedCount(WidgetTester tester) => tester
+    .widget<SliverList>(find.byType(SliverList))
+    .delegate
+    .estimatedChildCount!;
 
 void main() {
   testWidgets('first load renders the skeleton block, not items or empty', (

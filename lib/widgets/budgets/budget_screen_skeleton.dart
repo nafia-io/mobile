@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
 import '../glass_card.dart';
+
 /// First-load skeleton for the budgets screen — the established 900ms,
 /// 0.3→0.7-opacity pulse over `borderLight`-filled boxes (see
 /// `TransactionSkeleton`), shaped to the new header-card + sectioned-list
@@ -25,9 +26,10 @@ class _BudgetScreenSkeletonState extends State<BudgetScreenSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
-    _opacity = Tween<double>(begin: 0.3, end: 0.7).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _opacity = Tween<double>(
+      begin: 0.3,
+      end: 0.7,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -78,14 +80,21 @@ class _BudgetScreenSkeletonState extends State<BudgetScreenSkeleton>
         ),
       ),
       if (!last)
-        Divider(height: 1, indent: 68, endIndent: 16, color: context.nc.borderLight),
+        Divider(
+          height: 1,
+          indent: 68,
+          endIndent: 16,
+          color: context.nc.borderLight,
+        ),
     ],
   );
 
   Widget _groupCard(int rows) => Container(
     decoration: glassSurfaceDecoration(context, radius: 20),
     child: Column(
-      children: [for (var i = 0; i < rows; i++) _rowSkeleton(last: i == rows - 1)],
+      children: [
+        for (var i = 0; i < rows; i++) _rowSkeleton(last: i == rows - 1),
+      ],
     ),
   );
 

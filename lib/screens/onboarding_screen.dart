@@ -23,10 +23,10 @@ const _kAccountsIndex = 6;
 const _kTotalPages = 7;
 
 int _indexForStep(OnboardingStep step) => switch (step) {
-      OnboardingStep.paywall => _kPaywallIndex,
-      OnboardingStep.accounts => _kAccountsIndex,
-      _ => 0,
-    };
+  OnboardingStep.paywall => _kPaywallIndex,
+  OnboardingStep.accounts => _kAccountsIndex,
+  _ => 0,
+};
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.initialStep = OnboardingStep.tour});
@@ -123,7 +123,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         final sub = ref.watch(subscriptionProvider);
         return PaywallSlide(
           offering: offering,
-          trialAvailable: sub.trialAvailable || (offering?.trialEnabled ?? false),
+          trialAvailable:
+              sub.trialAvailable || (offering?.trialEnabled ?? false),
           purchasing: _purchasing,
           onSubscribe: _subscribe,
           errorText: _purchaseError,
@@ -173,7 +174,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                   ),
                                   child: const Text(
                                     'Skip',
-                                    style: TextStyle(fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -185,7 +188,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       child: AnimatedBuilder(
                         animation: _pageController,
                         builder: (context, _) {
-                          final p = _pageController.hasClients &&
+                          final p =
+                              _pageController.hasClients &&
                                   _pageController.page != null
                               ? _pageController.page!
                               : _currentPage.value.toDouble();
@@ -199,8 +203,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             itemCount: _kTotalPages,
                             onPageChanged: (i) => _currentPage.value = i,
                             itemBuilder: (context, index) {
-                              final focus =
-                                  (1 - (p - index).abs()).clamp(0.0, 1.0);
+                              final focus = (1 - (p - index).abs()).clamp(
+                                0.0,
+                                1.0,
+                              );
                               return _buildPage(index, focus);
                             },
                           );

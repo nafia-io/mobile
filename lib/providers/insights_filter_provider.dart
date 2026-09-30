@@ -22,5 +22,5 @@ class InsightsTagScopeNotifier extends Notifier<InsightsTagScope> {
 
 final insightsTagScopeProvider =
     NotifierProvider<InsightsTagScopeNotifier, InsightsTagScope>(
-  InsightsTagScopeNotifier.new,
-);
+      InsightsTagScopeNotifier.new,
+    );

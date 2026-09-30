@@ -48,8 +48,14 @@ class _CategoryIconGridState extends State<CategoryIconGrid> {
             prefixIcon: const Icon(Icons.search_rounded, size: 20),
             filled: true,
             fillColor: context.nc.muted,
-            contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 0,
+              horizontal: 16,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -73,18 +79,25 @@ class _CategoryIconGridState extends State<CategoryIconGrid> {
                 onTap: () => widget.onSelected(slug),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? tintFor(widget.previewColor, isDark: isDark)
                         : context.nc.muted,
                     borderRadius: BorderRadius.circular(12),
-                    border: isSelected ? Border.all(color: widget.previewColor, width: 1.5) : null,
+                    border: isSelected
+                        ? Border.all(color: widget.previewColor, width: 1.5)
+                        : null,
                   ),
                   child: Icon(
                     icon,
                     size: 22,
-                    color: isSelected ? widget.previewColor : context.nc.textSecondary,
+                    color: isSelected
+                        ? widget.previewColor
+                        : context.nc.textSecondary,
                   ),
                 ),
               ),

@@ -7,25 +7,28 @@ import 'package:nafia/providers/transactions_provider.dart';
 /// The client-side monthly summary is the loading/offline stand-in for the
 /// server's totals, so it must leave out exactly what the server leaves out.
 void main() {
-  Transaction tx(String id, double amount, {bool excluded = false}) => Transaction(
+  Transaction tx(String id, double amount, {bool ignored = false}) =>
+      Transaction(
         id: id,
         accountExternalId: 'acc-1',
         title: 'Row $id',
         amount: amount,
         date: DateTime(2026, 9, 7),
-        isExcluded: excluded,
+        kind: ignored ? TransactionKind.ignored : TransactionKind.normal,
       );
 
-  test('an excluded transaction counts as neither income nor an expense', () {
+  test('an ignored transaction counts as neither income nor an expense', () {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final notifier = c.read(transactionsProvider.notifier);
-    notifier.state = notifier.state.copyWith(transactions: [
-      tx('e1', 40),
-      tx('e2', 10, excluded: true),
-      tx('i1', -2000),
-      tx('i2', -300, excluded: true),
-    ]);
+    notifier.state = notifier.state.copyWith(
+      transactions: [
+        tx('e1', 40),
+        tx('e2', 10, ignored: true),
+        tx('i1', -2000),
+        tx('i2', -300, ignored: true),
+      ],
+    );
 
     final summary = c.read(monthlySummaryProvider(DateTime(2026, 9)));
 

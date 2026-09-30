@@ -143,11 +143,20 @@ const _kGapHalf = _kSectionsSpace / 2;
 
 class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
   /// 0 = the slice whole, 1 = fully split — see [_openness].
-  late final AnimationController _splitAnim = AnimationController(vsync: this, duration: _kSplitDuration);
+  late final AnimationController _splitAnim = AnimationController(
+    vsync: this,
+    duration: _kSplitDuration,
+  );
 
   /// Progress of the latest change of which slice is raised / which piece is.
-  late final AnimationController _raiseAnim = AnimationController(vsync: this, duration: _kRaiseDuration);
-  late final AnimationController _pieceAnim = AnimationController(vsync: this, duration: _kRaiseDuration);
+  late final AnimationController _raiseAnim = AnimationController(
+    vsync: this,
+    duration: _kRaiseDuration,
+  );
+  late final AnimationController _pieceAnim = AnimationController(
+    vsync: this,
+    duration: _kRaiseDuration,
+  );
 
   /// The split being drawn. Outlives [DonutChart.split] for the length of a collapse, so the
   /// pieces have something to close back up from.
@@ -176,20 +185,31 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
   String? get _validPieceId {
     final id = widget.selectedPieceId;
     final split = _activeSplit;
-    return id != null && split != null && split.pieces.any((p) => p.id == id) ? id : null;
+    return id != null && split != null && split.pieces.any((p) => p.id == id)
+        ? id
+        : null;
   }
 
-  static double _raiseValue(Map<String, double> from, String? target, String id, double t) {
+  static double _raiseValue(
+    Map<String, double> from,
+    String? target,
+    String id,
+    double t,
+  ) {
     final to = id == target ? 1.0 : 0.0;
     final start = from[id] ?? to;
     return start + (to - start) * _kRaiseCurve.transform(t);
   }
 
-  double _sliceRaise(String id) => _raiseValue(_raiseFrom, _raiseTarget, id, _raiseAnim.value);
-  double _pieceRaise(String id) => _raiseValue(_pieceFrom, _pieceTarget, id, _pieceAnim.value);
+  double _sliceRaise(String id) =>
+      _raiseValue(_raiseFrom, _raiseTarget, id, _raiseAnim.value);
+  double _pieceRaise(String id) =>
+      _raiseValue(_pieceFrom, _pieceTarget, id, _pieceAnim.value);
 
-  double _sliceRadius(String id) => kDonutRadius + _sliceRaise(id) * (kDonutSelectedRadius - kDonutRadius);
-  double _pieceExtra(String id) => _pieceRaise(id) * (kDonutPieceSelectedRadius - kDonutSelectedRadius);
+  double _sliceRadius(String id) =>
+      kDonutRadius + _sliceRaise(id) * (kDonutSelectedRadius - kDonutRadius);
+  double _pieceExtra(String id) =>
+      _pieceRaise(id) * (kDonutPieceSelectedRadius - kDonutSelectedRadius);
 
   /// How far the split has opened, eased: 0 the slice whole, 1 the pieces in their own colours.
   double get _openness => _kSplitCurve.transform(_splitAnim.value);
@@ -219,7 +239,11 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
     final selected = _validSelectedId;
     if (selected != _raiseTarget) {
       _raiseFrom = {
-        for (final id in {...old.entries.map((e) => e.id), ...widget.entries.map((e) => e.id)}) id: _sliceRaise(id),
+        for (final id in {
+          ...old.entries.map((e) => e.id),
+          ...widget.entries.map((e) => e.id),
+        })
+          id: _sliceRaise(id),
       };
       _raiseTarget = selected;
       _raiseAnim.forward(from: 0);
@@ -236,7 +260,8 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
     final piece = _validPieceId;
     if (piece != _pieceTarget) {
       _pieceFrom = {
-        for (final p in [...?previouslyShown?.pieces, ...?active?.pieces]) p.id: _pieceRaise(p.id),
+        for (final p in [...?previouslyShown?.pieces, ...?active?.pieces])
+          p.id: _pieceRaise(p.id),
       };
       _pieceTarget = piece;
       _pieceAnim.forward(from: 0);
@@ -245,7 +270,10 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
 
   void _onSplitStatus(AnimationStatus status) {
     // Fully closed and nothing asks for it open: the pieces are no longer needed.
-    if (status == AnimationStatus.dismissed && _activeSplit == null && _shownSplit != null && mounted) {
+    if (status == AnimationStatus.dismissed &&
+        _activeSplit == null &&
+        _shownSplit != null &&
+        mounted) {
       setState(() => _shownSplit = null);
     }
   }
@@ -279,7 +307,10 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
     final r = delta.distance;
     final hole = widget.centerSpaceRadius;
     if (r < hole) return null;
-    var deg = math.atan2(delta.dy, delta.dx) * 180 / math.pi; // 0° at 3 o'clock, clockwise
+    var deg =
+        math.atan2(delta.dy, delta.dx) *
+        180 /
+        math.pi; // 0° at 3 o'clock, clockwise
     if (deg < 0) deg += 360;
 
     final split = _activeSplit;
@@ -293,14 +324,19 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
         if (_inGap(deg, start, end, r, sweep)) return null;
 
         if (split != null && e.id == split.parentId) {
-          final pieceTotal = split.pieces.fold<double>(0, (sum, p) => sum + p.value);
+          final pieceTotal = split.pieces.fold<double>(
+            0,
+            (sum, p) => sum + p.value,
+          );
           if (pieceTotal > 0) {
             var pStart = start;
             for (var j = 0; j < split.pieces.length; j++) {
               final p = split.pieces[j];
               final pSweep = sweep * p.value / pieceTotal;
               final pEnd = pStart + pSweep;
-              if (pSweep > 0 && deg >= pStart && (deg < pEnd || j == split.pieces.length - 1)) {
+              if (pSweep > 0 &&
+                  deg >= pStart &&
+                  (deg < pEnd || j == split.pieces.length - 1)) {
                 if (_inGap(deg, pStart, pEnd, r, pSweep)) return null;
                 final outer = hole + _sliceRadius(e.id) + _pieceExtra(p.id);
                 return r <= outer ? (index: i, pieceId: p.id) : null;
@@ -310,7 +346,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
             return null;
           }
         }
-        return r <= hole + _sliceRadius(e.id) ? (index: i, pieceId: null) : null;
+        return r <= hole + _sliceRadius(e.id)
+            ? (index: i, pieceId: null)
+            : null;
       }
       start = end;
     }
@@ -319,7 +357,13 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
 
   /// Whether a point [r] from the centre at [deg] is within the gap between a section
   /// spanning [start]–[end] and its neighbour. A lone section spans the turn and has none.
-  static bool _inGap(double deg, double start, double end, double r, double sweep) {
+  static bool _inGap(
+    double deg,
+    double start,
+    double end,
+    double r,
+    double sweep,
+  ) {
     if (sweep >= 359.999) return false;
     final toEdge = math.min(deg - start, end - deg) * math.pi / 180;
     return r * math.sin(toEdge.clamp(0.0, math.pi / 2)) < _kGapHalf;
@@ -333,7 +377,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
     }
     final pieceId = hit.pieceId;
     if (pieceId != null) {
-      widget.onPieceSelected?.call(pieceId == widget.selectedPieceId ? null : pieceId);
+      widget.onPieceSelected?.call(
+        pieceId == widget.selectedPieceId ? null : pieceId,
+      );
       return;
     }
     widget.onSelectionChanged?.call(widget.entries[hit.index].id);
@@ -357,7 +403,8 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
 
     final split = _activeSplit;
     final pieceId = _validPieceId;
-    final pieceTotal = split?.pieces.fold<double>(0, (sum, p) => sum + p.value) ?? 0;
+    final pieceTotal =
+        split?.pieces.fold<double>(0, (sum, p) => sum + p.value) ?? 0;
     if (split != null && pieceId != null && pieceTotal > 0) {
       final parent = entries[selected];
       entries = [
@@ -397,7 +444,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
   List<({DonutChartEntry piece, double value})>? _pieceValues() {
     final split = _shownSplit;
     if (split == null) return null;
-    final parent = widget.entries.where((e) => e.id == split.parentId).firstOrNull;
+    final parent = widget.entries
+        .where((e) => e.id == split.parentId)
+        .firstOrNull;
     final pieceTotal = split.pieces.fold<double>(0, (sum, p) => sum + p.value);
     if (parent == null || parent.value <= 0 || pieceTotal <= 0) return null;
     return [
@@ -454,7 +503,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
               sections: [
                 for (final e in entries)
                   PieChartSectionData(
-                    color: e.id == split!.parentId ? e.color.withValues(alpha: 1 - t) : Colors.transparent,
+                    color: e.id == split!.parentId
+                        ? e.color.withValues(alpha: 1 - t)
+                        : Colors.transparent,
                     value: e.value,
                     radius: _sliceRadius(e.id),
                     showTitle: false,
@@ -476,7 +527,8 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
           // them would only lag the pie behind them.
           duration: Duration.zero,
         ),
-        if (widget.centerLabel != null) IgnorePointer(child: widget.centerLabel!),
+        if (widget.centerLabel != null)
+          IgnorePointer(child: widget.centerLabel!),
       ],
     );
   }
@@ -497,7 +549,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           // Only a finished tap selects. A drag — a page scroll that happens to start on the
           // chart — is never a tap, so it cannot change the selection.
-          onTapUp: width == null ? null : (d) => _onTap(d.localPosition, Size(width, widget.chartHeight)),
+          onTapUp: width == null
+              ? null
+              : (d) => _onTap(d.localPosition, Size(width, widget.chartHeight)),
           child: SizedBox(
             width: width,
             height: widget.chartHeight,
@@ -507,7 +561,11 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
               clipBehavior: Clip.none,
               children: [
                 AnimatedBuilder(
-                  animation: Listenable.merge([_raiseAnim, _pieceAnim, _splitAnim]),
+                  animation: Listenable.merge([
+                    _raiseAnim,
+                    _pieceAnim,
+                    _splitAnim,
+                  ]),
                   builder: (context, _) => _buildPie(),
                 ),
                 // Leader-line callout, painted last so it always renders above everything else.
@@ -518,7 +576,9 @@ class _DonutChartState extends State<DonutChart> with TickerProviderStateMixin {
                         clipBehavior: Clip.none,
                         children: [
                           Positioned.fill(
-                            child: CustomPaint(painter: _DonutCalloutLinePainter(callout)),
+                            child: CustomPaint(
+                              painter: _DonutCalloutLinePainter(callout),
+                            ),
                           ),
                           Positioned.fromRect(
                             rect: callout.bubble,
@@ -554,10 +614,16 @@ const _kBubblePadH = 8.0;
 const _kBubblePadV = 5.0;
 const _kBubbleMaxWidth = 190.0;
 
-const _kCalloutNameStyle =
-    TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500);
-const _kCalloutAmountStyle =
-    TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700);
+const _kCalloutNameStyle = TextStyle(
+  fontSize: 11,
+  color: Colors.white70,
+  fontWeight: FontWeight.w500,
+);
+const _kCalloutAmountStyle = TextStyle(
+  fontSize: 12,
+  color: Colors.white,
+  fontWeight: FontWeight.w700,
+);
 
 class _DonutCallout {
   final Offset edge;
@@ -615,10 +681,13 @@ Rect placeDonutCallout({
   double clampX(double x) => x.clamp(0.0, chart.width - w).toDouble();
   double clampY(double y) => y.clamp(0.0, chart.height - h).toDouble();
 
-  final preferredLeft = clampX(rightSide ? bend.dx + _kCalloutLabelGap : bend.dx - _kCalloutLabelGap - w);
+  final preferredLeft = clampX(
+    rightSide ? bend.dx + _kCalloutLabelGap : bend.dx - _kCalloutLabelGap - w,
+  );
   final preferred = Rect.fromLTWH(preferredLeft, clampY(bend.dy - h / 2), w, h);
   bool blocked(Rect r) =>
-      _overlapsRing(r, center, outerRadius) || (keepClear?.overlaps(r) ?? false);
+      _overlapsRing(r, center, outerRadius) ||
+      (keepClear?.overlaps(r) ?? false);
 
   if (!blocked(preferred)) return preferred;
 
@@ -653,7 +722,8 @@ Rect placeDonutCallout({
       if (keepClear?.overlaps(candidate) ?? false) continue;
       final depth = _ringPenetration(candidate, center, outerRadius);
       final distance = (top - preferred.top).abs();
-      if (depth < bestDepth - 1e-9 || (depth < bestDepth + 1e-9 && distance < bestDistance)) {
+      if (depth < bestDepth - 1e-9 ||
+          (depth < bestDepth + 1e-9 && distance < bestDistance)) {
         best = candidate;
         bestDepth = depth;
         bestDistance = distance;
@@ -712,7 +782,8 @@ _DonutCallout? _buildDonutCallout({
   // column overflows).
   final scaler = MediaQuery.textScalerOf(context);
   final base = DefaultTextStyle.of(context).style;
-  final maxTextWidth = math.min(_kBubbleMaxWidth, size.width) - _kBubblePadH * 2;
+  final maxTextWidth =
+      math.min(_kBubbleMaxWidth, size.width) - _kBubblePadH * 2;
   Size measure(String text, TextStyle style) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
@@ -725,7 +796,10 @@ _DonutCallout? _buildDonutCallout({
   }
 
   final nameSize = measure(entry.label, base.merge(_kCalloutNameStyle));
-  final amountSize = measure(entry.amountLabel, base.merge(_kCalloutAmountStyle));
+  final amountSize = measure(
+    entry.amountLabel,
+    base.merge(_kCalloutAmountStyle),
+  );
   final bubbleSize = Size(
     math.max(nameSize.width, amountSize.width) + _kBubblePadH * 2,
     nameSize.height + amountSize.height + _kBubblePadV * 2,
@@ -790,14 +864,27 @@ class _DonutCalloutBubble extends StatelessWidget {
     // Sized by [_buildDonutCallout]'s measurement, so a long name is ellipsised to the room
     // the bubble was given rather than being allowed to widen past it.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: _kBubblePadH, vertical: _kBubblePadV),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _kBubblePadH,
+        vertical: _kBubblePadV,
+      ),
       decoration: ChartTooltipStyle.decoration,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(callout.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _kCalloutNameStyle),
-          Text(callout.amount, maxLines: 1, overflow: TextOverflow.ellipsis, style: _kCalloutAmountStyle),
+          Text(
+            callout.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _kCalloutNameStyle,
+          ),
+          Text(
+            callout.amount,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _kCalloutAmountStyle,
+          ),
         ],
       ),
     );

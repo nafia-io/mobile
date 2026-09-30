@@ -38,9 +38,15 @@ void main() {
       expect(one.toggled('a'), equals(InsightsTagScope.none));
     });
 
-    test('an empty scope equals the const none, so it shares one cache entry', () {
-      expect(InsightsTagScope(const <String>[]), equals(InsightsTagScope.none));
-    });
+    test(
+      'an empty scope equals the const none, so it shares one cache entry',
+      () {
+        expect(
+          InsightsTagScope(const <String>[]),
+          equals(InsightsTagScope.none),
+        );
+      },
+    );
   });
 
   group('InsightsQuery', () {
@@ -53,12 +59,15 @@ void main() {
       );
     });
 
-    test('the same month unscoped is one key, so budgets and insights share it', () {
-      expect(
-        InsightsQuery(month: month),
-        equals(InsightsQuery(month: month, tags: InsightsTagScope.none)),
-      );
-    });
+    test(
+      'the same month unscoped is one key, so budgets and insights share it',
+      () {
+        expect(
+          InsightsQuery(month: month),
+          equals(InsightsQuery(month: month, tags: InsightsTagScope.none)),
+        );
+      },
+    );
 
     test('different months under the same scope are different keys', () {
       final scope = InsightsTagScope(['a']);

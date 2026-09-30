@@ -126,7 +126,10 @@ class _CurrencyChangeSheet extends StatelessWidget {
                       ),
                       child: const Text(
                         'Convert my amounts',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -186,9 +189,9 @@ class _Header extends StatelessWidget {
               // No rate means converting isn't on offer at all — say why, rather
               // than showing a disabled button with no explanation.
               ? 'We can’t get today’s ${preview.to} rate, so your targets and '
-                  'budgets will keep their current numbers.'
+                    'budgets will keep their current numbers.'
               : 'Your goal targets and budget limits are in ${preview.from}. '
-                  'Convert them at today’s rate, or keep the numbers as they are.',
+                    'Convert them at today’s rate, or keep the numbers as they are.',
           style: TextStyle(
             fontSize: 14,
             height: 1.5,

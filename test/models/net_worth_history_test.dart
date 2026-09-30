@@ -48,8 +48,18 @@ void main() {
         'granularity': 'DAILY',
         'change': 150.0,
         'points': [
-          {'date': '2026-08-01', 'netWorth': 100.0, 'assets': 100.0, 'liabilities': 0.0},
-          {'date': '2026-08-02', 'netWorth': 250.0, 'assets': 250.0, 'liabilities': 0.0},
+          {
+            'date': '2026-08-01',
+            'netWorth': 100.0,
+            'assets': 100.0,
+            'liabilities': 0.0,
+          },
+          {
+            'date': '2026-08-02',
+            'netWorth': 250.0,
+            'assets': 250.0,
+            'liabilities': 0.0,
+          },
         ],
       });
 
@@ -60,7 +70,11 @@ void main() {
     });
 
     test('a null change is preserved, not coerced to zero', () {
-      final h = NetWorthHistory.fromJson({'currency': 'USD', 'granularity': 'DAILY', 'points': []});
+      final h = NetWorthHistory.fromJson({
+        'currency': 'USD',
+        'granularity': 'DAILY',
+        'points': [],
+      });
       expect(h.change, isNull);
     });
 

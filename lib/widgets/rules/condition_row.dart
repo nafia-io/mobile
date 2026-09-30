@@ -54,14 +54,18 @@ class ConditionRow extends StatelessWidget {
     } else if (chosen.field == RuleField.amount && chosen.op != leaf.op) {
       // Same kind, new op — carry only the operand(s) the new op actually uses,
       // so switching "over" → "under" doesn't leave a stale lower bound behind.
-      final usesMin = chosen.op == RuleOp.greaterThan || chosen.op == RuleOp.between;
-      final usesMax = chosen.op == RuleOp.lessThan || chosen.op == RuleOp.between;
-      onChanged(ConditionLeaf(
-        field: RuleField.amount,
-        op: chosen.op,
-        min: usesMin ? leaf.min : null,
-        max: usesMax ? leaf.max : null,
-      ));
+      final usesMin =
+          chosen.op == RuleOp.greaterThan || chosen.op == RuleOp.between;
+      final usesMax =
+          chosen.op == RuleOp.lessThan || chosen.op == RuleOp.between;
+      onChanged(
+        ConditionLeaf(
+          field: RuleField.amount,
+          op: chosen.op,
+          min: usesMin ? leaf.min : null,
+          max: usesMax ? leaf.max : null,
+        ),
+      );
     } else {
       onChanged(leaf.copyWith(field: chosen.field, op: chosen.op));
     }
@@ -71,7 +75,10 @@ class ConditionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        color: context.nc.muted,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -81,7 +88,12 @@ class ConditionRow extends StatelessWidget {
                 width: 44,
                 child: Text(
                   leadWord,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.nc.textMuted, letterSpacing: 0.5),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: context.nc.textMuted,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
               Expanded(
@@ -91,7 +103,11 @@ class ConditionRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.remove_circle_outline_rounded, color: context.nc.textMuted, size: 22),
+                icon: Icon(
+                  Icons.remove_circle_outline_rounded,
+                  color: context.nc.textMuted,
+                  size: 22,
+                ),
                 onPressed: onRemove,
                 tooltip: 'Remove condition',
               ),
@@ -118,9 +134,17 @@ class ConditionRow extends StatelessWidget {
       case RuleFieldKind.amount:
         return _AmountInput(leaf: leaf, onChanged: onChanged);
       case RuleFieldKind.account:
-        return _AccountPicker(leaf: leaf, accounts: accounts, onChanged: onChanged);
+        return _AccountPicker(
+          leaf: leaf,
+          accounts: accounts,
+          onChanged: onChanged,
+        );
       case RuleFieldKind.category:
-        return _CategoryPicker(leaf: leaf, categories: categories, onChanged: onChanged);
+        return _CategoryPicker(
+          leaf: leaf,
+          categories: categories,
+          onChanged: onChanged,
+        );
     }
   }
 }
@@ -151,11 +175,19 @@ class _PickerChip extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: context.nc.textPrimary,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Icons.unfold_more_rounded, size: 16, color: context.nc.textMuted),
+              Icon(
+                Icons.unfold_more_rounded,
+                size: 16,
+                color: context.nc.textMuted,
+              ),
             ],
           ),
         ),
@@ -166,15 +198,24 @@ class _PickerChip extends StatelessWidget {
 
 /// Shared 13sp input styling so the value field reads at the same size as the
 /// phrase chip above it, not the ~16sp Material default.
-InputDecoration _fieldDecoration(BuildContext context, {required String hint}) => InputDecoration(
+InputDecoration _fieldDecoration(
+  BuildContext context, {
+  required String hint,
+}) => InputDecoration(
   hintText: hint,
   hintStyle: TextStyle(fontSize: 13, color: context.nc.textMuted),
   isDense: true,
   filled: true,
   fillColor: context.nc.surface,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
-  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: context.nc.border)),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.nc.border),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.nc.border),
+  ),
 );
 
 TextStyle _fieldTextStyle(BuildContext context) =>
@@ -202,7 +243,8 @@ class _ValueInputState extends State<_ValueInput> {
   @override
   void didUpdateWidget(covariant _ValueInput old) {
     super.didUpdateWidget(old);
-    if (old.leaf.value != widget.leaf.value && widget.leaf.value != _ctrl.text) {
+    if (old.leaf.value != widget.leaf.value &&
+        widget.leaf.value != _ctrl.text) {
       _ctrl.text = widget.leaf.value ?? '';
     }
   }
@@ -250,7 +292,10 @@ class _AmountInput extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text('and', style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
+                child: Text(
+                  'and',
+                  style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+                ),
               ),
               Expanded(
                 child: _NumberField(
@@ -288,7 +333,12 @@ class _NumberField extends StatefulWidget {
   final String hint;
   final ValueChanged<double?> onChanged;
 
-  const _NumberField({super.key, required this.initial, required this.hint, required this.onChanged});
+  const _NumberField({
+    super.key,
+    required this.initial,
+    required this.hint,
+    required this.onChanged,
+  });
 
   @override
   State<_NumberField> createState() => _NumberFieldState();
@@ -345,14 +395,20 @@ class _AccountPicker extends StatelessWidget {
   final List<Account> accounts;
   final ValueChanged<ConditionLeaf> onChanged;
 
-  const _AccountPicker({required this.leaf, required this.accounts, required this.onChanged});
+  const _AccountPicker({
+    required this.leaf,
+    required this.accounts,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     final selected = accounts.where((a) => a.id == leaf.value).firstOrNull;
     final label = selected != null
         ? _accountLabel(selected)
-        : (leaf.value != null && leaf.value!.isNotEmpty ? leaf.value! : 'Choose account');
+        : (leaf.value != null && leaf.value!.isNotEmpty
+              ? leaf.value!
+              : 'Choose account');
 
     return _PickerChip(
       label: label,
@@ -366,7 +422,8 @@ class _AccountPicker extends StatelessWidget {
                 labelOf: _accountLabel,
                 selected: selected,
               );
-              if (chosen != null) onChanged(leaf.copyWith(value: () => chosen.id));
+              if (chosen != null)
+                onChanged(leaf.copyWith(value: () => chosen.id));
             },
     );
   }
@@ -382,13 +439,20 @@ class _CategoryPicker extends StatelessWidget {
   final List<Category> categories;
   final ValueChanged<ConditionLeaf> onChanged;
 
-  const _CategoryPicker({required this.leaf, required this.categories, required this.onChanged});
+  const _CategoryPicker({
+    required this.leaf,
+    required this.categories,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     final selected = categories.where((c) => c.id == leaf.value).firstOrNull;
-    final label = selected?.name ??
-        (leaf.value != null && leaf.value!.isNotEmpty ? leaf.value! : 'Choose category');
+    final label =
+        selected?.name ??
+        (leaf.value != null && leaf.value!.isNotEmpty
+            ? leaf.value!
+            : 'Choose category');
 
     return _PickerChip(
       label: label,
@@ -402,7 +466,8 @@ class _CategoryPicker extends StatelessWidget {
                 labelOf: (c) => c.name,
                 selected: selected,
               );
-              if (chosen != null) onChanged(leaf.copyWith(value: () => chosen.id));
+              if (chosen != null)
+                onChanged(leaf.copyWith(value: () => chosen.id));
             },
     );
   }

@@ -17,12 +17,15 @@ void main() {
       );
     });
 
-    test('401 with no Authorization header is a plain auth failure (e.g. failed login)', () {
-      expect(
-        isSessionExpiredResponse(401, {'Content-Type': 'application/json'}),
-        isFalse,
-      );
-    });
+    test(
+      '401 with no Authorization header is a plain auth failure (e.g. failed login)',
+      () {
+        expect(
+          isSessionExpiredResponse(401, {'Content-Type': 'application/json'}),
+          isFalse,
+        );
+      },
+    );
 
     test('401 with null headers is not a session expiry', () {
       expect(isSessionExpiredResponse(401, null), isFalse);

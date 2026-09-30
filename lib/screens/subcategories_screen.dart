@@ -26,7 +26,8 @@ class SubcategoriesScreen extends ConsumerStatefulWidget {
   const SubcategoriesScreen({super.key, this.categoryId});
 
   @override
-  ConsumerState<SubcategoriesScreen> createState() => _SubcategoriesScreenState();
+  ConsumerState<SubcategoriesScreen> createState() =>
+      _SubcategoriesScreenState();
 }
 
 class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
@@ -44,7 +45,8 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
   List<Subcategory> _visible(List<Subcategory> all) {
     final q = _query.trim().toLowerCase();
     return all.where((s) {
-      if (widget.categoryId != null && s.categoryId != widget.categoryId) return false;
+      if (widget.categoryId != null && s.categoryId != widget.categoryId)
+        return false;
       if (q.isEmpty) return true;
       return s.name.toLowerCase().contains(q);
     }).toList();
@@ -88,7 +90,8 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
     final categories = state.visible;
     final byId = {for (final c in categories) c.id: c};
     final isLoading = state.isLoading && state.subcategories.isEmpty;
-    final hasError = !isLoading && state.error != null && state.subcategories.isEmpty;
+    final hasError =
+        !isLoading && state.error != null && state.subcategories.isEmpty;
     final rows = _visible(state.subcategories);
 
     final title = widget.categoryId == null
@@ -100,14 +103,19 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
       appBar: NafiaAppBar(title: title),
       body: Column(
         children: [
-          _SearchField(controller: _searchController, onChanged: (v) => setState(() => _query = v)),
+          _SearchField(
+            controller: _searchController,
+            onChanged: (v) => setState(() => _query = v),
+          ),
           Expanded(
             child: isLoading
                 ? const CategorySkeletonList()
                 : hasError
                 ? Center(
                     child: FetchErrorState(
-                      onRetry: () => ref.read(categoriesConfigProvider.notifier).retryLoad(),
+                      onRetry: () => ref
+                          .read(categoriesConfigProvider.notifier)
+                          .retryLoad(),
                     ),
                   )
                 : rows.isEmpty
@@ -116,7 +124,12 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
                     inCategory: widget.categoryId != null,
                   )
                 : ListView.builder(
-                    padding: EdgeInsets.fromLTRB(20, 4, 20, _selected.isEmpty ? 32 : 120),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      4,
+                      20,
+                      _selected.isEmpty ? 32 : 120,
+                    ),
                     itemCount: rows.length,
                     itemBuilder: (context, i) {
                       final s = rows[i];
@@ -124,10 +137,14 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
                         subcategory: s,
                         // Only worth naming the destination on the flat list;
                         // inside one category every row would repeat it.
-                        parent: widget.categoryId == null ? byId[s.categoryId] : null,
+                        parent: widget.categoryId == null
+                            ? byId[s.categoryId]
+                            : null,
                         selected: _selected.contains(s.id),
                         onTap: () => setState(() {
-                          _selected.contains(s.id) ? _selected.remove(s.id) : _selected.add(s.id);
+                          _selected.contains(s.id)
+                              ? _selected.remove(s.id)
+                              : _selected.add(s.id);
                         }),
                       );
                     },
@@ -168,7 +185,11 @@ class _SearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Search subcategories',
           hintStyle: TextStyle(fontSize: 15, color: context.nc.textSecondary),
-          prefixIcon: Icon(Icons.search_rounded, size: 20, color: context.nc.textSecondary),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: context.nc.textSecondary,
+          ),
           filled: true,
           fillColor: context.nc.muted,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -200,7 +221,9 @@ class _SubcategoryRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: selected ? NafiaColors.brand.withValues(alpha: 0.08) : context.nc.muted,
+        color: selected
+            ? NafiaColors.brand.withValues(alpha: 0.08)
+            : context.nc.muted,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
@@ -231,7 +254,10 @@ class _SubcategoryRow extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           parent!.name,
-                          style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.nc.textSecondary,
+                          ),
                         ),
                       ],
                     ],
@@ -239,7 +265,10 @@ class _SubcategoryRow extends StatelessWidget {
                 ),
                 if (subcategory.assigned)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: NafiaColors.gold.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(6),
@@ -304,7 +333,9 @@ class _MoveBar extends StatelessWidget {
                 onPressed: saving ? null : onReset,
                 // The global outlinedButtonTheme defaults to full width; this is
                 // a compact secondary action sitting beside another button.
-                style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(64, 44),
+                ),
                 child: const Text('Reset'),
               ),
               const SizedBox(width: 10),
@@ -316,15 +347,23 @@ class _MoveBar extends StatelessWidget {
                 foregroundColor: Colors.white,
                 elevation: 0,
                 minimumSize: const Size(110, 44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: saving
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
-                  : const Text('Move to…', style: TextStyle(fontWeight: FontWeight.w700)),
+                  : const Text(
+                      'Move to…',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
             ),
           ],
         ),
@@ -356,7 +395,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.category_outlined, size: 34, color: context.nc.textSecondary),
+            Icon(
+              Icons.category_outlined,
+              size: 34,
+              color: context.nc.textSecondary,
+            ),
             const SizedBox(height: 14),
             Text(
               title,

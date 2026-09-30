@@ -117,8 +117,11 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
       out.add(('3-mo avg ${fmt.format(avg)}', avg));
     }
 
-    final base = [lastMonth, avg, widget.existing?.monthlyLimit ?? 0.0]
-        .reduce((a, b) => a > b ? a : b);
+    final base = [
+      lastMonth,
+      avg,
+      widget.existing?.monthlyLimit ?? 0.0,
+    ].reduce((a, b) => a > b ? a : b);
     if (base > 0) {
       const roundStep = 50.0;
       final rounded = (base / roundStep).ceil() * roundStep;
@@ -135,7 +138,9 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
     final suggestions = _suggestions;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -206,7 +211,9 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
               TextField(
                 controller: _controller,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -244,7 +251,10 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                   runSpacing: 8,
                   children: [
                     for (final s in suggestions)
-                      _SuggestionChip(label: s.$1, onTap: () => _setAmount(s.$2)),
+                      _SuggestionChip(
+                        label: s.$1,
+                        onTap: () => _setAmount(s.$2),
+                      ),
                   ],
                 ),
               ],
@@ -271,7 +281,10 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                   ),
                   child: Text(
                     _isEdit ? 'Save Changes' : 'Set Budget',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -282,7 +295,8 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                     final confirmed = await showConfirmationSheet(
                       context,
                       title: 'Remove Budget',
-                      body: 'This will remove the budget from this month onwards.',
+                      body:
+                          'This will remove the budget from this month onwards.',
                       confirmLabel: 'Remove',
                       destructive: true,
                     );

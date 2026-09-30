@@ -5,21 +5,21 @@ import 'package:nafia/models/goal.dart';
 import 'package:nafia/widgets/goals/goals_widgets.dart';
 
 Goal _goal({DateTime? targetDate}) => Goal(
-      id: 'g1',
-      userId: 'u1',
-      name: 'Car',
-      emoji: '🚗',
-      targetAmount: 5000,
-      allocationPercent: 0,
-      priority: 0,
-      initialAmount: 0,
-      currentAmount: 0,
-      flowAmount: 0,
-      confirmedAmount: 0,
-      totalSpent: 0,
-      createdAt: 0,
-      targetDate: targetDate,
-    );
+  id: 'g1',
+  userId: 'u1',
+  name: 'Car',
+  emoji: '🚗',
+  targetAmount: 5000,
+  allocationPercent: 0,
+  priority: 0,
+  initialAmount: 0,
+  currentAmount: 0,
+  flowAmount: 0,
+  confirmedAmount: 0,
+  totalSpent: 0,
+  createdAt: 0,
+  targetDate: targetDate,
+);
 
 class _Captured {
   DateTime? targetDate;
@@ -38,21 +38,22 @@ Future<_Captured> _pump(WidgetTester tester, {Goal? existing}) async {
             existing: existing,
             currency: 'USD',
             onSaved: (_) {},
-            onSubmit: ({
-              required name,
-              required emoji,
-              required targetAmount,
-              required allocationPercent,
-              required initialAmount,
-              targetDate,
-              clearTargetDate = false,
-            }) async {
-              captured
-                ..called = true
-                ..targetDate = targetDate
-                ..clearTargetDate = clearTargetDate;
-              return existing;
-            },
+            onSubmit:
+                ({
+                  required name,
+                  required emoji,
+                  required targetAmount,
+                  required allocationPercent,
+                  required initialAmount,
+                  targetDate,
+                  clearTargetDate = false,
+                }) async {
+                  captured
+                    ..called = true
+                    ..targetDate = targetDate
+                    ..clearTargetDate = clearTargetDate;
+                  return existing;
+                },
           ),
         ),
       ),
@@ -69,9 +70,13 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('editing keeps an existing target date and does not clear it',
-      (tester) async {
-    final captured = await _pump(tester, existing: _goal(targetDate: DateTime(2035, 3, 15)));
+  testWidgets('editing keeps an existing target date and does not clear it', (
+    tester,
+  ) async {
+    final captured = await _pump(
+      tester,
+      existing: _goal(targetDate: DateTime(2035, 3, 15)),
+    );
 
     await tapButton(tester, 'Save Changes');
 
@@ -80,8 +85,13 @@ void main() {
     expect(captured.clearTargetDate, isFalse);
   });
 
-  testWidgets('clearing the date on an edit submits clearTargetDate', (tester) async {
-    final captured = await _pump(tester, existing: _goal(targetDate: DateTime(2035, 3, 15)));
+  testWidgets('clearing the date on an edit submits clearTargetDate', (
+    tester,
+  ) async {
+    final captured = await _pump(
+      tester,
+      existing: _goal(targetDate: DateTime(2035, 3, 15)),
+    );
 
     await tester.ensureVisible(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
@@ -93,8 +103,9 @@ void main() {
     expect(captured.clearTargetDate, isTrue);
   });
 
-  testWidgets('creating without a date submits no date and no clear flag',
-      (tester) async {
+  testWidgets('creating without a date submits no date and no clear flag', (
+    tester,
+  ) async {
     final captured = await _pump(tester);
 
     await tester.enterText(find.byType(TextField).at(0), 'Umrah');

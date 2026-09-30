@@ -32,30 +32,41 @@ void main() {
   });
 
   test('income and spending keep separate selections', () {
-    c.read(reportSelectionProvider(ReportFlowType.expense).notifier).select('rent');
+    c
+        .read(reportSelectionProvider(ReportFlowType.expense).notifier)
+        .select('rent');
 
     expect(selection(ReportFlowType.expense), 'rent');
     expect(selection(ReportFlowType.income), isNull);
   });
 
   test('a new month drops the selection', () {
-    c.read(reportSelectionProvider(ReportFlowType.expense).notifier).select('rent');
+    c
+        .read(reportSelectionProvider(ReportFlowType.expense).notifier)
+        .select('rent');
 
     c.read(selectedMonthProvider.notifier).setMonth(DateTime(2025, 1));
 
     expect(selection(ReportFlowType.expense), isNull);
   });
 
-  test('changing Display by drops the selection — the ids belong to another grouping', () {
-    c.read(reportSelectionProvider(ReportFlowType.expense).notifier).select('rent');
+  test(
+    'changing Display by drops the selection — the ids belong to another grouping',
+    () {
+      c
+          .read(reportSelectionProvider(ReportFlowType.expense).notifier)
+          .select('rent');
 
-    c.read(reportQueryProvider.notifier).setGroupBy(ReportGroupBy.merchant);
+      c.read(reportQueryProvider.notifier).setGroupBy(ReportGroupBy.merchant);
 
-    expect(selection(ReportFlowType.expense), isNull);
-  });
+      expect(selection(ReportFlowType.expense), isNull);
+    },
+  );
 
   test('changing the tag scope drops the selection', () {
-    c.read(reportSelectionProvider(ReportFlowType.expense).notifier).select('rent');
+    c
+        .read(reportSelectionProvider(ReportFlowType.expense).notifier)
+        .select('rent');
 
     c.read(reportQueryProvider.notifier).setTags(InsightsTagScope(['umrah']));
 
@@ -63,7 +74,9 @@ void main() {
   });
 
   test('a change that leaves the slices alone keeps it', () {
-    c.read(reportSelectionProvider(ReportFlowType.expense).notifier).select('rent');
+    c
+        .read(reportSelectionProvider(ReportFlowType.expense).notifier)
+        .select('rent');
 
     c.read(reportQueryProvider.notifier).setFlow(ReportFlowType.income);
 
@@ -79,8 +92,10 @@ void main() {
     });
 
     String? piece(ReportFlowType f) => c.read(reportPieceSelectionProvider(f));
-    void selectSlice(String? id) => c.read(reportSelectionProvider(expense).notifier).select(id);
-    void selectPiece(String? id) => c.read(reportPieceSelectionProvider(expense).notifier).select(id);
+    void selectSlice(String? id) =>
+        c.read(reportSelectionProvider(expense).notifier).select(id);
+    void selectPiece(String? id) =>
+        c.read(reportPieceSelectionProvider(expense).notifier).select(id);
 
     test('starts with nothing selected; select sets it and null clears it', () {
       expect(piece(expense), isNull);
@@ -96,14 +111,17 @@ void main() {
       expect(piece(ReportFlowType.income), isNull);
     });
 
-    test('moving to another slice drops it — a piece id belongs to one slice', () {
-      selectSlice('dining');
-      selectPiece('fast_food');
+    test(
+      'moving to another slice drops it — a piece id belongs to one slice',
+      () {
+        selectSlice('dining');
+        selectPiece('fast_food');
 
-      selectSlice('groceries');
+        selectSlice('groceries');
 
-      expect(piece(expense), isNull);
-    });
+        expect(piece(expense), isNull);
+      },
+    );
 
     test('clearing the slice drops it', () {
       selectSlice('dining');

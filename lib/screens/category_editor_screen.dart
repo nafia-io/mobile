@@ -48,7 +48,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
   String? _icon;
   String? _color;
   bool _treatAsSadaqah = false;
-  bool _excludeFromSpending = false;
+  bool _ignored = false;
   bool _saving = false;
 
   /// Only used when creating: subcategories to move in with the same write, so
@@ -83,7 +83,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
     _icon = c.icon;
     _color = c.color;
     _treatAsSadaqah = c.sadaqah;
-    _excludeFromSpending = c.excludeFromSpending;
+    _ignored = c.ignored;
   }
 
   @override
@@ -101,7 +101,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
     color: _color,
     builtin: _existing?.builtin ?? false,
     sadaqah: _treatAsSadaqah,
-    excludeFromSpending: _excludeFromSpending,
+    ignored: _ignored,
   );
 
   Future<void> _save() async {
@@ -120,7 +120,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
               icon: _icon,
               color: _color,
               treatAsSadaqah: _treatAsSadaqah,
-              excludeFromSpending: _excludeFromSpending,
+              ignored: _ignored,
               subcategoryIds: _subcategoryIds,
             );
       } else {
@@ -132,7 +132,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
               icon: _icon,
               color: _color,
               treatAsSadaqah: _treatAsSadaqah,
-              excludeFromSpending: _excludeFromSpending,
+              ignored: _ignored,
             );
       }
       if (mounted) context.pop(created);
@@ -312,16 +312,27 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
                   const SizedBox(height: 24),
                   SwitchRow(
                     title: 'Treat as sadaqah',
-                    subtitle: 'Spending here counts toward your sadaqah total',
+                    subtitle:
+                        'New spending here is typed Sadaqah, and counts toward your sadaqah total',
                     value: _treatAsSadaqah,
-                    onChanged: (v) => setState(() => _treatAsSadaqah = v),
+                    // One answer, not two: a transaction is Sadaqah or Ignored or
+                    // Normal, so turning one default on turns the other off.
+                    onChanged: (v) => setState(() {
+                      _treatAsSadaqah = v;
+                      if (v) _ignored = false;
+                    }),
                   ),
                   const SizedBox(height: 8),
                   SwitchRow(
-                    title: 'Exclude from totals',
-                    subtitle: "Left out of income, expenses and budgets",
-                    value: _excludeFromSpending,
-                    onChanged: (v) => setState(() => _excludeFromSpending = v),
+                    title: 'Ignore by default',
+                    // The transaction's type: a rule or the user can still say otherwise.
+                    subtitle:
+                        'New transactions here are typed Ignored, and left out of income, expenses and budgets',
+                    value: _ignored,
+                    onChanged: (v) => setState(() {
+                      _ignored = v;
+                      if (v) _treatAsSadaqah = false;
+                    }),
                   ),
                   if (canDelete) ...[
                     const SizedBox(height: 28),
@@ -383,9 +394,14 @@ class _SubcategorySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = isNew
         ? chosen.length
-        : ref.watch(categoriesConfigProvider).subcategoriesIn(categoryId ?? '').length;
+        : ref
+              .watch(categoriesConfigProvider)
+              .subcategoriesIn(categoryId ?? '')
+              .length;
     final subtitle = isNew
-        ? (count == 0 ? 'Optional — you can move things in later' : '$count selected')
+        ? (count == 0
+              ? 'Optional — you can move things in later'
+              : '$count selected')
         : '$count ${count == 1 ? 'subcategory' : 'subcategories'} land here';
 
     return Material(
@@ -415,12 +431,19 @@ class _SubcategorySection extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.nc.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: context.nc.textSecondary),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: context.nc.textSecondary,
+              ),
             ],
           ),
         ),

@@ -19,14 +19,23 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   subcategoryId: json['subcategoryId'] as String?,
   pending: json['pending'] as bool? ?? false,
   isoCurrencyCode: json['isoCurrencyCode'] as String?,
-  isSadaqah: json['isSadaqah'] as bool? ?? false,
-  isExcluded: json['excludeFromSpending'] as bool? ?? false,
   goalId: json['goalId'] as String?,
   notes: json['notes'] as String?,
   hasNote: json['hasNote'] as bool? ?? false,
   merchantName: json['merchantName'] as String?,
   description: json['description'] as String?,
-  isTransfer: json['isTransfer'] as bool? ?? false,
+  kind: json['kind'] == null
+      ? TransactionKind.normal
+      : TransactionKind.fromWire(json['kind']),
+  counterpartExternalId: json['counterpartExternalId'] as String?,
+  kindManual: json['kindSource'] == null
+      ? false
+      : _isManualKind(json['kindSource']),
+  counterpart: _transactionFromJsonNullable(json['counterpart']),
+  refunds: json['refunds'] == null
+      ? const []
+      : _transactionsFromJson(json['refunds']),
+  refundedAmount: (json['refundedAmount'] as num?)?.toDouble() ?? 0.0,
   seen: json['seen'] as bool? ?? true,
   tagIds:
       (json['tagIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??

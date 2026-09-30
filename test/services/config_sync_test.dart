@@ -25,23 +25,26 @@ void main() {
     expect((await ConfigStore.read('categories'))!.version, 5);
   });
 
-  test('skips a namespace whose cached version already matches the server', () async {
-    await ConfigStore.write('categories', 5, {'categories': []});
-    var fetchCount = 0;
+  test(
+    'skips a namespace whose cached version already matches the server',
+    () async {
+      await ConfigStore.write('categories', 5, {'categories': []});
+      var fetchCount = 0;
 
-    final updated = await ConfigSyncService.reconcile(
-      {'categories': 5},
-      {
-        'categories': () async {
-          fetchCount++;
-          return (version: 5, data: {'categories': []});
+      final updated = await ConfigSyncService.reconcile(
+        {'categories': 5},
+        {
+          'categories': () async {
+            fetchCount++;
+            return (version: 5, data: {'categories': []});
+          },
         },
-      },
-    );
+      );
 
-    expect(updated, isEmpty);
-    expect(fetchCount, 0);
-  });
+      expect(updated, isEmpty);
+      expect(fetchCount, 0);
+    },
+  );
 
   test('refetches a namespace whose cached version is stale', () async {
     await ConfigStore.write('categories', 2, {'categories': []});
@@ -67,10 +70,7 @@ void main() {
   });
 
   test('skips a namespace with no registered fetcher', () async {
-    final updated = await ConfigSyncService.reconcile(
-      {'unregistered': 1},
-      {},
-    );
+    final updated = await ConfigSyncService.reconcile({'unregistered': 1}, {});
 
     expect(updated, isEmpty);
     expect(await ConfigStore.read('unregistered'), isNull);

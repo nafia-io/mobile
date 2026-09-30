@@ -25,6 +25,7 @@ class Goal {
   /// actually put toward the purchase, tracked as its own dimension alongside
   /// [currentAmount]. Never subtracted from currentAmount/confirmedAmount.
   final double totalSpent;
+
   /// The currency [targetAmount] / [initialAmount] are stamped in.
   ///
   /// Normally the reporting currency — a currency change rewrites the target and

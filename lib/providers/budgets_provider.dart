@@ -4,9 +4,10 @@ import '../providers/monthly_summary_provider.dart';
 import '../services/api_service.dart';
 
 /// Selected month for the Budget tab — independent of the Snapshots tab month.
-final selectedBudgetMonthProvider = NotifierProvider<SelectedMonthNotifier, DateTime>(
-  SelectedMonthNotifier.new,
-);
+final selectedBudgetMonthProvider =
+    NotifierProvider<SelectedMonthNotifier, DateTime>(
+      SelectedMonthNotifier.new,
+    );
 
 class BudgetsState {
   final BudgetOverview overview;
@@ -20,7 +21,8 @@ class BudgetsState {
   });
 
   /// Backward-compat list of budgets derived from the overview.
-  List<Budget> get budgets => overview.budgets.map((b) => b.toBudget()).toList();
+  List<Budget> get budgets =>
+      overview.budgets.map((b) => b.toBudget()).toList();
 
   BudgetsState copyWith({
     BudgetOverview? overview,
@@ -60,7 +62,10 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
       final overview = await ApiService.fetchBudgets(year: year, month: month);
       state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString().replaceFirst('Exception: ', ''));
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
 
@@ -76,7 +81,8 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
 
     // Optimistic: add immediately with spent=0 so the UI updates before the
     // API round-trip. A provisional ID lets us find and replace it after.
-    final provisionalId = 'provisional_${DateTime.now().millisecondsSinceEpoch}';
+    final provisionalId =
+        'provisional_${DateTime.now().millisecondsSinceEpoch}';
     final provisional = BudgetWithSpending(
       id: provisionalId,
       categoryId: categoryId,
@@ -87,16 +93,24 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     _setOverview([...state.overview.budgets, provisional]);
 
     try {
-      final confirmed = await ApiService.createBudget(categoryId, monthlyLimit, year, month);
-      final replaced = state.overview.budgets
-          .where((b) => b.id != provisionalId)
-          .toList()
-        ..add(confirmed);
+      final confirmed = await ApiService.createBudget(
+        categoryId,
+        monthlyLimit,
+        year,
+        month,
+      );
+      final replaced =
+          state.overview.budgets.where((b) => b.id != provisionalId).toList()
+            ..add(confirmed);
       _setOverview(replaced);
     } catch (e) {
       // Roll back the optimistic entry on failure.
-      _setOverview(state.overview.budgets.where((b) => b.id != provisionalId).toList());
-      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+      _setOverview(
+        state.overview.budgets.where((b) => b.id != provisionalId).toList(),
+      );
+      state = state.copyWith(
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
 
@@ -115,17 +129,21 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     // Optimistic: update the matching budget in-place.
-    _setOverview(state.overview.budgets.map((b) =>
-      b.categoryId == categoryId
-        ? BudgetWithSpending(
-            id: b.id,
-            categoryId: b.categoryId,
-            categoryName: b.categoryName,
-            monthlyLimit: monthlyLimit,
-            spent: b.spent,
+    _setOverview(
+      state.overview.budgets
+          .map(
+            (b) => b.categoryId == categoryId
+                ? BudgetWithSpending(
+                    id: b.id,
+                    categoryId: b.categoryId,
+                    categoryName: b.categoryName,
+                    monthlyLimit: monthlyLimit,
+                    spent: b.spent,
+                  )
+                : b,
           )
-        : b,
-    ).toList());
+          .toList(),
+    );
     try {
       final confirmed = await ApiService.updateBudget(
         categoryId,
@@ -133,11 +151,15 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
         year: selected.year,
         month: selected.month,
       );
-      _setOverview(state.overview.budgets.map((b) =>
-        b.categoryId == categoryId ? confirmed : b,
-      ).toList());
+      _setOverview(
+        state.overview.budgets
+            .map((b) => b.categoryId == categoryId ? confirmed : b)
+            .toList(),
+      );
     } catch (e) {
-      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+      state = state.copyWith(
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
       await fetch(year: selected.year, month: selected.month);
     }
   }
@@ -145,7 +167,9 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   Future<void> delete(String categoryId) async {
     _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
-    _setOverview(state.overview.budgets.where((b) => b.categoryId != categoryId).toList());
+    _setOverview(
+      state.overview.budgets.where((b) => b.categoryId != categoryId).toList(),
+    );
     try {
       await ApiService.deleteBudget(
         categoryId,
@@ -153,7 +177,9 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
         month: selected.month,
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString().replaceFirst('Exception: ', ''));
+      state = state.copyWith(
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
       await fetch(year: selected.year, month: selected.month);
     }
   }
@@ -170,7 +196,11 @@ class TopBudgetsState {
   final bool isLoading;
   final String? error;
 
-  const TopBudgetsState({required this.overview, required this.isLoading, this.error});
+  const TopBudgetsState({
+    required this.overview,
+    required this.isLoading,
+    this.error,
+  });
 
   TopBudgetsState copyWith({
     BudgetOverview? overview,
@@ -204,6 +234,7 @@ class TopBudgetsNotifier extends Notifier<TopBudgetsState> {
   }
 }
 
-final topBudgetsProvider = NotifierProvider<TopBudgetsNotifier, TopBudgetsState>(
-  () => TopBudgetsNotifier(),
-);
+final topBudgetsProvider =
+    NotifierProvider<TopBudgetsNotifier, TopBudgetsState>(
+      () => TopBudgetsNotifier(),
+    );

@@ -255,7 +255,9 @@ class SettingsScreen extends ConsumerWidget {
                               try {
                                 await _runWithLoadingOverlay(context, () async {
                                   await ApiService.deleteAccount();
-                                  await ref.read(authProvider.notifier).logout();
+                                  await ref
+                                      .read(authProvider.notifier)
+                                      .logout();
                                 }());
                                 if (context.mounted) context.go('/login');
                               } catch (_) {
@@ -296,7 +298,10 @@ class SettingsScreen extends ConsumerWidget {
 /// and delete-account both do multi-second network work (unregister push
 /// device, revoke the Google session, delete-account API call), and without
 /// this the "Sign Out" row has no feedback and can be tapped again mid-flight.
-Future<T> _runWithLoadingOverlay<T>(BuildContext context, Future<T> task) async {
+Future<T> _runWithLoadingOverlay<T>(
+  BuildContext context,
+  Future<T> task,
+) async {
   showDialog<void>(
     context: context,
     barrierDismissible: false,

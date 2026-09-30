@@ -94,7 +94,8 @@ class _ReportLegendState extends State<ReportLegend> {
   /// id too, so a breakdown can carry two.
   static String _chipKey(String id, [int occurrence = 0]) => '$id#$occurrence';
 
-  GlobalKey _keyFor(String chipKey) => _keys.putIfAbsent(chipKey, GlobalKey.new);
+  GlobalKey _keyFor(String chipKey) =>
+      _keys.putIfAbsent(chipKey, GlobalKey.new);
 
   @override
   void initState() {
@@ -113,7 +114,10 @@ class _ReportLegendState extends State<ReportLegend> {
 
   List<ReportBucket> get _visible => _query.isEmpty
       ? widget.buckets
-      : [for (final b in widget.buckets) if (b.name.toLowerCase().contains(_query)) b];
+      : [
+          for (final b in widget.buckets)
+            if (b.name.toLowerCase().contains(_query)) b,
+        ];
 
   void _onFocusChanged() {
     if (!mounted) return;
@@ -145,7 +149,8 @@ class _ReportLegendState extends State<ReportLegend> {
   }
 
   bool _onMetrics(ScrollMetricsNotification n) {
-    if (_open || n.depth != 0 || n.metrics.axis != Axis.horizontal) return false;
+    if (_open || n.depth != 0 || n.metrics.axis != Axis.horizontal)
+      return false;
     final overflows = n.metrics.maxScrollExtent > 0.5;
     if (overflows != _overflows) setState(() => _overflows = overflows);
     return false;
@@ -157,7 +162,8 @@ class _ReportLegendState extends State<ReportLegend> {
 
     // A different set of slices (another month, or Category ↔ Merchant) is a different
     // legend: a query typed against the old names would filter the new ones to nothing.
-    if (!_sameIds(old.buckets, widget.buckets) && (_open || _query.isNotEmpty)) {
+    if (!_sameIds(old.buckets, widget.buckets) &&
+        (_open || _query.isNotEmpty)) {
       _open = false;
       _query = '';
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -185,8 +191,11 @@ class _ReportLegendState extends State<ReportLegend> {
   void _reveal(String id) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final hidden = _query.isNotEmpty &&
-          widget.buckets.any((b) => b.id == id && !b.name.toLowerCase().contains(_query));
+      final hidden =
+          _query.isNotEmpty &&
+          widget.buckets.any(
+            (b) => b.id == id && !b.name.toLowerCase().contains(_query),
+          );
       if (hidden) {
         _closeSearch();
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(id));
@@ -233,7 +242,9 @@ class _ReportLegendState extends State<ReportLegend> {
       height: ReportLegend.height,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final fieldWidth = (constraints.maxWidth * 0.44).clamp(140.0, 184.0).toDouble();
+          final fieldWidth = (constraints.maxWidth * 0.44)
+              .clamp(140.0, 184.0)
+              .toDouble();
           // `lead` is how present the search slot is (0 = absent, 1 = there); `pillWidth` is
           // how wide the pill inside it is (a 30px button, or the field). Two implicit
           // animations on one curve, so the strip beside them glides rather than jumps when
@@ -285,7 +296,9 @@ class _ReportLegendState extends State<ReportLegend> {
                     ),
                   // 16 at the screen edge while there is no button; once there is, the strip
                   // starts one chip-gap (8) from the button, so it is spaced like any two chips.
-                  Expanded(child: _strip(context, visible, leadingPad: 16 - 8 * lead)),
+                  Expanded(
+                    child: _strip(context, visible, leadingPad: 16 - 8 * lead),
+                  ),
                 ],
               ),
             ),
@@ -295,7 +308,11 @@ class _ReportLegendState extends State<ReportLegend> {
     );
   }
 
-  Widget _strip(BuildContext context, List<ReportBucket> visible, {required double leadingPad}) {
+  Widget _strip(
+    BuildContext context,
+    List<ReportBucket> visible, {
+    required double leadingPad,
+  }) {
     if (visible.isEmpty) {
       return Padding(
         padding: EdgeInsets.only(left: leadingPad, right: 16),
@@ -307,7 +324,11 @@ class _ReportLegendState extends State<ReportLegend> {
               'Nothing matches "${_controller.text.trim()}"',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.nc.textMuted),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: context.nc.textMuted,
+              ),
             ),
           ),
         ),
@@ -316,14 +337,21 @@ class _ReportLegendState extends State<ReportLegend> {
     final seen = <String, int>{};
     final chipKeys = [
       for (final b in visible)
-        _keyFor(_chipKey(b.id, seen.update(b.id, (n) => n + 1, ifAbsent: () => 0))),
+        _keyFor(
+          _chipKey(b.id, seen.update(b.id, (n) => n + 1, ifAbsent: () => 0)),
+        ),
     ];
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: _onMetrics,
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (rect) => LinearGradient(
-          colors: const [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+          colors: const [
+            Colors.transparent,
+            Colors.black,
+            Colors.black,
+            Colors.transparent,
+          ],
           // The padding is as wide as the fade, so the first chip starts exactly where it ends.
           stops: [0, leadingPad / rect.width, 1 - 16 / rect.width, 1],
         ).createShader(rect),
@@ -345,7 +373,9 @@ class _ReportLegendState extends State<ReportLegend> {
                       // Picking a slice ends the search: put the keyboard away so the pie and
                       // the Summary it just changed are what is on screen.
                       _focus.unfocus();
-                      widget.onSelectionChanged(bucket.id == widget.selectedId ? null : bucket.id);
+                      widget.onSelectionChanged(
+                        bucket.id == widget.selectedId ? null : bucket.id,
+                      );
                     },
                   ),
                 ),
@@ -389,7 +419,9 @@ class _LegendSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nc = context.nc;
-    final openness = ((width - 30) / (fullWidth - 30)).clamp(0.0, 1.0).toDouble();
+    final openness = ((width - 30) / (fullWidth - 30))
+        .clamp(0.0, 1.0)
+        .toDouble();
 
     final pill = Container(
       width: width,
@@ -399,7 +431,9 @@ class _LegendSearch extends StatelessWidget {
         color: nc.muted,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: open && focused ? nc.brandAccent.withValues(alpha: 0.55) : Colors.transparent,
+          color: open && focused
+              ? nc.brandAccent.withValues(alpha: 0.55)
+              : Colors.transparent,
         ),
       ),
       child: OverflowBox(
@@ -409,7 +443,11 @@ class _LegendSearch extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: 6),
-            Icon(Icons.search_rounded, size: 16, color: open ? nc.textPrimary : nc.textSecondary),
+            Icon(
+              Icons.search_rounded,
+              size: 16,
+              color: open ? nc.textPrimary : nc.textSecondary,
+            ),
             const SizedBox(width: 6),
             if (open) ...[
               Expanded(
@@ -420,14 +458,22 @@ class _LegendSearch extends StatelessWidget {
                   autocorrect: false,
                   enableSuggestions: false,
                   textInputAction: TextInputAction.search,
-                  inputFormatters: [LengthLimitingTextInputFormatter(_ReportLegendState._maxQueryLength)],
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(
+                      _ReportLegendState._maxQueryLength,
+                    ),
+                  ],
                   onChanged: onChanged,
                   onSubmitted: (_) => focusNode.unfocus(),
                   cursorColor: nc.brandAccent,
                   // The legend sits mid-page, so by default it would open behind the keyboard;
                   // ask for room beneath the field for the chips and the start of the Summary.
                   scrollPadding: const EdgeInsets.only(bottom: 160),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: nc.textPrimary,
+                  ),
                   // The pill is the field's chrome (fill, focus ring), so the field itself draws
                   // none. Every border is named because `NafiaTheme`'s input theme sets a
                   // `focusedBorder` and a fill, and `InputDecoration.collapsed` only clears
@@ -443,7 +489,11 @@ class _LegendSearch extends StatelessWidget {
                     errorBorder: InputBorder.none,
                     focusedErrorBorder: InputBorder.none,
                     hintText: 'Search',
-                    hintStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: nc.textMuted),
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: nc.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -464,7 +514,12 @@ class _LegendSearch extends StatelessWidget {
             child: Center(
               child: open
                   ? pill
-                  : Semantics(button: true, label: label, excludeSemantics: true, child: pill),
+                  : Semantics(
+                      button: true,
+                      label: label,
+                      excludeSemantics: true,
+                      child: pill,
+                    ),
             ),
           ),
           if (open)
@@ -483,7 +538,11 @@ class _LegendSearch extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: onClose,
                     child: Center(
-                      child: Icon(Icons.close_rounded, size: 16, color: nc.textSecondary),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: nc.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -530,14 +589,27 @@ class _LegendChip extends StatelessWidget {
               height: 30,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
-                color: selected ? tintFor(color, isDark: isDark) : context.nc.muted,
+                color: selected
+                    ? tintFor(color, isDark: isDark)
+                    : context.nc.muted,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: selected ? color.withValues(alpha: 0.55) : Colors.transparent),
+                border: Border.all(
+                  color: selected
+                      ? color.withValues(alpha: 0.55)
+                      : Colors.transparent,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 140),
@@ -547,8 +619,12 @@ class _LegendChip extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                        color: selected ? context.nc.textPrimary : context.nc.textSecondary,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: selected
+                            ? context.nc.textPrimary
+                            : context.nc.textSecondary,
                       ),
                     ),
                   ),
@@ -584,7 +660,11 @@ class ReportLegendSkeleton extends StatelessWidget {
             for (final w in _widths)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: SizedBox(width: w, height: 30, child: const SkeletonPulse(borderRadius: 15)),
+                child: SizedBox(
+                  width: w,
+                  height: 30,
+                  child: const SkeletonPulse(borderRadius: 15),
+                ),
               ),
           ],
         ),

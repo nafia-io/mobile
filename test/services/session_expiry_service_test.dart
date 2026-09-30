@@ -37,13 +37,16 @@ void main() {
     expect(calls, 1);
   });
 
-  test('a later expiry after the first one finished is handled again', () async {
-    var calls = 0;
-    SessionExpiryService.debugOverrideOnExpire(() async => calls++);
+  test(
+    'a later expiry after the first one finished is handled again',
+    () async {
+      var calls = 0;
+      SessionExpiryService.debugOverrideOnExpire(() async => calls++);
 
-    await SessionExpiryService.handleUnauthorized();
-    await SessionExpiryService.handleUnauthorized();
+      await SessionExpiryService.handleUnauthorized();
+      await SessionExpiryService.handleUnauthorized();
 
-    expect(calls, 2);
-  });
+      expect(calls, 2);
+    },
+  );
 }

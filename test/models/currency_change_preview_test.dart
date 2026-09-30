@@ -9,10 +9,20 @@ void main() {
         'to': 'GBP',
         'rate': 0.8,
         'goals': [
-          {'id': 'g1', 'label': 'Emergency Fund', 'fromAmount': 5000, 'toAmount': 4000},
+          {
+            'id': 'g1',
+            'label': 'Emergency Fund',
+            'fromAmount': 5000,
+            'toAmount': 4000,
+          },
         ],
         'budgets': [
-          {'id': 'b1', 'label': 'Groceries', 'fromAmount': 400, 'toAmount': 320},
+          {
+            'id': 'b1',
+            'label': 'Groceries',
+            'fromAmount': 400,
+            'toAmount': 320,
+          },
         ],
         'nothingToConvert': false,
       });
@@ -34,7 +44,12 @@ void main() {
         'to': 'GBP',
         'rate': null,
         'goals': [
-          {'id': 'g1', 'label': 'Emergency Fund', 'fromAmount': 5000, 'toAmount': null},
+          {
+            'id': 'g1',
+            'label': 'Emergency Fund',
+            'fromAmount': 5000,
+            'toAmount': null,
+          },
         ],
         'nothingToConvert': false,
       });

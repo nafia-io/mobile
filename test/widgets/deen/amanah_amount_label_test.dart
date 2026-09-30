@@ -26,7 +26,8 @@ void main() {
   test('the contribution label uses the record\'s own currency', () {
     expect(
       source.contains(
-          'CONTRIBUTION AMOUNT (\${currencySymbolFor(widget.record.currency)})'),
+        'CONTRIBUTION AMOUNT (\${currencySymbolFor(widget.record.currency)})',
+      ),
       isTrue,
     );
   });
@@ -40,12 +41,10 @@ void main() {
     // creating — then user-selectable via the picker.
     expect(
       source.contains(
-          'currency: record?.currency ?? ref.watch(primaryCurrencyProvider)'),
+        'currency: record?.currency ?? ref.watch(primaryCurrencyProvider)',
+      ),
       isTrue,
     );
-    expect(
-      source.contains('late String _currency = widget.currency'),
-      isTrue,
-    );
+    expect(source.contains('late String _currency = widget.currency'), isTrue);
   });
 }

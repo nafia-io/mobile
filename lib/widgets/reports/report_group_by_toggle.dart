@@ -6,14 +6,14 @@ import '../nafia_switch.dart';
 
 extension ReportGroupByLabel on ReportGroupBy {
   String get label => switch (this) {
-        ReportGroupBy.category => 'Category',
-        ReportGroupBy.merchant => 'Merchant',
-      };
+    ReportGroupBy.category => 'Category',
+    ReportGroupBy.merchant => 'Merchant',
+  };
 
   IconData get icon => switch (this) {
-        ReportGroupBy.category => Icons.category_rounded,
-        ReportGroupBy.merchant => Icons.storefront_rounded,
-      };
+    ReportGroupBy.category => Icons.category_rounded,
+    ReportGroupBy.merchant => Icons.storefront_rounded,
+  };
 }
 
 /// Each segment is a full 48dp square (the app's touch-target floor); the pill is one segment
@@ -28,7 +28,10 @@ Rect reportGroupByToggleKeepClear(Size chart) {
   const gap = 8.0;
   final height = _kSegment * ReportGroupBy.values.length;
   return Rect.fromCenter(
-    center: Offset(chart.width - kReportGroupByToggleWidth / 2, chart.height / 2),
+    center: Offset(
+      chart.width - kReportGroupByToggleWidth / 2,
+      chart.height / 2,
+    ),
     width: kReportGroupByToggleWidth + gap * 2,
     height: height + gap * 2,
   );
@@ -42,7 +45,11 @@ Rect reportGroupByToggleKeepClear(Size chart) {
 /// names live in a long-press [Tooltip] and in the semantics ("Display by Category, selected"),
 /// and the legend beneath the pie re-labels itself the moment the choice changes.
 class ReportGroupByToggle extends StatelessWidget {
-  const ReportGroupByToggle({super.key, required this.value, required this.onChanged});
+  const ReportGroupByToggle({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final ReportGroupBy value;
   final ValueChanged<ReportGroupBy> onChanged;
@@ -56,7 +63,10 @@ class ReportGroupByToggle extends StatelessWidget {
     return Container(
       width: kReportGroupByToggleWidth,
       height: _kSegment * options.length,
-      decoration: glassSurfaceDecoration(context, radius: kReportGroupByToggleWidth / 2),
+      decoration: glassSurfaceDecoration(
+        context,
+        radius: kReportGroupByToggleWidth / 2,
+      ),
       child: Stack(
         children: [
           AnimatedPositioned(
@@ -69,7 +79,9 @@ class ReportGroupByToggle extends StatelessWidget {
             child: DecoratedBox(
               key: const ValueKey('groupByIndicator'),
               decoration: BoxDecoration(
-                color: NafiaColors.brand.withValues(alpha: isDark ? 0.22 : 0.10),
+                color: NafiaColors.brand.withValues(
+                  alpha: isDark ? 0.22 : 0.10,
+                ),
                 shape: BoxShape.circle,
               ),
             ),
@@ -91,7 +103,11 @@ class ReportGroupByToggle extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.option, required this.selected, required this.onTap});
+  const _Segment({
+    required this.option,
+    required this.selected,
+    required this.onTap,
+  });
 
   final ReportGroupBy option;
   final bool selected;
@@ -119,7 +135,8 @@ class _Segment extends StatelessWidget {
                 tween: ColorTween(
                   end: selected ? NafiaColors.brand : context.nc.textMuted,
                 ),
-                builder: (context, color, _) => Icon(option.icon, size: 20, color: color),
+                builder: (context, color, _) =>
+                    Icon(option.icon, size: 20, color: color),
               ),
             ),
           ),

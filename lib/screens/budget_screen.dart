@@ -26,6 +26,7 @@ import '../widgets/reports/month_pill.dart';
 import '../widgets/top_toast.dart';
 
 import '../widgets/glass_card.dart';
+
 class BudgetScreen extends ConsumerStatefulWidget {
   /// Opens the create-budget category picker automatically once this screen
   /// has loaded — used when navigating here specifically to set a budget
@@ -81,13 +82,13 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               child: FetchErrorState(
                 onRetry: () => ref
                     .read(budgetsProvider.notifier)
-                    .fetch(year: selectedMonth.year, month: selectedMonth.month),
+                    .fetch(
+                      year: selectedMonth.year,
+                      month: selectedMonth.month,
+                    ),
               ),
             )
-          : _BudgetBody(
-              selectedMonth: selectedMonth,
-              board: board,
-            ),
+          : _BudgetBody(selectedMonth: selectedMonth, board: board),
     );
   }
 }
@@ -98,16 +99,15 @@ class _BudgetBody extends ConsumerWidget {
   final DateTime selectedMonth;
   final BudgetBoard board;
 
-  const _BudgetBody({
-    required this.selectedMonth,
-    required this.board,
-  });
+  const _BudgetBody({required this.selectedMonth, required this.board});
 
   Future<void> _refresh(WidgetRef ref) async {
     await ref
         .read(budgetsProvider.notifier)
         .fetch(year: selectedMonth.year, month: selectedMonth.month);
-    ref.invalidate(spendingBreakdownProvider(InsightsQuery(month: selectedMonth)));
+    ref.invalidate(
+      spendingBreakdownProvider(InsightsQuery(month: selectedMonth)),
+    );
     ref.invalidate(spendingSeriesProvider(selectedMonth));
     ref.invalidate(dailySpendingProvider(selectedMonth));
   }
@@ -213,7 +213,8 @@ class _BudgetBody extends ConsumerWidget {
                   ],
                 ),
               ],
-              if (isEmpty) _EmptyState(onTap: () => _showCategoryPicker(context, ref)),
+              if (isEmpty)
+                _EmptyState(onTap: () => _showCategoryPicker(context, ref)),
             ],
           ),
         ),
@@ -249,7 +250,11 @@ class _BudgetBody extends ConsumerWidget {
     );
   }
 
-  void _openEditSheet(BuildContext context, WidgetRef ref, BudgetBoardEntry entry) {
+  void _openEditSheet(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetBoardEntry entry,
+  ) {
     final series = board.seriesByCategory[entry.category.id] ?? entry.series;
     showBudgetAmountSheet(
       context,
@@ -264,7 +269,8 @@ class _BudgetBody extends ConsumerWidget {
       currencyCode: ref.read(primaryCurrencyProvider),
       onSubmit: (amount) =>
           ref.read(budgetsProvider.notifier).update(entry.category.id, amount),
-      onRemove: () => ref.read(budgetsProvider.notifier).delete(entry.category.id),
+      onRemove: () =>
+          ref.read(budgetsProvider.notifier).delete(entry.category.id),
     );
   }
 }
@@ -304,7 +310,12 @@ class _RowGroupCard extends StatelessWidget {
           for (var i = 0; i < children.length; i++) ...[
             children[i],
             if (i < children.length - 1)
-              Divider(height: 1, indent: 68, endIndent: 16, color: context.nc.borderLight),
+              Divider(
+                height: 1,
+                indent: 68,
+                endIndent: 16,
+                color: context.nc.borderLight,
+              ),
           ],
         ],
       ),
@@ -335,7 +346,11 @@ class _EmptyState extends StatelessWidget {
                 color: NafiaColors.brand.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.add_rounded, size: 26, color: NafiaColors.brand),
+              child: const Icon(
+                Icons.add_rounded,
+                size: 26,
+                color: NafiaColors.brand,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -350,7 +365,11 @@ class _EmptyState extends StatelessWidget {
             Text(
               'Tap here to create a budget\nand start tracking your spending.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.5),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.nc.textMuted,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -387,10 +406,15 @@ Future<void> _showCategoryPicker(BuildContext context, WidgetRef ref) async {
   // used to show. Surfacing it here instead means the one place you'd act
   // on it (setting a budget) is also the one place you see it.
   final spentById = {for (final e in board.unbudgeted) e.category.id: e.spent};
-  final currFmt =
-      currencyFormatFor(ref.read(primaryCurrencyProvider), decimalDigits: 0);
+  final currFmt = currencyFormatFor(
+    ref.read(primaryCurrencyProvider),
+    decimalDigits: 0,
+  );
   final available =
-      allCategories.where((c) => !budgetedIds.contains(c.id)).toList()..sort((a, b) {
+      allCategories.where((c) => !budgetedIds.contains(c.id)).toList()..sort((
+        a,
+        b,
+      ) {
         final bySpend = (spentById[b.id] ?? 0).compareTo(spentById[a.id] ?? 0);
         return bySpend != 0 ? bySpend : a.name.compareTo(b.name);
       });

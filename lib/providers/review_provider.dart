@@ -7,6 +7,7 @@ import '../models/review.dart';
 import '../models/transaction.dart';
 import '../services/api_service.dart';
 import 'notifications_provider.dart';
+import 'transaction_edits.dart';
 import 'transactions_provider.dart';
 
 // ── Mode ──────────────────────────────────────────────────────────────────────
@@ -35,9 +36,14 @@ class ReviewModeNotifier extends Notifier<ReviewMode> {
       // retires the home card — either way what the deck and the list hold is
       // stale now.
       ref.invalidate(reviewQueueProvider);
-      unawaited(ref.read(transactionsProvider.notifier).fetch().catchError((_) {}));
-      unawaited(ref.read(notificationsProvider.notifier).fetch().catchError((_) {}));
-      if (mode.isOn) unawaited(ref.read(reviewQueueProvider.notifier).refresh());
+      unawaited(
+        ref.read(transactionsProvider.notifier).fetch().catchError((_) {}),
+      );
+      unawaited(
+        ref.read(notificationsProvider.notifier).fetch().catchError((_) {}),
+      );
+      if (mode.isOn)
+        unawaited(ref.read(reviewQueueProvider.notifier).refresh());
       return true;
     } catch (_) {
       state = previous;
@@ -46,7 +52,9 @@ class ReviewModeNotifier extends Notifier<ReviewMode> {
   }
 }
 
-final reviewModeProvider = NotifierProvider<ReviewModeNotifier, ReviewMode>(ReviewModeNotifier.new);
+final reviewModeProvider = NotifierProvider<ReviewModeNotifier, ReviewMode>(
+  ReviewModeNotifier.new,
+);
 
 // ── Queue ─────────────────────────────────────────────────────────────────────
 ///
@@ -101,23 +109,25 @@ class ReviewQueueState {
     Object? error = _keep,
     List<Transaction>? reviewed,
     DateTime? loadedAt,
-  }) =>
-      ReviewQueueState(
-        cards: cards ?? this.cards,
-        remaining: remaining ?? this.remaining,
-        newestId: newestId == _keep ? this.newestId : newestId as int?,
-        nextCursor: nextCursor == _keep ? this.nextCursor : nextCursor as int?,
-        loaded: loaded ?? this.loaded,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        error: error == _keep ? this.error : error as String?,
-        reviewed: reviewed ?? this.reviewed,
-        loadedAt: loadedAt ?? this.loadedAt,
-      );
+  }) => ReviewQueueState(
+    cards: cards ?? this.cards,
+    remaining: remaining ?? this.remaining,
+    newestId: newestId == _keep ? this.newestId : newestId as int?,
+    nextCursor: nextCursor == _keep ? this.nextCursor : nextCursor as int?,
+    loaded: loaded ?? this.loaded,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    error: error == _keep ? this.error : error as String?,
+    reviewed: reviewed ?? this.reviewed,
+    loadedAt: loadedAt ?? this.loadedAt,
+  );
 
   bool get canUndo => reviewed.isNotEmpty;
 
-  bool isFresh(DateTime now) => loaded && loadedAt != null && now.difference(loadedAt!) < const Duration(seconds: 30);
+  bool isFresh(DateTime now) =>
+      loaded &&
+      loadedAt != null &&
+      now.difference(loadedAt!) < const Duration(seconds: 30);
 }
 
 /// The review deck's data: the queue, what has been swiped, and the batch of
@@ -130,10 +140,11 @@ class ReviewQueueState {
 /// again. [flush] sends whatever is waiting and is called when the deck closes.
 class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   @visibleForTesting
-  Future<ReviewQueuePage> Function({int? cursor}) fetchApi =
-      ({int? cursor}) => ApiService.fetchReviewQueue(cursor: cursor);
+  Future<ReviewQueuePage> Function({int? cursor}) fetchApi = ({int? cursor}) =>
+      ApiService.fetchReviewQueue(cursor: cursor);
   @visibleForTesting
-  Future<int> Function(List<String>, {required bool seen}) seenApi = ApiService.setTransactionsSeen;
+  Future<int> Function(List<String>, {required bool seen}) seenApi =
+      ApiService.setTransactionsSeen;
   @visibleForTesting
   Future<int> Function() acknowledgeAllApi = ApiService.acknowledgeAllReview;
   @visibleForTesting
@@ -142,12 +153,13 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   /// Re-reads the home feed — the server retires (or restores) the "to review"
   /// card, so the home stack has to ask again for it to change.
   @visibleForTesting
-  late Future<void> Function() refreshHomeCards =
-      () => ref.read(notificationsProvider.notifier).fetch();
+  late Future<void> Function() refreshHomeCards = () =>
+      ref.read(notificationsProvider.notifier).fetch();
 
   Future<void>? _inFlight;
   final Set<String> _pendingSeen = {};
   Timer? _batchTimer;
+
   /// Bumped by [flush] and by [undo]'s "already sent" path, each right
   /// before its own `seenApi` call — and checked again when that call
   /// resolves. Guards against exactly one race: `undo` on an item a flush
@@ -166,6 +178,16 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   @override
   ReviewQueueState build() {
     ref.onDispose(() => _batchTimer?.cancel());
+    // An edit made to a transaction anywhere (the Wallet list, a sheet, this
+    // deck's own card) lands on the copy the deck holds — on a card still to
+    // review and on one already swiped, so Undo puts back the current one.
+    listenToTransactionEdits(ref, (e) {
+      final cards = applyTransactionEdit(state.cards, e.id, e.edit);
+      final reviewed = applyTransactionEdit(state.reviewed, e.id, e.edit);
+      if (identical(cards, state.cards) && identical(reviewed, state.reviewed))
+        return;
+      state = state.copyWith(cards: cards, reviewed: reviewed);
+    });
     return const ReviewQueueState();
   }
 
@@ -175,13 +197,15 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   /// card is actually tapped — it never triggers navigation on its own. With
   /// review off it costs nothing.
   Future<void> warmUp() {
-    if (state.loaded || !ref.read(reviewModeProvider).isOn) return Future.value();
+    if (state.loaded || !ref.read(reviewModeProvider).isOn)
+      return Future.value();
     return _inFlight ??= _load().whenComplete(() => _inFlight = null);
   }
 
   /// A fresh first page — what the deck does on open, whichever way it was
   /// reached (a push tap, the home card, or Settings → Review now).
-  Future<void> refresh() => _inFlight ??= _load().whenComplete(() => _inFlight = null);
+  Future<void> refresh() =>
+      _inFlight ??= _load().whenComplete(() => _inFlight = null);
 
   Future<void> _load() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -200,7 +224,11 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     } catch (e) {
       // Loaded stays true, like the notification feed: a queue that failed to
       // load is not worth an interruption, and the deck shows its own error.
-      state = state.copyWith(isLoading: false, loaded: true, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        loaded: true,
+        error: e.toString(),
+      );
     }
   }
 
@@ -210,9 +238,15 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     state = state.copyWith(isLoadingMore: true);
     try {
       final page = await fetchApi(cursor: cursor);
-      final have = {for (final t in state.cards) t.id, ...state.reviewed.map((t) => t.id)};
+      final have = {
+        for (final t in state.cards) t.id,
+        ...state.reviewed.map((t) => t.id),
+      };
       state = state.copyWith(
-        cards: [...state.cards, ...page.transactions.where((t) => !have.contains(t.id))],
+        cards: [
+          ...state.cards,
+          ...page.transactions.where((t) => !have.contains(t.id)),
+        ],
         nextCursor: page.nextCursor,
         isLoadingMore: false,
       );
@@ -231,7 +265,9 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       remaining: (state.remaining - 1).clamp(0, 1 << 30),
       reviewed: [...state.reviewed, top],
     );
-    ref.read(transactionsProvider.notifier).onTransactionSeenChanged(top.id, true);
+    ref
+        .read(transactionsProvider.notifier)
+        .onTransactionSeenChanged(top.id, true);
     _pendingSeen.add(top.id);
     _batchTimer?.cancel();
     _batchTimer = Timer(batchDelay, () => unawaited(flush()));
@@ -247,7 +283,9 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       remaining: state.remaining + 1,
       reviewed: state.reviewed.sublist(0, state.reviewed.length - 1),
     );
-    ref.read(transactionsProvider.notifier).onTransactionSeenChanged(last.id, false);
+    ref
+        .read(transactionsProvider.notifier)
+        .onTransactionSeenChanged(last.id, false);
     // Still waiting in the batch: simply don't send it.
     if (_pendingSeen.remove(last.id)) return;
     // Already sent (or being sent right now) by an earlier flush — see
@@ -285,7 +323,9 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       // cached rows (anything beyond what this session ever loaded into the
       // deck) only pick up the change on a real refetch.
       unawaited(refreshHomeCards().catchError((_) {}));
-      unawaited(ref.read(transactionsProvider.notifier).fetch().catchError((_) {}));
+      unawaited(
+        ref.read(transactionsProvider.notifier).fetch().catchError((_) {}),
+      );
       return true;
     } catch (_) {
       state = before;
@@ -306,7 +346,8 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     final seq = ++_remainingSeq;
     try {
       final remaining = await seenApi(ids, seen: true);
-      if (_pendingSeen.isEmpty && seq == _remainingSeq) state = state.copyWith(remaining: remaining);
+      if (_pendingSeen.isEmpty && seq == _remainingSeq)
+        state = state.copyWith(remaining: remaining);
       // The server retires the "to review" home card when the queue empties.
       if (remaining == 0) unawaited(refreshHomeCards().catchError((_) {}));
     } on SubscriptionRequiredException {
@@ -355,7 +396,8 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     try {
       final remaining = await seenApi([tx.id], seen: seen);
       state = state.copyWith(remaining: remaining);
-      if (remaining == 0 || !seen) unawaited(refreshHomeCards().catchError((_) {}));
+      if (remaining == 0 || !seen)
+        unawaited(refreshHomeCards().catchError((_) {}));
     } catch (_) {
       txs.onTransactionSeenChanged(tx.id, tx.seen);
       state = before;
@@ -365,4 +407,6 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
 }
 
 final reviewQueueProvider =
-    NotifierProvider<ReviewQueueNotifier, ReviewQueueState>(ReviewQueueNotifier.new);
+    NotifierProvider<ReviewQueueNotifier, ReviewQueueState>(
+      ReviewQueueNotifier.new,
+    );

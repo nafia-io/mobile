@@ -9,7 +9,8 @@ enum AccountClass {
   loan,
   other;
 
-  bool get isLiability => this == AccountClass.credit || this == AccountClass.loan;
+  bool get isLiability =>
+      this == AccountClass.credit || this == AccountClass.loan;
 
   /// Any wire value this build doesn't recognize falls back to [other] rather
   /// than throwing — a newer server's class must not crash the Accounts screen.

@@ -244,7 +244,10 @@ class AssetTypeVisual {
     required this.shortName,
   });
 
-  factory AssetTypeVisual.resolve(AssetType type, List<AssetTypeOption>? catalog) {
+  factory AssetTypeVisual.resolve(
+    AssetType type,
+    List<AssetTypeOption>? catalog,
+  ) {
     AssetTypeOption? match;
     if (catalog != null) {
       for (final option in catalog) {
@@ -270,4 +273,3 @@ class AssetTypeVisual {
     );
   }
 }
-

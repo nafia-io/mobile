@@ -44,7 +44,9 @@ class ReportPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: NafiaColors.brand.withValues(alpha: isDark ? 0.18 : 0.12),
+                  color: NafiaColors.brand.withValues(
+                    alpha: isDark ? 0.18 : 0.12,
+                  ),
                   blurRadius: 12,
                   spreadRadius: -4,
                   offset: const Offset(0, 4),
@@ -64,7 +66,11 @@ class ReportPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: kReportPillIconSize, color: context.nc.textSecondary),
+                  Icon(
+                    icon,
+                    size: kReportPillIconSize,
+                    color: context.nc.textSecondary,
+                  ),
                   const SizedBox(width: 5),
                 ],
                 Text(

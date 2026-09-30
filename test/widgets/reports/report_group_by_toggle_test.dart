@@ -16,7 +16,10 @@ void main() {
         theme: NafiaTheme.light,
         home: Scaffold(
           body: Center(
-            child: ReportGroupByToggle(value: value, onChanged: onChanged ?? (_) {}),
+            child: ReportGroupByToggle(
+              value: value,
+              onChanged: onChanged ?? (_) {},
+            ),
           ),
         ),
       ),
@@ -35,13 +38,17 @@ void main() {
     await pump(tester);
 
     for (final option in ReportGroupBy.values) {
-      final size = tester.getSize(find.byKey(ValueKey('groupBy-${option.name}')));
+      final size = tester.getSize(
+        find.byKey(ValueKey('groupBy-${option.name}')),
+      );
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
     }
   });
 
-  testWidgets('the selected option is the one the highlight sits behind', (tester) async {
+  testWidgets('the selected option is the one the highlight sits behind', (
+    tester,
+  ) async {
     await pump(tester);
     final indicator = find.byKey(const ValueKey('groupByIndicator'));
 
@@ -59,39 +66,40 @@ void main() {
     );
   });
 
-  testWidgets('tapping the other option asks for it; tapping the selected one does nothing', (
-    tester,
-  ) async {
-    final picked = <ReportGroupBy>[];
-    await pump(tester, onChanged: picked.add);
+  testWidgets(
+    'tapping the other option asks for it; tapping the selected one does nothing',
+    (tester) async {
+      final picked = <ReportGroupBy>[];
+      await pump(tester, onChanged: picked.add);
 
-    await tester.tap(find.byKey(const ValueKey('groupBy-category')));
-    expect(picked, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('groupBy-category')));
+      expect(picked, isEmpty);
 
-    await tester.tap(find.byKey(const ValueKey('groupBy-merchant')));
-    expect(picked, [ReportGroupBy.merchant]);
-  });
+      await tester.tap(find.byKey(const ValueKey('groupBy-merchant')));
+      expect(picked, [ReportGroupBy.merchant]);
+    },
+  );
 
-  testWidgets('names the options for assistive tech, and says which is selected', (tester) async {
-    final handle = tester.ensureSemantics();
-    await pump(tester, value: ReportGroupBy.merchant);
+  testWidgets(
+    'names the options for assistive tech, and says which is selected',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, value: ReportGroupBy.merchant);
 
-    expect(
-      tester.getSemantics(find.byKey(const ValueKey('groupBy-merchant'))),
-      matchesSemantics(
-        label: 'Display by Merchant',
-        isButton: true,
-        isSelected: true,
-        hasSelectedState: true,
-        hasTapAction: false,
-        hasEnabledState: false,
-        isEnabled: false,
-      ),
-    );
-    expect(
-      find.bySemanticsLabel('Display by Category'),
-      findsOneWidget,
-    );
-    handle.dispose();
-  });
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('groupBy-merchant'))),
+        matchesSemantics(
+          label: 'Display by Merchant',
+          isButton: true,
+          isSelected: true,
+          hasSelectedState: true,
+          hasTapAction: false,
+          hasEnabledState: false,
+          isEnabled: false,
+        ),
+      );
+      expect(find.bySemanticsLabel('Display by Category'), findsOneWidget);
+      handle.dispose();
+    },
+  );
 }

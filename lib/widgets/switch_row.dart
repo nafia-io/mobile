@@ -51,18 +51,28 @@ class SwitchRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
               IgnorePointer(
-                child: NafiaSwitch(value: value, onChanged: enabled ? onChanged : null),
+                child: NafiaSwitch(
+                  value: value,
+                  onChanged: enabled ? onChanged : null,
+                ),
               ),
             ],
           ),

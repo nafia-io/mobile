@@ -3,20 +3,20 @@ import 'package:nafia/models/app_notification.dart';
 
 void main() {
   Map<String, dynamic> json({Map<String, dynamic> overrides = const {}}) => {
-        'id': 'n1',
-        'kind': 'ROUND_UP_SCHEDULED',
-        'title': r'$22.64 in sadaqah scheduled',
-        'body': 'Charging on Sep 4',
-        'feedText': 'Scheduled for Sep 4.',
-        'icon': 'currency_exchange',
-        'style': 'BRAND',
-        'showOnHome': true,
-        'dismissible': true,
-        'actionRoute': '/insights/round-ups',
-        'priority': 10,
-        'createdAt': 1757000000000,
-        ...overrides,
-      };
+    'id': 'n1',
+    'kind': 'ROUND_UP_SCHEDULED',
+    'title': r'$22.64 in sadaqah scheduled',
+    'body': 'Charging on Sep 4',
+    'feedText': 'Scheduled for Sep 4.',
+    'icon': 'currency_exchange',
+    'style': 'BRAND',
+    'showOnHome': true,
+    'dismissible': true,
+    'actionRoute': '/insights/round-ups',
+    'priority': 10,
+    'createdAt': 1757000000000,
+    ...overrides,
+  };
 
   group('AppNotification.fromJson', () {
     test('reads the server shape', () {
@@ -55,14 +55,20 @@ void main() {
 
   group('expiry', () {
     AppNotification withExpiry(DateTime at) => AppNotification.fromJson(
-          json(overrides: {'expiresAt': at.millisecondsSinceEpoch}),
-        );
+      json(overrides: {'expiresAt': at.millisecondsSinceEpoch}),
+    );
 
     test('is expired once the instant has passed', () {
       final at = DateTime(2026, 9, 6, 4);
 
-      expect(withExpiry(at).isExpiredAt(at.add(const Duration(minutes: 1))), isTrue);
-      expect(withExpiry(at).isExpiredAt(at.subtract(const Duration(minutes: 1))), isFalse);
+      expect(
+        withExpiry(at).isExpiredAt(at.add(const Duration(minutes: 1))),
+        isTrue,
+      );
+      expect(
+        withExpiry(at).isExpiredAt(at.subtract(const Duration(minutes: 1))),
+        isFalse,
+      );
     });
 
     test('the boundary itself counts as expired', () {
@@ -84,7 +90,9 @@ void main() {
         'Charging on Sep 4',
       );
       expect(
-        AppNotification.fromJson(json(overrides: {'feedText': null, 'body': null})).listText,
+        AppNotification.fromJson(
+          json(overrides: {'feedText': null, 'body': null}),
+        ).listText,
         r'$22.64 in sadaqah scheduled',
       );
     });
@@ -99,7 +107,9 @@ void main() {
     });
 
     test('a readAt makes it read', () {
-      final n = AppNotification.fromJson(json(overrides: {'readAt': 1757000500000}));
+      final n = AppNotification.fromJson(
+        json(overrides: {'readAt': 1757000500000}),
+      );
 
       expect(n.readAt, 1757000500000);
       expect(n.isUnread, isFalse);
@@ -108,7 +118,9 @@ void main() {
     test('read is not the same thing as dismissed', () {
       // The list goes on showing a dismissed row, so "off my deck" and "I have seen
       // this" are separate facts and the badge counts only the second.
-      final n = AppNotification.fromJson(json(overrides: {'dismissible': true}));
+      final n = AppNotification.fromJson(
+        json(overrides: {'dismissible': true}),
+      );
 
       expect(n.isUnread, isTrue);
     });
@@ -125,17 +137,25 @@ void main() {
       expect(dto.unreadCount, 4);
     });
 
-    test('a server that does not send a count shows no badge, rather than a wrong one', () {
-      final dto = NotificationFeedDto.fromJson({'notifications': [json()]});
+    test(
+      'a server that does not send a count shows no badge, rather than a wrong one',
+      () {
+        final dto = NotificationFeedDto.fromJson({
+          'notifications': [json()],
+        });
 
-      expect(dto.unreadCount, 0);
-    });
+        expect(dto.unreadCount, 0);
+      },
+    );
   });
 
   group('NotificationHistoryDto', () {
     test('reads a page and whether another follows', () {
       final dto = NotificationHistoryDto.fromJson({
-        'notifications': [json(), json(overrides: {'id': 'n2'})],
+        'notifications': [
+          json(),
+          json(overrides: {'id': 'n2'}),
+        ],
         'hasMore': true,
         'unreadCount': 2,
       });
@@ -145,8 +165,14 @@ void main() {
       expect(dto.unreadCount, 2);
     });
 
-    test('an absent hasMore stops paging rather than looping on a page that is not there', () {
-      expect(NotificationHistoryDto.fromJson({'notifications': []}).hasMore, isFalse);
-    });
+    test(
+      'an absent hasMore stops paging rather than looping on a page that is not there',
+      () {
+        expect(
+          NotificationHistoryDto.fromJson({'notifications': []}).hasMore,
+          isFalse,
+        );
+      },
+    );
   });
 }

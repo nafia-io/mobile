@@ -7,7 +7,8 @@ import '../router/app_router.dart';
 import 'root_container.dart';
 import 'subscription_ended_prompt.dart';
 
-const kSubscriptionEndedMessage = 'Your subscription has ended. Resubscribe to make changes.';
+const kSubscriptionEndedMessage =
+    'Your subscription has ended. Resubscribe to make changes.';
 
 /// Fired by [ApiService]'s write helpers when a request comes back **402 with
 /// `code: subscription_required`** — the user's subscription lapsed mid-session.

@@ -24,7 +24,12 @@ class GroupedCard extends StatelessWidget {
           for (var i = 0; i < children.length; i++) ...[
             children[i],
             if (i < children.length - 1)
-              Divider(height: 1, indent: 16, endIndent: 16, color: context.nc.border),
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
           ],
         ],
       ),
@@ -91,7 +96,10 @@ class GroupedActionRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.nc.textSecondary,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

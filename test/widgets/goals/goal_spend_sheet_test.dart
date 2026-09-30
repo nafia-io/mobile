@@ -5,20 +5,20 @@ import 'package:nafia/models/goal.dart';
 import 'package:nafia/widgets/goals/goal_spend_sheet.dart';
 
 Goal _goal({String name = 'New car'}) => Goal(
-      id: 'g1',
-      userId: 'u1',
-      name: name,
-      emoji: '🚗',
-      targetAmount: 10000,
-      allocationPercent: 0,
-      priority: 0,
-      initialAmount: 0,
-      currentAmount: 1000,
-      flowAmount: 1000,
-      confirmedAmount: 1000,
-      totalSpent: 0,
-      createdAt: 0,
-    );
+  id: 'g1',
+  userId: 'u1',
+  name: name,
+  emoji: '🚗',
+  targetAmount: 10000,
+  allocationPercent: 0,
+  priority: 0,
+  initialAmount: 0,
+  currentAmount: 1000,
+  flowAmount: 1000,
+  confirmedAmount: 1000,
+  totalSpent: 0,
+  createdAt: 0,
+);
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -72,8 +72,9 @@ void main() {
       expect(_submitButton(tester).onPressed, isNull);
     });
 
-    testWidgets('submitting passes through the typed amount and description',
-        (tester) async {
+    testWidgets('submitting passes through the typed amount and description', (
+      tester,
+    ) async {
       String? gotName;
       double? gotAmount;
       DateTime? gotDate;
@@ -99,8 +100,9 @@ void main() {
       expect(gotDate!.day, DateTime.now().day);
     });
 
-    testWidgets('a failed submit keeps the sheet open and explains why',
-        (tester) async {
+    testWidgets('a failed submit keeps the sheet open and explains why', (
+      tester,
+    ) async {
       await _pump(
         tester,
         goal: _goal(),
@@ -114,8 +116,11 @@ void main() {
 
       expect(find.textContaining("Couldn't save that payment"), findsOneWidget);
       expect(find.byType(GoalSpendSheet), findsOneWidget);
-      expect(_submitButton(tester).onPressed, isNotNull,// retryable
-          reason: 'a failed save must be retryable, not a dead button');
+      expect(
+        _submitButton(tester).onPressed,
+        isNotNull, // retryable
+        reason: 'a failed save must be retryable, not a dead button',
+      );
     });
   });
 }

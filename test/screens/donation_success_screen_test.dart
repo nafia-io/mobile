@@ -10,18 +10,20 @@ void main() {
     int coveredFeeCents = 0,
     String currency = 'usd',
   }) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: NafiaTheme.light,
-      home: DonationSuccessScreen(
-        masjidName: 'ICNA Center',
-        fundLabel: 'Zakat',
-        amountCents: amountCents,
-        coveredFeeCents: coveredFeeCents,
-        currency: currency,
-        isRecurring: false,
-        onDone: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: DonationSuccessScreen(
+          masjidName: 'ICNA Center',
+          fundLabel: 'Zakat',
+          amountCents: amountCents,
+          coveredFeeCents: coveredFeeCents,
+          currency: currency,
+          isRecurring: false,
+          onDone: () {},
+        ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 700));
   }
 
@@ -50,14 +52,23 @@ void main() {
       expect(find.textContaining('fee you covered'), findsNothing);
     });
 
-    testWidgets('renders in the fund currency, not a hardcoded dollar', (tester) async {
-      await pump(tester, amountCents: 2857, coveredFeeCents: 857, currency: 'eur');
+    testWidgets('renders in the fund currency, not a hardcoded dollar', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        amountCents: 2857,
+        coveredFeeCents: 857,
+        currency: 'eur',
+      );
 
       expect(find.textContaining('€28.57'), findsOneWidget);
       expect(find.textContaining(r'$'), findsNothing);
     });
 
-    testWidgets('scales by the currency exponent for a zero-decimal currency', (tester) async {
+    testWidgets('scales by the currency exponent for a zero-decimal currency', (
+      tester,
+    ) async {
       // 1200 minor units is ¥1,200 — a /100 assumption would render ¥12.
       await pump(tester, amountCents: 1200, currency: 'jpy');
 

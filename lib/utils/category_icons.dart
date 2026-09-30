@@ -55,4 +55,5 @@ const Map<String, IconData> kCategoryIcons = {
   'star': Icons.star_rounded,
 };
 
-IconData iconForSlug(String? slug) => kCategoryIcons[slug] ?? kDefaultCategoryIcon;
+IconData iconForSlug(String? slug) =>
+    kCategoryIcons[slug] ?? kDefaultCategoryIcon;

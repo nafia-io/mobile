@@ -32,8 +32,9 @@ class _TagEditorSheet extends ConsumerStatefulWidget {
 }
 
 class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.tag?.name ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.tag?.name ?? '',
+  );
   // A new tag starts on the palette colour fewest existing tags wear, not a
   // fixed one — otherwise everyone who never touches the picker ends up with
   // a list of identical blue tags.
@@ -57,13 +58,18 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
       if (_isNew) {
         await ref.read(tagsProvider.notifier).create(name: name, color: _color);
       } else {
-        await ref.read(tagsProvider.notifier).update(widget.tag!.id, name: name, color: _color);
+        await ref
+            .read(tagsProvider.notifier)
+            .update(widget.tag!.id, name: name, color: _color);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showTopToast(context, message: _isNew ? "Couldn't create the tag." : "Couldn't save the tag.");
+      showTopToast(
+        context,
+        message: _isNew ? "Couldn't create the tag." : "Couldn't save the tag.",
+      );
     }
   }
 
@@ -136,7 +142,10 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
                   counterText: '',
                   filled: true,
                   fillColor: context.nc.muted,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -166,24 +175,38 @@ class _TagEditorSheetState extends ConsumerState<_TagEditorSheet> {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(double.infinity, 52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _saving
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(_isNew ? 'Create tag' : 'Save', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    : Text(
+                        _isNew ? 'Create tag' : 'Save',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
               if (!_isNew) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: _saving ? null : _delete,
-                  icon: Icon(Icons.delete_outline_rounded, color: context.nc.negative),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: context.nc.negative,
+                  ),
                   label: Text(
                     'Delete tag',
-                    style: TextStyle(color: context.nc.negative, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: context.nc.negative,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: context.nc.negative),

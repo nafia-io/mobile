@@ -23,17 +23,22 @@ class _StubCategories extends CategoriesNotifier {
 }
 
 void main() {
-  const umrah = Tag(id: 'ut_umrah', name: 'Umrah', color: '#C4962A', sortOrder: 0);
+  const umrah = Tag(
+    id: 'ut_umrah',
+    name: 'Umrah',
+    color: '#C4962A',
+    sortOrder: 0,
+  );
 
   Transaction txWith(List<String> tagIds) => Transaction(
-        id: 't-card-1',
-        accountExternalId: 'acc-1',
-        title: 'Publix',
-        amount: 43.14,
-        date: DateTime(2026, 9, 7),
-        category: 'Groceries',
-        tagIds: tagIds,
-      );
+    id: 't-card-1',
+    accountExternalId: 'acc-1',
+    title: 'Publix',
+    amount: 43.14,
+    date: DateTime(2026, 9, 7),
+    category: 'Groceries',
+    tagIds: tagIds,
+  );
 
   Future<void> pump(
     WidgetTester tester, {
@@ -41,28 +46,43 @@ void main() {
     required CategoriesState config,
     bool showTags = true,
   }) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [categoriesConfigProvider.overrideWith(() => _StubCategories(config))],
-      child: MaterialApp(
-        theme: NafiaTheme.light,
-        home: Scaffold(body: WalletTransactionCard(tx: tx, showTags: showTags)),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          categoriesConfigProvider.overrideWith(() => _StubCategories(config)),
+        ],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: Scaffold(
+            body: WalletTransactionCard(tx: tx, showTags: showTags),
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
-  testWidgets('a tagged row draws dots beside its subtitle when showTags is on', (tester) async {
+  testWidgets(
+    'a tagged row draws dots beside its subtitle when showTags is on',
+    (tester) async {
+      await pump(
+        tester,
+        tx: txWith(const ['ut_umrah']),
+        config: const CategoriesState(tags: [umrah]),
+      );
+
+      expect(find.byType(TagDots), findsOneWidget);
+    },
+  );
+
+  testWidgets('an untagged row draws none, and the subtitle is unchanged', (
+    tester,
+  ) async {
     await pump(
       tester,
-      tx: txWith(const ['ut_umrah']),
+      tx: txWith(const []),
       config: const CategoriesState(tags: [umrah]),
     );
-
-    expect(find.byType(TagDots), findsOneWidget);
-  });
-
-  testWidgets('an untagged row draws none, and the subtitle is unchanged', (tester) async {
-    await pump(tester, tx: txWith(const []), config: const CategoriesState(tags: [umrah]));
 
     expect(find.byType(TagDots), findsNothing);
     expect(find.textContaining('Groceries'), findsOneWidget);
@@ -71,28 +91,34 @@ void main() {
   /// The cold-start case, and the reason tags are cached in the same namespace
   /// as categories: a transaction the server says is tagged must never render
   /// as untagged just because the colour list has not arrived.
-  testWidgets('a tagged row still shows dots when the tag config has not loaded', (tester) async {
-    await pump(
-      tester,
-      tx: txWith(const ['ut_umrah']),
-      config: const CategoriesState(tags: []),
-    );
+  testWidgets(
+    'a tagged row still shows dots when the tag config has not loaded',
+    (tester) async {
+      await pump(
+        tester,
+        tx: txWith(const ['ut_umrah']),
+        config: const CategoriesState(tags: []),
+      );
 
-    expect(find.byType(TagDots), findsOneWidget);
-  });
+      expect(find.byType(TagDots), findsOneWidget);
+    },
+  );
 
   /// The opt-in default. A screen that never passes `showTags: true`
   /// (category detail) must render no dots at all, even for a tagged
   /// transaction — not just visually, but without ever touching
   /// `cachedTagsProvider` either (see the widget's own doc comment).
-  testWidgets('showTags defaults to off — a tagged row draws no dots without it', (tester) async {
-    await pump(
-      tester,
-      tx: txWith(const ['ut_umrah']),
-      config: const CategoriesState(tags: [umrah]),
-      showTags: false,
-    );
+  testWidgets(
+    'showTags defaults to off — a tagged row draws no dots without it',
+    (tester) async {
+      await pump(
+        tester,
+        tx: txWith(const ['ut_umrah']),
+        config: const CategoriesState(tags: [umrah]),
+        showTags: false,
+      );
 
-    expect(find.byType(TagDots), findsNothing);
-  });
+      expect(find.byType(TagDots), findsNothing);
+    },
+  );
 }

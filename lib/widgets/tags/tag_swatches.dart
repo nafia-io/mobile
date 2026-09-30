@@ -80,7 +80,11 @@ class TagSwatch extends StatelessWidget {
                 : null,
           ),
           child: selected
-              ? Icon(Icons.check_rounded, color: Colors.white, size: size * 0.47)
+              ? Icon(
+                  Icons.check_rounded,
+                  color: Colors.white,
+                  size: size * 0.47,
+                )
               : null,
         ),
       ),

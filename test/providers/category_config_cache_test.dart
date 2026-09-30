@@ -28,7 +28,7 @@ void main() {
     color: '#1D4ED8',
     builtin: false,
     sadaqah: false,
-    excludeFromSpending: false,
+    ignored: false,
     sortOrder: 0,
   );
 
@@ -40,7 +40,12 @@ void main() {
     assigned: true,
   );
 
-  const umrah = Tag(id: 'ut_umrah', name: 'Umrah', color: '#C4962A', sortOrder: 0);
+  const umrah = Tag(
+    id: 'ut_umrah',
+    name: 'Umrah',
+    color: '#C4962A',
+    sortOrder: 0,
+  );
 
   test('the codec round-trips categories, subcategories and tags together', () {
     final encoded = encodeCategoryConfig(
@@ -64,23 +69,33 @@ void main() {
     expect(tag.color, '#C4962A');
   });
 
-  test('an entry written before subcategories existed decodes to an empty list, not a crash', () {
-    // A cache written by an older build has no `subcategories` key at all.
-    expect(decodeSubcategories({'categories': const []}), isEmpty);
-  });
+  test(
+    'an entry written before subcategories existed decodes to an empty list, not a crash',
+    () {
+      // A cache written by an older build has no `subcategories` key at all.
+      expect(decodeSubcategories({'categories': const []}), isEmpty);
+    },
+  );
 
-  test('an entry written before tags shared this namespace decodes to an empty list', () {
-    // The transaction list then draws placeholder dots until the next
-    // reconcile fills them in — never a crash, and never a silently
-    // untagged-looking row.
-    expect(decodeTags({'categories': const []}), isEmpty);
-  });
+  test(
+    'an entry written before tags shared this namespace decodes to an empty list',
+    () {
+      // The transaction list then draws placeholder dots until the next
+      // reconcile fills them in — never a crash, and never a silently
+      // untagged-looking row.
+      expect(decodeTags({'categories': const []}), isEmpty);
+    },
+  );
 
   test('the cache stores all three lists under one version', () async {
     await ConfigStore.write(
       'categories',
       42,
-      encodeCategoryConfig(categories: [category], subcategories: [fuel], tags: [umrah]),
+      encodeCategoryConfig(
+        categories: [category],
+        subcategories: [fuel],
+        tags: [umrah],
+      ),
     );
 
     final cached = await ConfigStore.read('categories');
@@ -119,7 +134,12 @@ void main() {
     test('is null on an older server that never inlines anything', () {
       // Indistinguishable from "you are current" on purpose: both mean keep the
       // cache. The reconcile fallback then covers the older-server case.
-      expect(CategoryConfigPayload.tryFrom(const {}.cast<String, dynamic>()['categoryConfig']), isNull);
+      expect(
+        CategoryConfigPayload.tryFrom(
+          const {}.cast<String, dynamic>()['categoryConfig'],
+        ),
+        isNull,
+      );
     });
 
     test('tolerates a payload with no subcategories rather than throwing', () {
