@@ -12,6 +12,7 @@ import '../../providers/categories_provider.dart';
 import '../../providers/transactions_provider.dart';
 import '../../providers/accounts_provider.dart';
 import '../../providers/review_provider.dart';
+import '../../providers/sync_status_provider.dart';
 import '../top_toast.dart';
 import '../date_section_header.dart';
 import '../fetch_error.dart';
@@ -139,6 +140,10 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab>
   @override
   Widget build(BuildContext context) {
     final txState = widget.txState;
+    // `txState.syncingItemIds` only says one of our queue jobs is running; the shared status also
+    // covers the bank still handing over its history, so an empty list right after a link reads as
+    // "on its way" rather than "you have no transactions".
+    final importing = ref.watch(syncStatusProvider.select((s) => s.isBusy));
     final accounts = widget.accountsState.accounts;
     final filter = txState.filter;
     final activeCount = filter.activeCount;
@@ -267,7 +272,7 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab>
                             physics: const AlwaysScrollableScrollPhysics(),
                             slivers: [
                               NavAwareEmptyState(
-                                child: txState.syncingItemIds.isNotEmpty
+                                child: txState.syncingItemIds.isNotEmpty || importing
                                     ? Column(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,

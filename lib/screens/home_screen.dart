@@ -25,6 +25,8 @@ import '../widgets/home/quick_settings_sheet.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/snap_collapsing_header.dart';
 import '../widgets/home/subscription_blocked_banner.dart';
+import '../widgets/home/sync_status_banner.dart';
+import '../providers/sync_status_provider.dart';
 import '../services/subscription_ended_prompt.dart';
 import '../providers/subscription_provider.dart';
 import '../widgets/top_toast.dart';
@@ -57,6 +59,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // blocks initial paint. The banner itself stays invisible until this
       // resolves and only then fades/slides in (no skeleton).
       ref.read(roundUpsProvider.notifier).fetchOverview();
+
+      // One cheap reading of where bank data stands: if a sync is running (or finished while
+      // Home wasn't on screen) this is what notices, shows the indicator, and refreshes. Never
+      // awaited, never blocks paint.
+      unawaited(ref.read(syncStatusProvider.notifier).check());
 
       // Joins the splash's request if it is still in flight; a sign-in that
       // skipped the splash starts it here. Never awaited.
@@ -236,6 +243,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: SubscriptionBlockedBanner(),
+                ),
+                // Transient client state (not a server-owned card), so it sits apart from the
+                // deck: "your numbers are still filling in", gone once they have.
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: SyncStatusBanner(),
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),

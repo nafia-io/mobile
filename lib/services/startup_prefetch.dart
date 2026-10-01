@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/sync_status_provider.dart';
 
 /// Warms data the app will want moments after launch, **without** the splash
 /// screen ever waiting on it.
@@ -39,6 +40,12 @@ class StartupPrefetch {
     // per-account filter both need this, and nothing else fetches it until
     // the user opens the Wallet tab.
     unawaited(_swallow(ref.read(accountsProvider.notifier).fetch()));
+
+    // One reading of where bank data stands. It sets the baseline the app's data is measured
+    // against, and if a sync is still running from before the app was last closed (or was started
+    // by a webhook while it was), it starts the shared watcher — which is what refreshes the
+    // screens when that sync lands, instead of them waiting for a restart.
+    unawaited(_swallow(ref.read(syncStatusProvider.notifier).check()));
   }
 
   static Future<void> _swallow(Future<void> f) => f.catchError((_) {});

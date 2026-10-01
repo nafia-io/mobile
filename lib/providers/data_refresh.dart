@@ -14,11 +14,13 @@ import 'budgets_provider.dart';
 import 'goals_provider.dart';
 import 'insights_provider.dart';
 import 'monthly_summary_provider.dart';
+import 'notifications_provider.dart';
 import 'recurring_provider.dart';
+import 'reports_provider.dart';
 import 'transactions_provider.dart';
 
 /// The shared "something changed the user's transaction data server-side"
-/// refresh — originally SyncPollerNotifier's post-sync cascade, factored out
+/// refresh — originally the old sync poller's post-sync cascade, factored out
 /// so a categorization re-apply job finishing can trigger the exact same
 /// refresh without duplicating the provider list.
 ///
@@ -64,6 +66,14 @@ Future<void> refreshAfterDataChange(
   ref.invalidate(monthlySnapshotProvider);
   ref.invalidate(spendingSeriesProvider);
   ref.invalidate(dailySpendingProvider);
+  // Reports (the pie, its summary and subcategory pieces, the flow chart) are plain
+  // FutureProvider families too — never auto-disposed, so a query that was fetched once stays
+  // exactly as fetched until something invalidates it. Before this nothing did short of a restart,
+  // so a Reports tab opened before a sync (or a rule edit) kept the old figures.
+  ref.invalidate(reportBreakdownProvider);
+  ref.invalidate(reportSummaryProvider);
+  ref.invalidate(reportSubcategoriesProvider);
+  ref.invalidate(reportFlowProvider);
 }
 
 /// The refresh after the user's **reporting currency** changes.
@@ -133,6 +143,37 @@ class DataRefreshNotifier extends Notifier<void> {
 final dataRefreshProvider = NotifierProvider<DataRefreshNotifier, void>(
   DataRefreshNotifier.new,
 );
+
+/// The refresh when a sync run has finished committing data — what `SyncStatusNotifier` runs
+/// every time the server's revision moves (the first wave of a new link, the rest of its
+/// history, a webhook-driven sync nobody was watching).
+///
+/// [refreshAfterDataChange] covers what *any* change to transaction data affects. A sync
+/// moves more than that, and these are the screens that kept showing their old figures after
+/// one until the app was restarted: the Accounts screen and Wallet's account list (balances,
+/// net worth), the net-worth chart and its breakdown sheet, Deen's sadaqah totals, each goal's
+/// month history (net flow is what funds it), the round-ups accrual (it is derived from the
+/// synced transactions), and the notification feed — the server queues its "to review" card
+/// as a sync finishes, so the Home deck only shows it if it asks again.
+///
+/// Invalidate vs. refetch follows [refreshAfterCurrencyChange]'s rule: the auto-fetching ones
+/// repopulate themselves after `invalidate`; the demand-driven ones (`build()` returns empty,
+/// a screen calls `fetch()` from `initState`) must be refetched through their notifier, since
+/// nothing will ask for them again.
+Future<void> refreshAfterSync(Ref ref) async {
+  await refreshAfterDataChange(ref);
+
+  ref.invalidate(netWorthHistoryProvider);
+  ref.invalidate(netWorthBreakdownProvider);
+  ref.invalidate(sadaqahProvider);
+  ref.invalidate(goalHistoryProvider);
+
+  await Future.wait([
+    ref.read(accountsProvider.notifier).fetch(),
+    ref.read(roundUpsProvider.notifier).fetchOverview(),
+    ref.read(notificationsProvider.notifier).fetch(),
+  ]);
+}
 
 /// The refresh after an account is deleted (Wallet's "Delete account", which always
 /// purges history — see [[one-destructive-action]]).

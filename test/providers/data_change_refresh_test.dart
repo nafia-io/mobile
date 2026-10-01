@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// A completed Plaid sync (SyncPollerNotifier) or a categorization re-apply
+/// A completed Plaid sync (SyncStatusNotifier) or a categorization re-apply
 /// (CategorizationStatusNotifier.checkNow()) both funnel through
 /// `refreshAfterDataChange`. Home's own providers — `homeSummaryProvider`
 /// (net worth / income-expense hero), `upcomingBillsProvider` and

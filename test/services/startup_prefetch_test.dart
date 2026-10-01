@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/providers/accounts_provider.dart';
+import 'package:nafia/models/sync_status.dart';
 import 'package:nafia/providers/auth_provider.dart';
+import 'package:nafia/providers/sync_status_provider.dart';
 import 'package:nafia/services/startup_prefetch.dart';
 
 /// Records fetch calls without touching HTTP.
@@ -33,7 +35,12 @@ const _unauthed = AuthState(status: AuthStatus.unauthenticated);
 Future<void> _tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  // SyncStatusNotifier registers a lifecycle observer, which needs a binding.
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(StartupPrefetch.debugReset);
+
+  var statusReads = 0;
+  setUp(() => statusReads = 0);
 
   ProviderContainer makeContainer(
     _FakeAuthNotifier auth,
@@ -43,6 +50,10 @@ void main() {
       overrides: [
         accountsProvider.overrideWith(() => acc),
         authProvider.overrideWith(() => auth),
+        syncStatusFetcherProvider.overrideWithValue(() async {
+          statusReads++;
+          return const SyncStatus(phase: SyncPhase.idle, revision: 0);
+        }),
       ],
     );
     addTearDown(c.dispose);
@@ -57,6 +68,17 @@ void main() {
     await _tick();
 
     expect(acc.fetchCalls, 1);
+  });
+
+  test('takes one reading of the sync status when the session resolves', () async {
+    final c = makeContainer(_FakeAuthNotifier(_authed), _SpyAccountsNotifier());
+
+    c.read(startupPrefetchProvider);
+    await _tick();
+
+    expect(statusReads, 1);
+    // First reading of the session is the baseline, not a change.
+    expect(c.read(syncStatusProvider).revision, 0);
   });
 
   test(

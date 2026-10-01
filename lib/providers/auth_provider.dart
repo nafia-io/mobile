@@ -17,6 +17,7 @@ import 'branch_transition_provider.dart';
 import 'notifications_provider.dart';
 import 'review_provider.dart';
 import 'subscription_provider.dart';
+import 'sync_status_provider.dart';
 import '../services/config_sync.dart';
 import '../utils/jwt_decode.dart';
 
@@ -341,6 +342,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     // and, via the history, the first account's whole notification log.
     ref.invalidate(notificationsProvider);
     ref.invalidate(notificationHistoryProvider);
+    // Stops any polling for the first account and drops its baseline revision, so the second
+    // account's first reading is adopted fresh rather than compared against someone else's.
+    ref.invalidate(syncStatusProvider);
     // A second account must not inherit the first's review deck.
     ref.invalidate(reviewModeProvider);
     ref.invalidate(reviewQueueProvider);

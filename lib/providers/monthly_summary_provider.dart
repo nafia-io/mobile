@@ -154,7 +154,7 @@ final currentMonthlySummaryProvider = Provider<MonthlySummary>((ref) {
 });
 
 /// Backend-sourced monthly summary. Fetches the aggregated record from the API.
-/// Keyed by [DateTime] (year + month). Auto-invalidated by [SyncPollerNotifier]
+/// Keyed by [DateTime] (year + month). Auto-invalidated by the sync refresh (`SyncStatusNotifier`)
 /// when a sync cycle completes so the home card stays fresh.
 final monthlySummaryApiProvider = FutureProvider.autoDispose
     .family<MonthlySummary, DateTime>((ref, month) async {

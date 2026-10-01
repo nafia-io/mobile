@@ -6,7 +6,7 @@ import 'package:plaid_flutter/plaid_flutter.dart';
 import '../models/bank_connection.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/home_summary_provider.dart';
-import '../providers/sync_poller_provider.dart';
+import '../providers/sync_status_provider.dart';
 import 'api_service.dart';
 
 /// Result of one Plaid link attempt.
@@ -23,13 +23,15 @@ enum PlaidLinkOutcome {
   addedToExistingBank,
 }
 
-/// Runs the Plaid link handshake and, on success, kicks off the sync poller.
+/// Runs the Plaid link handshake and, on success, tells [SyncStatusNotifier] a sync is
+/// on its way.
 ///
 /// This is the sequence `accounts_screen` and `wallet_screen` both hand-roll:
 /// create a link token, open Plaid, exchange the public token, refetch accounts,
-/// `startPolling()`. Callers that just need "link a bank and start syncing" — the
+/// `expectSync()`. Callers that just need "link a bank and start syncing" — the
 /// onboarding account-setup slide especially — should use this rather than a fourth
-/// copy.
+/// copy. A caller never waits for the sync: it returns as soon as the bank is linked, and
+/// the Home indicator and the app-wide refresh take it from there.
 ///
 /// Returns a [PlaidLinkOutcome]; on [PlaidLinkOutcome.error] the [errorMessage] is
 /// non-null. The caller owns any UI (spinners, toasts) — this function shows none.
@@ -119,7 +121,7 @@ Future<({PlaidLinkOutcome outcome, String? errorMessage})> startPlaidLink(
 
       await ApiService.exchangePublicToken(event.publicToken);
       await ref.read(accountsProvider.notifier).fetch();
-      ref.read(syncPollerProvider.notifier).startPolling();
+      ref.read(syncStatusProvider.notifier).expectSync();
       // Net worth (and, for a card, the Home Debt figure) just changed —
       // Home's own demand-driven provider has no other reason to refetch.
       unawaited(ref.read(homeSummaryProvider.notifier).fetch());
@@ -193,7 +195,7 @@ startUpdateModeLink(WidgetRef ref, String connectionExternalId) async {
     try {
       await ApiService.confirmUpdateLink(connectionExternalId);
       await ref.read(accountsProvider.notifier).fetch();
-      ref.read(syncPollerProvider.notifier).startPolling();
+      ref.read(syncStatusProvider.notifier).expectSync();
       unawaited(ref.read(homeSummaryProvider.notifier).fetch());
       await finish((outcome: UpdateModeLinkOutcome.fixed, errorMessage: null));
     } catch (e) {
@@ -258,7 +260,7 @@ startAddAccountLink(WidgetRef ref, String connectionExternalId) async {
     try {
       await ApiService.confirmAddAccountLink(connectionExternalId);
       await ref.read(accountsProvider.notifier).fetch();
-      ref.read(syncPollerProvider.notifier).startPolling();
+      ref.read(syncStatusProvider.notifier).expectSync();
       unawaited(ref.read(homeSummaryProvider.notifier).fetch());
       await finish((outcome: AddAccountLinkOutcome.added, errorMessage: null));
     } catch (e) {

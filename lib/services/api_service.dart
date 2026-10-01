@@ -19,6 +19,7 @@ import '../models/roundups.dart';
 import '../models/rule.dart';
 import '../models/tag.dart';
 import '../models/subcategory.dart';
+import '../models/sync_status.dart';
 import '../models/sadaqah_feed_item.dart';
 import '../models/spending_breakdown.dart';
 import '../models/spending_series.dart';
@@ -1292,6 +1293,30 @@ class ApiService {
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => LinkedItemDto.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// `GET /finances/sync-status` — whether bank data is still arriving, and a revision that
+  /// moves when a sync run has committed new data. One indexed read server-side, so it is the
+  /// thing to poll; `/accounts` and `/connections` compute balances and net worth and are not.
+  static Future<SyncStatus> fetchSyncStatus() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/sync-status'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception('fetchSyncStatus: ${res.body}');
+    return SyncStatus.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `POST /finances/sync` — asks the server to sync every connection that is not already
+  /// syncing. The "Retry" behind a failed sync.
+  static Future<void> requestSync() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/finances/sync'),
+      headers: await _authHeaders(json: true),
+    );
+    if (res.statusCode != 200 && res.statusCode != 202) {
+      throw Exception('requestSync: ${res.body}');
+    }
   }
 
   /// `GET /finances/connections` — the redesigned Accounts screen's single fetch

@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../models/bank_connection.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../providers/sync_status_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/plaid_link_flow.dart';
 import '../services/push/pending_add_account_link.dart';
@@ -36,7 +37,6 @@ class WalletScreen extends ConsumerStatefulWidget {
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   int _tabIndex = 0; // 0 = Transactions, 1 = Wallet
   bool _isLinking = false;
-  Timer? _syncPollTimer;
   bool _didInitialFetch = false;
 
   @override
@@ -65,7 +65,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       if (!accts.isLoading && accts.isStale) {
         ref.read(accountsProvider.notifier).fetch();
       }
-      _syncPollIfNeeded();
+      // One cheap reading. If a bank is still syncing it starts the shared watcher, which
+      // refreshes this tab (and everything else) as data lands — Wallet runs no timer of its own.
+      ref.read(syncStatusProvider.notifier).check();
       _consumePendingAddAccountLink();
     });
   }
@@ -102,26 +104,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           message:
               result.errorMessage ?? 'Could not add the account. Try again.',
         );
-    }
-  }
-
-  @override
-  void dispose() {
-    _syncPollTimer?.cancel();
-    super.dispose();
-  }
-
-  void _syncPollIfNeeded() {
-    final syncing = ref.read(transactionsProvider).syncingItemIds.isNotEmpty;
-    if (syncing && _syncPollTimer == null) {
-      _syncPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
-        await ref.read(accountsProvider.notifier).fetch();
-        await ref.read(transactionsProvider.notifier).fetch();
-        if (ref.read(transactionsProvider).syncingItemIds.isEmpty) {
-          _syncPollTimer?.cancel();
-          _syncPollTimer = null;
-        }
-      });
     }
   }
 
@@ -231,12 +213,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final txState = ref.watch(transactionsProvider);
 
     ref.listen<TransactionsState>(transactionsProvider, (prev, next) {
-      if (next.syncingItemIds.isNotEmpty) {
-        _syncPollIfNeeded();
-      } else {
-        _syncPollTimer?.cancel();
-        _syncPollTimer = null;
-      }
       if (prev?.error == null && next.error != null) {
         showTopToast(context, message: 'Unable to retrieve transactions.');
       }

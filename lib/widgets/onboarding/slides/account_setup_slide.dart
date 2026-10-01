@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../config/theme.dart';
-import '../../../providers/accounts_provider.dart';
-import '../../../providers/sync_poller_provider.dart';
 import '../../../services/plaid_link_flow.dart';
 import '../onboarding_text_styles.dart';
 
 /// The last onboarding step: connect a bank. Reuses the existing Plaid flow
-/// ([startPlaidLink]) and the existing sync poller — it writes no polling of its own.
+/// ([startPlaidLink]).
 ///
-/// [onDone] fires when the first sync completes with at least one account, or when the
-/// user taps "I'll connect later".
+/// [onDone] fires as soon as a bank is linked — it does **not** wait for the transactions to
+/// arrive — or when the user taps "I'll connect later". The sync carries on behind Home, which
+/// shows an indicator while it runs and refreshes itself as data lands (see
+/// `SyncStatusNotifier`). Holding the user on this slide for it meant minutes of a spinner for
+/// a first import, with nothing to do and no way to know how long was left.
 class AccountSetupSlide extends ConsumerStatefulWidget {
   const AccountSetupSlide({super.key, required this.onDone});
 
@@ -24,7 +25,6 @@ class AccountSetupSlide extends ConsumerStatefulWidget {
 class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
   bool _linking = false;
   String? _error;
-  bool _wasSyncing = false;
 
   Future<void> _connect() async {
     setState(() {
@@ -37,8 +37,9 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
     switch (result.outcome) {
       case PlaidLinkOutcome.linked:
       case PlaidLinkOutcome.addedToExistingBank:
-        // The sync poller is now running; the ref.listen below carries us to home.
-        break;
+        // The sync is already on its way (startPlaidLink told SyncStatusNotifier), and Home
+        // is where its progress shows.
+        widget.onDone();
       case PlaidLinkOutcome.cancelled:
         break;
       case PlaidLinkOutcome.error:
@@ -51,17 +52,6 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
 
   @override
   Widget build(BuildContext context) {
-    final syncing = ref.watch(syncPollerProvider);
-    final accounts = ref.watch(accountsProvider).accounts;
-    if (syncing) _wasSyncing = true;
-
-    // Sync finished after we started it, and we actually got an account: done.
-    ref.listen<bool>(syncPollerProvider, (prev, next) {
-      if (prev == true && next == false && _wasSyncing && accounts.isNotEmpty) {
-        widget.onDone();
-      }
-    });
-
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -102,29 +92,6 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
                   color: Colors.white.withValues(alpha: 0.82),
                 ),
               ),
-              if (syncing || _wasSyncing && accounts.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Syncing your transactions…',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -140,7 +107,7 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: (_linking || syncing) ? null : _connect,
+                  onPressed: _linking ? null : _connect,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: NafiaColors.brandDeep,
@@ -171,7 +138,7 @@ class _AccountSetupSlideState extends ConsumerState<AccountSetupSlide> {
               const SizedBox(height: 8),
               Center(
                 child: TextButton(
-                  onPressed: syncing ? null : widget.onDone,
+                  onPressed: _linking ? null : widget.onDone,
                   style: TextButton.styleFrom(foregroundColor: Colors.white70),
                   child: const Text(
                     "I'll connect later",
