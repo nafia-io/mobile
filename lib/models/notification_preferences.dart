@@ -8,6 +8,7 @@ enum NotificationTopic {
   reminders,
   account,
   goals,
+  review,
 }
 
 extension NotificationTopicWire on NotificationTopic {
@@ -18,6 +19,7 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.reminders => 'REMINDERS',
     NotificationTopic.account => 'ACCOUNT',
     NotificationTopic.goals => 'GOALS',
+    NotificationTopic.review => 'REVIEW',
   };
 
   /// Settings-screen label — product vocabulary: "masjid funds", never
@@ -29,6 +31,7 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.reminders => 'Zakat & reminders',
     NotificationTopic.account => 'Account & security',
     NotificationTopic.goals => 'Savings goals',
+    NotificationTopic.review => 'Transaction review',
   };
 
   String get subtitle => switch (this) {
@@ -38,6 +41,9 @@ extension NotificationTopicWire on NotificationTopic {
     NotificationTopic.reminders => 'Zakat due dates and other deen reminders',
     NotificationTopic.account => 'Sign-ins and bank reconnection alerts',
     NotificationTopic.goals => 'When a savings goal is fully funded',
+    // Only the push: the review deck and the unseen markers in Wallet stay
+    // on whether or not this is.
+    NotificationTopic.review => 'When new transactions are ready to review',
   };
 
   static NotificationTopic? fromWire(String wire) => switch (wire) {
@@ -47,6 +53,7 @@ extension NotificationTopicWire on NotificationTopic {
     'REMINDERS' => NotificationTopic.reminders,
     'ACCOUNT' => NotificationTopic.account,
     'GOALS' => NotificationTopic.goals,
+    'REVIEW' => NotificationTopic.review,
     _ => null,
   };
 }

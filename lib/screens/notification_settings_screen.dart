@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../models/notification_preferences.dart';
-import '../models/review.dart';
 import '../providers/push_provider.dart';
-import '../providers/review_provider.dart';
 import '../services/push/push_service.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/nafia_app_bar.dart';
@@ -73,7 +71,7 @@ class _NotificationSettingsScreenState
   }
 }
 
-class _NotificationSettingsBody extends ConsumerWidget {
+class _NotificationSettingsBody extends StatelessWidget {
   final PushSettingsState state;
   final PushSettingsNotifier notifier;
 
@@ -89,7 +87,7 @@ class _NotificationSettingsBody extends ConsumerWidget {
       state.permission == NotificationPermissionResult.notDetermined;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     // Reads straight off the preference — PushSettingsNotifier is
     // responsible for keeping it truthful: fetch() reconciles it against
     // real OS permission on load, and enableAll()/disableAll() flip it
@@ -141,48 +139,8 @@ class _NotificationSettingsBody extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
         ],
-        // Not a `NotificationTopic` — this drives `reviewModeProvider`
-        // directly rather than a push-topic preference, since it gates the
-        // in-app review deck and home card too, not just a push category
-        // (see api/CLAUDE.md's `ReviewMode`). It still reads as one more row
-        // in this list because that's the whole point of moving it here:
-        // "should new transactions ask for a look" belongs beside "should
-        // I hear about them" instead of buried in its own Settings screen.
-        SwitchRow(
-          title: 'Transaction review',
-          subtitle: 'Swipe through new transactions to confirm or fix them',
-          value: ref.watch(reviewModeProvider).isOn,
-          enabled: masterOn && !state.isSaving,
-          onChanged: !masterOn || state.isSaving
-              ? (_) {}
-              : (enabled) => _toggleReview(context, ref, enabled),
-        ),
       ],
     );
-  }
-
-  /// Turning it on always asks for [ReviewMode.all] — "review lands in the
-  /// deck" is the whole feature this switch is for; the finer "only what my
-  /// rules flag" mode still exists server-side (a rule's own "Flag for
-  /// review" action reaches it independently) but has no separate picker
-  /// here any more. Turning it off — like every other row here — takes
-  /// [ReviewMode.off], which already means "no push, no home card, no
-  /// deck" (see `TransactionReviewService`), so this one switch genuinely
-  /// covers both halves the row's subtitle implies.
-  Future<void> _toggleReview(
-    BuildContext context,
-    WidgetRef ref,
-    bool enabled,
-  ) async {
-    final ok = await ref
-        .read(reviewModeProvider.notifier)
-        .set(enabled ? ReviewMode.all : ReviewMode.off);
-    if (!ok && context.mounted) {
-      showTopToast(
-        context,
-        message: "Couldn't save that change. Please try again.",
-      );
-    }
   }
 
   Future<void> _toggleMaster(BuildContext context, bool enabled) async {

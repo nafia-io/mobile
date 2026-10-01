@@ -3,28 +3,10 @@ import 'package:nafia/config/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/notification_preferences.dart';
-import 'package:nafia/models/review.dart';
 import 'package:nafia/providers/push_provider.dart';
-import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/screens/notification_settings_screen.dart';
 import 'package:nafia/services/push/push_service.dart';
 import 'package:nafia/widgets/switch_row.dart';
-
-class _FixedReviewModeNotifier extends ReviewModeNotifier {
-  final ReviewMode fixed;
-  final List<ReviewMode> setCalls = [];
-  _FixedReviewModeNotifier(this.fixed);
-
-  @override
-  ReviewMode build() => fixed;
-
-  @override
-  Future<bool> set(ReviewMode mode) async {
-    setCalls.add(mode);
-    state = mode;
-    return true;
-  }
-}
 
 class _FixedPushSettingsNotifier extends PushSettingsNotifier {
   final PushSettingsState fixed;
@@ -37,19 +19,29 @@ class _FixedPushSettingsNotifier extends PushSettingsNotifier {
   Future<void> fetch() async {}
 }
 
-Widget _wrap(
-  PushSettingsState state, {
-  _FixedReviewModeNotifier? reviewMode,
-}) => ProviderScope(
+Widget _wrap(PushSettingsState state) => ProviderScope(
   overrides: [
     pushSettingsProvider.overrideWith(() => _FixedPushSettingsNotifier(state)),
-    if (reviewMode != null) reviewModeProvider.overrideWith(() => reviewMode),
   ],
   child: MaterialApp(
     theme: NafiaTheme.light,
     home: const NotificationSettingsScreen(),
   ),
 );
+
+class _TopicRecordingPushSettingsNotifier extends PushSettingsNotifier {
+  final PushSettingsState fixed;
+  final List<(NotificationTopic, bool)> setTopicCalls = [];
+  _TopicRecordingPushSettingsNotifier(this.fixed);
+
+  @override
+  PushSettingsState build() => fixed;
+
+  @override
+  Future<void> setTopic(NotificationTopic topic, bool enabled) async {
+    setTopicCalls.add((topic, enabled));
+  }
+}
 
 class _RecordingPushSettingsNotifier extends PushSettingsNotifier {
   final PushSettingsState fixed;
@@ -153,6 +145,12 @@ void main() {
         isLoading: false,
       );
 
+      // Tall enough to build all seven topic rows at once — the sliver list
+      // doesn't build children below the viewport.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       await tester.pumpWidget(_wrap(state));
       await tester.pumpAndSettle();
 
@@ -239,7 +237,7 @@ void main() {
   });
 
   testWidgets(
-    'the review row sits alongside the topics and reflects the current mode',
+    'transaction review is one more push topic, on by default, last in the list',
     (tester) async {
       final state = PushSettingsState(
         serverPreferences: const NotificationPreferences(),
@@ -247,61 +245,47 @@ void main() {
         isLoading: false,
       );
 
-      await tester.pumpWidget(
-        _wrap(state, reviewMode: _FixedReviewModeNotifier(ReviewMode.all)),
-      );
+      await tester.pumpWidget(_wrap(state));
       await tester.pumpAndSettle();
-      // It's the last row in the list, below the six topics — off the default
-      // test viewport (the sliver list doesn't build offscreen children).
+      // Last row, below the six older topics — off the default test viewport
+      // (the sliver list doesn't build offscreen children).
       await tester.dragUntilVisible(
         find.text('Transaction review'),
         find.byType(Scrollable),
         const Offset(0, -300),
       );
 
-      expect(find.text('Transaction review'), findsOneWidget);
       final row = tester.widget<SwitchRow>(
         find.widgetWithText(SwitchRow, 'Transaction review'),
       );
-      expect(row.value, isTrue);
+      expect(row.value, isTrue, reason: 'unset topics default to on');
       expect(row.enabled, isTrue);
+      expect(
+        tester.widgetList<SwitchRow>(find.byType(SwitchRow)).last.title,
+        'Transaction review',
+      );
     },
   );
 
-  testWidgets(
-    'turning the review row off asks for ReviewMode.off, not the rules mode',
-    (tester) async {
-      final state = PushSettingsState(
-        serverPreferences: const NotificationPreferences(),
-        permission: NotificationPermissionResult.granted,
-        isLoading: false,
-      );
-      final review = _FixedReviewModeNotifier(ReviewMode.all);
-
-      await tester.pumpWidget(_wrap(state, reviewMode: review));
-      await tester.pumpAndSettle();
-      await tester.dragUntilVisible(
-        find.text('Transaction review'),
-        find.byType(Scrollable),
-        const Offset(0, -300),
-      );
-
-      await tester.tap(find.widgetWithText(SwitchRow, 'Transaction review'));
-      await tester.pumpAndSettle();
-
-      expect(review.setCalls, [ReviewMode.off]);
-    },
-  );
-
-  testWidgets('turning it back on asks for ReviewMode.all', (tester) async {
+  testWidgets('turning transaction review off only mutes its push topic', (
+    tester,
+  ) async {
     final state = PushSettingsState(
       serverPreferences: const NotificationPreferences(),
       permission: NotificationPermissionResult.granted,
       isLoading: false,
     );
-    final review = _FixedReviewModeNotifier(ReviewMode.off);
+    final notifier = _TopicRecordingPushSettingsNotifier(state);
 
-    await tester.pumpWidget(_wrap(state, reviewMode: review));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [pushSettingsProvider.overrideWith(() => notifier)],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: const NotificationSettingsScreen(),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.dragUntilVisible(
       find.text('Transaction review'),
@@ -312,8 +296,48 @@ void main() {
     await tester.tap(find.widgetWithText(SwitchRow, 'Transaction review'));
     await tester.pumpAndSettle();
 
-    expect(review.setCalls, [ReviewMode.all]);
+    // A topic preference like the rest — nothing here touches the review
+    // mode itself, so the deck and the unseen markers stay on.
+    expect(notifier.setTopicCalls, [(NotificationTopic.review, false)]);
   });
+
+  testWidgets(
+    'a muted review topic renders its row off while the others stay on',
+    (tester) async {
+      final state = PushSettingsState(
+        serverPreferences: const NotificationPreferences(
+          topics: {NotificationTopic.review: false},
+        ),
+        permission: NotificationPermissionResult.granted,
+        isLoading: false,
+      );
+
+      await tester.pumpWidget(_wrap(state));
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.text('Transaction review'),
+        find.byType(Scrollable),
+        const Offset(0, -300),
+      );
+
+      expect(
+        tester
+            .widget<SwitchRow>(
+              find.widgetWithText(SwitchRow, 'Transaction review'),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<SwitchRow>(
+              find.widgetWithText(SwitchRow, 'Transactions & payments'),
+            )
+            .value,
+        isTrue,
+      );
+    },
+  );
 
   testWidgets('a load error shows FetchErrorState with a retry button', (
     tester,

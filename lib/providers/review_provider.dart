@@ -13,8 +13,11 @@ import 'transactions_provider.dart';
 // ── Mode ──────────────────────────────────────────────────────────────────────
 
 /// What the user reviews. Seeded from `/auth/me` (so the transaction list
-/// knows whether to draw seen/unseen from the first frame) and written from
-/// Settings. [ReviewMode.off] everywhere means the whole feature is invisible.
+/// knows whether to draw seen/unseen from the first frame). Review is on for
+/// every account by default and no screen changes it any more — the
+/// "Transaction review" row in Settings → Notifications is only the push
+/// (`NotificationTopic.review`). [ReviewMode.off] everywhere means the whole
+/// feature is invisible.
 class ReviewModeNotifier extends Notifier<ReviewMode> {
   @visibleForTesting
   Future<ReviewMode> Function(ReviewMode) setApi = ApiService.setReviewMode;

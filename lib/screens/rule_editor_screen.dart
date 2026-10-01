@@ -706,7 +706,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         // Says what "Default" follows, since that depends on a
                         // setting that lives elsewhere.
                         subtitle: switch (ref.watch(reviewModeProvider)) {
-                          ReviewMode.off => 'Review is off in Settings',
+                          ReviewMode.off => 'Review is turned off for your account',
                           ReviewMode.all =>
                             'New matches — you review everything',
                           ReviewMode.rules => 'New matches go to your review',
