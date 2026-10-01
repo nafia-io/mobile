@@ -31,11 +31,21 @@ import 'transactions_provider.dart';
 /// [refreshAfterCurrencyChange]'s doc comment for why invalidate-vs-refetch is
 /// chosen per provider. Before this, Home only ever got fresh figures from a
 /// full app restart.
-Future<void> refreshAfterDataChange(Ref ref) async {
+///
+/// [refetchTransactions] is `false` for a caller that has already patched the
+/// Wallet list in place (see `transaction_edits.dart`) and only needs everything
+/// *derived* from the change refreshed. `TransactionsNotifier.fetch` resets the
+/// list to page 0, which throws away every lazily-loaded page and the scroll
+/// position along with them — fine after a sync or a rules change that may have
+/// moved many rows, wrong after one row's edit the person is looking at.
+Future<void> refreshAfterDataChange(
+  Ref ref, {
+  bool refetchTransactions = true,
+}) async {
   // Re-run session check so categoryNames reflects any change.
   await ref.read(authProvider.notifier).onSessionRefresh();
   await Future.wait([
-    ref.read(transactionsProvider.notifier).fetch(),
+    if (refetchTransactions) ref.read(transactionsProvider.notifier).fetch(),
     ref.read(budgetsProvider.notifier).fetch(),
     ref.read(goalsProvider.notifier).fetch(),
     ref.read(homeSummaryProvider.notifier).fetch(),
@@ -105,7 +115,8 @@ class DataRefreshNotifier extends Notifier<void> {
   @override
   void build() {}
 
-  Future<void> refresh() => refreshAfterDataChange(ref);
+  Future<void> refresh({bool refetchTransactions = true}) =>
+      refreshAfterDataChange(ref, refetchTransactions: refetchTransactions);
 
   /// The wider sweep for a reporting-currency change — see
   /// [refreshAfterCurrencyChange].

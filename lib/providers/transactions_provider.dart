@@ -94,20 +94,24 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
   /// that reach this list are off the money path or already settled server-side
   /// (the caller runs its own refresh sweep where a change can ripple).
   ///
-  /// The one thing a row's edit can do to the *list* is take it out of it: when
-  /// the active filter narrows by tag (`TransactionFilter.tagIds`, ALL
-  /// semantics) and the edit drops a tag the filter requires, the row is
-  /// removed — the same result a server refetch under that filter would give.
+  /// The one thing a row's edit can do to the *list* is take it out of it — the
+  /// same result a server refetch under that filter would give:
+  ///  * the active filter narrows by tag (`TransactionFilter.tagIds`, ALL
+  ///    semantics) and the edit drops a tag the filter requires;
+  ///  * the active filter narrows by category (`TransactionFilter.category`,
+  ///    matched directly on `category_id`) and the edit moves the row to another.
   void _applyEdit(String id, TransactionEdit edit) {
     final patched = applyTransactionEdit(state.transactions, id, edit);
     if (identical(patched, state.transactions)) return;
-    final required = state.filter.tagIds;
+    final requiredTags = state.filter.tagIds;
+    final category = state.filter.category;
+    bool stillBelongs(Transaction t) =>
+        requiredTags.every(t.tagIds.contains) &&
+        (category == null || t.categoryId == category);
     state = state.copyWith(
-      transactions: required.isEmpty
+      transactions: requiredTags.isEmpty && category == null
           ? patched
-          : patched
-                .where((t) => t.id != id || required.every(t.tagIds.contains))
-                .toList(),
+          : patched.where((t) => t.id != id || stillBelongs(t)).toList(),
     );
   }
 

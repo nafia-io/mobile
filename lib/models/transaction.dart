@@ -368,8 +368,8 @@ class Transaction {
   /// Returns a copy with the linked goal changed (null unlinks it).
   Transaction withGoalLink(String? goalId) => _copyWith(goalId: goalId);
 
-  /// Returns a copy with the category changed — used for the detail sheet's
-  /// optimistic update while the manual-override request is in flight.
+  /// Returns a copy with the category changed — published once the
+  /// manual-override request has succeeded.
   Transaction withCategory(String newCategoryId) =>
       _copyWith(categoryId: newCategoryId);
 

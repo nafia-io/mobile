@@ -17,7 +17,6 @@ import '../models/transaction.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
-import '../providers/categorization_status_provider.dart';
 import '../providers/data_refresh.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
@@ -25,6 +24,7 @@ import '../providers/home_summary_provider.dart';
 import '../providers/review_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../providers/transactions_provider.dart';
+import '../router/app_router.dart' show goRouter;
 import '../services/api_service.dart';
 import '../services/root_container.dart';
 import '../utils/category_color.dart';
@@ -822,18 +822,37 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     });
     try {
       await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
-      // rootContainer, not `ref` — see [applyTransactionKind]: a
-      // closed sheet must not swallow the categorization-status check that
-      // follows a successful write.
-      rootContainer.read(categorizationStatusProvider.notifier).checkNow();
+      // Said to the whole app the moment the write lands, so the Wallet list
+      // patches this one row where it stands. Deliberately **not** followed by
+      // a list refetch: `TransactionsNotifier.fetch` resets to page 0, which
+      // drops every lazily-loaded page and the scroll position with it.
+      // `onEdit` (rather than `ref`) is safe after the sheet closed — it falls
+      // back to the app's container (see [transactionEditsFor]).
       widget.onEdit((t) => t.withCategory(chosen.id));
+      // What a category change ripples into — budgets, Home, Insights — still
+      // refreshes. The server applies a single-row override inline (no
+      // background re-apply job), so there is nothing for `checkNow` to poll.
+      // rootContainer, not `ref` — see [applyTransactionKind]: a closed sheet
+      // must not swallow the refresh that follows a successful write.
+      rootContainer
+          .read(dataRefreshProvider.notifier)
+          .refresh(refetchTransactions: false)
+          .catchError((_) {});
     } catch (_) {
+      // The sheet may have been closed while the request was in flight; the
+      // failure must still be said, and the list was never touched (it only
+      // changes on success), so there is nothing to revert there.
+      final toastContext = mounted
+          ? context
+          : goRouter.routerDelegate.navigatorKey.currentContext;
       if (mounted) {
         setState(() {
           _categoryId = previous;
           _editedLocally = false;
         });
-        showTopToast(context, message: 'Could not update category.');
+      }
+      if (toastContext != null && toastContext.mounted) {
+        showTopToast(toastContext, message: 'Could not update category.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
