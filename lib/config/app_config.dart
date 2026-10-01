@@ -14,7 +14,7 @@ abstract final class AppConfig {
   /// for testing against a backend running on your own machine. Update this
   /// when the tunnel URL changes.
   static const String _localUrl =
-      'https://groin-relative-rebalance.ngrok-free.dev';
+      'https://darkening-thud-around.ngrok-free.dev';
 
   /// Build/run environment: `prod`, `dev`, or `local`.
   ///
