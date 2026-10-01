@@ -271,15 +271,16 @@ void main() {
   );
 
   test(
-    'an ordinary flush failure still retries on the next flush, unlike a lapsed subscription',
+    'mid-deck, an ordinary flush failure is retried quietly with the next flush',
     () async {
       final calls = _Calls();
       final (c, n) = setUpQueue(
         calls,
         pages: [
-          _page(['a'], newestId: 1),
+          _page(['a', 'b'], newestId: 1),
         ],
       );
+      n.batchDelay = const Duration(hours: 1);
       await n.refresh();
       n.seenApi = (ids, {required bool seen}) async =>
           throw Exception('offline');
@@ -287,21 +288,183 @@ void main() {
       n.reviewTop();
       await n.flush();
 
+      final state = c.read(reviewQueueProvider);
       expect(
-        c.read(reviewQueueProvider).cards,
-        isEmpty,
-        reason: 'still off the deck — only a lapsed subscription undoes it',
+        state.cards.map((t) => t.id),
+        ['b'],
+        reason: 'the user is on card b — an earlier card is not yanked back',
       );
+      expect(state.saveFailures, 0, reason: 'nothing to tell them yet');
+      expect(state.saving, isTrue, reason: 'still owed to the server');
+
       n.seenApi = (ids, {required bool seen}) async {
         calls.seen.add((List.of(ids), seen));
-        return 0;
+        return 1;
       };
       await n.flush();
       expect(calls.seenCalls, [
         'a:true',
       ], reason: 'the re-queued id was retried and sent');
+      expect(c.read(reviewQueueProvider).saving, isFalse);
     },
   );
+
+  test(
+    'a failure on the last card puts it back and says so, instead of finishing',
+    () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [
+          _page(['a', 'b'], newestId: 1),
+        ],
+      );
+      n.batchDelay = const Duration(hours: 1);
+      n.seenApi = (ids, {required bool seen}) async =>
+          throw Exception('offline');
+      await n.refresh();
+
+      n.reviewTop(); // a — mid-deck, held in the batch
+      n.reviewTop(); // b — the last card, sent at once
+      expect(c.read(reviewQueueProvider).saving, isTrue);
+      await Future<void>.delayed(Duration.zero);
+
+      final state = c.read(reviewQueueProvider);
+      expect(
+        state.cards.map((t) => t.id),
+        ['a', 'b'],
+        reason: 'back on the deck in the order they were swiped',
+      );
+      expect(state.remaining, 2);
+      expect(state.reviewed, isEmpty);
+      expect(state.saveFailures, 1);
+      expect(state.saving, isFalse);
+    },
+  );
+
+  test('the last card is sent at once, not after the batch delay', () async {
+    final calls = _Calls();
+    final (c, n) = setUpQueue(
+      calls,
+      pages: [
+        _page(['a'], newestId: 1),
+      ],
+    );
+    n.batchDelay = const Duration(hours: 1);
+    n.seenApi = (ids, {required bool seen}) async {
+      calls.seen.add((List.of(ids), seen));
+      return 0;
+    };
+    await n.refresh();
+
+    n.reviewTop();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls.seenCalls, ['a:true']);
+    expect(c.read(reviewQueueProvider).saving, isFalse);
+  });
+
+  test('saving holds from the swipe until the server has answered', () async {
+    final calls = _Calls();
+    final (c, n) = setUpQueue(
+      calls,
+      pages: [
+        _page(['a'], newestId: 1),
+      ],
+    );
+    final answer = Completer<int>();
+    n.seenApi = (ids, {required bool seen}) => answer.future;
+    await n.refresh();
+
+    n.reviewTop();
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(reviewQueueProvider).saving, isTrue);
+
+    answer.complete(0);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(reviewQueueProvider).saving, isFalse);
+  });
+
+  test(
+    'if the server still has cards waiting after the last swipe, they are fetched',
+    () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [
+          _page(['a'], newestId: 1),
+          // A transaction synced while the user was swiping.
+          _page(['z'], newestId: 2),
+        ],
+      );
+      n.seenApi = (ids, {required bool seen}) async => 1;
+      await n.refresh();
+
+      n.reviewTop();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      final state = c.read(reviewQueueProvider);
+      expect(calls.cursors, [null, null]);
+      expect(state.cards.map((t) => t.id), ['z']);
+      expect(state.remaining, 1);
+    },
+  );
+
+  test(
+    'while another write is still out, a count that includes it is not refetched',
+    () async {
+      final calls = _Calls();
+      final (c, n) = setUpQueue(
+        calls,
+        pages: [
+          _page(['a', 'b'], newestId: 1),
+        ],
+      );
+      n.batchDelay = const Duration(hours: 1);
+      final first = Completer<int>();
+      final answers = [first.future, Future.value(1)];
+      n.seenApi = (ids, {required bool seen}) => answers.removeAt(0);
+      await n.refresh();
+
+      n.reviewTop();
+      unawaited(n.flush()); // a — in flight, unanswered
+      n.reviewTop(); // b — the last card; its answer still counts a as waiting
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        calls.cursors,
+        [null],
+        reason: 'no refill: the 1 remaining is a, about to be marked seen',
+      );
+
+      first.complete(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.read(reviewQueueProvider).saving, isFalse);
+    },
+  );
+
+  test('a failed acknowledge-all holds saving only while it is out', () async {
+    final calls = _Calls();
+    final (c, n) = setUpQueue(
+      calls,
+      pages: [
+        _page(['a', 'b'], newestId: 1),
+      ],
+    );
+    final answer = Completer<int>();
+    n.acknowledgeAllApi = () => answer.future;
+    await n.refresh();
+
+    final result = n.acknowledgeAll();
+    expect(c.read(reviewQueueProvider).saving, isTrue);
+    answer.completeError(Exception('offline'));
+    expect(await result, isFalse);
+
+    final state = c.read(reviewQueueProvider);
+    expect(state.saving, isFalse);
+    expect(state.cards.map((t) => t.id), ['a', 'b']);
+  });
 
   test(
     'the next page is fetched before the deck runs dry, without duplicates',

@@ -86,6 +86,18 @@ class ReviewQueueState {
   /// deck the warm-up itself just auto-opened).
   final DateTime? loadedAt;
 
+  /// True while a swipe (or "mark all") is not yet confirmed by the server:
+  /// waiting in the batch, or on its way. The deck being empty is only a
+  /// *claim* of completion until this is false — the screen holds the
+  /// finish beat open on it instead of closing over a write that may still
+  /// fail.
+  final bool saving;
+
+  /// Bumped each time a write fails for good and its cards were put back on
+  /// the deck, so the screen can say so (a counter rather than a flag: two
+  /// failures in a row are two things to say).
+  final int saveFailures;
+
   const ReviewQueueState({
     this.cards = const [],
     this.remaining = 0,
@@ -97,6 +109,8 @@ class ReviewQueueState {
     this.error,
     this.reviewed = const [],
     this.loadedAt,
+    this.saving = false,
+    this.saveFailures = 0,
   });
 
   static const _keep = Object();
@@ -112,6 +126,8 @@ class ReviewQueueState {
     Object? error = _keep,
     List<Transaction>? reviewed,
     DateTime? loadedAt,
+    bool? saving,
+    int? saveFailures,
   }) => ReviewQueueState(
     cards: cards ?? this.cards,
     remaining: remaining ?? this.remaining,
@@ -123,6 +139,8 @@ class ReviewQueueState {
     error: error == _keep ? this.error : error as String?,
     reviewed: reviewed ?? this.reviewed,
     loadedAt: loadedAt ?? this.loadedAt,
+    saving: saving ?? this.saving,
+    saveFailures: saveFailures ?? this.saveFailures,
   );
 
   bool get canUndo => reviewed.isNotEmpty;
@@ -163,6 +181,10 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   final Set<String> _pendingSeen = {};
   Timer? _batchTimer;
 
+  /// Write requests (a flush, "mark all") currently on the wire. With
+  /// [_pendingSeen] this is what [ReviewQueueState.saving] reports.
+  int _writesInFlight = 0;
+
   /// Bumped by [flush] and by [undo]'s "already sent" path, each right
   /// before its own `seenApi` call — and checked again when that call
   /// resolves. Guards against exactly one race: `undo` on an item a flush
@@ -177,6 +199,11 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   /// writes that haven't been *sent* yet, and this race is about one that
   /// already has.
   int _remainingSeq = 0;
+
+  void _syncSaving() {
+    final saving = _writesInFlight > 0 || _pendingSeen.isNotEmpty;
+    if (saving != state.saving) state = state.copyWith(saving: saving);
+  }
 
   @override
   ReviewQueueState build() {
@@ -267,13 +294,20 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       cards: state.cards.sublist(1),
       remaining: (state.remaining - 1).clamp(0, 1 << 30),
       reviewed: [...state.reviewed, top],
+      saving: true,
     );
     ref
         .read(transactionsProvider.notifier)
         .onTransactionSeenChanged(top.id, true);
     _pendingSeen.add(top.id);
     _batchTimer?.cancel();
-    _batchTimer = Timer(batchDelay, () => unawaited(flush()));
+    if (state.cards.isEmpty) {
+      // The last card: there is no run of swipes left to batch with, and the
+      // screen is now waiting on the server's word, so send it straight away.
+      unawaited(flush());
+    } else {
+      _batchTimer = Timer(batchDelay, () => unawaited(flush()));
+    }
     if (state.cards.length <= kReviewPrefetchThreshold) unawaited(loadMore());
   }
 
@@ -317,7 +351,8 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     _batchTimer?.cancel();
     _pendingSeen.clear();
     final before = state;
-    state = state.copyWith(cards: const [], remaining: 0);
+    _writesInFlight++;
+    state = state.copyWith(cards: const [], remaining: 0, saving: true);
     final seq = ++_remainingSeq;
     try {
       final remaining = await acknowledgeAllApi();
@@ -333,22 +368,37 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
     } catch (_) {
       state = before;
       return false;
+    } finally {
+      _writesInFlight--;
+      _syncSaving();
     }
   }
 
-  /// Sends whatever the batch holds. Called by the timer and when the deck closes.
+  /// Sends whatever the batch holds. Called by the timer, right away on the
+  /// last card, and when the deck closes.
+  ///
+  /// What a failure means depends on whether there is anything left to look
+  /// at. Mid-deck it is retried quietly with the next batch — the user is busy
+  /// with a card, and yanking earlier ones back on top of it would be worse
+  /// than the delay. With the deck empty the screen is waiting on this very
+  /// answer, so a failure puts the unsaved cards back and says so
+  /// ([ReviewQueueState.saveFailures]) instead of letting the finish beat
+  /// claim something that did not happen.
   Future<void> flush() async {
     _batchTimer?.cancel();
     if (_pendingSeen.isEmpty) return;
     final ids = _pendingSeen.toList();
     _pendingSeen.clear();
+    _writesInFlight++;
     // See `_remainingSeq`: claimed *before* the request goes out, so an undo
     // of one of these very ids — which can't use `_pendingSeen` any more,
     // since these are gone from it now — bumps it and this response's
     // eventual `remaining` is recognised as stale and skipped.
     final seq = ++_remainingSeq;
+    var saved = false;
     try {
       final remaining = await seenApi(ids, seen: true);
+      saved = true;
       if (_pendingSeen.isEmpty && seq == _remainingSeq)
         state = state.copyWith(remaining: remaining);
       // The server retires the "to review" home card when the queue empties.
@@ -358,21 +408,49 @@ class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
       // ApiService's own handling already shows the paywall as a side effect of this
       // exception, so the only thing left to do here is genuinely undo the swipe(s):
       // put the affected cards back on the deck, exactly as `undo()` does for one.
-      final restored = state.reviewed.where((t) => ids.contains(t.id)).toList();
-      if (restored.isEmpty) return;
-      final txs = ref.read(transactionsProvider.notifier);
-      for (final t in restored) {
-        txs.onTransactionSeenChanged(t.id, false);
-      }
-      state = state.copyWith(
-        cards: [...restored, ...state.cards],
-        remaining: state.remaining + restored.length,
-        reviewed: state.reviewed.where((t) => !ids.contains(t.id)).toList(),
-      );
+      _restoreUnsaved(ids);
     } catch (_) {
-      // Put them back for the next flush rather than lose a user's swipes.
-      _pendingSeen.addAll(ids);
+      if (state.cards.isEmpty) {
+        _restoreUnsaved(ids);
+        state = state.copyWith(saveFailures: state.saveFailures + 1);
+      } else {
+        // Put them back for the next flush rather than lose a user's swipes.
+        _pendingSeen.addAll(ids);
+      }
+    } finally {
+      _writesInFlight--;
+      _syncSaving();
     }
+    // The server still has things waiting that this deck holds none of — a
+    // transaction synced while the user was swiping. Fetch them rather than
+    // leaving an empty deck over a non-zero count. Only once this is the last
+    // write outstanding: while another is in flight the count still includes
+    // cards it is about to mark seen.
+    if (saved &&
+        _writesInFlight == 0 &&
+        _pendingSeen.isEmpty &&
+        state.cards.isEmpty &&
+        state.remaining > 0 &&
+        !state.isLoading &&
+        !state.isLoadingMore) {
+      unawaited(refresh());
+    }
+  }
+
+  /// Puts swiped cards whose write did not go through back on the deck, in the
+  /// order they were swiped.
+  void _restoreUnsaved(List<String> ids) {
+    final restored = state.reviewed.where((t) => ids.contains(t.id)).toList();
+    if (restored.isEmpty) return;
+    final txs = ref.read(transactionsProvider.notifier);
+    for (final t in restored) {
+      txs.onTransactionSeenChanged(t.id, false);
+    }
+    state = state.copyWith(
+      cards: [...restored, ...state.cards],
+      remaining: state.remaining + restored.length,
+      reviewed: state.reviewed.where((t) => !ids.contains(t.id)).toList(),
+    );
   }
 
   /// One transaction marked seen *or back to unseen* from outside the deck —

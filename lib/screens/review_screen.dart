@@ -36,6 +36,9 @@ class ReviewScreen extends ConsumerStatefulWidget {
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
 }
 
+/// The key [AnimatedSwitcher] gives the deck's slot (`ValueKey(body.runtimeType)`).
+const _deckSlotKey = ValueKey<Type>(ReviewCardDeck);
+
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final _deckKey = GlobalKey<ReviewCardDeckState>();
   late final ReviewQueueNotifier _queue = ref.read(
@@ -103,6 +106,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reviewQueueProvider);
+    // A write that failed after the deck emptied puts its cards back; the
+    // deck reappearing is not explanation enough.
+    ref.listen<int>(reviewQueueProvider.select((s) => s.saveFailures), (
+      previous,
+      next,
+    ) {
+      if (next > (previous ?? 0)) {
+        showTopToast(
+          context,
+          message: "Couldn't save your review. Swipe those cards again.",
+        );
+      }
+    });
     final done = state.reviewed.length;
     if (state.cards.isNotEmpty || state.remaining > 0) _hadWork = true;
     final justFinished =
@@ -112,11 +128,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (state.cards.isEmpty &&
         (state.isLoading || state.isLoadingMore || !state.loaded)) {
       body = const _CardSkeleton();
-    } else if (state.cards.isEmpty && state.error != null && done == 0) {
+    } else if (state.cards.isEmpty &&
+        state.error != null &&
+        (done == 0 || state.remaining > 0)) {
+      // Nothing to show, and either nothing was ever loaded or the server says
+      // more is waiting that we failed to fetch — not a finished queue.
       body = Center(child: FetchErrorState(onRetry: _queue.refresh));
     } else if (state.cards.isEmpty) {
       body = justFinished
-          ? _JustFinished(reviewedCount: done, onDone: _close)
+          ? _JustFinished(
+              reviewedCount: done,
+              settled: !state.saving,
+              onDone: _close,
+            )
           : _CaughtUp(onDone: _close);
     } else {
       body = ReviewCardDeck(
@@ -146,6 +170,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
+                  // A deck that is leaving is hidden at once, not faded. The
+                  // switcher keeps the outgoing widget as it last built — and
+                  // by then its last card has been thrown off and its offset
+                  // reset to centre, so fading it out puts the card you just
+                  // swiped back in the middle of the screen for 280ms.
+                  transitionBuilder: (child, animation) {
+                    if (child.key != _deckSlotKey) {
+                      return FadeTransition(opacity: animation, child: child);
+                    }
+                    return AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, _) =>
+                          animation.status == AnimationStatus.reverse
+                          ? const SizedBox.shrink()
+                          : FadeTransition(opacity: animation, child: child),
+                    );
+                  },
                   child: KeyedSubtree(
                     key: ValueKey(body.runtimeType),
                     child: body,
@@ -538,11 +579,23 @@ class _CaughtUp extends StatelessWidget {
 /// the parent disposes this widget along with its controller, which quietly
 /// drops the pending completion — there is no explicit guard for that here
 /// because none is needed.
+///
+/// The beat is optimistic — it starts the instant the deck empties — but it
+/// does not *finish* on that: it holds just short of the fade-out until
+/// [settled] says the server has the swipes. A failed write then puts the
+/// cards back (and the parent swaps this away) instead of the screen having
+/// already closed over it, and a slow network leaves the checkmark up rather
+/// than a blank screen.
 class _JustFinished extends StatefulWidget {
   final int reviewedCount;
+  final bool settled;
   final VoidCallback onDone;
 
-  const _JustFinished({required this.reviewedCount, required this.onDone});
+  const _JustFinished({
+    required this.reviewedCount,
+    required this.settled,
+    required this.onDone,
+  });
 
   @override
   State<_JustFinished> createState() => _JustFinishedState();
@@ -552,12 +605,15 @@ class _JustFinishedState extends State<_JustFinished>
     with SingleTickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 1100);
 
+  /// Where the exit fade begins (see [_exit]) — the furthest the beat runs
+  /// before the write is confirmed.
+  static const _holdAt = 0.75;
+
   late final AnimationController _controller =
       AnimationController(vsync: this, duration: _duration)
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) widget.onDone();
-        })
-        ..forward();
+        });
 
   late final Animation<double> _scale = CurvedAnimation(
     parent: _controller,
@@ -569,13 +625,20 @@ class _JustFinishedState extends State<_JustFinished>
   );
   late final Animation<double> _exit = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.75, 1.0, curve: Curves.easeIn),
+    curve: const Interval(_holdAt, 1.0, curve: Curves.easeIn),
   );
 
   @override
   void initState() {
     super.initState();
     HapticFeedback.mediumImpact();
+    _controller.animateTo(widget.settled ? 1 : _holdAt);
+  }
+
+  @override
+  void didUpdateWidget(_JustFinished old) {
+    super.didUpdateWidget(old);
+    if (widget.settled && !old.settled) _controller.animateTo(1);
   }
 
   @override
