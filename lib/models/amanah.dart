@@ -131,3 +131,37 @@ class AmanahRecord {
     if (paidAt != null) 'paidAt': paidAt,
   };
 }
+
+/// What the user still owes, in their reporting currency — the "Debts" line on the
+/// Goals hero, and the figure the server takes out of each month's net flow before
+/// any of it reaches a goal (`GoalsRepository.debtClaims`).
+///
+/// Only [AmanahType.DEBT_OWED] counts: a loan the user *gave* is money owed *to*
+/// them and a pledge is a gift, so neither is a debt. A settled record owes nothing,
+/// and a partly paid one owes what is left. A record whose currency the server could
+/// not convert ([AmanahRecord.incomplete]) makes the total [incomplete] — it is
+/// understated, so callers show `—` rather than a number that reads as complete.
+class OutstandingDebt {
+  final double total;
+  final bool incomplete;
+
+  const OutstandingDebt({required this.total, required this.incomplete});
+
+  static const none = OutstandingDebt(total: 0, incomplete: false);
+}
+
+OutstandingDebt outstandingDebt(Iterable<AmanahRecord> records) {
+  var total = 0.0;
+  var incomplete = false;
+  for (final r in records) {
+    if (r.type != AmanahType.DEBT_OWED || r.isPaid) continue;
+    final amount = r.reportingAmount;
+    if (amount == null) {
+      incomplete = true;
+      continue;
+    }
+    final owed = amount - (r.reportingPaidAmount ?? 0.0);
+    if (owed > 0) total += owed;
+  }
+  return OutstandingDebt(total: total, incomplete: incomplete);
+}

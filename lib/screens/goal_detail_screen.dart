@@ -805,6 +805,19 @@ class _MonthRow extends StatelessWidget {
                         color: context.nc.textMuted,
                       ),
                     ),
+                    // Debts rank above goals, so when one took part of the month's
+                    // savings first, the percent above is a share of what was left —
+                    // say so, or the contribution reads as short of its own percent.
+                    if (!incomplete && entry.takenByDebts > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${fmt.format(entry.takenByDebts)} went to debts first',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.nc.textMuted,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

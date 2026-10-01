@@ -89,6 +89,19 @@ class GoalMonthlyContribution {
   /// understate reality, so the row shows `—`. Always false for single-currency users.
   final bool incomplete;
 
+  /// Debts the user still owed that month (reporting currency). They rank above
+  /// goals, so the server takes them out of [netFlow] before any of it is split.
+  final double debts;
+
+  /// What goals could actually draw from this month: `max(0, netFlow − debts)`.
+  /// Every goal's [allocationPercentApplied] is a share of this, not of [netFlow].
+  final double availableForGoals;
+
+  /// How much of this month's net flow debts took ahead of goals.
+  double get takenByDebts => netFlow > availableForGoals
+      ? netFlow - availableForGoals
+      : 0.0;
+
   const GoalMonthlyContribution({
     required this.year,
     required this.month,
@@ -100,7 +113,9 @@ class GoalMonthlyContribution {
     required this.spent,
     required this.linkedTransactions,
     this.incomplete = false,
-  });
+    this.debts = 0.0,
+    double? availableForGoals,
+  }) : availableForGoals = availableForGoals ?? netFlow;
 
   factory GoalMonthlyContribution.fromJson(Map<String, dynamic> json) =>
       GoalMonthlyContribution(
@@ -122,5 +137,9 @@ class GoalMonthlyContribution {
                 .toList() ??
             const [],
         incomplete: json['incomplete'] as bool? ?? false,
+        // Absent on an older server (and on the wire whenever it equals its
+        // default) — no debts, so everything net flow produced was available.
+        debts: (json['debts'] as num?)?.toDouble() ?? 0.0,
+        availableForGoals: (json['availableForGoals'] as num?)?.toDouble(),
       );
 }

@@ -15,9 +15,10 @@ import '../models/app_notification.dart';
 /// each notification as its own saturated gradient — which is what this used to
 /// do — put two or three competing blocks of colour in the top third of the
 /// screen and made a deck of them read as a rendering fault rather than as depth.
-/// The tinted treatment is the one [DismissibleInfoBanner] already established for
-/// "the app is telling you something", so a notification now reads as part of the
-/// app's own voice instead of shouting over the header.
+/// A tinted surface rather than a saturated slab reads as part of the app's own
+/// voice instead of shouting over the header. (Notifications keep the tint because
+/// they are a *status* the app raises; [DismissibleInfoBanner], which started from
+/// the same treatment, has since moved to the plain card surface.)
 class NotificationPalette {
   const NotificationPalette({required this.accent, required this.surface});
 

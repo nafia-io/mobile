@@ -3,12 +3,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/theme.dart';
 import 'animated_banner.dart';
+import 'glass_card.dart';
 
-/// Preset color themes for [DismissibleInfoBanner], each pairing a solid
-/// accent (icon/border) with the matching dark-mode-adaptive tinted surface
-/// from [NafiaThemeExt]. Pick the one whose existing app-wide meaning best
-/// fits the message — `info`/`gold` read as neutral explainers, `warning` as
-/// a caution, `success`/`danger` as a status confirmation.
+/// Accent colours for [DismissibleInfoBanner]'s icon badge. Pick the one whose
+/// existing app-wide meaning best fits the message — `info`/`gold` read as
+/// neutral explainers, `warning` as a caution, `success`/`danger` as a status
+/// confirmation. The card itself is always the app's standard surface; only the
+/// badge carries the colour.
 enum InfoBannerPreset { info, warning, success, danger, gold }
 
 extension _InfoBannerPresetX on InfoBannerPreset {
@@ -18,14 +19,6 @@ extension _InfoBannerPresetX on InfoBannerPreset {
     InfoBannerPreset.success => context.nc.positive,
     InfoBannerPreset.danger => context.nc.negative,
     InfoBannerPreset.gold => NafiaColors.gold,
-  };
-
-  Color surface(BuildContext context) => switch (this) {
-    InfoBannerPreset.info => context.nc.brandLight,
-    InfoBannerPreset.warning => context.nc.warningSurface,
-    InfoBannerPreset.success => context.nc.positiveSurface,
-    InfoBannerPreset.danger => context.nc.negativeSurface,
-    InfoBannerPreset.gold => context.nc.goldLight,
   };
 }
 
@@ -132,24 +125,22 @@ class _InfoBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = preset.accent(context);
+    // The app's card language, not an alert box: the same opaque surface and soft
+    // shadow as the goal cards and Home tiles (no tinted fill, no stroked border),
+    // with the colour carried by the icon badge alone, and type sized to match the goal
+    // cards beside it (14 title, 12 body — the title/subtitle scale of the app's grouped rows, switch rows and Home notification cards).
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-      decoration: BoxDecoration(
-        color: preset.surface(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+      decoration: glassSurfaceDecoration(context, radius: 20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: accent),
+          GlassIconBadge(
+            icon: icon,
+            color: accent,
+            size: 36,
+            iconSize: 18,
+            borderRadius: BorderRadius.circular(12),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -163,18 +154,13 @@ class _InfoBannerCard extends StatelessWidget {
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: context.nc.textPrimary,
+                      letterSpacing: -0.2,
                     ),
                   ),
                   const SizedBox(height: 2),
                 ],
                 Text(
                   message,
-                  // textSecondary, not textMuted — the tinted `surface()`
-                  // backgrounds this sits on (especially `info`'s brandLight,
-                  // a near-white pale blue in light mode) are light enough
-                  // that textMuted's contrast against them reads as barely
-                  // legible; textSecondary is still visually de-emphasized
-                  // relative to the title but stays comfortably readable.
                   style: TextStyle(
                     fontSize: 12,
                     color: context.nc.textSecondary,

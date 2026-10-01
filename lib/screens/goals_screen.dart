@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../models/goal.dart';
+import '../models/amanah.dart';
+import '../providers/amanah_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/goals_provider.dart';
@@ -43,6 +45,15 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final state = ref.watch(goalsProvider);
     final summary = ref.watch(currentMonthlyApiSummaryProvider);
     final currency = ref.watch(primaryCurrencyProvider);
+    // Debts rank above goals, so they come off the month's net flow before goals
+    // see any of it. Until the Amanah records arrive the figure can't be stated —
+    // a skeleton, never a premature $0 — and if they never do, "—" rather than a
+    // number that silently ignores what the user owes.
+    final amanah = ref.watch(amanahProvider);
+    final debtLoading = amanah.isLoading && amanah.records.isEmpty;
+    final debt = amanah.error != null && amanah.records.isEmpty
+        ? const OutstandingDebt(total: 0, incomplete: true)
+        : ref.watch(outstandingDebtProvider);
     final showSkeleton = state.isLoading && state.goals.isEmpty;
     final showError =
         !showSkeleton && state.error != null && state.goals.isEmpty;
@@ -84,12 +95,14 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 centerTitle: false,
               ),
 
-              // ── Hero: monthly cash flow ─────────────────────────────────────
+              // ── Hero: what's available for goals ────────────────────────────
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 sliver: SliverToBoxAdapter(
                   child: CashFlowHero(
                     summary: summary,
+                    debt: debt,
+                    debtLoading: debtLoading,
                     goals: state.goals,
                     currency: currency,
                   ),
@@ -130,7 +143,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               else if (showError)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
+                  child: _CenteredInRemainingSpace(
                     child: FetchErrorState(
                       onRetry: () => ref.read(goalsProvider.notifier).fetch(),
                     ),
@@ -140,12 +153,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               else if (showEmptyState)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
+                  child: _CenteredInRemainingSpace(
                     child: AppEmptyState(
                       icon: Icons.flag_rounded,
                       title: 'No goals yet',
                       message:
-                          'Create a goal and your monthly\nnet savings will flow toward it automatically.',
+                          'Create a goal and whatever is left after your\nexpenses and debts will flow toward it.',
                     ),
                   ),
                 )
@@ -176,7 +189,11 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 ],
               ],
 
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
+              // Room for the add button under a scrolling list. Not under the
+              // empty/error placeholder: that already fills the screen exactly, and
+              // anything after it made the page scroll by this much for no reason.
+              if (!showEmptyState && !showError)
+                const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
           Positioned(
@@ -232,6 +249,21 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       ),
     );
   }
+}
+
+/// Centres a placeholder in the part of the screen that is actually left — below
+/// the hero and banner, above the home-indicator inset — rather than in a box that
+/// runs to the physical bottom edge (which put it visibly low).
+class _CenteredInRemainingSpace extends StatelessWidget {
+  final Widget child;
+
+  const _CenteredInRemainingSpace({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+    child: Center(child: child),
+  );
 }
 
 /// One uppercase section heading in the goals list.

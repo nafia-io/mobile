@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
+import '../../models/amanah.dart';
 import '../../models/goal.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../utils/calendar_date.dart';
 import '../../utils/currency_format.dart';
 import '../action_sheet_menu.dart';
 import '../date_picker_field.dart';
+import '../skeleton_text.dart';
 
 // ── Palette for goal segments ─────────────────────────────────────────────────
 const goalColors = [
@@ -24,8 +26,27 @@ Color goalColor(int index) => goalColors[index % goalColors.length];
 
 // ── Cash Flow Hero ────────────────────────────────────────────────────────────
 
+/// How much of this month can be directed into goals, and the sum that gets there:
+/// income − expenses − debts. Debts rank above goals — what a user owes is paid
+/// before anything is set aside — so they come off the month's net flow first, and
+/// goals split only what is left. The server applies the same rule to every goal's
+/// progress (`GoalsRepository.computeHistories`); this figure is the same sum for
+/// the month in progress.
+///
+/// Never negative: a month that spends or owes more than it earns has nothing to
+/// give goals, not a debt for them to carry.
+double availableForGoals({required double netFlow, required double debts}) =>
+    (netFlow - debts) > 0 ? netFlow - debts : 0.0;
+
 class CashFlowHero extends StatelessWidget {
   final MonthlySummary summary;
+
+  /// What the user still owes, in [currency] — see [outstandingDebt].
+  final OutstandingDebt debt;
+
+  /// The Amanah records behind [debt] haven't arrived yet, so the debt line and
+  /// the figure derived from it can't be stated honestly (a skeleton, not `$0`).
+  final bool debtLoading;
   final List<Goal> goals;
   final String currency;
 
@@ -34,6 +55,8 @@ class CashFlowHero extends StatelessWidget {
     required this.summary,
     required this.goals,
     required this.currency,
+    this.debt = OutstandingDebt.none,
+    this.debtLoading = false,
   });
 
   @override
@@ -42,159 +65,116 @@ class CashFlowHero extends StatelessWidget {
     // this hero shows the same monthly total from the same endpoint, so it must
     // read the same way. (Goal targets stay whole-number — a different figure.)
     final fmt = currencyFormatFor(currency, decimalDigits: 2);
-    // The server couldn't convert every currency this month into the reporting
-    // currency: income/expenses/net all understate, so show "—" and drop the
-    // allocation split rather than a wrong number — same rule as the goal cards.
-    final incomplete = summary.incomplete;
+    // The server couldn't convert every currency this month (or a debt) into the
+    // reporting currency: income/expenses/debts and the figure derived from them
+    // all understate, so show "—" and drop the allocation split rather than a
+    // wrong number — same rule as the goal cards.
+    final incomplete = summary.incomplete || debt.incomplete;
     final net = summary.netFlow;
-    final hasPositiveNet = !incomplete && net > 0;
+    final available = availableForGoals(netFlow: net, debts: debt.total);
+    final hasAvailable = !incomplete && !debtLoading && available > 0;
     final contributions = _thisMonthContributions();
     String money(double v) => incomplete ? '—' : fmt.format(v);
 
+    // Same anatomy as the Wallet's net-worth card (label, 32px figure, hairline,
+    // an equal-width stat row), on the brand gradient instead of the surface.
+    const figureStyle = TextStyle(
+      color: Colors.white,
+      fontSize: 32,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.8,
+    );
+
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: NafiaGradients.brand,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: NafiaShadows.brandGlow(),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            Positioned(
-              top: -20,
-              right: -20,
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.06),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'AVAILABLE FOR GOALS',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+              color: Colors.white.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (debtLoading)
+            SkeletonText(
+              style: figureStyle,
+              sample: r'$0,000.00',
+              color: Colors.white,
+              minOpacity: 0.20,
+              maxOpacity: 0.45,
+            )
+          else
+            Text(
+              incomplete ? '—' : fmt.format(available),
+              style: figureStyle,
+            ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+          const SizedBox(height: 14),
+          // The sum itself — income − expenses − debts — as three equal slots
+          // split by hairlines, exactly like Cash / Assets / Liabilities.
+          Row(
+            children: [
+              Expanded(
+                child: _FlowStat(
+                  label: 'Income',
+                  value: money(summary.totalIncome),
+                  color: const Color(0xFF6EE7B7),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: -30,
-              left: -10,
-              child: Container(
-                width: 90,
-                height: 90,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
+              const _StatDivider(),
+              Expanded(
+                child: _FlowStat(
+                  label: 'Expenses',
+                  value: money(summary.totalExpenses),
+                  color: const Color(0xFFFCA5A5),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'THIS MONTH\'S SAVINGS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.65),
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    incomplete
-                        ? '—'
-                        : (hasPositiveNet
-                              ? fmt.format(net)
-                              : (net == 0
-                                    ? fmt.format(0)
-                                    : '−${fmt.format(net.abs())}')),
-                    style: TextStyle(
-                      color: (hasPositiveNet || incomplete)
-                          ? Colors.white
-                          : const Color(0xFFFCA5A5),
-                      fontSize: 38,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _FlowStat(
-                        label: 'Income',
-                        value: money(summary.totalIncome),
-                        icon: Icons.arrow_downward_rounded,
-                        color: const Color(0xFF6EE7B7),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 1,
-                        height: 28,
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                      const SizedBox(width: 6),
-                      _FlowStat(
-                        label: 'Expenses',
-                        value: money(summary.totalExpenses),
-                        icon: Icons.arrow_upward_rounded,
-                        color: const Color(0xFFFCA5A5),
-                      ),
-                    ],
-                  ),
-                  // Where this flows is already shown in full detail by the
-                  // goal cards below (name, icon, amount, progress) — this
-                  // banner only adds the one thing they don't: the split
-                  // itself, at a glance.
-                  if (goals.isNotEmpty && hasPositiveNet) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.14),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.call_split_rounded,
-                          size: 14,
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            _allocationSummary(
-                              net,
-                              goals,
-                              contributions,
-                              currency,
-                            ),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ] else if (goals.isEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'Create goals to direct your\nsavings somewhere meaningful.',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.70),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ],
+              const _StatDivider(),
+              Expanded(
+                child: _FlowStat(
+                  label: 'Debts',
+                  value: incomplete ? '—' : fmt.format(debt.total),
+                  color: const Color(0xFFFCD34D),
+                  loading: debtLoading,
+                ),
+              ),
+            ],
+          ),
+          if (!debtLoading && goals.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+            const SizedBox(height: 12),
+            Text(
+              heroFooter(
+                goals: goals,
+                net: net,
+                debts: debt.total,
+                contributions: contributions,
+                currency: currency,
+                hasAvailable: hasAvailable,
+                incomplete: incomplete,
+              ),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Colors.white.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w500,
+                height: 1.4,
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -211,19 +191,38 @@ class CashFlowHero extends StatelessWidget {
   };
 }
 
+/// The one line under the sum — what it means for the goals the user has. With no
+/// goals there is nothing to say, and the hero shows no footer at all.
+///
 /// "Split" implies dividing evenly or completely, which isn't true once
-/// allocation percentages or a near-complete goal are in play — so this
-/// names what's actually happening instead: which goal(s) got money this
-/// month, and how much of the month's savings has nowhere to go yet.
-String _allocationSummary(
-  double net,
-  List<Goal> goals,
-  Map<String, double> contributions,
-  String currency,
-) {
+/// allocation percentages or a near-complete goal are in play — so when there is
+/// money to place this names what's actually happening: which goal(s) got money
+/// this month, and how much has nowhere to go yet. When there is none, it says
+/// *why*, since "$0.00 available" alone doesn't tell the user whether spending or a
+/// debt is what's in the way.
+@visibleForTesting
+String heroFooter({
+  required List<Goal> goals,
+  required double net,
+  required double debts,
+  required Map<String, double> contributions,
+  required String currency,
+  required bool hasAvailable,
+  required bool incomplete,
+}) {
   final fmt = currencyFormatFor(currency, decimalDigits: 2);
+  if (incomplete) {
+    return 'Some amounts couldn\'t be converted yet, so what\'s available can\'t be shown.';
+  }
+  if (!hasAvailable) {
+    return net <= 0
+        ? 'Spending is ahead of income this month, so nothing is available for goals yet.'
+        : 'Debts come first — ${fmt.format(debts)} owed takes everything left of this month\'s ${fmt.format(net)}.';
+  }
+
+  final available = availableForGoals(netFlow: net, debts: debts);
   final totalAllocated = contributions.values.fold(0.0, (s, v) => s + v);
-  final unallocated = (net - totalAllocated).clamp(0.0, net);
+  final unallocated = (available - totalAllocated).clamp(0.0, available);
   final active = goals.where((g) => (contributions[g.id] ?? 0) >= 1).toList()
     ..sort(
       (a, b) => (contributions[b.id] ?? 0).compareTo(contributions[a.id] ?? 0),
@@ -245,59 +244,80 @@ String _allocationSummary(
   return 'Funding ${active.length} goals this month$suffix';
 }
 
+/// One term of the sum — the Wallet's `_MiniStat` on the brand gradient: a colour
+/// dot and label over the amount, centred in its slot. The value scales down
+/// rather than clipping, since three amounts share one row.
 class _FlowStat extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
   final Color color;
+  final bool loading;
 
   const _FlowStat({
     required this.label,
     required this.value,
-    required this.icon,
     required this.color,
+    this.loading = false,
   });
+
+  static const _valueStyle = TextStyle(
+    fontSize: 14,
+    color: Colors.white,
+    fontWeight: FontWeight.w700,
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(icon, size: 13, color: color),
-        ),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.55),
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.4,
-              ),
-            ),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.7),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 4),
+        if (loading)
+          SkeletonText(
+            style: _valueStyle,
+            sample: r'$0,000.00',
+            color: Colors.white,
+            align: Alignment.center,
+            minOpacity: 0.20,
+            maxOpacity: 0.45,
+          )
+        else
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, maxLines: 1, style: _valueStyle),
+          ),
       ],
     );
   }
+}
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 30, color: Colors.white.withValues(alpha: 0.18));
 }
 
 // ── Single Goal Card ──────────────────────────────────────────────────────────

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/amanah.dart';
 import '../services/api_service.dart';
+import 'goal_history_provider.dart';
+import 'goals_provider.dart';
 
 class AmanahState {
   final List<AmanahRecord> records;
@@ -37,6 +39,17 @@ class AmanahState {
 }
 
 class AmanahNotifier extends Notifier<AmanahState> {
+  /// A debt ranks above goals, so recording, paying or removing one changes how much
+  /// of each month's savings reaches them — every goal's progress is stale the moment
+  /// one of those lands. Refetch only what is already loaded: a goals screen nobody
+  /// has opened yet will fetch itself when it is first watched.
+  void _goalsMayHaveMoved() {
+    if (ref.exists(goalsProvider)) {
+      ref.read(goalsProvider.notifier).fetch();
+    }
+    ref.invalidate(goalHistoryProvider);
+  }
+
   @override
   AmanahState build() {
     Future.microtask(fetch);
@@ -73,6 +86,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
         currency: currency,
       );
       state = state.copyWith(records: _sortedInsert(state.records, record));
+      _goalsMayHaveMoved();
       return record;
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -98,6 +112,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
         notes: notes,
       );
       state = state.copyWith(records: _sortedReplace(state.records, updated));
+      _goalsMayHaveMoved();
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -116,6 +131,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
       state = state.copyWith(
         records: state.records.map((r) => r.id == id ? updated : r).toList(),
       );
+      _goalsMayHaveMoved();
     } catch (e) {
       await fetch();
     }
@@ -135,6 +151,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
       state = state.copyWith(
         records: state.records.map((r) => r.id == id ? updated : r).toList(),
       );
+      _goalsMayHaveMoved();
     } catch (e) {
       await fetch();
     }
@@ -152,6 +169,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     try {
       final updated = await ApiService.contributeAmanah(id, amount);
       state = state.copyWith(records: _sortedReplace(state.records, updated));
+      _goalsMayHaveMoved();
     } catch (e) {
       await fetch();
     }
@@ -163,6 +181,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     );
     try {
       await ApiService.deleteAmanah(id);
+      _goalsMayHaveMoved();
     } catch (e) {
       await fetch();
     }
@@ -193,4 +212,12 @@ int _compareByDueDate(AmanahRecord a, AmanahRecord b) {
 
 final amanahProvider = NotifierProvider<AmanahNotifier, AmanahState>(
   () => AmanahNotifier(),
+);
+
+/// The user's outstanding debts in their reporting currency, derived from the
+/// Amanah records — see [outstandingDebt]. [AmanahState.isLoading] is exposed
+/// separately by [amanahProvider] for callers that need to tell "none" from "not
+/// loaded yet".
+final outstandingDebtProvider = Provider<OutstandingDebt>(
+  (ref) => outstandingDebt(ref.watch(amanahProvider).records),
 );
