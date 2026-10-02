@@ -58,13 +58,15 @@ void main() {
     },
   );
 
-  test('a tap while still on the splash is stashed for the splash, not pushed',
-      () async {
-    PushRouter.currentPath = () => '/splash';
-    PushRouter.getToken = () async => 'a-real-jwt';
-    await PushRouter.navigateTo('/review');
-    expect(PendingDeepLink.consume(), '/review');
-  });
+  test(
+    'a tap while still on the splash is stashed for the splash, not pushed',
+    () async {
+      PushRouter.currentPath = () => '/splash';
+      PushRouter.getToken = () async => 'a-real-jwt';
+      await PushRouter.navigateTo('/review');
+      expect(PendingDeepLink.consume(), '/review');
+    },
+  );
 
   group('the /review redirect survives being logged out', () {
     test(

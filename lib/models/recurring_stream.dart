@@ -85,7 +85,8 @@ class RecurringStream {
     final iso = isoCurrencyCode;
     if (iso == null ||
         reportingCurrency == null ||
-        normalizeCurrencyCode(iso) == normalizeCurrencyCode(reportingCurrency)) {
+        normalizeCurrencyCode(iso) ==
+            normalizeCurrencyCode(reportingCurrency)) {
       return lastAmount;
     }
     return null;

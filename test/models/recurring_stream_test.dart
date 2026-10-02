@@ -114,15 +114,18 @@ void main() {
       expect(stream(iso: 'PKR').amountIn('USD'), isNull);
     });
 
-    test('monthly sums normalise by frequency and flag an unconvertible one', () {
-      final sum = RecurringSum.monthly([
-        stream(lastAmount: 10),
-        stream(frequency: 'WEEKLY', lastAmount: 12),
-        stream(iso: 'PKR', lastAmount: 500),
-      ], 'USD');
-      expect(sum.amount, closeTo(10 + 12 * 52 / 12, 0.001));
-      expect(sum.incomplete, isTrue);
-    });
+    test(
+      'monthly sums normalise by frequency and flag an unconvertible one',
+      () {
+        final sum = RecurringSum.monthly([
+          stream(lastAmount: 10),
+          stream(frequency: 'WEEKLY', lastAmount: 12),
+          stream(iso: 'PKR', lastAmount: 500),
+        ], 'USD');
+        expect(sum.amount, closeTo(10 + 12 * 52 / 12, 0.001));
+        expect(sum.incomplete, isTrue);
+      },
+    );
 
     test('charges sums are not normalised', () {
       final sum = RecurringSum.charges([
@@ -138,44 +141,71 @@ void main() {
     test('due window is inclusive of today and the last day', () {
       // WEEKLY: next = last + 7.
       expect(
-        stream(frequency: 'WEEKLY', lastDate: DateTime(2026, 9, 24))
-            .isDueWithin(today, 7),
+        stream(
+          frequency: 'WEEKLY',
+          lastDate: DateTime(2026, 9, 24),
+        ).isDueWithin(today, 7),
         isTrue,
         reason: 'due today',
       );
       expect(
-        stream(frequency: 'WEEKLY', lastDate: DateTime(2026, 10, 1))
-            .isDueWithin(today, 7),
+        stream(
+          frequency: 'WEEKLY',
+          lastDate: DateTime(2026, 10, 1),
+        ).isDueWithin(today, 7),
         isTrue,
         reason: 'due exactly in 7 days',
       );
       expect(
-        stream(frequency: 'WEEKLY', lastDate: DateTime(2026, 9, 23))
-            .isDueWithin(today, 7),
+        stream(
+          frequency: 'WEEKLY',
+          lastDate: DateTime(2026, 9, 23),
+        ).isDueWithin(today, 7),
         isFalse,
         reason: 'was due yesterday — not "upcoming"',
       );
     });
 
     test('paidWithin looks back the same window', () {
-      expect(stream(lastDate: DateTime(2026, 9, 24)).paidWithin(today, 7), isTrue);
-      expect(stream(lastDate: DateTime(2026, 9, 23)).paidWithin(today, 7), isFalse);
-    });
-
-    test('paid this cycle means the last charge is younger than one period', () {
-      expect(stream(lastDate: DateTime(2026, 9, 8)).isPaidThisCycle(today), isTrue);
-      // 30+ days since the last monthly charge: the next one is due or late.
-      expect(stream(lastDate: DateTime(2026, 8, 30)).isPaidThisCycle(today), isFalse);
       expect(
-        stream(frequency: 'WEEKLY', lastDate: DateTime(2026, 9, 20))
-            .isPaidThisCycle(today),
+        stream(lastDate: DateTime(2026, 9, 24)).paidWithin(today, 7),
+        isTrue,
+      );
+      expect(
+        stream(lastDate: DateTime(2026, 9, 23)).paidWithin(today, 7),
         isFalse,
       );
     });
 
+    test(
+      'paid this cycle means the last charge is younger than one period',
+      () {
+        expect(
+          stream(lastDate: DateTime(2026, 9, 8)).isPaidThisCycle(today),
+          isTrue,
+        );
+        // 30+ days since the last monthly charge: the next one is due or late.
+        expect(
+          stream(lastDate: DateTime(2026, 8, 30)).isPaidThisCycle(today),
+          isFalse,
+        );
+        expect(
+          stream(
+            frequency: 'WEEKLY',
+            lastDate: DateTime(2026, 9, 20),
+          ).isPaidThisCycle(today),
+          isFalse,
+        );
+      },
+    );
+
     test('tenure counts whole months from the first charge', () {
       final s = stream(firstDate: DateTime(2025, 7, 8));
-      expect(s.tenureMonths(DateTime(2026, 10, 1)), 14, reason: 'Jul 8 → Oct 1 is 14 full months, not 15');
+      expect(
+        s.tenureMonths(DateTime(2026, 10, 1)),
+        14,
+        reason: 'Jul 8 → Oct 1 is 14 full months, not 15',
+      );
       expect(s.tenureMonths(DateTime(2026, 10, 8)), 15);
       expect(stream(firstDate: DateTime(2026, 10, 1)).tenureMonths(today), 0);
     });

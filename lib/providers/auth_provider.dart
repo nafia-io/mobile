@@ -163,6 +163,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           subscription,
           hasLinkedAccounts,
           reviewMode,
+          serverName,
         ) = session;
         ref.read(reviewModeProvider.notifier).applyFromSession(reviewMode);
 
@@ -222,7 +223,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           status: AuthStatus.authenticated,
           userId: userId,
           email: email,
-          displayName: displayName,
+          // The server's answer wins; the token's claim is only the fallback for
+          // a server that doesn't report one (and for the offline path below).
+          displayName: serverName ?? displayName,
           categoryNames: categoryNames,
           primaryCurrency: primaryCurrency,
           supportedCurrencies: supportedCurrencies,
@@ -304,6 +307,21 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         ),
       );
     }
+  }
+
+  /// Sets the user's full name server-side, then patches it into state and swaps in
+  /// the fresh token the server issues for it — so the name survives the offline
+  /// fallback (which reads identity from the token) and every watcher updates
+  /// without a full session re-check. Throws on failure; the caller decides how to
+  /// say so. Returns the name as stored (trimmed, whitespace collapsed).
+  Future<String> setDisplayName(String name) async {
+    final saved = await ApiService.updateDisplayName(name);
+    await AuthService.saveToken(saved.token);
+    final current = state.value;
+    if (current != null) {
+      state = AsyncValue.data(current.copyWith(displayName: saved.displayName));
+    }
+    return saved.displayName;
   }
 
   Future<void> logout() async {

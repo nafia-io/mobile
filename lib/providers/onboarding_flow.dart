@@ -46,3 +46,36 @@ String? routerRedirectFor(OnboardingStep step) {
       return null;
   }
 }
+
+/// Where a successful sign-in or sign-up continues.
+///
+/// The same as [resolveOnboardingStep] with one difference: the accounts step is
+/// advisory for someone **logging in** (Home's banner covers a returning user
+/// with no bank linked — they are not marched back through setup), but it is
+/// the next step for someone who just **created an account**, whose first
+/// minutes should end with a bank connected rather than an empty Home. The
+/// paywall, when the account is not entitled, still comes first either way.
+OnboardingStep postAuthStep({
+  required bool registering,
+  required bool entitled,
+  required bool hasLinkedAccounts,
+}) {
+  final step = resolveOnboardingStep(
+    hasSeenTour: true,
+    isAuthenticated: true,
+    entitled: entitled,
+    hasLinkedAccounts: hasLinkedAccounts,
+  );
+  if (step == OnboardingStep.accounts && !registering) {
+    return OnboardingStep.done;
+  }
+  return step;
+}
+
+/// The route for a post-sign-in step. Unlike [routerRedirectFor] (which leaves an
+/// advisory accounts step alone), this always has somewhere to go.
+String locationForPostAuthStep(OnboardingStep step) => switch (step) {
+  OnboardingStep.paywall => '/onboarding?step=paywall',
+  OnboardingStep.accounts => '/onboarding?step=accounts',
+  _ => '/home',
+};

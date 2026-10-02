@@ -103,23 +103,24 @@ void main() {
       expect(find.text(r'$600.00'), findsOneWidget);
     });
 
-    testWidgets('a month that spends more than it earns has nothing available, not a negative', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        summary: _summary(income: 40, expenses: 3835.24),
-        goals: [_goal()],
-      );
+    testWidgets(
+      'a month that spends more than it earns has nothing available, not a negative',
+      (tester) async {
+        await _pump(
+          tester,
+          summary: _summary(income: 40, expenses: 3835.24),
+          goals: [_goal()],
+        );
 
-      // The headline figure, and the Debts term (none owed) — both zero.
-      expect(find.text(r'$0.00'), findsNWidgets(2));
-      expect(find.textContaining('−\$'), findsNothing);
-      expect(
-        find.textContaining('Spending is ahead of income'),
-        findsOneWidget,
-      );
-    });
+        // The headline figure, and the Debts term (none owed) — both zero.
+        expect(find.text(r'$0.00'), findsNWidgets(2));
+        expect(find.textContaining('−\$'), findsNothing);
+        expect(
+          find.textContaining('Spending is ahead of income'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('names the debt when it is what leaves nothing for goals', (
       tester,
@@ -135,33 +136,35 @@ void main() {
       expect(find.textContaining(r'$900.00 owed'), findsOneWidget);
     });
 
-    testWidgets('an unconvertible debt blanks every figure instead of understating', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        summary: _summary(),
-        debt: const OutstandingDebt(total: 100, incomplete: true),
-        goals: [_goal()],
-      );
+    testWidgets(
+      'an unconvertible debt blanks every figure instead of understating',
+      (tester) async {
+        await _pump(
+          tester,
+          summary: _summary(),
+          debt: const OutstandingDebt(total: 100, incomplete: true),
+          goals: [_goal()],
+        );
 
-      expect(find.text('—'), findsNWidgets(4)); // available + the three terms
-      expect(find.text(r'$1,000.00'), findsNothing);
-    });
+        expect(find.text('—'), findsNWidgets(4)); // available + the three terms
+        expect(find.text(r'$1,000.00'), findsNothing);
+      },
+    );
 
-    testWidgets('while debts load, the figure is a skeleton rather than a premature number', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        summary: _summary(),
-        debtLoading: true,
-        goals: [_goal()],
-      );
+    testWidgets(
+      'while debts load, the figure is a skeleton rather than a premature number',
+      (tester) async {
+        await _pump(
+          tester,
+          summary: _summary(),
+          debtLoading: true,
+          goals: [_goal()],
+        );
 
-      expect(find.text(r'$1,000.00'), findsNothing);
-      expect(find.text(r'$0.00'), findsNothing);
-    });
+        expect(find.text(r'$1,000.00'), findsNothing);
+        expect(find.text(r'$0.00'), findsNothing);
+      },
+    );
 
     testWidgets('with no goals yet there is no footer line', (tester) async {
       await _pump(tester, summary: _summary());

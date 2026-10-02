@@ -98,9 +98,8 @@ class GoalMonthlyContribution {
   final double availableForGoals;
 
   /// How much of this month's net flow debts took ahead of goals.
-  double get takenByDebts => netFlow > availableForGoals
-      ? netFlow - availableForGoals
-      : 0.0;
+  double get takenByDebts =>
+      netFlow > availableForGoals ? netFlow - availableForGoals : 0.0;
 
   const GoalMonthlyContribution({
     required this.year,

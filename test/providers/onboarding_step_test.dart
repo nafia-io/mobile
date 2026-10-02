@@ -87,4 +87,46 @@ void main() {
       expect(routerRedirectFor(OnboardingStep.done), isNull);
     });
   });
+
+  group('postAuthStep — where a sign-in or sign-up continues', () {
+    OnboardingStep after({
+      required bool registering,
+      bool entitled = true,
+      bool accounts = false,
+    }) => postAuthStep(
+      registering: registering,
+      entitled: entitled,
+      hasLinkedAccounts: accounts,
+    );
+
+    test('a new account goes on to connect a bank', () {
+      expect(after(registering: true), OnboardingStep.accounts);
+      expect(
+        locationForPostAuthStep(OnboardingStep.accounts),
+        '/onboarding?step=accounts',
+      );
+    });
+
+    test('a returning user with no bank is not marched back through setup', () {
+      expect(after(registering: false), OnboardingStep.done);
+      expect(locationForPostAuthStep(OnboardingStep.done), '/home');
+    });
+
+    test('the paywall comes first for anyone not entitled, either way', () {
+      expect(after(registering: true, entitled: false), OnboardingStep.paywall);
+      expect(
+        after(registering: false, entitled: false),
+        OnboardingStep.paywall,
+      );
+      expect(
+        locationForPostAuthStep(OnboardingStep.paywall),
+        '/onboarding?step=paywall',
+      );
+    });
+
+    test('anyone with a bank already linked goes straight home', () {
+      expect(after(registering: true, accounts: true), OnboardingStep.done);
+      expect(after(registering: false, accounts: true), OnboardingStep.done);
+    });
+  });
 }

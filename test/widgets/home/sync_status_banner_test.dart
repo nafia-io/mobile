@@ -88,22 +88,23 @@ void main() {
     expect(_bannerVisible(tester), isFalse);
   });
 
-  testWidgets('a failed sync offers Retry and says accounts are still connected', (
-    tester,
-  ) async {
-    final stub = _Stub(
-      const SyncStatusState(phase: SyncPhase.failed, revision: 1),
-    );
-    await tester.pumpWidget(_host(stub));
-    await _enter(tester);
+  testWidgets(
+    'a failed sync offers Retry and says accounts are still connected',
+    (tester) async {
+      final stub = _Stub(
+        const SyncStatusState(phase: SyncPhase.failed, revision: 1),
+      );
+      await tester.pumpWidget(_host(stub));
+      await _enter(tester);
 
-    expect(find.text("Couldn't finish syncing"), findsOneWidget);
-    expect(find.textContaining('still connected'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text("Couldn't finish syncing"), findsOneWidget);
+      expect(find.textContaining('still connected'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await tester.tap(find.text('Retry'));
-    expect(stub.retries, 1);
-  });
+      await tester.tap(find.text('Retry'));
+      expect(stub.retries, 1);
+    },
+  );
 
   testWidgets('has no dismiss affordance — it clears itself', (tester) async {
     await tester.pumpWidget(_host(_Stub(syncing)));

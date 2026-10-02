@@ -12,13 +12,19 @@ class NafiaMark extends StatelessWidget {
 
   final double height;
 
-  const NafiaMark({super.key, required this.height});
+  /// Solid white, for a surface where the gradient mark's blue-to-cream fade
+  /// would not sit (the login hero, which has its own backdrop).
+  final bool white;
+
+  const NafiaMark({super.key, required this.height, this.white = false});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SvgPicture.asset(
-      isDark
+      white
+          ? 'assets/images/nafia_mark_white.svg'
+          : isDark
           ? 'assets/images/nafia_mark_dark.svg'
           : 'assets/images/nafia_mark_light.svg',
       height: height,

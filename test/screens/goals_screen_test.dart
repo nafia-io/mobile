@@ -75,20 +75,23 @@ Future<void> _pump(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the hero is what is available for goals, with income, expenses and debts', (
-    tester,
-  ) async {
-    await _pump(tester, debts: [_debt(250)]);
+  testWidgets(
+    'the hero is what is available for goals, with income, expenses and debts',
+    (tester) async {
+      await _pump(tester, debts: [_debt(250)]);
 
-    expect(find.text('AVAILABLE FOR GOALS'), findsOneWidget);
-    expect(find.text('Income'), findsOneWidget);
-    expect(find.text('Expenses'), findsOneWidget);
-    expect(find.text('Debts'), findsOneWidget);
-    expect(find.text(r'$250.00'), findsOneWidget);
-  });
+      expect(find.text('AVAILABLE FOR GOALS'), findsOneWidget);
+      expect(find.text('Income'), findsOneWidget);
+      expect(find.text('Expenses'), findsOneWidget);
+      expect(find.text('Debts'), findsOneWidget);
+      expect(find.text(r'$250.00'), findsOneWidget);
+    },
+  );
 
   group('the "No goals yet" placeholder', () {
-    testWidgets('is centred in the space left below the banner', (tester) async {
+    testWidgets('is centred in the space left below the banner', (
+      tester,
+    ) async {
       await _pump(tester);
 
       final banner = tester.getRect(find.byType(DismissibleInfoBanner));
@@ -97,7 +100,11 @@ void main() {
 
       final above = placeholder.top - banner.bottom;
       final below = bottomOfScreen - placeholder.bottom;
-      expect((above - below).abs(), lessThan(1.0), reason: '$above above vs $below below');
+      expect(
+        (above - below).abs(),
+        lessThan(1.0),
+        reason: '$above above vs $below below',
+      );
     });
 
     testWidgets('does not make the page scroll', (tester) async {

@@ -14,6 +14,8 @@ import '../widgets/currency_picker_sheet.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/confirmation_sheet.dart';
+import '../services/name_prompt_service.dart';
+import '../widgets/profile/name_sheet.dart';
 import '../widgets/islamic_header_background.dart';
 import '../widgets/navigation/header_back_button.dart';
 
@@ -26,11 +28,77 @@ import '../widgets/glass_card.dart';
 /// lists. Real functionality (theme, connected accounts, sign out, delete
 /// account) sits alongside a couple of items that don't have a destination
 /// yet and are presentational only.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  /// Set once this screen has decided whether to ask for a name, so a state
+  /// change (the name arriving, say) can't re-run the decision.
+  bool _askDecided = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeAskForName(ref.read(authProvider).value),
+    );
+  }
+
+  /// A password account starts with no name (registration asks only for email and
+  /// password). The first time Profile opens without one, ask — once. A dismissal is
+  /// an answer; the Name row below is the way back. Skipped until the session has
+  /// actually resolved, and re-tried when it does (see the `ref.listen` in build).
+  Future<void> _maybeAskForName(AuthState? auth) async {
+    if (_askDecided || !mounted || auth == null || !auth.isAuthenticated) {
+      return;
+    }
+    final account = auth.userId ?? auth.email;
+    if (account == null) return;
+    _askDecided = true;
+    final asked = await NamePromptService.hasBeenAsked(account);
+    if (!mounted ||
+        !shouldAskForName(displayName: auth.displayName, alreadyAsked: asked)) {
+      return;
+    }
+    // Marked before showing: asked once, whatever happens next — including the app
+    // being closed with the sheet open.
+    await NamePromptService.markAsked(account);
+    if (!mounted) return;
+    await _editName(playful: true);
+  }
+
+  /// Opens the name sheet and says something kind about the outcome. [playful] is
+  /// the first-time ask; the Name row uses the plain voice.
+  Future<void> _editName({required bool playful}) async {
+    final saved = await showNameSheet(
+      context,
+      playful: playful,
+      initialName: ref.read(authProvider).value?.displayName,
+      onSave: (name) => ref.read(authProvider.notifier).setDisplayName(name),
+    );
+    if (!mounted) return;
+    if (saved != null) {
+      showTopToast(context, message: 'Ahlan, ${saved.split(' ').first}!');
+    } else if (playful) {
+      showTopToast(
+        context,
+        message: 'No rush! You can add your name anytime from the Name row.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<AsyncValue<AuthState>>(
+      authProvider,
+      (_, next) => _maybeAskForName(next.value),
+    );
+    final displayName = ref.watch(authProvider).value?.displayName;
+    final hasName = displayName != null && displayName.trim().isNotEmpty;
     final topPadding = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -56,6 +124,14 @@ class SettingsScreen extends ConsumerWidget {
                     _ProfileCardGroup(
                       iconColor: NafiaColors.brand,
                       items: [
+                        _ProfileItemData(
+                          icon: Icons.person_outline_rounded,
+                          label: 'Name',
+                          subtitle: 'How Nafia greets you',
+                          trailingValue: hasName ? displayName : 'Add',
+                          subtitleColor: hasName ? null : NafiaColors.brand,
+                          onTap: () => _editName(playful: false),
+                        ),
                         _ProfileItemData(
                           icon: Icons.credit_card_outlined,
                           label: 'Connected Accounts',
@@ -622,12 +698,18 @@ class _ProfileItem extends StatelessWidget {
                 ),
               ),
               if (data.trailingValue != null) ...[
-                Text(
-                  data.trailingValue!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: data.subtitleColor ?? context.nc.textSecondary,
+                // Capped: a long value (a full name) must not squeeze the label out.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    data.trailingValue!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: data.subtitleColor ?? context.nc.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),

@@ -31,9 +31,7 @@ void main() {
     notifier.state = notifier.state.copyWith(
       page: 4,
       hasMore: true,
-      transactions: [
-        for (var i = 0; i < 50; i++) txIn('t$i', 'groceries'),
-      ],
+      transactions: [for (var i = 0; i < 50; i++) txIn('t$i', 'groceries')],
     );
 
     container
@@ -60,10 +58,9 @@ void main() {
         .read(transactionEditsProvider)
         .publish('t1', (t) => t.withCategory('dining'));
 
-    expect(
-      container.read(transactionsProvider).transactions.map((t) => t.id),
-      ['t2'],
-    );
+    expect(container.read(transactionsProvider).transactions.map((t) => t.id), [
+      't2',
+    ]);
   });
 
   test('keeps the row when the edit leaves it in the filtered category', () {

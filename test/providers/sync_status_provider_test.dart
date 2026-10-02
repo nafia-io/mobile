@@ -51,7 +51,8 @@ class _Harness {
   bool refreshFails = false;
   Completer<void>? refreshGate;
 
-  SyncStatusNotifier get notifier => container.read(syncStatusProvider.notifier);
+  SyncStatusNotifier get notifier =>
+      container.read(syncStatusProvider.notifier);
   SyncStatusState get state => container.read(syncStatusProvider);
 
   void dispose() => container.dispose();
@@ -65,7 +66,9 @@ Future<void> _elapse(WidgetTester tester, Duration d) async {
 
 void main() {
   group('the first reading', () {
-    testWidgets('is the baseline, not a change worth a refresh', (tester) async {
+    testWidgets('is the baseline, not a change worth a refresh', (
+      tester,
+    ) async {
       final server = _Server()..say(SyncPhase.idle, 7);
       final h = _Harness(server);
 
@@ -90,7 +93,9 @@ void main() {
   });
 
   group('refreshing when data changes', () {
-    testWidgets('a moved revision refreshes the app exactly once', (tester) async {
+    testWidgets('a moved revision refreshes the app exactly once', (
+      tester,
+    ) async {
       final server = _Server()..say(SyncPhase.syncing, 0);
       final h = _Harness(server);
       await h.notifier.check();
@@ -105,88 +110,113 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('an unchanged revision never refreshes, however long it polls', (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 5);
-      final h = _Harness(server);
-      await h.notifier.check();
+    testWidgets(
+      'an unchanged revision never refreshes, however long it polls',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 5);
+        final h = _Harness(server);
+        await h.notifier.check();
 
-      for (var i = 0; i < 5; i++) {
+        for (var i = 0; i < 5; i++) {
+          await _elapse(tester, const Duration(seconds: 3));
+        }
+
+        expect(h.refreshes, 0);
+        h.dispose();
+      },
+    );
+
+    testWidgets(
+      'stays busy while refreshing, so the indicator clears with the new figures',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 0);
+        final h = _Harness(server);
+        await h.notifier.check();
+        h.refreshGate = Completer<void>();
+
+        // The server is done — idle, with the revision moved — but the app has not fetched yet.
+        server.say(SyncPhase.idle, 1);
         await _elapse(tester, const Duration(seconds: 3));
-      }
+        expect(h.state.phase, SyncPhase.idle);
+        expect(h.state.refreshing, isTrue);
+        expect(
+          h.state.isBusy,
+          isTrue,
+          reason: 'old numbers are still on screen',
+        );
 
-      expect(h.refreshes, 0);
-      h.dispose();
-    });
+        h.refreshGate!.complete();
+        await tester.pump();
+        await tester.pump();
 
-    testWidgets('stays busy while refreshing, so the indicator clears with the new figures', (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 0);
-      final h = _Harness(server);
-      await h.notifier.check();
-      h.refreshGate = Completer<void>();
+        expect(h.state.isBusy, isFalse);
+        expect(h.state.revision, 1);
+        h.dispose();
+      },
+    );
 
-      // The server is done — idle, with the revision moved — but the app has not fetched yet.
-      server.say(SyncPhase.idle, 1);
-      await _elapse(tester, const Duration(seconds: 3));
-      expect(h.state.phase, SyncPhase.idle);
-      expect(h.state.refreshing, isTrue);
-      expect(h.state.isBusy, isTrue, reason: 'old numbers are still on screen');
+    testWidgets(
+      'a newer revision arriving mid-refresh gets its own pass, not a dropped one',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 0);
+        final h = _Harness(server);
+        await h.notifier.check();
+        h.refreshGate = Completer<void>();
 
-      h.refreshGate!.complete();
-      await tester.pump();
-      await tester.pump();
+        server.say(SyncPhase.syncing, 1);
+        await _elapse(tester, const Duration(seconds: 3));
+        expect(h.refreshes, 1);
 
-      expect(h.state.isBusy, isFalse);
-      expect(h.state.revision, 1);
-      h.dispose();
-    });
+        server.say(
+          SyncPhase.syncing,
+          2,
+        ); // lands while the first pass is still running
+        await _elapse(tester, const Duration(seconds: 3));
+        expect(h.refreshes, 1, reason: 'one pass at a time');
 
-    testWidgets('a newer revision arriving mid-refresh gets its own pass, not a dropped one', (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 0);
-      final h = _Harness(server);
-      await h.notifier.check();
-      h.refreshGate = Completer<void>();
+        final firstGate = h.refreshGate!;
+        h.refreshGate = null;
+        firstGate.complete();
+        await tester.pump();
+        await tester.pump();
 
-      server.say(SyncPhase.syncing, 1);
-      await _elapse(tester, const Duration(seconds: 3));
-      expect(h.refreshes, 1);
+        expect(h.refreshes, 2);
+        expect(h.state.revision, 2);
+        h.dispose();
+      },
+    );
 
-      server.say(SyncPhase.syncing, 2); // lands while the first pass is still running
-      await _elapse(tester, const Duration(seconds: 3));
-      expect(h.refreshes, 1, reason: 'one pass at a time');
+    testWidgets(
+      'a failed refresh leaves the revision behind so the next reading tries again',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 0);
+        final h = _Harness(server);
+        await h.notifier.check();
+        h.refreshFails = true;
 
-      final firstGate = h.refreshGate!;
-      h.refreshGate = null;
-      firstGate.complete();
-      await tester.pump();
-      await tester.pump();
+        server.say(SyncPhase.syncing, 1);
+        await _elapse(tester, const Duration(seconds: 3));
+        expect(h.refreshes, 1);
+        expect(
+          h.state.revision,
+          0,
+          reason: 'never claim data that was not fetched',
+        );
 
-      expect(h.refreshes, 2);
-      expect(h.state.revision, 2);
-      h.dispose();
-    });
+        h.refreshFails = false;
+        await _elapse(tester, const Duration(seconds: 3));
 
-    testWidgets('a failed refresh leaves the revision behind so the next reading tries again', (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 0);
-      final h = _Harness(server);
-      await h.notifier.check();
-      h.refreshFails = true;
-
-      server.say(SyncPhase.syncing, 1);
-      await _elapse(tester, const Duration(seconds: 3));
-      expect(h.refreshes, 1);
-      expect(h.state.revision, 0, reason: 'never claim data that was not fetched');
-
-      h.refreshFails = false;
-      await _elapse(tester, const Duration(seconds: 3));
-
-      expect(h.refreshes, 2);
-      expect(h.state.revision, 1);
-      h.dispose();
-    });
+        expect(h.refreshes, 2);
+        expect(h.state.revision, 1);
+        h.dispose();
+      },
+    );
   });
 
   group('after a bank is linked', () {
-    testWidgets('says syncing immediately, before the server has answered', (tester) async {
+    testWidgets('says syncing immediately, before the server has answered', (
+      tester,
+    ) async {
       final server = _Server()..hold = Completer<void>();
       final h = _Harness(server);
 
@@ -199,20 +229,23 @@ void main() {
       h.dispose();
     });
 
-    testWidgets("counts the first run's data as new even if no baseline was ever read", (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 0);
-      final h = _Harness(server);
+    testWidgets(
+      "counts the first run's data as new even if no baseline was ever read",
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 0);
+        final h = _Harness(server);
 
-      h.notifier.expectSync();
-      await tester.pump();
-      expect(h.refreshes, 0);
+        h.notifier.expectSync();
+        await tester.pump();
+        expect(h.refreshes, 0);
 
-      server.say(SyncPhase.syncing, 1);
-      await _elapse(tester, const Duration(seconds: 3));
+        server.say(SyncPhase.syncing, 1);
+        await _elapse(tester, const Duration(seconds: 3));
 
-      expect(h.refreshes, 1);
-      h.dispose();
-    });
+        expect(h.refreshes, 1);
+        h.dispose();
+      },
+    );
 
     testWidgets('a slow earlier reading cannot undo it', (tester) async {
       final server = _Server()..say(SyncPhase.idle, 0);
@@ -233,22 +266,28 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('keeps watching through the quiet gap between two waves of data', (tester) async {
-      final server = _Server()..say(SyncPhase.idle, 0);
-      final h = _Harness(server);
+    testWidgets(
+      'keeps watching through the quiet gap between two waves of data',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.idle, 0);
+        final h = _Harness(server);
 
-      h.notifier.expectSync();
-      await tester.pump(); // reading 1: idle — the job is between waves
-      await _elapse(tester, const Duration(seconds: 3)); // reading 2: still idle
+        h.notifier.expectSync();
+        await tester.pump(); // reading 1: idle — the job is between waves
+        await _elapse(
+          tester,
+          const Duration(seconds: 3),
+        ); // reading 2: still idle
 
-      // The next wave starts before the watcher gives up (it allows two quiet readings past the
-      // first), and the third reading finds it.
-      server.say(SyncPhase.syncing, 0);
-      await _elapse(tester, const Duration(seconds: 3));
+        // The next wave starts before the watcher gives up (it allows two quiet readings past the
+        // first), and the third reading finds it.
+        server.say(SyncPhase.syncing, 0);
+        await _elapse(tester, const Duration(seconds: 3));
 
-      expect(h.state.phase, SyncPhase.syncing);
-      h.dispose();
-    });
+        expect(h.state.phase, SyncPhase.syncing);
+        h.dispose();
+      },
+    );
   });
 
   group('polling', () {
@@ -265,7 +304,9 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('stops a couple of quiet readings after the server goes idle', (tester) async {
+    testWidgets('stops a couple of quiet readings after the server goes idle', (
+      tester,
+    ) async {
       final server = _Server()..say(SyncPhase.syncing, 0);
       final h = _Harness(server);
       await h.notifier.check();
@@ -284,7 +325,9 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('an idle first reading starts no polling at all', (tester) async {
+    testWidgets('an idle first reading starts no polling at all', (
+      tester,
+    ) async {
       final server = _Server()..say(SyncPhase.idle, 4);
       final h = _Harness(server);
 
@@ -295,23 +338,26 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('a failed reading keeps the screen as it was and keeps trying while watching', (tester) async {
-      final server = _Server()..say(SyncPhase.syncing, 2);
-      final h = _Harness(server);
-      await h.notifier.check();
+    testWidgets(
+      'a failed reading keeps the screen as it was and keeps trying while watching',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.syncing, 2);
+        final h = _Harness(server);
+        await h.notifier.check();
 
-      server.failing = true;
-      await _elapse(tester, const Duration(seconds: 3));
-      expect(h.state.phase, SyncPhase.syncing);
+        server.failing = true;
+        await _elapse(tester, const Duration(seconds: 3));
+        expect(h.state.phase, SyncPhase.syncing);
 
-      server.failing = false;
-      server.say(SyncPhase.syncing, 3);
-      await _elapse(tester, const Duration(seconds: 3));
+        server.failing = false;
+        server.say(SyncPhase.syncing, 3);
+        await _elapse(tester, const Duration(seconds: 3));
 
-      expect(h.state.revision, 3, reason: 'recovered and caught up');
-      expect(h.refreshes, 1);
-      h.dispose();
-    });
+        expect(h.state.revision, 3, reason: 'recovered and caught up');
+        expect(h.refreshes, 1);
+        h.dispose();
+      },
+    );
 
     test('backs off the longer it goes on', () {
       expect(SyncStatusNotifier.intervalFor(0), const Duration(seconds: 3));
@@ -323,18 +369,23 @@ void main() {
   });
 
   group('failure and retry', () {
-    testWidgets('a failed sync shows as failed, and not while anything is still busy', (tester) async {
-      final server = _Server()..say(SyncPhase.failed, 1);
-      final h = _Harness(server);
+    testWidgets(
+      'a failed sync shows as failed, and not while anything is still busy',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.failed, 1);
+        final h = _Harness(server);
 
-      await h.notifier.check();
+        await h.notifier.check();
 
-      expect(h.state.hasFailed, isTrue);
-      expect(h.state.isBusy, isFalse);
-      h.dispose();
-    });
+        expect(h.state.hasFailed, isTrue);
+        expect(h.state.isBusy, isFalse);
+        h.dispose();
+      },
+    );
 
-    testWidgets('retry asks the server to sync, then goes back to watching', (tester) async {
+    testWidgets('retry asks the server to sync, then goes back to watching', (
+      tester,
+    ) async {
       final server = _Server()..say(SyncPhase.failed, 1);
       final h = _Harness(server);
       await h.notifier.check();
@@ -351,33 +402,48 @@ void main() {
   });
 
   group('app lifecycle', () {
-    testWidgets('resuming reads again, which is how a sync that finished while away is noticed', (tester) async {
-      final server = _Server()..say(SyncPhase.idle, 1);
-      final h = _Harness(server);
-      await h.notifier.check();
+    testWidgets(
+      'resuming reads again, which is how a sync that finished while away is noticed',
+      (tester) async {
+        final server = _Server()..say(SyncPhase.idle, 1);
+        final h = _Harness(server);
+        await h.notifier.check();
 
-      server.say(SyncPhase.idle, 2); // a webhook-driven sync ran while the app was backgrounded
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump();
+        server.say(
+          SyncPhase.idle,
+          2,
+        ); // a webhook-driven sync ran while the app was backgrounded
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.pump();
 
-      expect(h.refreshes, 1);
-      expect(h.state.revision, 2);
-      h.dispose();
-    });
+        expect(h.refreshes, 1);
+        expect(h.state.revision, 2);
+        h.dispose();
+      },
+    );
 
-    testWidgets('resuming before any reading this session does nothing (nobody signed in yet)', (tester) async {
-      final server = _Server();
-      final h = _Harness(server);
-      h.container.read(syncStatusProvider); // built, but never read the server
+    testWidgets(
+      'resuming before any reading this session does nothing (nobody signed in yet)',
+      (tester) async {
+        final server = _Server();
+        final h = _Harness(server);
+        h.container.read(
+          syncStatusProvider,
+        ); // built, but never read the server
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
 
-      expect(server.reads, 0);
-      h.dispose();
-    });
+        expect(server.reads, 0);
+        h.dispose();
+      },
+    );
 
     testWidgets('pausing stops the timer', (tester) async {
       final server = _Server()..say(SyncPhase.syncing, 0);

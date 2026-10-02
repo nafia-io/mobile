@@ -79,7 +79,10 @@ void main() {
 String _sync() {
   final source = File('lib/providers/data_refresh.dart').readAsStringSync();
   final start = source.indexOf('Future<void> refreshAfterSync');
-  final end = source.indexOf('/// The refresh after an account is deleted', start);
+  final end = source.indexOf(
+    '/// The refresh after an account is deleted',
+    start,
+  );
   return source.substring(start, end == -1 ? source.length : end);
 }
 

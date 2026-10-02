@@ -25,6 +25,7 @@ import '../../widgets/islamic_header_background.dart';
 import '../progress_ring.dart';
 import '../skeleton_text.dart';
 import '../nafia_mark.dart';
+import '../feature_icon.dart';
 import '../glass_card.dart';
 import '../pressable_scale.dart';
 
@@ -803,25 +804,25 @@ class QuickActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _QuickActionItem(
-            icon: Icons.receipt_long_outlined,
+            feature: FeatureIcon.bills,
             label: 'Bills',
             color: NafiaColors.gold,
             onTap: onBillsTap,
           ),
           _QuickActionItem(
-            icon: Icons.calculate_outlined,
+            feature: FeatureIcon.budgets,
             label: 'Budgets',
             color: NafiaColors.brand,
             onTap: onBudgetsTap,
           ),
           _QuickActionItem(
-            icon: Icons.flag_outlined,
+            feature: FeatureIcon.goals,
             label: 'Goals',
             color: context.nc.violet,
             onTap: onGoalsTap,
           ),
           _QuickActionItem(
-            icon: Icons.bar_chart_rounded,
+            feature: FeatureIcon.reports,
             label: 'Reports',
             color: const Color(0xFF0D9488),
             onTap: onReportsTap,
@@ -833,13 +834,13 @@ class QuickActions extends StatelessWidget {
 }
 
 class _QuickActionItem extends StatelessWidget {
-  final IconData icon;
+  final FeatureIcon feature;
   final String label;
   final Color color;
   final VoidCallback? onTap;
 
   const _QuickActionItem({
-    required this.icon,
+    required this.feature,
     required this.label,
     required this.color,
     this.onTap,
@@ -852,7 +853,7 @@ class _QuickActionItem extends StatelessWidget {
       scale: 0.92,
       child: Column(
         children: [
-          GlassIconBadge(icon: icon, color: color),
+          FeatureIconBadge(feature: feature, color: color),
           const SizedBox(height: 8),
           Text(
             label,
@@ -1128,14 +1129,14 @@ class _DragProxyLifetimeState extends State<_DragProxyLifetime> {
 /// `ReorderableDelayedDragStartListener` in [HomeOverviewBento]).
 class _BentoTile extends StatelessWidget {
   final VoidCallback onTap;
-  final IconData icon;
+  final FeatureIcon feature;
   final Color iconColor;
   final String label;
   final Widget child;
 
   const _BentoTile({
     required this.onTap,
-    required this.icon,
+    required this.feature,
     required this.iconColor,
     required this.label,
     required this.child,
@@ -1154,11 +1155,11 @@ class _BentoTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                GlassIconBadge(
-                  icon: icon,
+                FeatureIconBadge(
+                  feature: feature,
                   color: iconColor,
                   size: 34,
-                  iconSize: 16,
+                  iconSize: 20,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 const Spacer(),
@@ -1205,7 +1206,7 @@ class _BudgetsBentoTile extends ConsumerWidget {
           ref.invalidate(topBudgetsProvider);
         }
       }),
-      icon: Icons.calculate_outlined,
+      feature: FeatureIcon.budgets,
       iconColor: NafiaColors.brand,
       label: 'BUDGETS',
       child: showSkeleton
@@ -1217,7 +1218,7 @@ class _BudgetsBentoTile extends ConsumerWidget {
             )
           : overview.budgets.isEmpty
           ? const _SnapshotEmptyState(
-              icon: Icons.calculate_outlined,
+              feature: FeatureIcon.budgets,
               label: 'No budgets set yet — tap to create one.',
             )
           : _BudgetsBentoContent(
@@ -1504,7 +1505,7 @@ class _GoalsBentoTile extends ConsumerWidget {
 
     return _BentoTile(
       onTap: () => context.push('/goals'),
-      icon: Icons.flag_outlined,
+      feature: FeatureIcon.goals,
       iconColor: context.nc.violet,
       label: 'GOALS',
       // No longer wrapped in Expanded — that relied on the old side-by-side
@@ -1521,7 +1522,7 @@ class _GoalsBentoTile extends ConsumerWidget {
             )
           : topGoals.isEmpty
           ? const _SnapshotEmptyState(
-              icon: Icons.flag_outlined,
+              feature: FeatureIcon.goals,
               label: 'No goals yet — tap to add one.',
             )
           : _GoalsBentoContent(
@@ -1744,7 +1745,7 @@ class _BillsBentoTile extends ConsumerWidget {
       );
     } else if (state.bills.isEmpty) {
       child = const _SnapshotEmptyState(
-        icon: Icons.receipt_long_outlined,
+        feature: FeatureIcon.bills,
         label: 'No bills due in the next 7 days.',
       );
     } else {
@@ -1758,7 +1759,7 @@ class _BillsBentoTile extends ConsumerWidget {
 
     return _BentoTile(
       onTap: () => context.push('/recurring'),
-      icon: Icons.receipt_long_outlined,
+      feature: FeatureIcon.bills,
       iconColor: NafiaColors.gold,
       label: 'UPCOMING BILLS',
       child: child,
@@ -1977,10 +1978,17 @@ class _BillsBentoSkeletonState extends State<_BillsBentoSkeleton>
 // ── Shared empty state ──────────────────────────────────────────────────────
 
 class _SnapshotEmptyState extends StatelessWidget {
-  final IconData icon;
+  /// A Material glyph for a transient state (syncing, failed); a feature's own
+  /// icon for "nothing here yet" — one of the two, never both.
+  final IconData? icon;
+  final FeatureIcon? feature;
   final String label;
 
-  const _SnapshotEmptyState({required this.icon, required this.label});
+  const _SnapshotEmptyState({this.icon, this.feature, required this.label})
+    : assert(
+        (icon == null) != (feature == null),
+        'Give an icon or a feature, not both',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1988,7 +1996,10 @@ class _SnapshotEmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: context.nc.textMuted),
+          if (feature != null)
+            FeatureGlyph(feature: feature!, color: context.nc.textMuted)
+          else
+            Icon(icon, size: 20, color: context.nc.textMuted),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -2015,7 +2026,7 @@ class IslamicToolsRow extends ConsumerWidget {
       children: [
         Expanded(
           child: _IslamicToolCard(
-            emoji: '🤝',
+            feature: FeatureIcon.amana,
             title: 'Amana',
             subtitle: 'Manage debts',
             color: context.nc.violet,
@@ -2025,7 +2036,7 @@ class IslamicToolsRow extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _IslamicToolCard(
-            emoji: '🤲',
+            feature: FeatureIcon.sadaqah,
             title: 'Sadaqah',
             subtitle: 'Donate now',
             color: NafiaColors.gold,
@@ -2040,7 +2051,7 @@ class IslamicToolsRow extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: _IslamicToolCard(
-            emoji: '☪',
+            feature: FeatureIcon.zakat,
             title: 'Zakat',
             subtitle: 'Calculate now',
             color: const Color(0xFF0D9488),
@@ -2053,14 +2064,14 @@ class IslamicToolsRow extends ConsumerWidget {
 }
 
 class _IslamicToolCard extends StatelessWidget {
-  final String emoji;
+  final FeatureIcon feature;
   final String title;
   final String subtitle;
   final Color color;
   final VoidCallback? onTap;
 
   const _IslamicToolCard({
-    required this.emoji,
+    required this.feature,
     required this.title,
     required this.subtitle,
     required this.color,
@@ -2077,7 +2088,12 @@ class _IslamicToolCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GlassEmojiBadge(emoji: emoji, color: color),
+          FeatureIconBadge(
+            feature: feature,
+            color: color,
+            size: 48,
+            borderRadius: BorderRadius.circular(14),
+          ),
           const SizedBox(height: 10),
           Text(
             title,

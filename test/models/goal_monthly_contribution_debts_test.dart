@@ -36,12 +36,15 @@ void main() {
     expect(c.takenByDebts, 0);
   });
 
-  test('debts only take what there was: a thin month loses less than the debt', () {
-    final c = GoalMonthlyContribution.fromJson(
-      _json(netFlow: 500, debts: 2000, available: 0),
-    );
-    expect(c.takenByDebts, 500);
-  });
+  test(
+    'debts only take what there was: a thin month loses less than the debt',
+    () {
+      final c = GoalMonthlyContribution.fromJson(
+        _json(netFlow: 500, debts: 2000, available: 0),
+      );
+      expect(c.takenByDebts, 500);
+    },
+  );
 
   test('a month in deficit has nothing for debts to take', () {
     final c = GoalMonthlyContribution.fromJson(

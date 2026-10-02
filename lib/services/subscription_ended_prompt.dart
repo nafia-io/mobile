@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/subscription.dart';
-import '../screens/renew_subscription_screen.dart';
+import '../screens/subscription_screen.dart';
 
-/// Shows [RenewSubscriptionScreen] **once per lapse** — the first time the app opens
+/// Opens [SubscriptionScreen] **once per lapse** — the first time the app opens
 /// after a subscription has ended. Keyed by the period-end so a fresh lapse (a new
 /// `currentPeriodEnd`) prompts again, but re-opening the app while already lapsed does
 /// not nag.
@@ -42,7 +42,7 @@ class SubscriptionEndedPrompt {
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const RenewSubscriptionScreen(),
+        builder: (_) => const SubscriptionScreen(),
       ),
     );
   }
@@ -52,7 +52,7 @@ class SubscriptionEndedPrompt {
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
           fullscreenDialog: true,
-          builder: (_) => const RenewSubscriptionScreen(),
+          builder: (_) => const SubscriptionScreen(),
         ),
       );
 

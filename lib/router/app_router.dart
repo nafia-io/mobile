@@ -58,12 +58,21 @@ final goRouter = GoRouter(
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => OnboardingScreen(
-        initialStep: state.uri.queryParameters['step'] == 'paywall'
-            ? OnboardingStep.paywall
-            : OnboardingStep.tour,
+        initialStep: switch (state.uri.queryParameters['step']) {
+          'paywall' => OnboardingStep.paywall,
+          'accounts' => OnboardingStep.accounts,
+          _ => OnboardingStep.tour,
+        },
       ),
     ),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+    GoRoute(
+      path: '/login',
+      builder: (context, state) => LoginScreen(
+        initialMode: state.uri.queryParameters['mode'] == 'register'
+            ? AuthMode.register
+            : AuthMode.signIn,
+      ),
+    ),
     StatefulShellRoute(
       builder: (context, state, navigationShell) {
         return ScaffoldWithNavBar(navigationShell: navigationShell);

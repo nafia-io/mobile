@@ -245,37 +245,3 @@ class GlassIconBadge extends StatelessWidget {
     );
   }
 }
-
-/// The emoji-orb counterpart to [GlassIconBadge], for the Islamic Finance
-/// Tools row's Amana/Sadaqah/Zakat glyphs.
-class GlassEmojiBadge extends StatelessWidget {
-  final String emoji;
-  final Color color;
-  final double size;
-  final double emojiSize;
-  final BorderRadius borderRadius;
-
-  const GlassEmojiBadge({
-    super.key,
-    required this.emoji,
-    required this.color,
-    this.size = 48,
-    this.emojiSize = 22,
-    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: glassBadgeDecoration(
-        context,
-        color: color,
-        borderRadius: borderRadius,
-      ),
-      child: Text(emoji, style: TextStyle(fontSize: emojiSize)),
-    );
-  }
-}

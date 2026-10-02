@@ -1,593 +1,718 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
-import 'package:google_sign_in/google_sign_in.dart';
-import '../config/app_config.dart';
+
 import '../config/theme.dart';
-import '../providers/auth_provider.dart';
-import '../providers/onboarding_flow.dart';
-import '../providers/subscription_provider.dart';
-import '../services/auth_service.dart';
-import '../services/google_sign_in_service.dart';
-import '../services/push/pending_deep_link.dart';
-import '../widgets/nafia_mark.dart';
+import '../providers/auth_flow_provider.dart';
+import '../services/auth_flow.dart';
+import '../widgets/navigation/header_back_button.dart';
+import '../widgets/onboarding/auth_buttons.dart';
+import '../widgets/onboarding/login_hero.dart';
+import '../widgets/onboarding/onboarding_backdrop.dart';
+import '../widgets/onboarding/onboarding_text_styles.dart';
+import '../widgets/top_toast.dart';
 
-/// The device locale as a BCP-47 tag (e.g. `en-US`). The backend maps it to a base
-/// currency at registration (Currency.getInstance(Locale)); harmless on login.
-String _deviceLanguageTag() =>
-    WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+export '../providers/auth_flow_provider.dart' show consumePostAuthRedirect;
 
-/// Where to send the user right after a successful sign-in: a push tapped while
-/// logged out beats the ordinary onboarding-resume destination, since the user
-/// asked for it explicitly and it would otherwise be lost the moment GoRouter's
-/// auth redirect bounced them here. Pure and one-shot (consumes the stash), so
-/// the decision itself is unit-testable without booting the whole screen.
-String? consumePostAuthRedirect() {
-  final pending = PendingDeepLink.consume();
-  return pending == '/review' ? pending : null;
-}
+/// Which form the email step opens on. The tour's "Continue with email" opens it
+/// on [register]; the splash and sign-out open on [signIn].
+enum AuthMode { signIn, register }
 
+/// One curve for everything that moves with the sheet — the picture's scale and
+/// slide, and the scrim's blur and tint — in both directions. They used to differ
+/// (ease-out for the picture, ease-in-out for the scrim), so on close the picture
+/// had already scaled back while it was still blurred.
+const _kExpandCurve = Curves.easeInOutCubic;
+
+/// The login screen: the Nafia mark among the things Nafia is for, and a compact
+/// sheet of three ways in — Google (which signs up *or* logs in), Apple (a
+/// placeholder), email.
+///
+/// **Continue with email** grows the sheet upward and darkens the picture behind
+/// it, and the buttons give way to the form. Why a swap and not "form below the
+/// buttons": with the keyboard up, three buttons plus a form would not fit above
+/// it, and once someone has chosen email the other two are noise. A chevron (or the
+/// darkened picture, a swipe down, or the system back) returns to the three. Opened
+/// from the tour — where email was already chosen — it starts expanded.
+///
+/// Inside the form, **Create an account** flips it to registration and the primary
+/// button's label is replaced in place, from "Sign in".
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.initialMode = AuthMode.signIn,
+    this.animateHero = true,
+  });
+
+  final AuthMode initialMode;
+
+  /// Whether the hero's objects drift. Tests turn it off: a never-ending
+  /// animation means the page never settles.
+  final bool animateHero;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  static const _expandDuration = Duration(milliseconds: 340);
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _nameController = TextEditingController();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _sheetKey = GlobalKey();
+
   bool _obscurePassword = true;
   bool _isLoading = false;
-  bool _isSignUp = false;
+  late bool _emailOpen = widget.initialMode == AuthMode.register;
+  late bool _isSignUp = widget.initialMode == AuthMode.register;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  /// Height of the sheet with just the three buttons — what the hero is sized
+  /// against, so it never moves as the sheet grows over it. Measured, because it
+  /// depends on the font size and the bottom inset; this is a first guess.
+  double _collapsedHeight = 322;
+
+  /// True from the moment the form starts closing until the sheet has finished
+  /// shrinking. Measuring in that window reads the sheet *mid-collapse* — still
+  /// tall — and would resize the hero to match, so the picture visibly jumped
+  /// smaller as the form closed and back up at the next rebuild.
+  bool _closing = false;
+  Timer? _closingTimer;
 
   @override
   void dispose() {
+    _closingTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
-    _nameController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
-  String get _authBaseUrl => '${AppConfig.baseUrl}/api/auth';
+  // The keyboard is never raised for them: opening the form shows the form, and
+  // the keyboard comes when they tap a field. Raising it on its own pushed the
+  // sheet up over the picture before they had asked to type anything.
+  void _openEmail() {
+    _closingTimer?.cancel();
+    setState(() {
+      _closing = false;
+      _emailOpen = true;
+    });
+  }
 
-  /// After a successful sign-in, resume the onboarding flow at the right step
-  /// rather than always jumping to /home. `go` (not push) so re-entering the
-  /// onboarding screen at the paywall is the same code path a cold start takes.
-  void _resumeOnboarding() {
-    final auth = ref.read(authProvider).value;
-    final step = resolveOnboardingStep(
-      hasSeenTour: true,
-      isAuthenticated: true,
-      entitled: ref.read(isEntitledProvider),
-      hasLinkedAccounts: auth?.hasLinkedAccounts ?? false,
+  void _closeEmail() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _closingTimer?.cancel();
+    // Once the sheet (and the keyboard under it) has settled, measure it — with
+    // the setState, so the measuring build runs even if nothing else rebuilds.
+    _closingTimer = Timer(
+      _expandDuration + const Duration(milliseconds: 120),
+      () {
+        if (mounted) setState(() => _closing = false);
+      },
     );
-    context.go(routerRedirectFor(step) ?? '/home');
+    setState(() {
+      _closing = true;
+      _emailOpen = false;
+    });
   }
 
-  /// A stashed push destination (see `PendingDeepLink`) wins over the ordinary
-  /// onboarding-resume route. `push`, matching `PushRouter`'s own convention
-  /// for `/review` — it sits on the root navigator, outside every shell branch.
-  void _postAuthRedirect() {
-    final pending = consumePostAuthRedirect();
-    if (pending != null) {
-      context.push(pending);
-    } else {
-      _resumeOnboarding();
-    }
-  }
-
-  Future<void> _handleLogin() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    if (email.isEmpty || password.isEmpty) {
-      _showError('Please enter your email and password');
-      return;
-    }
+  /// Runs one sign-in attempt behind the loading state and acts on how it ended.
+  Future<void> _run(Future<AuthOutcome> Function(AuthFlow flow) attempt) async {
     setState(() => _isLoading = true);
-    try {
-      final response = await http.post(
-        Uri.parse('$_authBaseUrl/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email, 'password': password}),
-      );
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        await AuthService.saveToken(body['token'] as String);
-        await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _postAuthRedirect();
-      } else if (response.statusCode == 401 || response.statusCode == 403) {
-        _showError('Invalid email or password');
-      } else {
-        _showError("Couldn't connect to the server. Please try again.");
-      }
-    } on SocketException catch (_) {
-      _showError('No internet connection. Please check your network.');
-    } on TimeoutException catch (_) {
-      _showError('Connection timed out. Please try again.');
-    } catch (e) {
-      _showError("Something went wrong. Please try again.");
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    final outcome = await attempt(ref.read(authFlowProvider));
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    switch (outcome) {
+      case AuthSucceeded(:final newAccount):
+        continueAfterAuth(context, ref, newAccount: newAccount);
+      case AuthFailed(:final message):
+        showTopToast(context, message: message);
+      case AuthCancelled():
+        break;
     }
   }
 
-  Future<void> _handleRegister() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    final name = _nameController.text.trim();
-    if (email.isEmpty || password.isEmpty) {
-      _showError('Please enter your email and password');
-      return;
-    }
-    if (password.length < 8) {
-      _showError('Password must be at least 8 characters');
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      final response = await http.post(
-        Uri.parse('$_authBaseUrl/register'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept-Language': _deviceLanguageTag(),
-        },
-        body: jsonEncode({
-          'email': email,
-          'password': password,
-          if (name.isNotEmpty) 'displayName': name,
-        }),
-      );
-      if (response.statusCode == 201) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        await AuthService.saveToken(body['token'] as String);
-        await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _postAuthRedirect();
-      } else if (response.statusCode == 409) {
-        _showError('An account with this email already exists');
-      } else if (response.statusCode == 400) {
-        _showError('Password must be at least 8 characters');
-      } else {
-        _showError('Registration failed. Please try again');
-      }
-    } on SocketException catch (_) {
-      _showError('No internet connection. Please check your network.');
-    } on TimeoutException catch (_) {
-      _showError('Connection timed out. Please try again.');
-    } catch (e) {
-      _showError('Something went wrong. Please try again.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
+  void _submit() => _run(
+    (flow) => _isSignUp
+        ? flow.register(_emailController.text, _passwordController.text)
+        : flow.login(_emailController.text, _passwordController.text),
+  );
 
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
-    try {
-      await GoogleSignInService.ensureInitialized();
-      // Try the silent, no-picker path first (fast path for a user who is
-      // still authorized from a previous sign-in on this device); only fall
-      // back to the full interactive picker if that doesn't resolve. Doing
-      // this here, on tap, rather than automatically on screen load, means
-      // nothing signs the user in without them asking for it — important
-      // since logging out must not immediately resume the same session.
-      GoogleSignInAccount? account = await _googleSignIn
-          .attemptLightweightAuthentication();
-      if (account == null) {
-        try {
-          account = await _googleSignIn.authenticate();
-        } on GoogleSignInException catch (e) {
-          // The user cancelling the flow surfaces as a `canceled` exception
-          // rather than a null return value; treat it as a silent no-op like
-          // the old signIn()-returns-null case did.
-          if (e.code == GoogleSignInExceptionCode.canceled) {
-            if (mounted) setState(() => _isLoading = false);
-            return;
-          }
-          rethrow;
-        }
-      }
-      await _completeGoogleSignIn(account);
-    } on SocketException catch (_) {
-      _showError('No internet connection. Please check your network.');
-    } on TimeoutException catch (_) {
-      _showError('Connection timed out. Please try again.');
-    } catch (e) {
-      _showError('Google sign in failed. Please try again.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
+  /// The email carries over — it's the same person changing which door they
+  /// use. The password doesn't: a sign-up password and a sign-in attempt are
+  /// different things.
+  void _toggleMode() => setState(() {
+    _isSignUp = !_isSignUp;
+    _passwordController.clear();
+  });
 
-  /// Exchanges an authenticated [GoogleSignInAccount]'s ID token for a Nafia
-  /// session. Shared by the button-triggered `authenticate()` flow and the
-  /// silent `attemptLightweightAuthentication()` flow run on screen init.
-  Future<void> _completeGoogleSignIn(GoogleSignInAccount account) async {
-    setState(() => _isLoading = true);
-    try {
-      final idToken = account.authentication.idToken;
-      if (idToken == null) {
-        _showError('Google sign in failed: could not retrieve ID token');
+  /// Reads the collapsed sheet's real height once laid out.
+  void _measureCollapsed() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || _emailOpen || _closing || box == null || !box.hasSize) {
         return;
       }
-      final response = await http.post(
-        Uri.parse('$_authBaseUrl/google'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept-Language': _deviceLanguageTag(),
-        },
-        body: jsonEncode({'idToken': idToken}),
-      );
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        await AuthService.saveToken(body['token'] as String);
-        await ref.read(authProvider.notifier).onSessionRefresh();
-        if (mounted) _postAuthRedirect();
-      } else if (response.statusCode == 409) {
-        _showError(
-          'This email is registered with a password. Please sign in with your password',
-        );
-      } else {
-        _showError('Google sign in failed. Please try again');
+      if ((box.size.height - _collapsedHeight).abs() > 1) {
+        setState(() => _collapsedHeight = box.size.height);
       }
-    } on SocketException catch (_) {
-      _showError('No internet connection. Please check your network.');
-    } on TimeoutException catch (_) {
-      _showError('Connection timed out. Please try again.');
-    } catch (e) {
-      _showError('Google sign in failed. Please try again.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _showError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final media = MediaQuery.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pushed = context.canPop();
+    final keyboardUp = media.viewInsets.bottom > 0;
+    if (!_emailOpen && !_closing) _measureCollapsed();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: NafiaColors.brand,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // ── Gradient fills whole screen behind everything ─────────────
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(gradient: NafiaGradients.brand),
-              ),
-            ),
-
-            // Decorative translucent circles in hero
-            Positioned(top: -80, right: -60, child: _circle(240, 0.12)),
-            Positioned(top: 60, left: -80, child: _circle(180, 0.08)),
-            Positioned(top: 160, right: 20, child: _circle(80, 0.07)),
-            Positioned(top: -30, left: 40, child: _circle(90, 0.06)),
-            Positioned(top: 220, left: -20, child: _circle(60, 0.05)),
-
-            // ── Card panel ────────────────────────────────────────────────
-            Positioned(
-              top: screenHeight * 0.48,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.nc.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(36),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── Logo & wordmark in hero ───────────────────────────────────
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: screenHeight * 0.50,
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+        backgroundColor: NafiaColors.brandDeep,
+        // The keyboard is handled by hand below so the hero — which fills the
+        // screen — is never squashed by it; only the sheet rides up.
+        resizeToAvoidBottomInset: false,
+        // Neither iOS's swipe from the left edge nor Android's back may carry
+        // someone off to the tour (or whatever is beneath this screen): a
+        // `doNotPop` route also turns the iOS swipe gesture off. What back *does*
+        // do is close the form, if it is open. Leaving is deliberate — the
+        // picture's Back button, which pops directly. On the root screen (nothing
+        // beneath) back is left alone, so Android can still leave the app.
+        body: PopScope(
+          canPop: !_emailOpen && !pushed,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _emailOpen) _closeEmail();
+          },
+          child: OnboardingBackdrop(
+            scene: true,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final fullHeight = constraints.maxHeight;
+                final heroHeight = math.max(
+                  0.0,
+                  fullHeight - _collapsedHeight - media.padding.top,
+                );
+                final canPop = pushed;
+                return Stack(
                   children: [
-                    const NafiaMark(height: 56),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'nafia',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // Tagline pill
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.20),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        'Financial clarity, simplified.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.85),
-                          letterSpacing: 0.2,
+                    Positioned(
+                      top: media.padding.top,
+                      left: 0,
+                      right: 0,
+                      height: heroHeight,
+                      // As the sheet rises the picture recedes a little, so the
+                      // change reads as one movement rather than a panel
+                      // appearing over a static page.
+                      child: AnimatedOpacity(
+                        // With the keyboard up the sheet covers most of the
+                        // picture, and half of an orbit peeking out above it
+                        // reads as a mistake; a small mark stands in (below).
+                        opacity: _emailOpen && keyboardUp ? 0 : 1,
+                        duration: const Duration(milliseconds: 220),
+                        child: AnimatedScale(
+                          scale: _emailOpen ? 0.94 : 1,
+                          duration: _expandDuration,
+                          curve: _kExpandCurve,
+                          child: AnimatedSlide(
+                            offset: Offset(0, _emailOpen ? -0.03 : 0),
+                            duration: _expandDuration,
+                            curve: _kExpandCurve,
+                            child: LoginHero(
+                              height: heroHeight,
+                              drift: widget.animateHero,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextButton.icon(
-                      onPressed: () => context.push('/onboarding'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white.withValues(alpha: 0.8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
+                    // The picture darkens behind the rising sheet. Tapping it
+                    // is the natural way to dismiss.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        ignoring: !_emailOpen,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _closeEmail,
+                          child: _Scrim(
+                            open: _emailOpen,
+                            duration: _expandDuration,
+                          ),
                         ),
                       ),
-                      icon: const Icon(
-                        Icons.play_circle_outline_rounded,
-                        size: 16,
-                      ),
-                      label: const Text(
-                        'Take the tour',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                    ),
+                    // A way back (reached from the tour) or a way to the tour —
+                    // out of the way once the sheet is up, where the chevron
+                    // inside it is the way back. Both sit top-left: the
+                    // backdrop's crescent and its halo are top-right, and a
+                    // link there was lost against them.
+                    Positioned(
+                      top: media.padding.top + 4,
+                      left: 20,
+                      right: 20,
+                      child: AnimatedOpacity(
+                        opacity: _emailOpen ? 0 : 1,
+                        duration: const Duration(milliseconds: 200),
+                        child: IgnorePointer(
+                          ignoring: _emailOpen,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: canPop
+                                ? HeaderBackButton(onTap: () => context.pop())
+                                : const _TourButton(),
+                          ),
                         ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          SizedBox(height: media.padding.top),
+                          // What is left above the sheet. Normally the picture
+                          // shows through it; with the keyboard up, a small white
+                          // mark sits centred here instead — if there is room.
+                          Expanded(
+                            child: IgnorePointer(
+                              child: LayoutBuilder(
+                                builder: (context, c) {
+                                  final markHeight = math.min(
+                                    40.0,
+                                    c.maxHeight - 24,
+                                  );
+                                  final show =
+                                      _emailOpen &&
+                                      keyboardUp &&
+                                      markHeight >= 22;
+                                  return AnimatedOpacity(
+                                    opacity: show ? 1 : 0,
+                                    duration: const Duration(milliseconds: 220),
+                                    child: Center(
+                                      child: show
+                                          ? LoginMark(height: markHeight)
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          // Follows the keyboard frame for frame, so the sheet
+                          // rises with it rather than after it.
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: media.viewInsets.bottom,
+                            ),
+                            child: _buildSheet(
+                              context,
+                              maxHeight:
+                                  fullHeight -
+                                  media.viewInsets.bottom -
+                                  media.padding.top -
+                                  12,
+                              bottomInset: keyboardUp
+                                  ? 0
+                                  : media.padding.bottom,
+                              color: isDark ? context.nc.surface : _kSheetCream,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-
-            // ── Form on white card ────────────────────────────────────────
-            Positioned(
-              top: screenHeight * 0.48,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Name (sign-up only)
-                      if (_isSignUp) ...[
-                        _Field(
-                          controller: _nameController,
-                          hint: 'Full name (optional)',
-                          icon: Icons.person_outline_rounded,
-                          autocorrect: false,
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-
-                      // Email
-                      _Field(
-                        controller: _emailController,
-                        hint: 'Email address',
-                        icon: Icons.mail_outline_rounded,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Password
-                      _Field(
-                        controller: _passwordController,
-                        hint: _isSignUp
-                            ? 'Password (min. 8 characters)'
-                            : 'Password',
-                        icon: Icons.lock_outline_rounded,
-                        obscureText: _obscurePassword,
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            size: 20,
-                            color: context.nc.textMuted,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                        ),
-                      ),
-
-                      // Forgot password (sign-in only)
-                      if (!_isSignUp)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {},
-                            style: TextButton.styleFrom(
-                              foregroundColor: NafiaColors.brand,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 8,
-                                horizontal: 4,
-                              ),
-                            ),
-                            child: const Text(
-                              'Forgot password?',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 6),
-
-                      // Primary action button
-                      _GradientButton(
-                        onPressed: _isLoading
-                            ? null
-                            : (_isSignUp ? _handleRegister : _handleLogin),
-                        isLoading: _isLoading,
-                        label: _isSignUp ? 'Create Account' : 'Sign In',
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Divider
-                      Row(
-                        children: [
-                          Expanded(child: Divider(color: context.nc.border)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              'or',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: context.nc.textMuted,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          Expanded(child: Divider(color: context.nc.border)),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Google
-                      OutlinedButton(
-                        onPressed: _isLoading ? null : _handleGoogleSignIn,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          side: BorderSide(
-                            color: context.nc.border,
-                            width: 1.5,
-                          ),
-                          minimumSize: const Size(double.infinity, 54),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Image.asset(
-                              'assets/images/google_logo.png',
-                              height: 20,
-                              width: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Continue with Google',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                // Fixed dark text, not context.nc.textPrimary: the
-                                // button itself stays white in both themes (the
-                                // colored "G" logo needs a light surface), so its
-                                // label must stay dark rather than flipping to
-                                // near-white and disappearing in dark mode.
-                                color: NafiaColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Toggle sign-in / sign-up
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _isSignUp
-                                ? 'Already have an account?'
-                                : "Don't have an account?",
-                            style: TextStyle(
-                              color: context.nc.textSecondary,
-                              fontSize: 14,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () => setState(() {
-                                    _isSignUp = !_isSignUp;
-                                    _nameController.clear();
-                                    _emailController.clear();
-                                    _passwordController.clear();
-                                  }),
-                            style: TextButton.styleFrom(
-                              foregroundColor: NafiaColors.brand,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                            ),
-                            child: Text(
-                              _isSignUp ? 'Sign In' : 'Sign Up',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _circle(double size, double opacity) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: Colors.white.withValues(alpha: opacity),
-    ),
-  );
+  Widget _buildSheet(
+    BuildContext context, {
+    required double maxHeight,
+    required double bottomInset,
+    required Color color,
+  }) {
+    return GestureDetector(
+      // Swiping the open sheet down closes it.
+      onVerticalDragEnd: (d) {
+        if (_emailOpen && (d.primaryVelocity ?? 0) > 280) _closeEmail();
+      },
+      child: Container(
+        key: _sheetKey,
+        width: double.infinity,
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0A1128).withValues(alpha: 0.25),
+              blurRadius: 30,
+              offset: const Offset(0, -6),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(24, 10, 24, 16 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // A grab handle only once the sheet is open (and so can be swiped
+              // down); its space is always kept, so the closed sheet's height —
+              // which the hero is sized against — doesn't depend on it.
+              Center(
+                child: AnimatedOpacity(
+                  opacity: _emailOpen ? 1 : 0,
+                  duration: _expandDuration,
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: context.nc.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+              // Growing as it cross-fades: the sheet rises (it is anchored to the
+              // bottom of the screen) while one set of controls gives way to the
+              // other.
+              AnimatedCrossFade(
+                duration: _expandDuration,
+                sizeCurve: Curves.easeOutCubic,
+                firstCurve: Curves.easeOut,
+                secondCurve: Curves.easeIn,
+                alignment: Alignment.topCenter,
+                crossFadeState: _emailOpen
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                firstChild: _buildOptions(context),
+                secondChild: _buildEmailForm(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The three ways in.
+  Widget _buildOptions(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 2,
+          children: [
+            Text(
+              'Welcome back',
+              style: OnboardingText.headline(
+                fontSize: 24,
+              ).copyWith(color: context.nc.textPrimary, height: 1.15),
+            ),
+            Text(
+              'السَّلامُ عَلَيكُم',
+              style: OnboardingText.arabic(
+                fontSize: 17,
+                color: NafiaColors.gold,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Sign in to pick up where you left off.',
+          style: TextStyle(fontSize: 13.5, color: context.nc.textSecondary),
+        ),
+        const SizedBox(height: 18),
+        // Apple first on iOS, Google first on Android; each is the provider's own
+        // button (see auth_buttons.dart).
+        ProviderButtons(onGoogle: () => _run((f) => f.google())),
+        const SizedBox(height: kAuthButtonGap),
+        EmailAuthButton(onPressed: _isLoading ? null : _openEmail),
+      ],
+    );
+  }
+
+  /// The email form, with a way back to the three.
+  Widget _buildEmailForm(BuildContext context) {
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Other ways to sign in',
+                onPressed: _isLoading ? null : _closeEmail,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: context.nc.muted,
+                ),
+                icon: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 26,
+                  color: context.nc.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                // The greeting changes with the door: salaam to someone coming
+                // back, Bismillah to someone beginning.
+                child: _Swap(
+                  child: Wrap(
+                    key: ValueKey(_isSignUp),
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    children: [
+                      Text(
+                        _isSignUp
+                            ? 'Create your account'
+                            : 'Sign in with email',
+                        style: OnboardingText.headline(
+                          fontSize: 22,
+                        ).copyWith(color: context.nc.textPrimary, height: 1.15),
+                      ),
+                      Text(
+                        _isSignUp ? 'بِسمِ الله' : 'السَّلامُ عَلَيكُم',
+                        style: OnboardingText.arabic(
+                          fontSize: 16,
+                          color: NafiaColors.gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _Field(
+            controller: _emailController,
+            focusNode: _emailFocus,
+            hint: 'Email address',
+            icon: Icons.mail_outline_rounded,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            onSubmitted: (_) => _passwordFocus.requestFocus(),
+          ),
+          const SizedBox(height: 10),
+          _Field(
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            hint: _isSignUp ? 'Password (min. 8 characters)' : 'Password',
+            icon: Icons.lock_outline_rounded,
+            obscureText: _obscurePassword,
+            textInputAction: TextInputAction.done,
+            autofillHints: [
+              _isSignUp ? AutofillHints.newPassword : AutofillHints.password,
+            ],
+            onSubmitted: (_) {
+              if (!_isLoading) _submit();
+            },
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+                color: context.nc.textMuted,
+              ),
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _PrimaryButton(
+            onPressed: _isLoading ? null : _submit,
+            isLoading: _isLoading,
+            label: _isSignUp ? 'Create an account' : 'Sign in',
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _isLoading ? null : _toggleMode,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: NafiaColors.brand,
+              backgroundColor: Colors.white,
+              side: BorderSide(color: _fieldBorder(context), width: 1.2),
+              minimumSize: const Size(double.infinity, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _Swap(
+              child: Text(
+                _isSignUp ? 'I already have an account' : 'Create an account',
+                key: ValueKey(_isSignUp),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          // Only meaningful when signing in; folds away for registration.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _isSignUp
+                ? const SizedBox(width: double.infinity)
+                : Center(
+                    child: TextButton(
+                      onPressed: () {},
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.nc.textSecondary,
+                      ),
+                      child: const Text(
+                        'Forgot password?',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// The picture's way to the tour: a frosted pill with a white border and label,
+/// so it reads as a button on the sky rather than as a faint caption.
+class _TourButton extends StatelessWidget {
+  const _TourButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: () => context.push('/onboarding'),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: Colors.white.withValues(alpha: 0.16),
+        shape: StadiumBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.55)),
+        ),
+        minimumSize: const Size(48, 44),
+        padding: const EdgeInsets.fromLTRB(14, 0, 18, 0),
+      ),
+      icon: const Icon(Icons.play_circle_fill_rounded, size: 20),
+      label: const Text(
+        'Take the tour',
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// The darkening (and softening) of the picture behind the open email sheet.
+///
+/// The tint and the blur are driven by one value, so closing de-blurs the
+/// picture step by step as the tint lifts. Fading a layer that is *already*
+/// fully blurred — what an opacity over a [BackdropFilter] does — shows no
+/// gradual change at all: the soft picture just dissolves into the sharp one.
+class _Scrim extends StatelessWidget {
+  const _Scrim({required this.open, required this.duration});
+
+  final bool open;
+  final Duration duration;
+
+  static const _maxSigma = 2.5;
+  static const _tint = Color(0xFF0A1128);
+  static const _maxTintAlpha = 0.66;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1.0 : 0.0),
+      duration: duration,
+      curve: _kExpandCurve,
+      builder: (context, t, _) {
+        // Nothing to draw (and no backdrop pass to pay for) once it has lifted.
+        if (t <= 0.001) return const SizedBox.expand();
+        return ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: _maxSigma * t,
+              sigmaY: _maxSigma * t,
+            ),
+            child: ColoredBox(
+              key: const ValueKey('login-scrim'),
+              color: _tint.withValues(alpha: _maxTintAlpha * t),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Cross-fades [child] with a short rise, keyed by its own `key` — so a label
+/// that changes (Sign in → Create an account) is replaced in place, not blinked.
+class _Swap extends StatelessWidget {
+  const _Swap({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.centerLeft,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.35),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Warm cream for the sign-in sheet — a touch lighter than the scaffold, the
+/// same tone as the arch interiors on the tour.
+const _kSheetCream = Color(0xFFFBF8F2);
+
+Color _fieldBorder(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? context.nc.border
+    : const Color(0xFFE6DDCD);
 
 // ── Text field ───────────────────────────────────────────────────────────────
 class _Field extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
   final String hint;
   final IconData icon;
   final TextInputType keyboardType;
@@ -597,6 +722,10 @@ class _Field extends StatelessWidget {
 
   const _Field({
     required this.controller,
+    this.focusNode,
+    this.textInputAction,
+    this.autofillHints,
+    this.onSubmitted,
     required this.hint,
     required this.icon,
     this.keyboardType = TextInputType.text,
@@ -607,8 +736,16 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rest = isDark
+        ? BorderSide.none
+        : BorderSide(color: _fieldBorder(context), width: 1.2);
     return TextField(
       controller: controller,
+      focusNode: focusNode,
+      textInputAction: textInputAction,
+      autofillHints: autofillHints,
+      onSubmitted: onSubmitted,
       keyboardType: keyboardType,
       autocorrect: autocorrect,
       obscureText: obscureText,
@@ -627,21 +764,21 @@ class _Field extends StatelessWidget {
         prefixIcon: Icon(icon, size: 20, color: context.nc.textMuted),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: context.nc.muted,
+        fillColor: isDark ? context.nc.muted : Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+          borderSide: rest,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+          borderSide: rest,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: NafiaColors.brand, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          vertical: 16,
+          vertical: 15,
           horizontal: 16,
         ),
       ),
@@ -649,12 +786,14 @@ class _Field extends StatelessWidget {
   }
 }
 
-class _GradientButton extends StatelessWidget {
+/// The form's primary action. Its [label] is replaced in place when the mode
+/// flips — the old word slides away as the new one rises in.
+class _PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final String label;
 
-  const _GradientButton({
+  const _PrimaryButton({
     required this.onPressed,
     required this.isLoading,
     required this.label,
@@ -666,15 +805,16 @@ class _GradientButton extends StatelessWidget {
       onTap: onPressed,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        height: 52,
+        height: 54,
         decoration: BoxDecoration(
           gradient: onPressed == null
               ? const LinearGradient(
                   colors: [Color(0xFF9CA3AF), Color(0xFF9CA3AF)],
                 )
-              : NafiaGradients.brand,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: onPressed == null ? [] : NafiaShadows.brandGlow(),
+              : const LinearGradient(
+                  colors: [Color(0xFF2A5FE6), NafiaColors.brandDeep],
+                ),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Center(
           child: isLoading
@@ -686,13 +826,29 @@ class _GradientButton extends StatelessWidget {
                     color: Colors.white,
                   ),
                 )
-              : Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: -0.2,
+              : AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.5),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    key: ValueKey(label),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
         ),

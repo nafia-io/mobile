@@ -289,11 +289,9 @@ void main() {
       await n.flush();
 
       final state = c.read(reviewQueueProvider);
-      expect(
-        state.cards.map((t) => t.id),
-        ['b'],
-        reason: 'the user is on card b — an earlier card is not yanked back',
-      );
+      expect(state.cards.map((t) => t.id), [
+        'b',
+      ], reason: 'the user is on card b — an earlier card is not yanked back');
       expect(state.saveFailures, 0, reason: 'nothing to tell them yet');
       expect(state.saving, isTrue, reason: 'still owed to the server');
 
@@ -330,11 +328,10 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       final state = c.read(reviewQueueProvider);
-      expect(
-        state.cards.map((t) => t.id),
-        ['a', 'b'],
-        reason: 'back on the deck in the order they were swiped',
-      );
+      expect(state.cards.map((t) => t.id), [
+        'a',
+        'b',
+      ], reason: 'back on the deck in the order they were swiped');
       expect(state.remaining, 2);
       expect(state.reviewed, isEmpty);
       expect(state.saveFailures, 1);
@@ -432,11 +429,9 @@ void main() {
       n.reviewTop(); // b — the last card; its answer still counts a as waiting
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      expect(
-        calls.cursors,
-        [null],
-        reason: 'no refill: the 1 remaining is a, about to be marked seen',
-      );
+      expect(calls.cursors, [
+        null,
+      ], reason: 'no refill: the 1 remaining is a, about to be marked seen');
 
       first.complete(0);
       await Future<void>.delayed(Duration.zero);

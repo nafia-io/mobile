@@ -70,16 +70,22 @@ void main() {
     expect(acc.fetchCalls, 1);
   });
 
-  test('takes one reading of the sync status when the session resolves', () async {
-    final c = makeContainer(_FakeAuthNotifier(_authed), _SpyAccountsNotifier());
+  test(
+    'takes one reading of the sync status when the session resolves',
+    () async {
+      final c = makeContainer(
+        _FakeAuthNotifier(_authed),
+        _SpyAccountsNotifier(),
+      );
 
-    c.read(startupPrefetchProvider);
-    await _tick();
+      c.read(startupPrefetchProvider);
+      await _tick();
 
-    expect(statusReads, 1);
-    // First reading of the session is the baseline, not a change.
-    expect(c.read(syncStatusProvider).revision, 0);
-  });
+      expect(statusReads, 1);
+      // First reading of the session is the baseline, not a change.
+      expect(c.read(syncStatusProvider).revision, 0);
+    },
+  );
 
   test(
     'does not warm while unauthenticated, then warms on the transition',

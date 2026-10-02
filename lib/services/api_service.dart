@@ -758,6 +758,7 @@ class ApiService {
       SubscriptionSummary? subscription,
       bool hasLinkedAccounts,
       ReviewMode reviewMode,
+      String? displayName,
     )?
   >
   validateSession({int? knownCategoriesVersion}) async {
@@ -795,6 +796,12 @@ class ApiService {
     final hasLinkedAccounts = body['hasLinkedAccounts'] as bool? ?? false;
     // Absent on an older server ⇒ off, which is also the default for everyone.
     final reviewMode = ReviewMode.fromWire(body['reviewMode']);
+    // Authoritative over the JWT's `name` claim, which is only as fresh as the
+    // last sign-in or rename. Null (or blank) means the user hasn't given one —
+    // also what an older server reports, which is why the caller falls back to the
+    // token rather than treating null as "clear it".
+    final rawName = (body['displayName'] as String?)?.trim();
+    final displayName = (rawName == null || rawName.isEmpty) ? null : rawName;
     return (
       userId,
       names,
@@ -806,6 +813,30 @@ class ApiService {
       subscription,
       hasLinkedAccounts,
       reviewMode,
+      displayName,
+    );
+  }
+
+  /// PATCH /api/auth/me/name — sets the user's full name. Returns the name as the
+  /// server stored it (trimmed, whitespace collapsed — show this, not what was
+  /// typed) and a fresh session token carrying it, which the caller must save: the
+  /// app reads identity from the token whenever `/auth/me` is unreachable, so
+  /// without the new one a rename would revert offline.
+  static Future<({String displayName, String token})> updateDisplayName(
+    String name,
+  ) async {
+    final res = await _patch(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/me/name'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'displayName': name}),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(_apiError(res, 'updateDisplayName'));
+    }
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (
+      displayName: body['displayName'] as String,
+      token: body['token'] as String,
     );
   }
 

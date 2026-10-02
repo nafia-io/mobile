@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show ValueNotifier, ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,26 +8,35 @@ import '../config/theme.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/onboarding_service.dart';
+import '../widgets/onboarding/onboarding_backdrop.dart';
+import '../widgets/onboarding/onboarding_primary_button.dart';
+import '../widgets/onboarding/onboarding_text_styles.dart';
 import '../widgets/onboarding/slides/account_setup_slide.dart';
-import '../widgets/onboarding/slides/budgets_goals_slide.dart';
-import '../widgets/onboarding/slides/giving_slide.dart';
+import '../widgets/onboarding/slides/join_slide.dart';
 import '../widgets/onboarding/slides/paywall_slide.dart';
-import '../widgets/onboarding/slides/transactions_slide.dart';
-import '../widgets/onboarding/slides/welcome_slide.dart';
-import '../widgets/onboarding/slides/zakat_slide.dart';
+import '../widgets/onboarding/slides/tour_slides.dart';
 
-/// Indices 0–4 are the guided tour; 5 is the paywall; 6 is account setup.
-const _kTourSlideCount = 5;
-const _kPaywallIndex = 5;
-const _kAccountsIndex = 6;
-const _kTotalPages = 7;
+/// The five feature slides; the tour's last page — the way in — follows. Both are
+/// pages of the tour and share its dots, so the progress marks count them all.
+const kTourFeatureCount = 5;
+const _kJoinPage = kTourFeatureCount;
+const _kTourPages = kTourFeatureCount + 1;
 
-int _indexForStep(OnboardingStep step) => switch (step) {
-  OnboardingStep.paywall => _kPaywallIndex,
-  OnboardingStep.accounts => _kAccountsIndex,
-  _ => 0,
-};
+/// Heights the tour's overlaid controls occupy, which each feature slide
+/// leaves clear.
+const _kTopBarHeight = 48.0;
+const _kCtaHeight = 84.0;
 
+/// Onboarding, in two distinct parts that never share a swipe:
+///
+/// * **The tour** — five feature slides and, last, the join page ([JoinSlide]:
+///   Google, Apple, or email). Its `PageView` ends at that page, so there is
+///   nothing to swipe on to: the gated steps used to sit in the same `PageView`
+///   and a swipe past the last slide landed on them with no session (the blank
+///   screen).
+/// * **The gated steps** — paywall, then connect a bank — shown in place of the
+///   tour once someone is signed in, never swipeable. Reached from the tour's
+///   own sign-up, or via `/onboarding?step=…` on a cold start.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.initialStep = OnboardingStep.tour});
 
@@ -38,20 +47,34 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  late final PageController _pageController;
-  late final ValueNotifier<int> _currentPage;
+  final _pageController = PageController();
+  final _currentPage = ValueNotifier<int>(0);
+  late OnboardingStep _step;
   bool _purchasing = false;
   String? _purchaseError;
 
   @override
   void initState() {
     super.initState();
-    final start = _indexForStep(widget.initialStep);
-    _pageController = PageController(initialPage: start);
-    _currentPage = ValueNotifier<int>(start);
+    _step = _gatedOrTour(widget.initialStep);
     // Re-entering at the paywall step must have the offering ready.
-    if (start >= _kPaywallIndex) {
+    if (_step == OnboardingStep.paywall) {
       Future.microtask(() => ref.read(offeringProvider));
+    }
+  }
+
+  @override
+  void didUpdateWidget(OnboardingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Signing in on the tour's last page `go`es to `/onboarding?step=…` — the same
+    // route, so this State is kept and the new step arrives here, not in initState.
+    if (widget.initialStep != oldWidget.initialStep) {
+      final next = _gatedOrTour(widget.initialStep);
+      if (next == OnboardingStep.paywall) ref.read(offeringProvider);
+      setState(() {
+        _step = next;
+        _purchaseError = null;
+      });
     }
   }
 
@@ -62,29 +85,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
-  Future<void> _finishTour() async {
-    await OnboardingService.markOnboardingSeen();
-    if (!mounted) return;
-    // On success login_screen computes the step and re-enters this screen at the
-    // paywall — `go`, not push, so the paywall re-entry is the same code path a cold
-    // start takes.
+  static OnboardingStep _gatedOrTour(OnboardingStep s) =>
+      s == OnboardingStep.paywall || s == OnboardingStep.accounts
+      ? s
+      : OnboardingStep.tour;
+
+  void _onPageChanged(int page) {
+    _currentPage.value = page;
+    // Reaching the last page is having seen the tour: a relaunch now opens the
+    // sign-in screen (the same panel) rather than replaying all five slides.
+    if (page == _kJoinPage) OnboardingService.markOnboardingSeen();
+  }
+
+  void _goTo(int page) => _pageController.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 420),
+    curve: Curves.easeOutCubic,
+  );
+
+  /// The X: leave the tour for the sign-in screen. Leaving is an answer, so the
+  /// tour counts as seen — a relaunch opens sign-in rather than replaying it.
+  void _close() {
+    OnboardingService.markOnboardingSeen();
     context.go('/login');
-  }
-
-  void _nextTour() {
-    if (_currentPage.value >= _kTourSlideCount - 1) {
-      _finishTour();
-      return;
-    }
-    _pageController.nextPage(
-      duration: const Duration(milliseconds: 380),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  void _jumpTo(int index) {
-    _pageController.jumpToPage(index);
-    _currentPage.value = index;
   }
 
   Future<void> _subscribe() async {
@@ -95,8 +118,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       await ref.read(subscriptionProvider.notifier).purchase();
       if (!mounted) return;
-      setState(() => _purchasing = false);
-      _jumpTo(_kAccountsIndex);
+      setState(() {
+        _purchasing = false;
+        _step = OnboardingStep.accounts;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -106,131 +131,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Widget _buildPage(int index, double focus) {
-    switch (index) {
-      case 0:
-        return WelcomeSlide(focus: focus);
-      case 1:
-        return TransactionsSlide(focus: focus);
-      case 2:
-        return BudgetsGoalsSlide(focus: focus);
-      case 3:
-        return GivingSlide(focus: focus);
-      case 4:
-        return ZakatSlide(focus: focus);
-      case _kPaywallIndex:
-        final offering = ref.watch(offeringProvider).value;
-        final sub = ref.watch(subscriptionProvider);
-        return PaywallSlide(
-          offering: offering,
-          trialAvailable:
-              sub.trialAvailable || (offering?.trialEnabled ?? false),
-          purchasing: _purchasing,
-          onSubscribe: _subscribe,
-          errorText: _purchaseError,
-        );
-      case _kAccountsIndex:
-      default:
-        return AccountSetupSlide(onDone: () => context.go('/home'));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: isDark ? NafiaGradients.brandDark : NafiaGradients.brand,
-          ),
-          child: SafeArea(
-            child: ValueListenableBuilder<int>(
-              valueListenable: _currentPage,
-              builder: (context, page, _) {
-                final onTour = page < _kTourSlideCount;
-                return Column(
-                  children: [
-                    if (onTour)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
-                        child: Row(
-                          children: [
-                            _PageDots(
-                              currentPage: _currentPage,
-                              count: _kTourSlideCount,
-                            ),
-                            const Spacer(),
-                            AnimatedOpacity(
-                              opacity: page == _kTourSlideCount - 1 ? 0 : 1,
-                              duration: const Duration(milliseconds: 200),
-                              child: IgnorePointer(
-                                ignoring: page == _kTourSlideCount - 1,
-                                child: TextButton(
-                                  onPressed: _finishTour,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white70,
-                                  ),
-                                  child: const Text(
-                                    'Skip',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Expanded(
-                      child: AnimatedBuilder(
-                        animation: _pageController,
-                        builder: (context, _) {
-                          final p =
-                              _pageController.hasClients &&
-                                  _pageController.page != null
-                              ? _pageController.page!
-                              : _currentPage.value.toDouble();
-                          return PageView.builder(
-                            controller: _pageController,
-                            // Only the tour is swipeable; the paywall and account
-                            // setup are gated steps.
-                            physics: onTour
-                                ? null
-                                : const NeverScrollableScrollPhysics(),
-                            itemCount: _kTotalPages,
-                            onPageChanged: (i) => _currentPage.value = i,
-                            itemBuilder: (context, index) {
-                              final focus = (1 - (p - index).abs()).clamp(
-                                0.0,
-                                1.0,
-                              );
-                              return _buildPage(index, focus);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                    if (onTour)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-                        child: ElevatedButton(
-                          onPressed: _nextTour,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: NafiaColors.brandDeep,
-                          ),
-                          child: Text(
-                            page == _kTourSlideCount - 1
-                                ? 'Get Started'
-                                : 'Next',
-                          ),
-                        ),
-                      ),
-                  ],
-                );
+        backgroundColor: NafiaColors.brandDeep,
+        body: OnboardingBackdrop(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            child: KeyedSubtree(
+              key: ValueKey(_step),
+              child: switch (_step) {
+                OnboardingStep.paywall => _paywall(),
+                OnboardingStep.accounts => AccountSetupSlide(
+                  onDone: () => context.go('/home'),
+                ),
+                _ => _tour(),
               },
             ),
           ),
@@ -238,39 +155,202 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
+
+  Widget _paywall() {
+    final offering = ref.watch(offeringProvider).value;
+    final sub = ref.watch(subscriptionProvider);
+    return PaywallSlide(
+      offering: offering,
+      trialAvailable: sub.trialAvailable || (offering?.trialEnabled ?? false),
+      purchasing: _purchasing,
+      onSubscribe: _subscribe,
+      errorText: _purchaseError,
+    );
+  }
+
+  Widget _tour() {
+    return AnimatedBuilder(
+      animation: _pageController,
+      builder: (context, _) {
+        final p = _pageController.hasClients && _pageController.page != null
+            ? _pageController.page!
+            : _currentPage.value.toDouble();
+        // Continue belongs to the feature slides; it fades away as the join
+        // page — which has its own buttons — slides in.
+        final cta = (1 - (p - (kTourFeatureCount - 1))).clamp(0.0, 1.0);
+        return Stack(
+          children: [
+            PageView.builder(
+              controller: _pageController,
+              itemCount: _kTourPages,
+              onPageChanged: _onPageChanged,
+              itemBuilder: (context, index) {
+                final focus = (1 - (p - index).abs()).clamp(0.0, 1.0);
+                return SafeArea(
+                  child: Padding(
+                    // Room for the dots above; feature slides also leave
+                    // room for Continue below, the join page has its own buttons.
+                    padding: EdgeInsets.only(
+                      top: _kTopBarHeight,
+                      bottom: index == _kJoinPage ? 0 : _kCtaHeight,
+                    ),
+                    child: _page(index, focus),
+                  ),
+                );
+              },
+            ),
+            _TourControls(
+              ctaOpacity: cta,
+              currentPage: _currentPage,
+              onClose: _close,
+              onNext: () => _goTo(_currentPage.value + 1),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _page(int index, double focus) => switch (index) {
+    0 => WelcomeSlide(focus: focus),
+    1 => ClaritySlide(focus: focus),
+    2 => IntentionSlide(focus: focus),
+    3 => GivingSlide(focus: focus),
+    4 => ZakatSlide(focus: focus),
+    _ => JoinSlide(focus: focus),
+  };
 }
 
-class _PageDots extends StatelessWidget {
-  const _PageDots({required this.currentPage, required this.count});
+/// Progress dots and the close button along the top of every page, and Continue
+/// along the bottom of the feature slides, laid over the tour.
+///
+/// Both top controls sit on a dark frosted plate: the sky behind them has stars
+/// and, top-right, the crescent and its halo, and bare white dots or a bare
+/// label were lost against it.
+class _TourControls extends StatelessWidget {
+  const _TourControls({
+    required this.ctaOpacity,
+    required this.currentPage,
+    required this.onClose,
+    required this.onNext,
+  });
 
+  final double ctaOpacity;
   final ValueListenable<int> currentPage;
+  final VoidCallback onClose;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ValueListenableBuilder<int>(
+        valueListenable: currentPage,
+        builder: (context, page, _) {
+          return Column(
+            children: [
+              SizedBox(
+                height: _kTopBarHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+                  child: Row(
+                    children: [
+                      _PlateDots(page: page, count: _kTourPages),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: onClose,
+                        style: IconButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: _kControlPlate,
+                          fixedSize: const Size(36, 36),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              IgnorePointer(
+                ignoring: ctaOpacity < 0.5,
+                child: Opacity(
+                  opacity: ctaOpacity,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                    child: OnboardingPrimaryButton(
+                      label: page >= kTourFeatureCount - 1
+                          ? 'Get started'
+                          : 'Continue',
+                      onPressed: onNext,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The deep navy of the backdrop, as a translucent plate for the top controls.
+final _kControlPlate = const Color(0xFF0A1128).withValues(alpha: 0.42);
+
+class _PlateDots extends StatelessWidget {
+  const _PlateDots({required this.page, required this.count});
+
+  final int page;
   final int count;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: currentPage,
-      builder: (context, page, _) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(count, (i) {
-            final active = i == page;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              margin: const EdgeInsets.only(right: 6),
-              width: active ? 20 : 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: active
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.32),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            );
-          }),
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: _kControlPlate,
+        shape: StadiumBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
+      ),
+      child: Padding(
+        // Trailing 6 makes up for each dot's own right margin.
+        padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
+        child: _PageDots(page: page, count: count),
+      ),
+    );
+  }
+}
+
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.page, required this.count});
+
+  final int page;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(count, (i) {
+        final active = i == page;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.only(right: 6),
+          width: active ? 26 : 10,
+          height: 4,
+          decoration: BoxDecoration(
+            color: active
+                ? OnboardingText.goldOnBlue
+                : Colors.white.withValues(alpha: i < page ? 0.85 : 0.4),
+            borderRadius: BorderRadius.circular(2),
+          ),
         );
-      },
+      }),
     );
   }
 }
