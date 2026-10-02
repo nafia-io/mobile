@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../utils/currency_format.dart';
 import '../../config/theme.dart';
@@ -11,39 +11,48 @@ import '../../providers/recurring_provider.dart';
 import '../../services/api_service.dart' show RecurringReady, RecurringSyncing;
 import '../fetch_error.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
+import '../brand_hero_card.dart';
+import '../recurring/recurring_rows.dart';
 import 'connect_account_placeholder.dart';
 
 import '../glass_card.dart';
 
-class RecurringTab extends ConsumerWidget {
+/// How far ahead the Upcoming tab (and Home's Upcoming Bills tile) looks.
+const _upcomingDays = 7;
+
+/// Which of the Recurring screen's two tabs this body renders.
+enum RecurringView { upcoming, all }
+
+/// One tab of the Recurring screen. The tab switching itself lives in the
+/// screen's [PageTabHeader] / `SwipeableTabView`, like Wallet and Insights —
+/// each tab is just a scrolling list.
+class RecurringTab extends ConsumerStatefulWidget {
   final AccountsState accountsState;
+  final RecurringView view;
 
-  const RecurringTab({super.key, required this.accountsState});
-
-  static const _avatarColors = [
-    Color(0xFF1D4ED8),
-    Color(0xFF059669),
-    Color(0xFF7C3AED),
-    Color(0xFFEA580C),
-    Color(0xFF0284C7),
-    Color(0xFF0D9488),
-    Color(0xFFDC2626),
-    Color(0xFFC4962A),
-  ];
-
-  static Color _avatarColor(String name) =>
-      _avatarColors[name.hashCode.abs() % _avatarColors.length];
-
-  static String _avatarInitials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}';
-    if (name.length >= 2) return name.substring(0, 2);
-    return name.isNotEmpty ? name[0] : '?';
-  }
+  const RecurringTab({
+    super.key,
+    required this.accountsState,
+    this.view = RecurringView.upcoming,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (accountsConfirmedEmpty(accountsState)) {
+  ConsumerState<RecurringTab> createState() => _RecurringTabState();
+}
+
+class _RecurringTabState extends ConsumerState<RecurringTab>
+    with AutomaticKeepAliveClientMixin {
+  // Keeps the page (and its scroll position) when swiped away and back.
+  @override
+  bool get wantKeepAlive => true;
+
+  void _open(RecurringStream s) =>
+      context.push('/recurring/${Uri.encodeComponent(s.streamId)}');
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (accountsConfirmedEmpty(widget.accountsState)) {
       return const ConnectAccountPlaceholder(
         message:
             'Link a bank account in Wallet to see your recurring '
@@ -53,6 +62,7 @@ class RecurringTab extends ConsumerWidget {
 
     final streamsAsync = ref.watch(recurringStreamsProvider);
     final categoryNames = ref.watch(categoryNamesProvider);
+    final primaryCurrency = ref.watch(primaryCurrencyProvider);
 
     return streamsAsync.when(
       loading: () => const _RecurringSkeleton(),
@@ -72,50 +82,210 @@ class RecurringTab extends ConsumerWidget {
           );
         }
         final dto = (fetch as RecurringReady<RecurringStreamsDto>).data;
-        final active =
-            dto.outflowStreams
-                .where((s) => s.isActive && s.status != 'TOMBSTONED')
-                .toList()
-              ..sort((a, b) => b.lastAmount.compareTo(a.lastAmount));
+        final live = dto.outflowStreams.where((s) => s.isLive).toList();
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final currency = dto.currency ?? primaryCurrency;
 
         return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             16,
             20,
             16,
             context.navBarClearance + 20,
           ),
-          children: [
-            _SummaryCard(
-              totalMonthlyOutflow: dto.totalMonthlyOutflow,
-              currencyCode: dto.currency,
-              incomplete: dto.totalOutflowIncomplete,
-            ),
-            const SizedBox(height: 20),
-            if (active.isEmpty)
-              _EmptySubscriptions()
-            else ...[
-              _SectionLabel('Active Subscriptions'),
-              const SizedBox(height: 10),
-              ...active.map(
-                (s) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _SubscriptionTile(
-                    stream: s,
-                    avatarColor: _avatarColor(s.merchantName),
-                    initials: _avatarInitials(s.merchantName),
-                    categoryLabel: s.category != null
-                        ? (categoryNames[s.category] ?? s.frequencyLabel)
-                        : s.frequencyLabel,
-                  ),
-                ),
-              ),
-            ],
-          ],
+          children: widget.view == RecurringView.upcoming
+              ? _upcomingChildren(live, today, currency, categoryNames)
+              : _allChildren(live, today, currency, categoryNames),
         );
       },
     );
   }
+
+  String _titleOf(RecurringStream s, Map<String, String> categoryNames) =>
+      s.displayName(s.category == null ? null : categoryNames[s.category]);
+
+  // ── Upcoming ───────────────────────────────────────────────────────────
+
+  List<Widget> _upcomingChildren(
+    List<RecurringStream> live,
+    DateTime today,
+    String currency,
+    Map<String, String> categoryNames,
+  ) {
+    final due = live.where((s) => s.isDueWithin(today, _upcomingDays)).toList()
+      ..sort((a, b) {
+        final byDate = a.nextExpectedDate.compareTo(b.nextExpectedDate);
+        return byDate != 0 ? byDate : b.lastAmount.compareTo(a.lastAmount);
+      });
+    final dueIds = {for (final s in due) s.streamId};
+    // A weekly charge can be both "paid yesterday" and "due in 6 days" — it
+    // belongs with what's still to come, not listed twice.
+    final paid =
+        live
+            .where(
+              (s) =>
+                  !dueIds.contains(s.streamId) &&
+                  s.paidWithin(today, _upcomingDays),
+            )
+            .toList()
+          ..sort((a, b) => b.lastDate.compareTo(a.lastDate));
+
+    final fmt = currencyFormatFor(currency, decimalDigits: 2);
+    final dash = '${currencySymbolFor(currency)}—';
+    String money(Iterable<RecurringStream> g) {
+      final sum = RecurringSum.charges(g, currency);
+      return sum.incomplete ? dash : fmt.format(sum.amount);
+    }
+
+    return [
+      _Hero(
+        label: 'Due in the next $_upcomingDays days',
+        figure: money(due),
+        stats: [
+          HeroStat(
+            label: 'Charges',
+            value: '${due.length}',
+            color: const Color(0xFFFCD34D),
+          ),
+          HeroStat(
+            label: 'Subscriptions',
+            value: money(due.where((s) => !s.isBill)),
+            color: const Color(0xFF6EE7B7),
+          ),
+          HeroStat(
+            label: 'Bills',
+            value: money(due.where((s) => s.isBill)),
+            color: const Color(0xFFFCA5A5),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      if (due.isEmpty && paid.isEmpty)
+        const _EmptyUpcoming()
+      else ...[
+        for (final s in due)
+          _gap(
+            RecurringRow(
+              stream: s,
+              title: _titleOf(s, categoryNames),
+              subtitle:
+                  '${s.frequencyLabel} · ${dueLabel(s.daysUntilNext(today))}',
+              chip: (label: 'Due', tone: ChipTone.due),
+              onTap: () => _open(s),
+            ),
+          ),
+        if (paid.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const _SectionLabel('Already paid this week'),
+          const SizedBox(height: 10),
+          for (final s in paid)
+            _gap(
+              RecurringRow(
+                stream: s,
+                title: _titleOf(s, categoryNames),
+                subtitle:
+                    '${s.frequencyLabel} · Paid ${DateFormat('MMM d').format(s.lastDate)}',
+                chip: (label: 'Paid', tone: ChipTone.paid),
+                dimmed: true,
+                onTap: () => _open(s),
+              ),
+            ),
+        ],
+      ],
+    ];
+  }
+
+  // ── All ────────────────────────────────────────────────────────────────
+
+  List<Widget> _allChildren(
+    List<RecurringStream> live,
+    DateTime today,
+    String currency,
+    Map<String, String> categoryNames,
+  ) {
+    final fmt = currencyFormatFor(currency, decimalDigits: 2);
+    final fmt0 = currencyFormatFor(currency, decimalDigits: 0);
+    final dash = '${currencySymbolFor(currency)}—';
+    String monthlyOf(Iterable<RecurringStream> g, {NumberFormat? f}) {
+      final sum = RecurringSum.monthly(g, currency);
+      return sum.incomplete ? dash : (f ?? fmt).format(sum.amount);
+    }
+
+    Widget row(RecurringStream s) => _gap(
+      RecurringRow(
+        stream: s,
+        title: _titleOf(s, categoryNames),
+        subtitle: nextLine(s),
+        chip: statusChipFor(s, today),
+        onTap: () => _open(s),
+      ),
+    );
+
+    final all = RecurringSum.monthly(live, currency);
+    final header = _Hero(
+      label: 'All recurring charges',
+      figure: monthlyOf(live),
+      figureSuffix: '/mo',
+      stats: [
+        HeroStat(
+          label: 'Per year',
+          value: all.incomplete ? dash : fmt0.format(all.amount * 12),
+          color: const Color(0xFFFCD34D),
+        ),
+        HeroStat(
+          label: 'Subscriptions',
+          value: monthlyOf(live.where((s) => !s.isBill)),
+          color: const Color(0xFF6EE7B7),
+        ),
+        HeroStat(
+          label: 'Bills',
+          value: monthlyOf(live.where((s) => s.isBill)),
+          color: const Color(0xFFFCA5A5),
+        ),
+      ],
+    );
+
+    if (live.isEmpty) {
+      return [header, const SizedBox(height: 16), _EmptySubscriptions()];
+    }
+
+    double monthlyCost(RecurringStream s) =>
+        s.monthlyIn(currency) ?? s.monthlyAmount;
+
+    final subs = live.where((s) => !s.isBill).toList()
+      ..sort((a, b) => monthlyCost(b).compareTo(monthlyCost(a)));
+    final bills = live.where((s) => s.isBill).toList()
+      ..sort((a, b) => monthlyCost(b).compareTo(monthlyCost(a)));
+
+    return [
+      header,
+      const SizedBox(height: 16),
+      if (subs.isNotEmpty) ...[
+        _GroupHeader(
+          label:
+              '${subs.length} ${subs.length == 1 ? 'subscription' : 'subscriptions'}',
+          trailing: '${monthlyOf(subs)}/mo',
+        ),
+        const SizedBox(height: 10),
+        for (final s in subs) row(s),
+      ],
+      if (subs.isNotEmpty && bills.isNotEmpty) const SizedBox(height: 12),
+      if (bills.isNotEmpty) ...[
+        _GroupHeader(
+          label:
+              '${bills.length} ${bills.length == 1 ? 'bill' : 'bills'} & utilities',
+          trailing: '${monthlyOf(bills)}/mo',
+        ),
+        const SizedBox(height: 10),
+        for (final s in bills) row(s),
+      ],
+    ];
+  }
+
+  static Widget _gap(Widget row) =>
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: row);
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
@@ -160,6 +330,15 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
     ),
   );
 
+  Widget _heroBox(double w, double h, {double radius = 6}) => Container(
+    width: w,
+    height: h,
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.25),
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
@@ -176,34 +355,23 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
               context.navBarClearance + 20,
             ),
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 18,
-                ),
-                decoration: BoxDecoration(
-                  color: context.nc.brandLight,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
+              BrandHeroCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _box(130, 12),
-                          const SizedBox(height: 8),
-                          _box(90, 22, radius: 6),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: context.nc.brandAccent.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                    _heroBox(130, 11),
+                    const SizedBox(height: 10),
+                    _heroBox(150, 30, radius: 8),
+                    const SizedBox(height: 16),
+                    const HeroDivider(),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _heroBox(56, 28),
+                        _heroBox(56, 28),
+                        _heroBox(56, 28),
+                      ],
                     ),
                   ],
                 ),
@@ -253,86 +421,64 @@ class _RecurringSkeletonState extends State<_RecurringSkeleton>
   }
 }
 
-// ── Summary card ──────────────────────────────────────────────────────────────
+// ── Hero ──────────────────────────────────────────────────────────────────────
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.totalMonthlyOutflow,
-    this.currencyCode,
-    this.incomplete = false,
+/// The brand-gradient summary card (see [BrandHeroCard]): a label, the
+/// headline figure, and a row of three terms beneath it.
+class _Hero extends StatelessWidget {
+  const _Hero({
+    required this.label,
+    required this.figure,
+    this.figureSuffix,
+    required this.stats,
   });
 
-  final double totalMonthlyOutflow;
-
-  /// The reporting currency the server converted the total into.
-  final String? currencyCode;
-
-  /// A subscription's currency couldn't be converted — show "—" for the total.
-  final bool incomplete;
+  final String label;
+  final String figure;
+  final String? figureSuffix;
+  final List<HeroStat> stats;
 
   @override
   Widget build(BuildContext context) {
-    final fmt = currencyFormatFor(currencyCode, decimalDigits: 2);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-      decoration: BoxDecoration(
-        color: context.nc.brandLight,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
+    return BrandHeroCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Monthly Subscriptions',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.nc.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                RichText(
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: incomplete
-                            ? '${currencySymbolFor(currencyCode)}—'
-                            : fmt.format(totalMonthlyOutflow),
-                        style: GoogleFonts.dmMono(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          color: context.nc.brandAccent,
-                        ),
+          HeroLabel(label),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                text: figure,
+                style: heroFigureStyle,
+                children: [
+                  if (figureSuffix != null)
+                    TextSpan(
+                      text: figureSuffix,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                        color: Colors.white.withValues(alpha: 0.7),
                       ),
-                      TextSpan(
-                        text: '/mo',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.nc.textSecondary,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                ],
+              ),
+              maxLines: 1,
             ),
           ),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: NafiaColors.brand,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.repeat_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
+          const SizedBox(height: 16),
+          const HeroDivider(),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const HeroStatDivider(),
+                Expanded(child: stats[i]),
+              ],
+            ],
           ),
         ],
       ),
@@ -359,79 +505,56 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _SubscriptionTile extends StatelessWidget {
-  const _SubscriptionTile({
-    required this.stream,
-    required this.avatarColor,
-    required this.initials,
-    required this.categoryLabel,
-  });
+/// "5 SUBSCRIPTIONS ........ $46.46/mo"
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.label, this.trailing});
 
-  final RecurringStream stream;
-  final Color avatarColor;
-  final String initials;
-  final String categoryLabel;
+  final String label;
+  final String? trailing;
 
   @override
   Widget build(BuildContext context) {
-    // The row shows the charge in its own currency (Plaid), like every other
-    // per-row amount in the app — only the summary total is converted.
-    final amtFmt = currencyFormatFor(stream.isoCurrencyCode, decimalDigits: 2);
-    final nextDate = DateFormat('MMM d').format(stream.nextExpectedDate);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: glassSurfaceDecoration(context, radius: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: avatarColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              initials,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  stream.merchantName,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: context.nc.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$categoryLabel · Next: $nextDate',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: context.nc.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return Row(
+      children: [
+        Expanded(child: _SectionLabel(label)),
+        if (trailing != null)
           Text(
-            amtFmt.format(stream.lastAmount),
-            style: GoogleFonts.dmMono(
-              fontSize: 14,
+            trailing!,
+            style: TextStyle(fontSize: 12, color: context.nc.textSecondary),
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyUpcoming extends StatelessWidget {
+  const _EmptyUpcoming();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          Icon(
+            Icons.event_available_rounded,
+            size: 44,
+            color: context.nc.textMuted,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Nothing due in the next $_upcomingDays days',
+            style: TextStyle(
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               color: context.nc.textPrimary,
             ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Switch to All to see every recurring charge.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: context.nc.textMuted),
           ),
         ],
       ),

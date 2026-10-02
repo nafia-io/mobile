@@ -299,6 +299,19 @@ class RecurringReady<T> extends RecurringFetch<T> {
   const RecurringReady(this.data);
 }
 
+/// One page of a recurring stream's charges.
+class RecurringTransactionsPage {
+  final List<Transaction> transactions;
+
+  /// Every settled charge of the stream, not just this page.
+  final int total;
+
+  const RecurringTransactionsPage({
+    required this.transactions,
+    required this.total,
+  });
+}
+
 class RecurringSyncing<T> extends RecurringFetch<T> {
   const RecurringSyncing();
 }
@@ -316,12 +329,16 @@ class UpcomingBill {
   /// reporting currency's symbol at the call site.
   final String? isoCurrencyCode;
 
+  /// The merchant's own logo; null when Plaid has none (the row then shows initials).
+  final String? logoUrl;
+
   const UpcomingBill({
     required this.merchantName,
     required this.category,
     required this.amount,
     required this.nextDueDate,
     this.isoCurrencyCode,
+    this.logoUrl,
   });
 
   factory UpcomingBill.fromJson(Map<String, dynamic> j) => UpcomingBill(
@@ -330,7 +347,13 @@ class UpcomingBill {
     amount: (j['amount'] as num).toDouble(),
     nextDueDate: DateTime.parse(j['nextDueDate'] as String),
     isoCurrencyCode: j['isoCurrencyCode'] as String?,
+    logoUrl: j['logoUrl'] as String?,
   );
+
+  /// Plaid sometimes can't name a stream (a blank merchant name); never draw
+  /// an empty row title for it.
+  String get displayName =>
+      merchantName.trim().isEmpty ? 'Recurring charge' : merchantName.trim();
 }
 
 /// `GET /api/insights/recurring/upcoming` — bills due soon.
@@ -2373,6 +2396,36 @@ class ApiService {
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (json['status'] == 'syncing') return const RecurringSyncing();
     return RecurringReady(UpcomingBillsDto.fromJson(json));
+  }
+
+  /// `GET /api/insights/recurring/{streamId}/transactions?page=&pageSize=` — one
+  /// page of the charges behind a recurring stream, newest first, in the
+  /// transaction-list row shape. [RecurringTransactionsPage.total] is the whole
+  /// stream's, whatever page was asked for.
+  static Future<RecurringFetch<RecurringTransactionsPage>>
+  fetchRecurringStreamTransactions(
+    String streamId, {
+    int page = 0,
+    int pageSize = 20,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.baseUrl}/api/insights/recurring/'
+      '${Uri.encodeComponent(streamId)}/transactions',
+    ).replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'});
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) {
+      throw Exception('fetchRecurringStreamTransactions: ${res.body}');
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    if (json['status'] == 'syncing') return const RecurringSyncing();
+    return RecurringReady(
+      RecurringTransactionsPage(
+        transactions: (json['transactions'] as List<dynamic>)
+            .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        total: (json['total'] as num?)?.toInt() ?? 0,
+      ),
+    );
   }
 
   // ── Goals ──────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import '../providers/roundups_provider.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/nafia_app_bar.dart';
+import '../widgets/navigation/header_back_button.dart';
 import '../widgets/roundups/roundups_widgets.dart';
 
 class RoundUpsScreen extends ConsumerStatefulWidget {
@@ -100,12 +101,10 @@ class _RoundUpsScreenState extends ConsumerState<RoundUpsScreen> {
         title: 'Round Ups',
         actions: [
           if (overview != null && overview.hasSetup)
-            IconButton(
-              icon: Icon(
-                Icons.more_vert_rounded,
-                color: context.nc.textPrimary,
-              ),
-              onPressed: () => _openOptionsSheet(overview.skipNextCharge),
+            HeaderActionButton(
+              icon: Icons.more_vert_rounded,
+              semanticLabel: 'Round Ups options',
+              onTap: () => _openOptionsSheet(overview.skipNextCharge),
             ),
         ],
       ),

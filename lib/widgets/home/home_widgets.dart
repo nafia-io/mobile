@@ -15,6 +15,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/budgets_provider.dart';
 import '../../providers/goals_provider.dart';
 import '../../providers/upcoming_bills_provider.dart';
+import '../recurring/merchant_logo.dart';
 import '../../utils/budget_status.dart';
 import '../../utils/month_pace.dart';
 import '../../services/api_service.dart';
@@ -1842,9 +1843,16 @@ class _BillRow extends StatelessWidget {
 
     return Row(
       children: [
+        MerchantLogo(
+          name: bill.displayName,
+          logoUrl: bill.logoUrl,
+          size: 22,
+          radius: 7,
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
-            bill.merchantName,
+            bill.displayName,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,

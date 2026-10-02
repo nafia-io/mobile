@@ -7,6 +7,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/theme.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../models/charity_organization.dart';
 import '../models/roundups.dart';
 import '../providers/charity_organizations_provider.dart';
@@ -160,24 +161,11 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
       },
       child: Scaffold(
         backgroundColor: context.nc.scaffold,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-            onPressed: () => _phase == 0
-                ? Navigator.of(context).maybePop()
-                : _goToPhase(_phase - 1),
-          ),
-          title: Text(
-            'Round Ups Setup',
-            style: TextStyle(
-              color: context.nc.textPrimary,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
+        appBar: NafiaAppBar(
+          title: 'Round Ups Setup',
+          onBack: () => _phase == 0
+              ? Navigator.of(context).maybePop()
+              : _goToPhase(_phase - 1),
         ),
         body: SafeArea(
           top: false,
@@ -1030,22 +1018,9 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Select a Masjid',
-          style: TextStyle(
-            color: context.nc.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
-        ),
+      appBar: NafiaAppBar(
+        title: 'Select a Masjid',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(top: false, child: _buildOrgSearch(context)),
     );
@@ -1149,22 +1124,9 @@ class _FundListScreen extends StatelessWidget {
       ..sort((a, b) => (b.chargesEnabled ? 1 : 0) - (a.chargesEnabled ? 1 : 0));
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Choose a Fund',
-          style: TextStyle(
-            color: context.nc.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
-        ),
+      appBar: NafiaAppBar(
+        title: 'Choose a Fund',
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
         top: false,

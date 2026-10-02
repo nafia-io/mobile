@@ -272,7 +272,9 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab>
                             physics: const AlwaysScrollableScrollPhysics(),
                             slivers: [
                               NavAwareEmptyState(
-                                child: txState.syncingItemIds.isNotEmpty || importing
+                                child:
+                                    txState.syncingItemIds.isNotEmpty ||
+                                        importing
                                     ? Column(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,

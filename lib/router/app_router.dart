@@ -11,6 +11,7 @@ import '../screens/reports_screen.dart';
 import '../screens/masjid_selection_screen.dart';
 import '../screens/roundups_screen.dart';
 import '../screens/round_up_setup_screen.dart';
+import '../screens/recurring_detail_screen.dart';
 import '../screens/recurring_screen.dart';
 import '../screens/rule_editor_screen.dart';
 import '../screens/rules_screen.dart';
@@ -218,6 +219,15 @@ final goRouter = GoRouter(
       path: '/recurring',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const RecurringScreen(),
+      routes: [
+        GoRoute(
+          path: ':streamId',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) => RecurringDetailScreen(
+            streamId: state.pathParameters['streamId']!,
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/categories',

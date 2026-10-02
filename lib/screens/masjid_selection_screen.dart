@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 
 import '../config/theme.dart';
+import '../widgets/nafia_app_bar.dart';
 import '../models/donation_quote.dart';
 import '../models/charity_organization.dart';
 import '../providers/charity_organizations_provider.dart';
@@ -185,24 +186,11 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       },
       child: Scaffold(
         backgroundColor: context.nc.scaffold,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_rounded, color: context.nc.textPrimary),
-            onPressed: () => _phase == 0
-                ? Navigator.of(context).maybePop()
-                : _goToPhase(_phase - 1),
-          ),
-          title: Text(
-            'Donate',
-            style: TextStyle(
-              color: context.nc.textPrimary,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
+        appBar: NafiaAppBar(
+          title: 'Donate',
+          onBack: () => _phase == 0
+              ? Navigator.of(context).maybePop()
+              : _goToPhase(_phase - 1),
         ),
         body: SafeArea(
           top: false,

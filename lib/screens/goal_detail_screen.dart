@@ -15,6 +15,9 @@ import '../widgets/fetch_error.dart';
 import '../services/api_service.dart';
 import '../widgets/goals/goal_spend_sheet.dart';
 import '../widgets/goals/goals_widgets.dart';
+import '../widgets/nafia_app_bar.dart';
+import '../widgets/navigation/back_title_header.dart';
+import '../widgets/navigation/header_back_button.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
@@ -60,7 +63,7 @@ class GoalDetailScreen extends ConsumerWidget {
     if (goal == null) {
       return Scaffold(
         backgroundColor: context.nc.scaffold,
-        appBar: AppBar(backgroundColor: context.nc.scaffold, elevation: 0),
+        appBar: const NafiaAppBar(title: ''),
         body: const Center(
           child: CircularProgressIndicator(
             color: NafiaColors.brand,
@@ -89,131 +92,116 @@ class GoalDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      body: NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n is ScrollEndNotification &&
-              n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
-            ref.read(goalHistoryProvider(goalId).notifier).loadMore();
-          }
-          return false;
-        },
-        child: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              expandedHeight: 0,
-              floating: true,
-              snap: true,
-              backgroundColor: context.nc.scaffold,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 18,
-                  color: context.nc.textPrimary,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
+      body: Column(
+        children: [
+          BackTitleHeader(
+            title: goal.name,
+            actions: [
+              HeaderActionButton(
+                icon: Icons.more_vert_rounded,
+                semanticLabel: 'Goal options',
+                onTap: () => _openOptionsSheet(context, ref, goal),
               ),
-              title: Text(
-                goal.name,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              centerTitle: false,
-              actions: [
-                IconButton(
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    color: context.nc.textPrimary,
-                  ),
-                  onPressed: () => _openOptionsSheet(context, ref, goal),
-                ),
-                const SizedBox(width: 4),
-              ],
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: _GoalHero(goal: goal, currency: currency),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
-              sliver: SliverToBoxAdapter(
-                child: Text(
-                  'MONTHLY HISTORY',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textMuted,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
-            ),
-            if (historyState.isLoading && historyState.entries.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                sliver: SliverList.list(
-                  children: List.generate(
-                    4,
-                    (_) => const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
-                      child: TransactionSkeleton(),
+            ],
+          ),
+          Expanded(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n is ScrollEndNotification &&
+                    n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+                  ref.read(goalHistoryProvider(goalId).notifier).loadMore();
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: _GoalHero(goal: goal, currency: currency),
                     ),
                   ),
-                ),
-              )
-            else if (historyState.error != null && historyState.entries.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                sliver: SliverToBoxAdapter(
-                  child: FetchErrorState(
-                    title: 'Could not load history',
-                    onRetry: () =>
-                        ref.read(goalHistoryProvider(goalId).notifier).fetch(),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        'MONTHLY HISTORY',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: context.nc.textMuted,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              )
-            else if (historyEntries.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    'No history yet.',
-                    style: TextStyle(fontSize: 13, color: context.nc.textMuted),
-                  ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                sliver: SliverList.separated(
-                  itemCount:
-                      historyEntries.length +
-                      (historyState.isLoadingMore ? 2 : 0),
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) {
-                    if (i >= historyEntries.length) {
-                      return const TransactionSkeleton();
-                    }
-                    return _MonthRow(
-                      entry: historyEntries[i],
-                      currency: currency,
-                      isGoalAchieved: isGoalAchieved,
-                      onDeleteManualSpend: (tx) =>
-                          _confirmDeleteSpend(context, ref, goal, tx),
-                    );
-                  },
-                ),
+                  if (historyState.isLoading && historyState.entries.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      sliver: SliverList.list(
+                        children: List.generate(
+                          4,
+                          (_) => const Padding(
+                            padding: EdgeInsets.only(bottom: 10),
+                            child: TransactionSkeleton(),
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (historyState.error != null &&
+                      historyState.entries.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: FetchErrorState(
+                          title: 'Could not load history',
+                          onRetry: () => ref
+                              .read(goalHistoryProvider(goalId).notifier)
+                              .fetch(),
+                        ),
+                      ),
+                    )
+                  else if (historyEntries.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Text(
+                          'No history yet.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.nc.textMuted,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      sliver: SliverList.separated(
+                        itemCount:
+                            historyEntries.length +
+                            (historyState.isLoadingMore ? 2 : 0),
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) {
+                          if (i >= historyEntries.length) {
+                            return const TransactionSkeleton();
+                          }
+                          return _MonthRow(
+                            entry: historyEntries[i],
+                            currency: currency,
+                            isGoalAchieved: isGoalAchieved,
+                            onDeleteManualSpend: (tx) =>
+                                _confirmDeleteSpend(context, ref, goal, tx),
+                          );
+                        },
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                ],
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }

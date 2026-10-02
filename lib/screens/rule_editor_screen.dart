@@ -17,6 +17,7 @@ import '../utils/category_icons.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/nafia_app_bar.dart';
+import '../widgets/navigation/header_back_button.dart';
 import '../widgets/categories/category_picker_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/rules/apply_rule_scope_sheet.dart';
@@ -419,15 +420,12 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
       backgroundColor: context.nc.scaffold,
       appBar: NafiaAppBar(
         title: _isNew ? 'New rule' : 'Edit rule',
-        titleSize: 17,
         actions: [
           if (!_isNew)
-            IconButton(
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: context.nc.negative,
-              ),
-              onPressed: _saving ? null : _delete,
+            HeaderActionButton(
+              icon: Icons.delete_outline_rounded,
+              semanticLabel: 'Delete rule',
+              onTap: _saving ? null : _delete,
             ),
         ],
       ),
@@ -706,7 +704,8 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                         // Says what "Default" follows, since that depends on a
                         // setting that lives elsewhere.
                         subtitle: switch (ref.watch(reviewModeProvider)) {
-                          ReviewMode.off => 'Review is turned off for your account',
+                          ReviewMode.off =>
+                            'Review is turned off for your account',
                           ReviewMode.all =>
                             'New matches — you review everything',
                           ReviewMode.rules => 'New matches go to your review',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
+import '../widgets/navigation/back_title_header.dart';
 import '../models/goal.dart';
 import '../models/amanah.dart';
 import '../providers/amanah_provider.dart';
@@ -65,135 +66,118 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       backgroundColor: context.nc.scaffold,
       body: Stack(
         children: [
-          CustomScrollView(
-            slivers: [
-              // ── App bar ────────────────────────────────────────────────────
-              SliverAppBar(
-                expandedHeight: 0,
-                floating: true,
-                snap: true,
-                backgroundColor: context.nc.scaffold,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                leading: IconButton(
-                  icon: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 18,
-                    color: context.nc.textPrimary,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                title: Text(
-                  'Goals',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: context.nc.textPrimary,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                centerTitle: false,
-              ),
-
-              // ── Hero: what's available for goals ────────────────────────────
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                sliver: SliverToBoxAdapter(
-                  child: CashFlowHero(
-                    summary: summary,
-                    debt: debt,
-                    debtLoading: debtLoading,
-                    goals: state.goals,
-                    currency: currency,
-                  ),
-                ),
-              ),
-
-              // ── Virtual-goals explainer ──────────────────────────────────────
-              const SliverToBoxAdapter(
-                child: DismissibleInfoBanner(
-                  storageKey: 'goals_virtual_explainer',
-                  title: 'Goals are virtual',
-                  message:
-                      'They\'re just for tracking progress toward a target — creating '
-                      'or funding one never moves money or touches your real account '
-                      'balances.',
-                  margin: EdgeInsets.fromLTRB(20, 12, 20, 4),
-                ),
-              ),
-
-              // ── First-load skeleton ─────────────────────────────────────────
-              if (showSkeleton)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Container(
-                      decoration: glassSurfaceDecoration(context, radius: 20),
-                      child: const Column(
-                        children: [
-                          GoalCardSkeleton(),
-                          GoalCardSkeleton(),
-                          GoalCardSkeleton(),
-                        ],
+          Column(
+            children: [
+              const BackTitleHeader(title: 'Goals'),
+              Expanded(
+                child: CustomScrollView(
+                  slivers: [
+                    // ── Hero: what's available for goals ────────────────────────────
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: CashFlowHero(
+                          summary: summary,
+                          debt: debt,
+                          debtLoading: debtLoading,
+                          goals: state.goals,
+                          currency: currency,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              // ── Error state ───────────────────────────────────────────────────
-              else if (showError)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _CenteredInRemainingSpace(
-                    child: FetchErrorState(
-                      onRetry: () => ref.read(goalsProvider.notifier).fetch(),
-                    ),
-                  ),
-                )
-              // ── Empty state ──────────────────────────────────────────────────
-              else if (showEmptyState)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _CenteredInRemainingSpace(
-                    child: AppEmptyState(
-                      icon: Icons.flag_rounded,
-                      title: 'No goals yet',
-                      message:
-                          'Create a goal and whatever is left after your\nexpenses and debts will flow toward it.',
-                    ),
-                  ),
-                )
-              // ── Goal cards ────────────────────────────────────────────────────
-              else ...[
-                // Completed goals sink to their own section: they no longer draw
-                // from the monthly split, so leaving them mixed in would make the
-                // active list read as busier than it is. Colour index comes from
-                // the goal's position in the *full* list, so a card keeps its
-                // colour when it moves between sections.
-                if (activeGoals.isNotEmpty) ...[
-                  _SectionLabel(
-                    completedGoals.isEmpty ? 'YOUR GOALS' : 'IN PROGRESS',
-                  ),
-                  _GoalCardGroup(
-                    goals: activeGoals,
-                    colorIndexOf: (g) => state.goals.indexOf(g),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
-                if (completedGoals.isNotEmpty) ...[
-                  const _SectionLabel('COMPLETED'),
-                  _GoalCardGroup(
-                    goals: completedGoals,
-                    colorIndexOf: (g) => state.goals.indexOf(g),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
-              ],
 
-              // Room for the add button under a scrolling list. Not under the
-              // empty/error placeholder: that already fills the screen exactly, and
-              // anything after it made the page scroll by this much for no reason.
-              if (!showEmptyState && !showError)
-                const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                    // ── Virtual-goals explainer ──────────────────────────────────────
+                    const SliverToBoxAdapter(
+                      child: DismissibleInfoBanner(
+                        storageKey: 'goals_virtual_explainer',
+                        title: 'Goals are virtual',
+                        message:
+                            'They\'re just for tracking progress toward a target — creating '
+                            'or funding one never moves money or touches your real account '
+                            'balances.',
+                        margin: EdgeInsets.fromLTRB(20, 12, 20, 4),
+                      ),
+                    ),
+
+                    // ── First-load skeleton ─────────────────────────────────────────
+                    if (showSkeleton)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: Container(
+                            decoration: glassSurfaceDecoration(
+                              context,
+                              radius: 20,
+                            ),
+                            child: const Column(
+                              children: [
+                                GoalCardSkeleton(),
+                                GoalCardSkeleton(),
+                                GoalCardSkeleton(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    // ── Error state ───────────────────────────────────────────────────
+                    else if (showError)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _CenteredInRemainingSpace(
+                          child: FetchErrorState(
+                            onRetry: () =>
+                                ref.read(goalsProvider.notifier).fetch(),
+                          ),
+                        ),
+                      )
+                    // ── Empty state ──────────────────────────────────────────────────
+                    else if (showEmptyState)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _CenteredInRemainingSpace(
+                          child: AppEmptyState(
+                            icon: Icons.flag_rounded,
+                            title: 'No goals yet',
+                            message:
+                                'Create a goal and whatever is left after your\nexpenses and debts will flow toward it.',
+                          ),
+                        ),
+                      )
+                    // ── Goal cards ────────────────────────────────────────────────────
+                    else ...[
+                      // Completed goals sink to their own section: they no longer draw
+                      // from the monthly split, so leaving them mixed in would make the
+                      // active list read as busier than it is. Colour index comes from
+                      // the goal's position in the *full* list, so a card keeps its
+                      // colour when it moves between sections.
+                      if (activeGoals.isNotEmpty) ...[
+                        _SectionLabel(
+                          completedGoals.isEmpty ? 'YOUR GOALS' : 'IN PROGRESS',
+                        ),
+                        _GoalCardGroup(
+                          goals: activeGoals,
+                          colorIndexOf: (g) => state.goals.indexOf(g),
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                      ],
+                      if (completedGoals.isNotEmpty) ...[
+                        const _SectionLabel('COMPLETED'),
+                        _GoalCardGroup(
+                          goals: completedGoals,
+                          colorIndexOf: (g) => state.goals.indexOf(g),
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                      ],
+                    ],
+
+                    // Room for the add button under a scrolling list. Not under the
+                    // empty/error placeholder: that already fills the screen exactly, and
+                    // anything after it made the page scroll by this much for no reason.
+                    if (!showEmptyState && !showError)
+                      const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                  ],
+                ),
+              ),
             ],
           ),
           Positioned(

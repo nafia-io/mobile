@@ -8,6 +8,7 @@ import '../../utils/calendar_date.dart';
 import '../../utils/currency_format.dart';
 import '../action_sheet_menu.dart';
 import '../date_picker_field.dart';
+import '../brand_hero_card.dart';
 import '../skeleton_text.dart';
 
 // ── Palette for goal segments ─────────────────────────────────────────────────
@@ -76,39 +77,15 @@ class CashFlowHero extends StatelessWidget {
     final contributions = _thisMonthContributions();
     String money(double v) => incomplete ? '—' : fmt.format(v);
 
-    // Same anatomy as the Wallet's net-worth card (label, 32px figure, hairline,
-    // an equal-width stat row), on the brand gradient instead of the surface.
-    const figureStyle = TextStyle(
-      color: Colors.white,
-      fontSize: 32,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.8,
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: NafiaGradients.brand,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: NafiaShadows.brandGlow(),
-      ),
+    return BrandHeroCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'AVAILABLE FOR GOALS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: Colors.white.withValues(alpha: 0.7),
-            ),
-          ),
+          const HeroLabel('Available for goals'),
           const SizedBox(height: 8),
           if (debtLoading)
             SkeletonText(
-              style: figureStyle,
+              style: heroFigureStyle,
               sample: r'$0,000.00',
               color: Colors.white,
               minOpacity: 0.20,
@@ -117,33 +94,33 @@ class CashFlowHero extends StatelessWidget {
           else
             Text(
               incomplete ? '—' : fmt.format(available),
-              style: figureStyle,
+              style: heroFigureStyle,
             ),
           const SizedBox(height: 16),
-          Divider(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+          const HeroDivider(),
           const SizedBox(height: 14),
           // The sum itself — income − expenses − debts — as three equal slots
           // split by hairlines, exactly like Cash / Assets / Liabilities.
           Row(
             children: [
               Expanded(
-                child: _FlowStat(
+                child: HeroStat(
                   label: 'Income',
                   value: money(summary.totalIncome),
                   color: const Color(0xFF6EE7B7),
                 ),
               ),
-              const _StatDivider(),
+              const HeroStatDivider(),
               Expanded(
-                child: _FlowStat(
+                child: HeroStat(
                   label: 'Expenses',
                   value: money(summary.totalExpenses),
                   color: const Color(0xFFFCA5A5),
                 ),
               ),
-              const _StatDivider(),
+              const HeroStatDivider(),
               Expanded(
-                child: _FlowStat(
+                child: HeroStat(
                   label: 'Debts',
                   value: incomplete ? '—' : fmt.format(debt.total),
                   color: const Color(0xFFFCD34D),
@@ -154,7 +131,7 @@ class CashFlowHero extends StatelessWidget {
           ),
           if (!debtLoading && goals.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Divider(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+            const HeroDivider(),
             const SizedBox(height: 12),
             Text(
               heroFooter(
@@ -242,82 +219,6 @@ String heroFooter({
     return '${fmt.format(contributions[only.id])} going to ${only.name} this month$suffix';
   }
   return 'Funding ${active.length} goals this month$suffix';
-}
-
-/// One term of the sum — the Wallet's `_MiniStat` on the brand gradient: a colour
-/// dot and label over the amount, centred in its slot. The value scales down
-/// rather than clipping, since three amounts share one row.
-class _FlowStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final bool loading;
-
-  const _FlowStat({
-    required this.label,
-    required this.value,
-    required this.color,
-    this.loading = false,
-  });
-
-  static const _valueStyle = TextStyle(
-    fontSize: 14,
-    color: Colors.white,
-    fontWeight: FontWeight.w700,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: Colors.white.withValues(alpha: 0.7),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        if (loading)
-          SkeletonText(
-            style: _valueStyle,
-            sample: r'$0,000.00',
-            color: Colors.white,
-            align: Alignment.center,
-            minOpacity: 0.20,
-            maxOpacity: 0.45,
-          )
-        else
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(value, maxLines: 1, style: _valueStyle),
-          ),
-      ],
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 30, color: Colors.white.withValues(alpha: 0.18));
 }
 
 // ── Single Goal Card ──────────────────────────────────────────────────────────

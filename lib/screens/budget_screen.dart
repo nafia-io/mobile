@@ -21,7 +21,7 @@ import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
 import '../widgets/insights/month_picker.dart';
-import '../widgets/nafia_app_bar.dart';
+import '../widgets/navigation/back_title_header.dart';
 import '../widgets/reports/month_pill.dart';
 import '../widgets/top_toast.dart';
 
@@ -74,21 +74,29 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: const NafiaAppBar(title: 'Budgets'),
-      body: budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
-          ? const BudgetScreenSkeleton()
-          : budgetsState.error != null && budgetsState.overview.budgets.isEmpty
-          ? Center(
-              child: FetchErrorState(
-                onRetry: () => ref
-                    .read(budgetsProvider.notifier)
-                    .fetch(
-                      year: selectedMonth.year,
-                      month: selectedMonth.month,
+      body: Column(
+        children: [
+          const BackTitleHeader(title: 'Budgets'),
+          Expanded(
+            child:
+                budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
+                ? const BudgetScreenSkeleton()
+                : budgetsState.error != null &&
+                      budgetsState.overview.budgets.isEmpty
+                ? Center(
+                    child: FetchErrorState(
+                      onRetry: () => ref
+                          .read(budgetsProvider.notifier)
+                          .fetch(
+                            year: selectedMonth.year,
+                            month: selectedMonth.month,
+                          ),
                     ),
-              ),
-            )
-          : _BudgetBody(selectedMonth: selectedMonth, board: board),
+                  )
+                : _BudgetBody(selectedMonth: selectedMonth, board: board),
+          ),
+        ],
+      ),
     );
   }
 }

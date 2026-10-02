@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../config/theme.dart';
+import '../widgets/nafia_app_bar.dart';
 
 class ZakatScreen extends StatelessWidget {
   const ZakatScreen({super.key});
@@ -10,23 +10,7 @@ class ZakatScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          color: context.nc.textPrimary,
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          'Zakat',
-          style: TextStyle(
-            color: context.nc.textPrimary,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
-        ),
-      ),
+      appBar: const NafiaAppBar(title: 'Zakat'),
       body: SafeArea(
         top: false,
         child: ListView(

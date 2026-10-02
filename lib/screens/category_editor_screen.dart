@@ -198,10 +198,7 @@ class _CategoryEditorScreenState extends ConsumerState<CategoryEditorScreen> {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
-      appBar: NafiaAppBar(
-        title: _isNew ? 'New category' : 'Edit category',
-        titleSize: 17,
-      ),
+      appBar: NafiaAppBar(title: _isNew ? 'New category' : 'Edit category'),
       body: SafeArea(
         child: Column(
           children: [

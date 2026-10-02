@@ -15,6 +15,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/islamic_header_background.dart';
+import '../widgets/navigation/header_back_button.dart';
 
 import '../widgets/glass_card.dart';
 
@@ -417,7 +418,7 @@ class _ProfileHeader extends ConsumerWidget {
               Positioned(
                 left: 20,
                 top: 12,
-                child: _HeaderBackButton(onTap: () => context.pop()),
+                child: HeaderBackButton(onTap: () => context.pop()),
               ),
               Positioned(
                 left: 68,
@@ -507,32 +508,6 @@ class _ProfileHeader extends ConsumerWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _HeaderBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: Colors.white,
-          size: 18,
         ),
       ),
     );
