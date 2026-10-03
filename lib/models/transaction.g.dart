@@ -36,6 +36,10 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
       ? const []
       : _transactionsFromJson(json['refunds']),
   refundedAmount: (json['refundedAmount'] as num?)?.toDouble() ?? 0.0,
+  splitShare: (json['splitShare'] as num?)?.toDouble(),
+  splitPayments: json['splitPayments'] == null
+      ? const []
+      : _transactionsFromJson(json['splitPayments']),
   seen: json['seen'] as bool? ?? true,
   tagIds:
       (json['tagIds'] as List<dynamic>?)?.map((e) => e as String).toList() ??

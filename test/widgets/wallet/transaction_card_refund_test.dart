@@ -167,4 +167,16 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'a foreign currency shares the caption\'s line after a bullet, and stands alone without one',
+    (tester) async {
+      await pump(tester, tx(amount: -500, refund: true, currency: 'CAD'));
+      expect(find.text('Refund · CAD'), findsOneWidget);
+      expect(find.text('CAD'), findsNothing, reason: 'no line of its own');
+
+      await pump(tester, tx(amount: 30, currency: 'CAD'));
+      expect(find.text('CAD'), findsOneWidget);
+    },
+  );
 }

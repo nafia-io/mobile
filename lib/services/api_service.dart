@@ -1552,20 +1552,24 @@ class ApiService {
   }
 
   /// Says what a transaction is — normal, a transfer between the user's own
-  /// accounts, a refund of an earlier purchase, or ignored (left out of income
-  /// and spending) — paired with
+  /// accounts, a refund of an earlier purchase, a split, or ignored (left out
+  /// of income and spending) — paired with
   /// [counterpartExternalId] when given (a transfer's other half, or the
-  /// purchase a refund gives back). A person's answer is final: no later sync
+  /// purchase a refund gives back). A split names either [splitShare] (what the
+  /// person's share was) or [splitPaymentIds] (the credits that paid back the
+  /// rest) — exactly one. A person's answer is final: no later sync
   /// re-classifies it. The server refreshes every figure the change moved
   /// before answering, and answers with the transaction's full detail (its
   /// counterpart included) and, in [KindChange.related], every *other* row the
   /// change moved — the other half a transfer was let go of, the purchase a
-  /// refund now points at or no longer does — each as it now stands. Throws on
-  /// failure.
+  /// refund now points at or no longer does, the payments a split connected or
+  /// let go of — each as it now stands. Throws on failure.
   static Future<KindChange> setTransactionKind(
     String externalId,
     TransactionKind kind, {
     String? counterpartExternalId,
+    double? splitShare,
+    List<String>? splitPaymentIds,
   }) async {
     final encoded = Uri.encodeComponent(externalId);
     final res = await _put(
@@ -1575,6 +1579,9 @@ class ApiService {
         'kind': kind.wire,
         if (counterpartExternalId != null)
           'counterpartExternalId': counterpartExternalId,
+        if (splitShare != null) 'shareAmount': splitShare,
+        if (splitPaymentIds != null && splitPaymentIds.isNotEmpty)
+          'paymentExternalIds': splitPaymentIds,
       }),
     );
     if (res.statusCode != 200) {
@@ -1592,17 +1599,28 @@ class ApiService {
 
   /// What [externalId] could be paired with if it were [kind], most likely
   /// first — equal-and-opposite rows on the user's other accounts for a
-  /// transfer, earlier purchases (the same merchant first) for a refund.
-  /// List-row shape. Throws on failure.
+  /// transfer, earlier purchases (the same merchant first) for a refund, and
+  /// for a split purchase the credits that may have paid part of it back
+  /// (peer payments and even shares first). For a split, [query] (words and/or
+  /// an amount, `25` finds 25.00–25.99) and [widen] reach further than the
+  /// default window around the purchase. List-row shape. Throws on failure.
   static Future<List<Transaction>> fetchKindCandidates(
     String externalId,
-    TransactionKind kind,
-  ) async {
+    TransactionKind kind, {
+    String? query,
+    bool widen = false,
+  }) async {
     final encoded = Uri.encodeComponent(externalId);
     final res = await _get(
       Uri.parse(
         '${AppConfig.baseUrl}/api/finances/transactions/$encoded/kind-candidates',
-      ).replace(queryParameters: {'kind': kind.wire}),
+      ).replace(
+        queryParameters: {
+          'kind': kind.wire,
+          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+          if (widen) 'widen': 'true',
+        },
+      ),
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200) {

@@ -670,7 +670,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   ];
 
   /// What a transaction is (see `TransactionKind`), as the type filter offers
-  /// it: income and expenses are the ordinary two, and transfer, refund and
+  /// it: income and expenses are the ordinary two, and transfer, refund, split
+  /// (the split purchases and the payments toward them) and
   /// ignored are the other kinds — each shows exactly its own rows. Too many
   /// for one segmented row on a small phone, so they are pills.
   static const _typeOptions = [
@@ -679,6 +680,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     ('expense', 'Expenses'),
     ('transfer', 'Transfers'),
     ('refund', 'Refunds'),
+    ('split', 'Splits'),
     ('ignored', 'Ignored'),
   ];
 

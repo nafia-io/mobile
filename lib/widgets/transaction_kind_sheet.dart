@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -9,6 +12,7 @@ import '../providers/accounts_provider.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
 import 'animated_sliver_list.dart' show kListItemMotion;
+import 'keyboard_safe_sheet_height.dart';
 import 'skeleton_text.dart';
 
 /// A person's answer to "what is this transaction?" — its [kind], and what it
@@ -29,10 +33,22 @@ class KindChoice {
   final List<Transaction> linkRefunds;
   final List<Transaction> unlinkRefunds;
 
+  /// For [TransactionKind.split] only: the person's share of the purchase.
+  /// With [splitPayments] it is what is left after them (worked out here so
+  /// the row can show it before the server answers); without, it is the amount
+  /// they entered and what is sent.
+  final double? splitShare;
+
+  /// For a split: the credits connected as having paid back the rest. Empty
+  /// when the person entered their share instead — a split is one or the other.
+  final List<Transaction> splitPayments;
+
   const KindChoice(this.kind, [this.counterpart])
     : applyKind = true,
       linkRefunds = const [],
-      unlinkRefunds = const [];
+      unlinkRefunds = const [],
+      splitShare = null,
+      splitPayments = const [];
 
   const KindChoice.withRefunds(
     this.kind,
@@ -40,7 +56,18 @@ class KindChoice {
     required this.applyKind,
     this.linkRefunds = const [],
     this.unlinkRefunds = const [],
-  });
+  }) : splitShare = null,
+       splitPayments = const [];
+
+  /// A split, by [share] (entered) or by [payments] (connected).
+  const KindChoice.split({
+    required double this.splitShare,
+    this.splitPayments = const [],
+  }) : kind = TransactionKind.split,
+       counterpart = null,
+       applyKind = true,
+       linkRefunds = const [],
+       unlinkRefunds = const [];
 }
 
 /// [kindPresentation] for a transaction as it actually stands: a purchase that
@@ -88,6 +115,16 @@ class KindChoice {
     label: 'Sadaqah',
     explanation: 'Given as charity, not spending',
   ),
+  TransactionKind.split => (
+    icon: Icons.call_split_rounded,
+    label: 'Split',
+    explanation: 'Others paid part — only your share counts as spending',
+  ),
+  TransactionKind.splitPayment => (
+    icon: Icons.group_outlined,
+    label: 'Split payment',
+    explanation: 'Someone paying their part back — not income',
+  ),
 };
 
 /// Asks what [transaction] is. Resolves to the choice, or **null when
@@ -113,6 +150,8 @@ Future<KindChoice?> showTransactionKindSheet(
   BuildContext context,
   Transaction transaction, {
   Future<List<Transaction>> Function(TransactionKind kind)? loadCandidates,
+  Future<List<Transaction>> Function({String? query, bool widen})?
+  loadSplitCandidates,
 }) {
   return showModalBottomSheet<KindChoice>(
     context: context,
@@ -127,19 +166,30 @@ Future<KindChoice?> showTransactionKindSheet(
       loadCandidates:
           loadCandidates ??
           (kind) => ApiService.fetchKindCandidates(transaction.id, kind),
+      loadSplitCandidates:
+          loadSplitCandidates ??
+          ({query, widen = false}) => ApiService.fetchKindCandidates(
+            transaction.id,
+            TransactionKind.split,
+            query: query,
+            widen: widen,
+          ),
     ),
   );
 }
 
-enum _Step { root, transfer, refundOf, refundedBy }
+enum _Step { root, transfer, refundOf, refundedBy, split }
 
 class _TransactionKindSheet extends ConsumerStatefulWidget {
   final Transaction transaction;
   final Future<List<Transaction>> Function(TransactionKind kind) loadCandidates;
+  final Future<List<Transaction>> Function({String? query, bool widen})
+  loadSplitCandidates;
 
   const _TransactionKindSheet({
     required this.transaction,
     required this.loadCandidates,
+    required this.loadSplitCandidates,
   });
 
   @override
@@ -185,6 +235,8 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
         _candidates[step] ??= widget.loadCandidates(kind);
         if (step == _Step.refundedBy) _learnLinkedRefunds();
         _go(step);
+      case TransactionKind.split:
+        _go(_Step.split);
       case _:
         break;
     }
@@ -241,6 +293,10 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
           : const KindChoice(TransactionKind.ignored),
     );
   }
+
+  /// A credit already counted as someone's share of a split: the row only says
+  /// so (it is made through the purchase), and choosing it changes nothing.
+  void _keepSplitPayment() => Navigator.pop(context);
 
   // ── Transfer, and a credit's refund: one pairing, the tap is the answer ────
 
@@ -329,10 +385,9 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-        ),
+      // Keyboard-safe: the split step has a field to type in.
+      child: KeyboardSafeSheetHeight(
+        fraction: 0.8,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,7 +456,20 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
       emptyText: 'No earlier purchase this could refund.',
     ),
     _Step.refundedBy => _refundedByStep(),
+    _Step.split => _splitStep(),
   };
+
+  Widget _splitStep() {
+    // Read here, in build, and handed down: the step builds on its own element.
+    final accounts = ref.watch(accountsProvider.select((s) => s.accounts));
+    return _SplitStep(
+      transaction: _tx,
+      loadCandidates: widget.loadSplitCandidates,
+      accountLabel: (t) => _accountLabel(accounts, t),
+      onBack: () => _go(_Step.root),
+      onDone: (choice) => Navigator.pop(context, choice),
+    );
+  }
 
   // ── Step 1: the four types, one group ──────────────────────────────────────
 
@@ -422,6 +490,15 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
         kind: TransactionKind.refund,
         onTap: () => _open(TransactionKind.refund),
       ),
+      // Splitting is for a purchase: money that went out. A purchase that has
+      // been refunded is one or the other for now — it counts net of the
+      // refund, and a split counts net of the payments.
+      if (_isOutgoing && !_isRefundedPurchase)
+        (kind: TransactionKind.split, onTap: () => _open(TransactionKind.split)),
+      // A credit already counted as part of a split says so (and is changed to
+      // anything else by picking that); it is never *made* one from here.
+      if (tx.kind == TransactionKind.splitPayment)
+        (kind: TransactionKind.splitPayment, onTap: _keepSplitPayment),
       (kind: TransactionKind.ignored, onTap: _chooseIgnored),
     ];
     return Column(
@@ -445,7 +522,10 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
                     kind: o.kind,
                     selected: current == o.kind,
                     // A row that opens a second step says so.
-                    opensStep: o.kind.isPair,
+                    opensStep:
+                        o.kind == TransactionKind.transfer ||
+                        o.kind == TransactionKind.refund ||
+                        o.kind == TransactionKind.split,
                     explanation: _explain(o.kind),
                     onTap: o.onTap,
                   ),
@@ -460,6 +540,10 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
   /// A refund row says which end of it this is, since it is the same word for
   /// both.
   String _explain(TransactionKind kind) {
+    if (kind == TransactionKind.split && _tx.isSplit && _tx.splitShare != null) {
+      return 'Your share is ${formatAmount(_tx.splitShare!, _tx.isoCurrencyCode)} '
+          'of ${formatAmount(_tx.displayAmount, _tx.isoCurrencyCode)}';
+    }
     if (kind != TransactionKind.refund)
       return kindPresentation(kind).explanation;
     if (!_isOutgoing) return kindPresentation(kind).explanation;
@@ -720,6 +804,605 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
     final a = accounts.where((a) => a.id == t.accountExternalId).firstOrNull;
     if (a == null) return null;
     return a.mask.isNotEmpty ? '${a.name} ••${a.mask}' : a.name;
+  }
+}
+
+// ── Split ─────────────────────────────────────────────────────────────────────
+
+/// The split step: what the person's share of a purchase was, said one of two
+/// ways — typed in (cash, "we split it evenly", a payment from outside the
+/// linked accounts) or by connecting the credits that paid the rest back. A
+/// split is exactly one of them, so choosing one clears the other, and the
+/// share at the top is always the answer: typed, or the amount less what the
+/// ticked credits gave.
+///
+/// The credits are the server's ranking of what is plausibly a part of this
+/// purchase (peer payments and even shares first, soonest after the bill
+/// first); when the one they mean is not there they can search by words or an
+/// amount, or look further back.
+class _SplitStep extends StatefulWidget {
+  final Transaction transaction;
+  final Future<List<Transaction>> Function({String? query, bool widen})
+  loadCandidates;
+  final String? Function(Transaction) accountLabel;
+  final VoidCallback onBack;
+  final ValueChanged<KindChoice> onDone;
+
+  const _SplitStep({
+    required this.transaction,
+    required this.loadCandidates,
+    required this.accountLabel,
+    required this.onBack,
+    required this.onDone,
+  });
+
+  @override
+  State<_SplitStep> createState() => _SplitStepState();
+}
+
+class _SplitStepState extends State<_SplitStep> {
+  static const _debounce = Duration(milliseconds: 350);
+
+  late final TextEditingController _share;
+  final TextEditingController _search = TextEditingController();
+  Timer? _timer;
+
+  /// The credits ticked as having paid part of it, in the order they were ticked.
+  late Map<String, Transaction> _ticked;
+  late final Set<String> _initialTicked;
+  late final double? _initialShare;
+
+  String _query = '';
+  bool _widen = false;
+  bool _touched = false;
+  late Future<List<Transaction>> _candidates;
+
+  Transaction get _tx => widget.transaction;
+  double get _total => _tx.displayAmount;
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = _tx;
+    _ticked = {
+      for (final p in tx.isSplit ? tx.splitPayments : const <Transaction>[])
+        p.id: p,
+    };
+    _initialTicked = {..._ticked.keys};
+    _initialShare = tx.isSplit ? tx.splitShare : null;
+    // A split that has an entered share (no payments) shows it in the field.
+    // (A list row knows the share but not where it came from; the candidates
+    // say, once they arrive — see _learnLinked.)
+    _share = TextEditingController(
+      text: tx.isSplit && tx.splitShare != null ? _plain(tx.splitShare!) : '',
+    );
+    _candidates = _load();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _share.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<List<Transaction>> _load() {
+    final future = widget.loadCandidates(
+      query: _query.isEmpty ? null : _query,
+      widen: _widen,
+    );
+    future.then(_learnLinked).catchError((_) {});
+    return future;
+  }
+
+  /// The payments already connected to this purchase come back with the
+  /// candidates (kind `splitPayment`, pointing at it). A seed that did not
+  /// carry them (a list row, a review card) learns them here — unless the
+  /// person has already started choosing.
+  void _learnLinked(List<Transaction> rows) {
+    if (!mounted || _touched || _ticked.isNotEmpty) return;
+    final linked = [
+      for (final t in rows)
+        if (t.kind == TransactionKind.splitPayment &&
+            t.counterpartExternalId == _tx.id)
+          t,
+    ];
+    if (linked.isEmpty) return;
+    setState(() {
+      _ticked = {for (final t in linked) t.id: t};
+      _initialTicked
+        ..clear()
+        ..addAll(_ticked.keys);
+      _showDerivedShare();
+    });
+  }
+
+  static String _plain(double v) => v.toStringAsFixed(2);
+
+  /// The field always shows the share: what was typed, or — while credits are
+  /// ticked — what is left after them. Set from code, so it never counts as
+  /// the person typing (which would clear the ticks).
+  void _showDerivedShare() {
+    final text = _ticked.isEmpty
+        ? ''
+        : _plain((_total - _covered).clamp(0.0, _total).toDouble());
+    _share.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  double? get _typed {
+    final text = _share.text.trim().replaceAll(',', '.');
+    return text.isEmpty ? null : double.tryParse(text);
+  }
+
+  double get _covered =>
+      _ticked.values.fold(0.0, (sum, t) => sum + t.amount.abs());
+
+  bool get _typedInvalid {
+    if (_share.text.trim().isEmpty) return false;
+    final v = _typed;
+    return v == null || v < 0 || v > _total + 0.005;
+  }
+
+  /// The person's share as it currently stands, or null while nothing has been
+  /// said (so no split can be saved yet).
+  double? get _shareValue => _ticked.isNotEmpty
+      ? (_total - _covered).clamp(0.0, _total).toDouble()
+      : (_typedInvalid ? null : _typed);
+
+  bool get _changed {
+    final now = _shareValue;
+    if (now == null) return false;
+    if (!_tx.isSplit) return true;
+    return !(_ticked.keys.toSet().length == _initialTicked.length &&
+            _ticked.keys.toSet().containsAll(_initialTicked)) ||
+        (_ticked.isEmpty && (_initialShare == null || (now - _initialShare).abs() > 0.004));
+  }
+
+  void _setShareText(String text) {
+    _touched = true;
+    setState(() {
+      _share.text = text;
+      _share.selection = TextSelection.collapsed(offset: text.length);
+      _ticked = {};
+    });
+  }
+
+  void _toggle(Transaction t) {
+    _touched = true;
+    setState(() {
+      _ticked = _ticked.containsKey(t.id)
+          ? ({..._ticked}..remove(t.id))
+          : {..._ticked, t.id: t};
+      _showDerivedShare();
+    });
+  }
+
+  void _onSearch(String text) {
+    _timer?.cancel();
+    _timer = Timer(_debounce, () {
+      if (!mounted || text.trim() == _query) return;
+      setState(() {
+        _query = text.trim();
+        _candidates = _load();
+      });
+    });
+  }
+
+  void _lookFurther() => setState(() {
+    _widen = true;
+    _candidates = _load();
+  });
+
+  void _save() {
+    final share = _shareValue;
+    if (share == null) return;
+    widget.onDone(
+      KindChoice.split(
+        splitShare: share,
+        splitPayments: _ticked.values.toList(),
+      ),
+    );
+  }
+
+  List<Transaction> _rows(List<Transaction> fetched) => [
+    ..._ticked.values,
+    ...fetched.where((t) => !_ticked.containsKey(t.id)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = _tx.isoCurrencyCode;
+    final share = _shareValue;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(
+          title: 'Split this',
+          subtitle:
+              '${_tx.merchantName ?? _tx.title} · '
+              '${formatAmount(_total, currency)} out',
+          onBack: widget.onBack,
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _shareCard(currency, share),
+                const SizedBox(height: 12),
+                _evenSplits(),
+                const SizedBox(height: 24),
+                Text(
+                  'Or connect what others paid back',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _searchField(),
+                const SizedBox(height: 12),
+                _candidateList(),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: SizedBox(
+            height: 52,
+            child: ElevatedButton(
+              key: const ValueKey('split-save'),
+              onPressed: _changed ? _save : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: NafiaColors.brand,
+                foregroundColor: Colors.white,
+                // Disabled it is still the brand's button, just quieter — a
+                // beige slab with grey text read as a broken control.
+                disabledBackgroundColor: NafiaColors.brand.withValues(
+                  alpha: 0.28,
+                ),
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.9),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+              child: const Text(
+                'Save split',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One card that is the answer: "Your share" as a big editable number on the
+  /// left, what was paid and what others covered on the right. Typing in it
+  /// replaces any ticked credits; ticking credits fills it in.
+  Widget _shareCard(String? currency, double? share) {
+    final symbol = NumberFormat.simpleCurrency(
+      name: (currency ?? 'USD').toUpperCase(),
+    ).currencySymbol;
+    final covered = _total - (share ?? _total);
+    final invalid = _typedInvalid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: context.nc.surfaceAlt,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: invalid ? context.nc.negative : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your share',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                    TextField(
+                      key: const ValueKey('split-share-field'),
+                      controller: _share,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      ],
+                      onChanged: (_) {
+                        _touched = true;
+                        // A typed share and connected payments are two ways
+                        // of saying the same thing: typing replaces the ticks.
+                        setState(() {
+                          if (_share.text.trim().isNotEmpty) _ticked = {};
+                        });
+                      },
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: context.nc.textPrimary,
+                      ),
+                      cursorColor: NafiaColors.brand,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.only(top: 2),
+                        prefixText: symbol,
+                        prefixStyle: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: context.nc.textMuted,
+                        ),
+                        hintText: '0.00',
+                        hintStyle: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: context.nc.textMuted.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'You paid ${formatAmount(_total, currency)}',
+                    style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    covered > 0.004
+                        ? 'Others covered ${formatAmount(covered, currency)}'
+                        : 'Nobody else yet',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: covered > 0.004
+                          ? context.nc.positive
+                          : context.nc.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (invalid)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              'Can’t be more than ${formatAmount(_total, currency)}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.nc.negative,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// "Split evenly: 2 · 3 · 4" — three equal buttons in one row, so the common
+  /// cases are one tap and never wrap onto a second line.
+  Widget _evenSplits() {
+    return Row(
+      children: [
+        for (final ways in const [2, 3, 4]) ...[
+          if (ways != 2) const SizedBox(width: 8),
+          Expanded(
+            child: _WaysButton(
+              key: ValueKey('split-ways-$ways'),
+              ways: ways,
+              selected:
+                  _ticked.isEmpty &&
+                  _typed != null &&
+                  ((_typed! - _total / ways).abs() < 0.006),
+              onTap: () => _setShareText((_total / ways).toStringAsFixed(2)),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _searchField() => TextField(
+    key: const ValueKey('split-search-field'),
+    controller: _search,
+    onChanged: _onSearch,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: 'Search by name or amount',
+      prefixIcon: const Icon(Icons.search_rounded),
+      suffixIcon: _search.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Clear search',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () {
+                _search.clear();
+                _onSearch('');
+              },
+            ),
+    ),
+  );
+
+  Widget _candidateList() {
+    return FutureBuilder<List<Transaction>>(
+      future: _candidates,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const _Group(
+            children: [
+              _CandidateSkeleton(),
+              _CandidateSkeleton(),
+              _CandidateSkeleton(),
+            ],
+          );
+        }
+        if (snap.hasError) {
+          return _LoadError(
+            onRetry: () => setState(() => _candidates = _load()),
+          );
+        }
+        final rows = _rows(snap.data!);
+        final covered = _covered;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _query.isNotEmpty
+                      ? 'Nothing matches “$_query”.'
+                      : 'No payments on file around this purchase.',
+                  style: TextStyle(fontSize: 13, color: context.nc.textMuted),
+                ),
+              )
+            else
+              _Group(
+                children: [
+                  for (final t in rows)
+                    () {
+                      final ticked = _ticked.containsKey(t.id);
+                      // More than what is left of the purchase can't have been
+                      // a part of it. (Unticking always can.)
+                      final tooMuch =
+                          !ticked && covered + t.amount.abs() > _total + 0.005;
+                      return _CandidateRow(
+                        transaction: t,
+                        account: widget.accountLabel(t),
+                        note: tooMuch ? 'More than what’s left' : null,
+                        selected: ticked,
+                        multi: true,
+                        enabled: !tooMuch,
+                        onTap: () => _toggle(t),
+                      );
+                    }(),
+                ],
+              ),
+            if (!_widen && _query.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('split-look-further'),
+                    onPressed: _lookFurther,
+                    style: TextButton.styleFrom(
+                      foregroundColor: NafiaColors.brand,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 10,
+                      ),
+                      minimumSize: const Size(48, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.history_rounded, size: 18),
+                    label: const Text(
+                      'Look further back and ahead',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One of the even-split shortcuts: an equal-width outlined button in the
+/// brand colour (filled when it is what is currently entered), so it reads as
+/// tappable rather than as a disabled chip.
+class _WaysButton extends StatelessWidget {
+  final int ways;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WaysButton({
+    super.key,
+    required this.ways,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Split $ways ways',
+      excludeSemantics: true,
+      child: Material(
+        color: selected
+            ? NafiaColors.brand.withValues(alpha: 0.10)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? NafiaColors.brand : context.nc.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SizedBox(
+            height: 48,
+            child: Center(
+              child: Text(
+                '÷ $ways',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? NafiaColors.brand : context.nc.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

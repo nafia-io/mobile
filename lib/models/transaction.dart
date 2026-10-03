@@ -24,21 +24,32 @@ enum TransactionType { income, expense, transfer }
 ///    than as an ordinary expense, and listed in the Sadaqah tab. (It used to be
 ///    a separate switch beside the type; it is a type now, so it can no longer
 ///    also be ignored, a transfer or a refund — a row is exactly one of these.)
+///  - [split]: a purchase the user paid in full but owes only part of. Still
+///    spending, in its own category and month, but counted at the user's
+///    *share* ([Transaction.splitShare]) — an amount they entered, or the
+///    purchase less the [splitPayment] credits connected to it. Always a
+///    person's decision.
+///  - [splitPayment]: money somebody paid back for their part of a [split]
+///    purchase. Left out of income and spending (the purchase it names is
+///    already counted net of it), like a transfer.
 enum TransactionKind {
   normal('NORMAL'),
   transfer('TRANSFER'),
   refund('REFUND'),
   ignored('IGNORED'),
-  sadaqah('SADAQAH');
+  sadaqah('SADAQAH'),
+  split('SPLIT'),
+  splitPayment('SPLIT_PAYMENT');
 
   final String wire;
   const TransactionKind(this.wire);
 
   /// Whether a row of this kind is one half of a pair, so has a counterpart.
-  bool get isPair => this == transfer || this == refund;
+  bool get isPair => this == transfer || this == refund || this == splitPayment;
 
   /// Whether a row of this kind is dropped from every income and expense figure.
-  bool get leavesTotals => this == transfer || this == ignored;
+  bool get leavesTotals =>
+      this == transfer || this == ignored || this == splitPayment;
 
   static TransactionKind fromWire(Object? value) => TransactionKind.values
       .firstWhere((k) => k.wire == value, orElse: () => TransactionKind.normal);
@@ -166,6 +177,22 @@ class Transaction {
   @JsonKey(defaultValue: 0.0)
   final double refundedAmount;
 
+  /// For a [TransactionKind.split] purchase: what it counts for — the user's
+  /// share, either an amount they entered or the purchase less
+  /// [splitPayments]. Populated like [refundedAmount]: the detail response
+  /// carries it inline, and the list attaches it from its sibling
+  /// `splitShares` map via [withSplitShare] (the share is not on the row — it
+  /// may depend on other rows). Null for anything that is not a split, and for
+  /// a split row whose share has not been learned yet (then [countedAmount] is
+  /// the whole amount).
+  final double? splitShare;
+
+  /// For a split purchase: the credits connected to it as having paid part of
+  /// it, oldest first. Detail response only; empty everywhere else (a split
+  /// with an *entered* share has none).
+  @JsonKey(fromJson: _transactionsFromJson)
+  final List<Transaction> splitPayments;
+
   /// Whether the user has seen this transaction. False means it is waiting in
   /// the review queue (`seen_at IS NULL` server-side — there is no separate
   /// "needs review" flag). Defaults to true when absent, so an older server
@@ -242,6 +269,8 @@ class Transaction {
     this.counterpart,
     this.refunds = const [],
     this.refundedAmount = 0.0,
+    this.splitShare,
+    this.splitPayments = const [],
     this.seen = true,
     this.account = '',
     this.itemId = '',
@@ -253,6 +282,8 @@ class Transaction {
   bool get isTransfer => kind == TransactionKind.transfer;
   bool get isRefund => kind == TransactionKind.refund;
   bool get isIgnored => kind == TransactionKind.ignored;
+  bool get isSplit => kind == TransactionKind.split;
+  bool get isSplitPayment => kind == TransactionKind.splitPayment;
 
   /// Whether this counts as sadaqah — a type now, decided by a person, a rule
   /// or a category on the server, no longer a flag beside the type.
@@ -270,6 +301,16 @@ class Transaction {
 
   /// Absolute value — always positive for display.
   double get displayAmount => amount.abs();
+
+  /// What this row counts for in the totals, signed like [amount]: the user's
+  /// share for a split (once known), otherwise the amount itself. (Whether it
+  /// counts at all is [TransactionKind.leavesTotals]'s question.)
+  double get countedAmount =>
+      isSplit && splitShare != null ? splitShare! : amount;
+
+  /// For a split: how much of what was paid somebody else covered. 0 for
+  /// anything else, and for a split whose share is not known yet.
+  double get splitCovered => isSplit ? (amount - countedAmount) : 0;
 
   /// Human-readable category name, e.g. "Groceries".
   String get categoryName => category ?? '';
@@ -307,6 +348,8 @@ class Transaction {
     Object? counterpart = _keep,
     Object? refunds = _keep,
     Object? refundedAmount = _keep,
+    Object? splitShare = _keep,
+    Object? splitPayments = _keep,
   }) => Transaction(
     id: id,
     accountExternalId: accountExternalId,
@@ -347,6 +390,10 @@ class Transaction {
     refundedAmount: refundedAmount == _keep
         ? this.refundedAmount
         : refundedAmount as double,
+    splitShare: splitShare == _keep ? this.splitShare : splitShare as double?,
+    splitPayments: splitPayments == _keep
+        ? this.splitPayments
+        : splitPayments as List<Transaction>,
     seen: seen == _keep ? this.seen : seen as bool,
     account: account == _keep ? this.account : account as String,
     itemId: itemId == _keep ? this.itemId : itemId as String,
@@ -377,6 +424,10 @@ class Transaction {
   /// `refunded` map, attached after parsing like [withTags].
   Transaction withRefunded(double amount) => _copyWith(refundedAmount: amount);
 
+  /// Returns a copy carrying a split's share — the list's sibling
+  /// `splitShares` map, attached after parsing like [withRefunded].
+  Transaction withSplitShare(double share) => _copyWith(splitShare: share);
+
   /// Returns a copy carrying the refunds linked to it, with [refundedAmount]
   /// kept in step (what came back, positive). The review queue's sibling
   /// `refunds` map attaches them after parsing, like [withCounterpart]; an
@@ -400,6 +451,8 @@ class Transaction {
     counterpart: from.counterpart,
     refunds: from.refunds,
     refundedAmount: from.refundedAmount,
+    splitShare: from.splitShare,
+    splitPayments: from.splitPayments,
   );
 
   /// Returns a copy carrying its counterpart row — the review queue's sibling
@@ -412,11 +465,29 @@ class Transaction {
   Transaction withKind(TransactionKind kind, {Transaction? counterpart}) =>
       _copyWith(
         kind: kind,
-        // Only a transfer or a refund has another half.
+        // Only a transfer, a refund or a split payment has another half.
         counterpartExternalId: kind.isPair ? counterpart?.id : null,
         counterpart: kind.isPair ? counterpart : null,
         kindManual: true,
+        // A share and its payments belong to a split and to nothing else.
+        splitShare: null,
+        splitPayments: const <Transaction>[],
       );
+
+  /// Returns a copy as a person just made it a split: manual, counted at
+  /// [share], with [payments] the credits connected to cover the rest (none
+  /// when they entered the share instead).
+  Transaction withSplit({
+    required double share,
+    List<Transaction> payments = const [],
+  }) => _copyWith(
+    kind: TransactionKind.split,
+    counterpartExternalId: null,
+    counterpart: null,
+    kindManual: true,
+    splitShare: share,
+    splitPayments: payments,
+  );
 
   /// Returns a copy with the note changed (null/empty clears it) — [hasNote]
   /// updates in the same call, via [_copyWith]'s own derivation.

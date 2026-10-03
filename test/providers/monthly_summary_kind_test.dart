@@ -15,6 +15,8 @@ void main() {
     bool transfer = false,
     bool refund = false,
     bool ignored = false,
+    double? splitShare,
+    bool splitPayment = false,
   }) => Transaction(
     id: id,
     accountExternalId: 'acc-1',
@@ -27,7 +29,12 @@ void main() {
         ? TransactionKind.refund
         : ignored
         ? TransactionKind.ignored
+        : splitPayment
+        ? TransactionKind.splitPayment
+        : splitShare != null
+        ? TransactionKind.split
         : TransactionKind.normal,
+    splitShare: splitShare,
   );
 
   test('transfers count as nothing and refunds come off spending', () {
@@ -49,5 +56,24 @@ void main() {
     expect(summary.totalExpenses, 50);
     expect(summary.totalIncome, 2000);
     expect(summary.netFlow, 1950);
+  });
+
+  test('a split counts at its share, and its payments are not income', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final notifier = c.read(transactionsProvider.notifier);
+    notifier.state = notifier.state.copyWith(
+      transactions: [
+        tx('dinner', 90, splitShare: 60),
+        tx('venmo', -30, splitPayment: true),
+        tx('pay', -2000),
+      ],
+    );
+
+    final summary = c.read(monthlySummaryProvider(DateTime(2026, 9)));
+
+    expect(summary.totalExpenses, 60);
+    expect(summary.totalIncome, 2000);
+    expect(summary.netFlow, 1940);
   });
 }

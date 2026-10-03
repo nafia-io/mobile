@@ -106,6 +106,12 @@ class WalletTransactionCard extends ConsumerWidget {
   /// refund is money in that comes off spending rather than counting as income.
   bool get _showRefundMark => showKind && tx.isRefund;
 
+  /// A split purchase: the amount is the user's share, and a glyph in the
+  /// subtitle line says it is one (and, to a screen reader, what was paid). A split payment is money in that is the purchase's,
+  /// not income — muted and named, like a refund.
+  bool get _showSplitMark => showKind && tx.isSplit;
+  bool get _showSplitPaymentMark => showKind && tx.isSplitPayment;
+
   /// A purchase that has been (fully or partly) refunded says so under its
   /// amount — the refund is a different row, so without this the purchase reads
   /// as money that is simply gone. Never for the refund itself or a transfer.
@@ -251,12 +257,17 @@ class WalletTransactionCard extends ConsumerWidget {
         ? (tx.isFullyRefunded
               ? 'Refunded'
               : '${formatAmount(tx.refundedAmount, tx.isoCurrencyCode)} refunded')
-        : (_showRefundMark ? 'Refund' : null);
+        : _showRefundMark
+        ? 'Refund'
+        : _showSplitPaymentMark
+        ? 'Split payment'
+        : null;
 
     final amountDisplay = isTransfer
         ? formatAmount(tx.displayAmount, tx.isoCurrencyCode)
         : formatSignedAmount(
-            isIncome ? tx.displayAmount : -tx.displayAmount,
+            // A split purchase counts at the user's share.
+            isIncome ? tx.displayAmount : -tx.countedAmount.abs(),
             tx.isoCurrencyCode,
           );
     // "$" alone doesn't say whether this is a USD or CAD row — only worth
@@ -288,6 +299,16 @@ class WalletTransactionCard extends ConsumerWidget {
           label: 'Counts as sadaqah',
           icon: Icons.volunteer_activism_outlined,
           color: NafiaColors.gold,
+        ),
+      // A split says so in the subtitle line, with a glyph like its siblings —
+      // never a line under the amount, which would make this row taller than
+      // every other one.
+      if (_showSplitMark)
+        (
+          label:
+              'Split, your share of ${formatAmount(tx.displayAmount, tx.isoCurrencyCode)}',
+          icon: Icons.call_split_rounded,
+          color: NafiaColors.brand,
         ),
       if (_showIgnoredMark)
         (
@@ -444,6 +465,7 @@ class WalletTransactionCard extends ConsumerWidget {
                           isTransfer ||
                               _showIgnoredMark ||
                               _showRefundMark ||
+                              _showSplitPaymentMark ||
                               (_showRefunded && tx.isFullyRefunded)
                           ? context.nc.textMuted
                           : (isIncome
@@ -460,22 +482,38 @@ class WalletTransactionCard extends ConsumerWidget {
                     Semantics(
                       label: amountCaption == 'Refund'
                           ? 'Refund, comes off spending'
+                          : amountCaption == 'Split payment'
+                          ? 'Split payment, not income'
                           : amountCaption,
                       excludeSemantics: true,
-                      child: Text(
-                        amountCaption,
-                        style: TextStyle(
+                      // The currency rides on the caption's line, after a
+                      // bullet, instead of taking a line of its own — one
+                      // line under the amount, never two.
+                      child: Text.rich(
+                        TextSpan(
+                          text: amountCaption,
+                          style: TextStyle(
+                            color: _showRefunded
+                                ? context.nc.positive
+                                : context.nc.textMuted,
+                          ),
+                          children: [
+                            if (foreignCurrencyCode != null)
+                              TextSpan(
+                                text: ' · $foreignCurrencyCode',
+                                style: TextStyle(color: context.nc.textMuted),
+                              ),
+                          ],
+                        ),
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.1,
-                          color: _showRefunded
-                              ? context.nc.positive
-                              : context.nc.textMuted,
                         ),
                       ),
                     ),
                   ],
-                  if (foreignCurrencyCode != null) ...[
+                  if (amountCaption == null && foreignCurrencyCode != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       foreignCurrencyCode,

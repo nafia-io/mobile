@@ -84,6 +84,8 @@ class ReviewCardContent extends ConsumerWidget {
         ? Icons.swap_horiz_rounded
         : transaction.isRefund
         ? Icons.assignment_return_outlined
+        : transaction.isSplitPayment
+        ? Icons.group_outlined
         : transaction.isIgnored
         ? Icons.visibility_off_outlined
         : isIncome
@@ -150,7 +152,8 @@ class ReviewCardContent extends ConsumerWidget {
                               : formatSignedAmount(
                                   isIncome
                                       ? transaction.displayAmount
-                                      : -transaction.displayAmount,
+                                      // A split counts at the user's share.
+                                      : -transaction.countedAmount.abs(),
                                   transaction.isoCurrencyCode,
                                 ),
                           pending: transaction.pending,
@@ -393,9 +396,22 @@ class _KindBannerState extends ConsumerState<_KindBanner> {
   /// would "not refunded" mean?).
   Transaction? get _subject {
     final tx = widget.transaction;
+    // A split payment is made, and so unmade, through its purchase: there is
+    // no one-tap here for it (the Type chip still changes it).
+    if (tx.isSplitPayment) return null;
     if (tx.kind != TransactionKind.normal) return tx;
     return tx.refunds.length == 1 ? tx.refunds.single : null;
   }
+
+  /// What "Undo" puts back for [subject]: its kind and pairing — and, for a
+  /// split, the payments or the share it had.
+  static KindChoice _restore(Transaction subject, Transaction? counterpart) =>
+      subject.isSplit
+      ? KindChoice.split(
+          splitShare: subject.splitShare ?? subject.displayAmount,
+          splitPayments: subject.splitPayments,
+        )
+      : KindChoice(subject.kind, counterpart);
 
   Future<void> _separate() async {
     final subject = _subject;
@@ -420,6 +436,7 @@ class _KindBannerState extends ConsumerState<_KindBanner> {
           : switch (subject.kind) {
               TransactionKind.refund => 'Marked as not a refund',
               TransactionKind.transfer => 'Marked as not a transfer',
+              TransactionKind.split => 'No longer split',
               _ => 'Now counted again',
             },
       actionLabel: 'Undo',
@@ -430,7 +447,7 @@ class _KindBannerState extends ConsumerState<_KindBanner> {
       onAction: () => applyTransactionKind(
         host,
         subject,
-        KindChoice(subject.kind, fromPurchase ? purchase : subject.counterpart),
+        _restore(subject, fromPurchase ? purchase : subject.counterpart),
       ),
     );
   }
@@ -520,6 +537,7 @@ class _KindBannerState extends ConsumerState<_KindBanner> {
                     : switch (tx.kind) {
                         TransactionKind.refund => 'Not a refund',
                         TransactionKind.transfer => 'Not a transfer',
+                        TransactionKind.split => 'Not split',
                         _ => 'Count it',
                       },
                 style: const TextStyle(

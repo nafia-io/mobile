@@ -120,9 +120,10 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
 
   for (final tx in monthTransactions) {
     // Out of income and expenses, same as the server's totals — this is the
-    // loading/offline stand-in for them, so it must agree. A transfer and an
-    // ignored row are neither; a refund is money back that comes off spending,
-    // never income (its amount is negative, so adding it subtracts).
+    // loading/offline stand-in for them, so it must agree. A transfer, an
+    // ignored row and a split payment are none of them income or spending; a
+    // refund is money back that comes off spending, never income (its amount
+    // is negative, so adding it subtracts).
     if (tx.kind.leavesTotals) continue;
     if (tx.isRefund) {
       totalExpenses += tx.amount;
@@ -132,7 +133,9 @@ final monthlySummaryProvider = Provider.family<MonthlySummary, DateTime>((
       // Plaid sign convention: income transactions carry a negative amount.
       totalIncome += -tx.amount;
     } else {
-      totalExpenses += tx.amount;
+      // A split purchase counts at the user's share (anything else, at its
+      // own amount) — the server folds it the same way.
+      totalExpenses += tx.countedAmount;
     }
   }
 

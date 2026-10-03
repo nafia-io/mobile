@@ -342,7 +342,8 @@ class CategoryTransactionRow extends StatelessWidget {
 
           // Amount
           Text(
-            formatAmount(tx.amount, tx.isoCurrencyCode),
+            // A split purchase counts at the user's share, like the category's total.
+            formatAmount(tx.countedAmount, tx.isoCurrencyCode),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

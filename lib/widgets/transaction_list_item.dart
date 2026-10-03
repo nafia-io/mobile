@@ -166,13 +166,15 @@ class TransactionListItem extends ConsumerWidget {
                     : formatSignedAmount(
                         isIncome
                             ? transaction.displayAmount
-                            : -transaction.displayAmount,
+                            // A split purchase counts at the user's share.
+                            : -transaction.countedAmount.abs(),
                         transaction.isoCurrencyCode,
                       ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: isTransfer
+                  // A transfer or a split payment is not income or spending.
+                  color: isTransfer || transaction.isSplitPayment
                       ? context.nc.textMuted
                       : (isIncome
                             ? context.nc.positive

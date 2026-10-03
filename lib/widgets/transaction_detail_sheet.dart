@@ -289,6 +289,8 @@ class TransactionDetailContent extends ConsumerWidget {
         ? Icons.swap_horiz_rounded
         : transaction.isRefund
         ? Icons.assignment_return_outlined
+        : transaction.isSplitPayment
+        ? Icons.group_outlined
         : transaction.isIgnored
         ? Icons.visibility_off_outlined
         : isIncome
@@ -397,13 +399,19 @@ class TransactionDetailContent extends ConsumerWidget {
                     // not the obvious thing its sign says.
                     if (isTransfer ||
                         transaction.isRefund ||
-                        transaction.isRefunded) ...[
+                        transaction.isRefunded ||
+                        transaction.isSplit ||
+                        transaction.isSplitPayment) ...[
                       const SizedBox(height: 4),
                       Text(
                         isTransfer
                             ? 'Transfer between your accounts'
                             : transaction.isRefund
                             ? 'Refund · comes off your spending'
+                            : transaction.isSplitPayment
+                            ? 'Split payment · not counted as income'
+                            : transaction.isSplit
+                            ? _splitCaption(transaction)
                             : transaction.isFullyRefunded
                             ? 'Refunded in full'
                             : '${formatAmount(transaction.refundedAmount, transaction.isoCurrencyCode)} '
@@ -452,7 +460,8 @@ class TransactionDetailContent extends ConsumerWidget {
                               : formatSignedAmount(
                                   isIncome
                                       ? transaction.displayAmount
-                                      : -transaction.displayAmount,
+                                      // A split counts at the user's share.
+                                      : -transaction.countedAmount.abs(),
                                   transaction.isoCurrencyCode,
                                 ),
                           style: TextStyle(
@@ -1731,6 +1740,15 @@ Future<bool> applyTransactionKind(
       transaction.id,
       choice.kind,
       counterpartExternalId: choice.counterpart?.id,
+      // A split names its payments or its share, never both: the payments when
+      // any were connected (the server works the share out from them).
+      splitShare: choice.kind == TransactionKind.split &&
+              choice.splitPayments.isEmpty
+          ? choice.splitShare
+          : null,
+      splitPaymentIds: choice.kind == TransactionKind.split
+          ? [for (final p in choice.splitPayments) p.id]
+          : null,
     );
     final edits = transactionEditsFor(context);
     edits.publish(transaction.id, (t) => t.withKindState(change.transaction));
@@ -1833,7 +1851,28 @@ String? describeKindPairing(Transaction transaction, List<Account> accounts) {
       return 'Left out of income and spending';
     case TransactionKind.sadaqah:
       return null;
+    case TransactionKind.split:
+      final share = transaction.splitShare;
+      final paid = formatAmount(
+        transaction.displayAmount,
+        transaction.isoCurrencyCode,
+      );
+      if (share == null) return 'Others paid part of $paid';
+      return 'Your share ${formatAmount(share, transaction.isoCurrencyCode)} of $paid';
+    case TransactionKind.splitPayment:
+      if (other == null) return 'Toward a split purchase';
+      return 'Toward ${other.merchantName ?? other.title} · '
+          '${DateFormat('MMM d').format(other.date)}';
   }
+}
+
+/// "Your share of $90.00 · $30.00 paid by others" — the line under a split's
+/// amount, which is the share, not what left the account.
+String _splitCaption(Transaction t) {
+  final paid = formatAmount(t.displayAmount, t.isoCurrencyCode);
+  if (t.splitShare == null) return 'Split · you paid $paid';
+  return 'Your share of $paid · '
+      '${formatAmount(t.splitCovered, t.isoCurrencyCode)} paid by others';
 }
 
 /// What this transaction is — normal, a transfer between the user's own
@@ -1986,7 +2025,19 @@ class _LinkedStripState extends ConsumerState<_LinkedStrip>
       final other = t.counterpart;
       return other == null
           ? const []
-          : [_Link(other, t.isRefund ? 'Refund of' : 'Other half')];
+          : [
+              _Link(
+                other,
+                t.isRefund
+                    ? 'Refund of'
+                    : t.isSplitPayment
+                    ? 'Split payment for'
+                    : 'Other half',
+              ),
+            ];
+    }
+    if (t.isSplit) {
+      return [for (final p in t.splitPayments) _Link(p, 'Paid back by')];
     }
     return [for (final r in t.refunds) _Link(r, 'Refunded by')];
   }

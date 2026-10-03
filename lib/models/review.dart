@@ -67,6 +67,9 @@ class ReviewQueuePage {
             .toList(),
       ),
     );
+    // Split card id → the user's share, so a split's card says what it counts
+    // for (it is not on the row). Only splits appear.
+    final splitShares = json['splitShares'] as Map<String, dynamic>? ?? const {};
     final txs = (json['transactions'] as List<dynamic>? ?? const [])
         .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
         .map((t) => tags[t.id] == null ? t : t.withTags(tags[t.id]!))
@@ -76,6 +79,11 @@ class ReviewQueuePage {
               : t.withCounterpart(counterparts[t.id]),
         )
         .map((t) => refunds[t.id] == null ? t : t.withRefunds(refunds[t.id]!))
+        .map(
+          (t) => splitShares[t.id] == null
+              ? t
+              : t.withSplitShare((splitShares[t.id] as num).toDouble()),
+        )
         .toList();
     return ReviewQueuePage(
       mode: ReviewMode.fromWire(json['mode']),
