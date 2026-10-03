@@ -172,7 +172,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 child: WizardStepIndicator(
                   labels: _kPhaseLabels,
                   currentPhase: _phase,

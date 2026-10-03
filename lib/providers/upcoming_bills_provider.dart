@@ -16,6 +16,13 @@ class UpcomingBillsState {
   /// understated — the UI shows "—" for it, same as budgets / goals / recurring.
   final bool totalIncomplete;
 
+  /// Every bill due in [windowDays] — [bills] is capped by the request, so this is
+  /// the number to show. Null on an older server (use `bills.length`).
+  final int? count;
+
+  /// The window the server counted, in days; null on an older server.
+  final int? windowDays;
+
   final bool isLoading;
 
   /// True when the backend is still pulling fresh data from Plaid (last
@@ -29,11 +36,16 @@ class UpcomingBillsState {
     this.total,
     this.currency,
     this.totalIncomplete = false,
+    this.count,
+    this.windowDays,
     this.isLoading = false,
     this.isSyncing = false,
     this.error,
     this.lastFetchedAt,
   });
+
+  /// How many bills are due, preferring the server's whole count over the capped rows.
+  int get dueCount => count ?? bills.length;
 
   // While syncing, lastFetchedAt is intentionally left unset so isStale stays
   // true — the next screen visit retries automatically, on top of the manual
@@ -47,6 +59,8 @@ class UpcomingBillsState {
     double? total,
     String? currency,
     bool? totalIncomplete,
+    int? count,
+    int? windowDays,
     bool? isLoading,
     bool isSyncing = false,
     String? error,
@@ -56,6 +70,8 @@ class UpcomingBillsState {
     total: total ?? this.total,
     currency: currency ?? this.currency,
     totalIncomplete: totalIncomplete ?? this.totalIncomplete,
+    count: count ?? this.count,
+    windowDays: windowDays ?? this.windowDays,
     isLoading: isLoading ?? this.isLoading,
     isSyncing: isSyncing,
     error: error,
@@ -82,6 +98,8 @@ class UpcomingBillsNotifier extends Notifier<UpcomingBillsState> {
             total: dto.totalAmount,
             currency: dto.currency,
             totalIncomplete: dto.totalIncomplete,
+            count: dto.count,
+            windowDays: dto.windowDays,
             isLoading: false,
             lastFetchedAt: DateTime.now(),
           );

@@ -165,3 +165,33 @@ OutstandingDebt outstandingDebt(Iterable<AmanahRecord> records) {
   }
   return OutstandingDebt(total: total, incomplete: incomplete);
 }
+
+/// `GET /api/amanah/summary` — Home's Amana figure: what is still owed **to** the
+/// user ([lent], open loans given) minus what they still **owe** ([owed], open
+/// debts), in their reporting [currency]. The same outstanding balances the Deen
+/// tab's overviews show, netted on the server. [net] is negative when the user owes
+/// more than is owed to them. [incomplete] means a currency couldn't be converted, so
+/// the figures understate — show `—`.
+class AmanahSummary {
+  final String currency;
+  final double owed;
+  final double lent;
+  final double net;
+  final bool incomplete;
+
+  const AmanahSummary({
+    required this.currency,
+    required this.owed,
+    required this.lent,
+    required this.net,
+    required this.incomplete,
+  });
+
+  factory AmanahSummary.fromJson(Map<String, dynamic> j) => AmanahSummary(
+    currency: j['currency'] as String? ?? 'USD',
+    owed: (j['owed'] as num?)?.toDouble() ?? 0,
+    lent: (j['lent'] as num?)?.toDouble() ?? 0,
+    net: (j['net'] as num?)?.toDouble() ?? 0,
+    incomplete: j['incomplete'] as bool? ?? false,
+  );
+}

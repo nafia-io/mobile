@@ -274,17 +274,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
                 const SizedBox(height: 24),
                 // ── Islamic Finance Tools ──────────────────────────────────
-                Padding(
+                const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'ISLAMIC FINANCE TOOLS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
+                  child: HomeSectionHeader('Islamic finance'),
                 ),
                 const SizedBox(height: 12),
                 const Padding(
@@ -293,17 +285,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
                 const SizedBox(height: 24),
                 // ── Overview: Budgets, Goals, Upcoming Bills ────────────────
-                Padding(
+                const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    'OVERVIEW',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: context.nc.textMuted,
-                    ),
-                  ),
+                  child: HomeSectionHeader('Overview'),
                 ),
                 const SizedBox(height: 12),
                 const Padding(

@@ -114,6 +114,12 @@ class HomeSummary {
   final DebtSummary? debtYear;
   final DebtSummary? debtAllTime;
 
+  /// Sadaqah for the current month, sent with every slide — the tools row shows
+  /// "given this month" whichever slide the hero is on, so it can't depend on
+  /// the month slide having been swiped to. Null on an older server (the row then
+  /// falls back to [month]).
+  final MonthSadaqah? monthSadaqah;
+
   const HomeSummary({
     this.currency = 'USD',
     required this.netWorth,
@@ -127,6 +133,7 @@ class HomeSummary {
     this.debtMonth,
     this.debtYear,
     this.debtAllTime,
+    this.monthSadaqah,
   });
 
   DebtSummary? debtFor(HomePeriod p) => switch (p) {
@@ -178,6 +185,9 @@ class HomeSummary {
       debtMonth: period == HomePeriod.month ? debt : null,
       debtYear: period == HomePeriod.year ? debt : null,
       debtAllTime: period == HomePeriod.all ? debt : null,
+      monthSadaqah: j['monthSadaqah'] is Map
+          ? MonthSadaqah.fromJson(j['monthSadaqah'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -197,9 +207,33 @@ class HomeSummary {
     debtMonth: fresh.debtMonth ?? debtMonth,
     debtYear: fresh.debtYear ?? debtYear,
     debtAllTime: fresh.debtAllTime ?? debtAllTime,
+    monthSadaqah: fresh.monthSadaqah ?? monthSadaqah,
   );
 
+  /// This month's sadaqah for the tools row: the dedicated figure the server
+  /// sends, else the month slide's own total (an older server), else null — not
+  /// loaded yet, which the row shows as "—", never as a made-up zero.
+  MonthSadaqah? get sadaqahThisMonth =>
+      monthSadaqah ??
+      (month == null
+          ? null
+          : MonthSadaqah(amount: month!.sadaqah, incomplete: month!.incomplete));
+
   static const zero = HomeSummary(netWorth: 0, accountCount: 0);
+}
+
+/// Sadaqah given in the current month, in the summary's currency. [incomplete]
+/// means a conversion it needed failed, so [amount] understates — show "—".
+class MonthSadaqah {
+  final double amount;
+  final bool incomplete;
+
+  const MonthSadaqah({required this.amount, this.incomplete = false});
+
+  factory MonthSadaqah.fromJson(Map<String, dynamic> j) => MonthSadaqah(
+    amount: (j['amount'] as num?)?.toDouble() ?? 0,
+    incomplete: j['incomplete'] as bool? ?? false,
+  );
 }
 
 /// The Home hero's Debt chip — `HomeSummary.debt`. [change] is null when the
@@ -373,11 +407,20 @@ class UpcomingBillsDto {
   final String? currency;
   final bool totalIncomplete;
 
+  /// Every bill due in the window — [bills] is capped by the request's limit, so
+  /// this (not `bills.length`) is the number to show. Null on an older server.
+  final int? count;
+
+  /// The look-ahead window the server counted, in days. Null on an older server.
+  final int? windowDays;
+
   const UpcomingBillsDto({
     required this.bills,
     this.totalAmount,
     this.currency,
     this.totalIncomplete = false,
+    this.count,
+    this.windowDays,
   });
 
   factory UpcomingBillsDto.fromJson(Map<String, dynamic> j) => UpcomingBillsDto(
@@ -387,6 +430,8 @@ class UpcomingBillsDto {
     totalAmount: (j['totalAmount'] as num?)?.toDouble(),
     currency: j['currency'] as String?,
     totalIncomplete: j['totalIncomplete'] as bool? ?? false,
+    count: (j['count'] as num?)?.toInt(),
+    windowDays: (j['windowDays'] as num?)?.toInt(),
   );
 }
 
@@ -2606,6 +2651,19 @@ class ApiService {
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => AmanahRecord.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// `GET /api/amanah/summary` — the net position Home's Amana tile shows, computed
+  /// and converted into the reporting currency on the server.
+  static Future<AmanahSummary> fetchAmanahSummary() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/summary'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchAmanahSummary: ${res.body}');
+    }
+    return AmanahSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   static Future<AmanahRecord> createAmanah({

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/amanah.dart';
 import '../services/api_service.dart';
+import 'amanah_summary_provider.dart';
 import 'goal_history_provider.dart';
 import 'goals_provider.dart';
 
@@ -48,6 +49,11 @@ class AmanahNotifier extends Notifier<AmanahState> {
       ref.read(goalsProvider.notifier).fetch();
     }
     ref.invalidate(goalHistoryProvider);
+    // Home's Amana tile is the net of these same records — refetch (keeping the
+    // old figure up meanwhile) rather than invalidate, so it never flashes a skeleton.
+    if (ref.exists(amanahSummaryProvider)) {
+      ref.read(amanahSummaryProvider.notifier).fetch();
+    }
   }
 
   @override

@@ -20,6 +20,7 @@ void main() {
 
     for (final provider in const [
       'amanahProvider',
+      'amanahSummaryProvider',
       'goalHistoryProvider',
       'roundUpsProvider',
       'sadaqahProvider',
@@ -70,6 +71,7 @@ void main() {
     final sweep = _sweep();
     for (final provider in const [
       'amanahProvider',
+      'amanahSummaryProvider',
       'goalHistoryProvider',
       'sadaqahProvider',
     ]) {

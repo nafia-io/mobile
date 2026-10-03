@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -13,7 +15,9 @@ import '../../models/budget.dart';
 import '../../models/goal.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/budgets_provider.dart';
+import '../../providers/amanah_summary_provider.dart';
 import '../../providers/goals_provider.dart';
+import '../../providers/home_summary_provider.dart';
 import '../../providers/upcoming_bills_provider.dart';
 import '../recurring/merchant_logo.dart';
 import '../../utils/budget_status.dart';
@@ -22,6 +26,7 @@ import '../../services/api_service.dart';
 import '../../services/home_hero_page_pref.dart';
 import '../../services/home_bento_order_pref.dart';
 import '../../widgets/islamic_header_background.dart';
+import '../budgets/budget_progress_bar.dart';
 import '../progress_ring.dart';
 import '../skeleton_text.dart';
 import '../nafia_mark.dart';
@@ -782,7 +787,7 @@ class _StatChip extends StatelessWidget {
 // Quick Actions
 // ─────────────────────────────────────────────────────────────────────────────
 
-class QuickActions extends StatelessWidget {
+class QuickActions extends ConsumerWidget {
   final VoidCallback onBillsTap;
   final VoidCallback onBudgetsTap;
   final VoidCallback onGoalsTap;
@@ -797,35 +802,48 @@ class QuickActions extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Bills due in the server's look-ahead window — the same count the Upcoming
+    // Bills tile prints, so the pill and the tile can never disagree. (Not the
+    // listed rows: the server caps those.)
+    final billsDue = ref.watch(upcomingBillsProvider.select((s) => s.dueCount));
     return GlassCard(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(6, 18, 6, 16),
+      borderRadius: BorderRadius.circular(24),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _QuickActionItem(
-            feature: FeatureIcon.bills,
-            label: 'Bills',
-            color: NafiaColors.gold,
-            onTap: onBillsTap,
+          Expanded(
+            child: _QuickActionItem(
+              feature: FeatureIcon.bills,
+              label: 'Bills',
+              color: NafiaColors.gold,
+              badgeCount: billsDue,
+              onTap: onBillsTap,
+            ),
           ),
-          _QuickActionItem(
-            feature: FeatureIcon.budgets,
-            label: 'Budgets',
-            color: NafiaColors.brand,
-            onTap: onBudgetsTap,
+          Expanded(
+            child: _QuickActionItem(
+              feature: FeatureIcon.budgets,
+              label: 'Budgets',
+              color: NafiaColors.brand,
+              onTap: onBudgetsTap,
+            ),
           ),
-          _QuickActionItem(
-            feature: FeatureIcon.goals,
-            label: 'Goals',
-            color: context.nc.violet,
-            onTap: onGoalsTap,
+          Expanded(
+            child: _QuickActionItem(
+              feature: FeatureIcon.goals,
+              label: 'Goals',
+              color: context.nc.violet,
+              onTap: onGoalsTap,
+            ),
           ),
-          _QuickActionItem(
-            feature: FeatureIcon.reports,
-            label: 'Reports',
-            color: const Color(0xFF0D9488),
-            onTap: onReportsTap,
+          Expanded(
+            child: _QuickActionItem(
+              feature: FeatureIcon.reports,
+              label: 'Reports',
+              color: const Color(0xFF0D9488),
+              onTap: onReportsTap,
+            ),
           ),
         ],
       ),
@@ -839,11 +857,15 @@ class _QuickActionItem extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
+  /// A small gold count on the badge's corner; 0 draws nothing.
+  final int badgeCount;
+
   const _QuickActionItem({
     required this.feature,
     required this.label,
     required this.color,
     this.onTap,
+    this.badgeCount = 0,
   });
 
   @override
@@ -851,19 +873,69 @@ class _QuickActionItem extends StatelessWidget {
     return PressableScale(
       onTap: onTap,
       scale: 0.92,
-      child: Column(
-        children: [
-          FeatureIconBadge(feature: feature, color: color),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: context.nc.textSecondary,
-              fontWeight: FontWeight.w500,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              // The count overhangs the badge's corner.
+              clipBehavior: Clip.none,
+              children: [
+                FeatureIconBadge(feature: feature, color: color),
+                if (badgeCount > 0)
+                  Positioned(
+                    top: -5,
+                    right: -6,
+                    child: _CountPill(count: badgeCount),
+                  ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.nc.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The count on a quick action's badge — gold, ringed in the card's own
+/// surface so it reads as sitting on the badge rather than merging into it.
+/// Capped at "9+" for display only.
+class _CountPill extends StatelessWidget {
+  final int count;
+
+  const _CountPill({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('home-bills-count'),
+      constraints: const BoxConstraints(minWidth: 18),
+      height: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: NafiaColors.gold,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: context.nc.surface, width: 2),
+      ),
+      child: Text(
+        count > 9 ? '9+' : '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
       ),
     );
   }
@@ -1054,7 +1126,7 @@ class _HomeOverviewBentoState extends State<HomeOverviewBento>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: context.nc.muted,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(22),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.16 * t),
@@ -1122,11 +1194,11 @@ class _DragProxyLifetimeState extends State<_DragProxyLifetime> {
   }
 }
 
-/// Shared chrome for a bento tile: icon badge + optional drag handle +
-/// chevron header, an uppercase label, then tile-specific [child] content.
-/// The whole tile is one tap target that navigates to the relevant full
-/// screen; a long-press instead starts a reorder drag (see
-/// `ReorderableDelayedDragStartListener` in [HomeOverviewBento]).
+/// Shared chrome for a bento tile: icon badge + title + chevron header, then
+/// tile-specific [child] content. The whole tile is one tap target that
+/// navigates to the relevant full screen; a long-press instead starts a
+/// reorder drag (see `ReorderableDelayedDragStartListener` in
+/// [HomeOverviewBento]).
 class _BentoTile extends StatelessWidget {
   final VoidCallback onTap;
   final FeatureIcon feature;
@@ -1147,6 +1219,7 @@ class _BentoTile extends StatelessWidget {
     return GlassCard(
       onTap: onTap,
       tint: iconColor,
+      borderRadius: BorderRadius.circular(22),
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -1162,7 +1235,19 @@ class _BentoTile extends StatelessWidget {
                   iconSize: 20,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                const Spacer(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                ),
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
@@ -1170,17 +1255,7 @@ class _BentoTile extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-                color: context.nc.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             child,
           ],
         ),
@@ -1188,6 +1263,18 @@ class _BentoTile extends StatelessWidget {
     );
   }
 }
+
+/// The headline figure on every overview tile — one scale, so Budgets, Goals
+/// and Upcoming Bills read as siblings.
+TextStyle _tileFigureStyle(BuildContext context) => GoogleFonts.fraunces(
+  fontSize: 24,
+  fontWeight: FontWeight.w600,
+  color: context.nc.textPrimary,
+  letterSpacing: -0.3,
+);
+
+TextStyle _tileCaptionStyle(BuildContext context) =>
+    TextStyle(fontSize: 12, color: context.nc.textSecondary);
 
 // ── Budgets tile ─────────────────────────────────────────────────────────────
 
@@ -1200,26 +1287,34 @@ class _BudgetsBentoTile extends ConsumerWidget {
     final overview = state.overview;
     final showSkeleton = state.isLoading && overview.budgets.isEmpty;
 
+    void open() => context.push('/budget').then((_) {
+      if (ref.read(budgetsProvider.notifier).consumeMutated()) {
+        ref.invalidate(topBudgetsProvider);
+      }
+    });
+
+    // Nothing to show is a slot to fill, not a tile of grey filler.
+    if (!showSkeleton && state.error == null && overview.budgets.isEmpty) {
+      return _GhostTile(
+        feature: FeatureIcon.budgets,
+        color: NafiaColors.brand,
+        title: 'Create your first budget',
+        subtitle: 'Set a limit, watch your pace.',
+        onTap: open,
+      );
+    }
+
     return _BentoTile(
-      onTap: () => context.push('/budget').then((_) {
-        if (ref.read(budgetsProvider.notifier).consumeMutated()) {
-          ref.invalidate(topBudgetsProvider);
-        }
-      }),
+      onTap: open,
       feature: FeatureIcon.budgets,
       iconColor: NafiaColors.brand,
-      label: 'BUDGETS',
+      label: 'Budgets',
       child: showSkeleton
           ? const _BudgetsBentoSkeleton()
           : state.error != null && overview.budgets.isEmpty
           ? const _SnapshotEmptyState(
               icon: Icons.error_outline_rounded,
               label: 'Could not load budgets.',
-            )
-          : overview.budgets.isEmpty
-          ? const _SnapshotEmptyState(
-              feature: FeatureIcon.budgets,
-              label: 'No budgets set yet — tap to create one.',
             )
           : _BudgetsBentoContent(
               overview: overview,
@@ -1240,18 +1335,22 @@ class _BudgetsBentoContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pct = overview.totalBudgeted > 0
+    // A total that is missing an unconvertible amount understates — blank it
+    // rather than print a number that silently ignores spending.
+    final incomplete = overview.incomplete;
+    final pct = !incomplete && overview.totalBudgeted > 0
         ? (overview.totalSpent / overview.totalBudgeted).clamp(0.0, 1.0)
         : 0.0;
     // Home's budget snapshot is always the current month (fetchTopBudgets
     // takes no year/month — it defaults server-side to "now"), so pace
     // projection is always meaningful here.
+    final pace = MonthPace.forMonth(DateTime.now());
     final ringColor = colorForBudgetStatus(
       context,
       budgetStatusFor(
         spent: overview.totalSpent,
         limit: overview.totalBudgeted,
-        pace: MonthPace.forMonth(DateTime.now()),
+        pace: pace,
       ),
     );
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
@@ -1267,21 +1366,13 @@ class _BudgetsBentoContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    currFmt.format(overview.totalSpent),
-                    style: GoogleFonts.fraunces(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                      color: context.nc.textPrimary,
-                      letterSpacing: -0.3,
-                    ),
+                    incomplete ? '—' : currFmt.format(overview.totalSpent),
+                    style: _tileFigureStyle(context),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'of ${currFmt.format(overview.totalBudgeted)} this month',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: context.nc.textMuted,
-                    ),
+                    style: _tileCaptionStyle(context),
                   ),
                 ],
               ),
@@ -1289,28 +1380,29 @@ class _BudgetsBentoContent extends StatelessWidget {
             const SizedBox(width: 12),
             ProgressRing(
               value: pct,
-              size: 56,
+              size: 58,
               strokeWidth: 6,
               color: ringColor,
-              label: '${(pct * 100).round()}%',
+              label: incomplete ? '—' : '${(pct * 100).round()}%',
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         for (int i = 0; i < overview.budgets.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          _BudgetCategoryRow(
+          if (i > 0) const SizedBox(height: 12),
+          _BudgetBarRow(
             budget: overview.budgets[i],
             currencyCode: currencyCode,
+            pace: pace,
           ),
         ],
         if (overview.totalCount > overview.budgets.length) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
-            '+${overview.totalCount - overview.budgets.length} more',
+            '+${overview.totalCount - overview.budgets.length} more budgets',
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               color: context.nc.textMuted,
             ),
           ),
@@ -1320,50 +1412,66 @@ class _BudgetsBentoContent extends StatelessWidget {
   }
 }
 
-class _BudgetCategoryRow extends StatelessWidget {
+/// One budget: its name and "spent / limit", then the shared
+/// [BudgetProgressBar] (always brand blue — status shows through the numbers,
+/// not the bar; see `colorForBudgetStatus`).
+class _BudgetBarRow extends StatelessWidget {
   final BudgetWithSpending budget;
   final String currencyCode;
+  final MonthPace pace;
 
-  const _BudgetCategoryRow({required this.budget, required this.currencyCode});
+  const _BudgetBarRow({
+    required this.budget,
+    required this.currencyCode,
+    required this.pace,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final color = colorForBudgetStatus(
-      context,
-      budgetStatusFor(
-        spent: budget.spent,
-        limit: budget.monthlyLimit,
-        pace: MonthPace.forMonth(DateTime.now()),
-      ),
+    final status = budgetStatusFor(
+      spent: budget.spent,
+      limit: budget.monthlyLimit,
+      pace: pace,
     );
     final currFmt = currencyFormatFor(currencyCode, decimalDigits: 0);
+    final spentLabel = budget.spentIncomplete
+        ? '—'
+        : currFmt.format(budget.spent);
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            budget.categoryName,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textPrimary,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                budget.categoryName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textPrimary,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Text(
+              '$spentLabel / ${currFmt.format(budget.monthlyLimit)}',
+              style: GoogleFonts.dmMono(
+                fontSize: 11.5,
+                color: !budget.spentIncomplete && status == BudgetStatus.over
+                    ? context.nc.negative
+                    : context.nc.textSecondary,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Text(
-          '${currFmt.format(budget.spent)} / ${currFmt.format(budget.monthlyLimit)}',
-          style: GoogleFonts.dmMono(
-            fontSize: 11,
-            color: context.nc.textSecondary,
-          ),
+        const SizedBox(height: 7),
+        BudgetProgressBar(
+          spent: budget.spentIncomplete ? 0 : budget.spent,
+          limit: budget.monthlyLimit,
+          height: 6,
         ),
       ],
     );
@@ -1501,29 +1609,30 @@ class _GoalsBentoTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(goalsProvider);
     final showSkeleton = state.isLoading && state.goals.isEmpty;
-    final topGoals = state.goals.take(2).toList();
+    final topGoals = state.goals.take(3).toList();
+    void open() => context.push('/goals');
+
+    if (!showSkeleton && state.error == null && topGoals.isEmpty) {
+      return _GhostTile(
+        feature: FeatureIcon.goals,
+        color: context.nc.violet,
+        title: 'Start a savings goal',
+        subtitle: 'Hajj, a home or a rainy day — inshaAllah.',
+        onTap: open,
+      );
+    }
 
     return _BentoTile(
-      onTap: () => context.push('/goals'),
+      onTap: open,
       feature: FeatureIcon.goals,
       iconColor: context.nc.violet,
-      label: 'GOALS',
-      // No longer wrapped in Expanded — that relied on the old side-by-side
-      // Row+IntrinsicHeight layout stretching this tile to Budgets' height.
-      // Now every tile is a standalone full-width entry in a vertical list
-      // (see HomeOverviewBento), so this gets loose (unbounded) height like
-      // the Budgets tile's own empty/error states already do.
+      label: 'Goals',
       child: showSkeleton
           ? const _GoalsBentoSkeleton()
           : state.error != null && topGoals.isEmpty
           ? const _SnapshotEmptyState(
               icon: Icons.error_outline_rounded,
               label: 'Could not load goals.',
-            )
-          : topGoals.isEmpty
-          ? const _SnapshotEmptyState(
-              feature: FeatureIcon.goals,
-              label: 'No goals yet — tap to add one.',
             )
           : _GoalsBentoContent(
               goals: topGoals,
@@ -1564,25 +1673,20 @@ class _GoalsBentoContent extends StatelessWidget {
       children: [
         Text(
           totalSavedIncomplete ? '—' : currFmt.format(totalSaved),
-          style: GoogleFonts.fraunces(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.3,
-          ),
+          style: _tileFigureStyle(context),
         ),
         const SizedBox(height: 2),
         Text(
-          'saved · $totalGoalsCount ${totalGoalsCount == 1 ? "goal" : "goals"}',
-          style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+          totalGoalsCount == 1
+              ? 'saved toward 1 goal'
+              : 'saved across $totalGoalsCount goals',
+          style: _tileCaptionStyle(context),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (int i = 0; i < goals.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              _GoalMiniRing(goal: goals[i]),
-            ],
+            for (final g in goals) Expanded(child: _GoalMiniRing(goal: g)),
           ],
         ),
       ],
@@ -1601,26 +1705,31 @@ class _GoalMiniRing extends StatelessWidget {
       children: [
         ProgressRing(
           value: goal.incomplete ? 0 : goal.progress,
-          size: 44,
-          strokeWidth: 4,
+          size: 54,
+          strokeWidth: 5,
           color: context.nc.violet,
           label: goal.emoji,
-          labelFontSize: 15,
+          labelFontSize: 20,
         ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: 64,
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Text(
             goal.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: context.nc.textSecondary,
+              color: context.nc.textPrimary,
             ),
           ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          goal.incomplete ? '—' : '${(goal.progress * 100).round()}%',
+          style: GoogleFonts.dmMono(fontSize: 11.5, color: context.nc.violet),
         ),
       ],
     );
@@ -1751,6 +1860,8 @@ class _BillsBentoTile extends ConsumerWidget {
     } else {
       child = _BillsBentoContent(
         bills: state.bills,
+        count: state.dueCount,
+        windowDays: state.windowDays,
         total: state.total,
         currency: state.currency,
         incomplete: state.totalIncomplete,
@@ -1761,14 +1872,31 @@ class _BillsBentoTile extends ConsumerWidget {
       onTap: () => context.push('/recurring'),
       feature: FeatureIcon.bills,
       iconColor: NafiaColors.gold,
-      label: 'UPCOMING BILLS',
+      label: 'Upcoming bills',
       child: child,
     );
   }
 }
 
+/// How many bill rows the tile lists before "+N more".
+const int _kBillRows = 3;
+
+/// The look-ahead window assumed only when the server doesn't say (an older
+/// build, before it echoed `windowDays`).
+const int _kFallbackBillWindowDays = 7;
+
+/// The strip draws one cell per day; a window wider than this reads as a smear,
+/// so the tile just omits it.
+const int _kMaxStripDays = 14;
+
 class _BillsBentoContent extends StatelessWidget {
   final List<UpcomingBill> bills;
+
+  /// Every bill due in the window — [bills] is the server-capped rows.
+  final int count;
+
+  /// The window the server counted, in days; null from an older server.
+  final int? windowDays;
 
   /// Server-converted total in [currency] (the reporting currency). Null on an
   /// older server — we then fall back to summing the native rows, exactly the
@@ -1782,6 +1910,8 @@ class _BillsBentoContent extends StatelessWidget {
 
   const _BillsBentoContent({
     required this.bills,
+    required this.count,
+    this.windowDays,
     this.total,
     this.currency,
     this.incomplete = false,
@@ -1797,36 +1927,172 @@ class _BillsBentoContent extends StatelessWidget {
           );
     final sorted = bills.toList()
       ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
-    final soonest = sorted.take(2).toList();
+    final shown = sorted.take(_kBillRows).toList();
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(now.year, now.month, now.day);
+    final window = windowDays ?? _kFallbackBillWindowDays;
+    // Today plus the window: a 7-day window is eight cells.
+    final stripDays = window + 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          totalLabel,
-          style: GoogleFonts.fraunces(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: context.nc.textPrimary,
-            letterSpacing: -0.3,
-          ),
-        ),
+        Text(totalLabel, style: _tileFigureStyle(context)),
         const SizedBox(height: 2),
         Text(
-          '${bills.length} ${bills.length == 1 ? "bill" : "bills"} · next 7 days',
-          style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+          '$count ${count == 1 ? "bill" : "bills"} · '
+          '${window == 1 ? "next day" : "next $window days"}',
+          style: _tileCaptionStyle(context),
         ),
-        const SizedBox(height: 12),
-        for (int i = 0; i < soonest.length; i++) ...[
-          if (i > 0) const SizedBox(height: 6),
+        const SizedBox(height: 14),
+        if (stripDays <= _kMaxStripDays) ...[
+          _BillsWeekStrip(today: day, bills: bills, days: stripDays),
+          const SizedBox(height: 8),
+        ],
+        Divider(height: 1, thickness: 1, color: context.nc.border),
+        const SizedBox(height: 14),
+        for (int i = 0; i < shown.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
           _BillRow(
-            bill: soonest[i],
-            daysUntil: calendarDaysBetween(today, soonest[i].nextDueDate),
+            bill: shown[i],
+            daysUntil: calendarDaysBetween(day, shown[i].nextDueDate),
+            currency: currency,
+          ),
+        ],
+        if (count > shown.length) ...[
+          const SizedBox(height: 12),
+          Text(
+            '+${count - shown.length} more',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: context.nc.textMuted,
+            ),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Today and the next seven days, one cell each, with the days a bill lands on
+/// marked — so "next 7 days" is something you can see, not just read.
+class _BillsWeekStrip extends StatelessWidget {
+  /// Cells to draw — today plus the server's window.
+  final int days;
+
+  final DateTime today;
+  final List<UpcomingBill> bills;
+
+  const _BillsWeekStrip({
+    required this.today,
+    required this.bills,
+    required this.days,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final due = {
+      for (final b in bills) calendarDaysBetween(today, b.nextDueDate),
+    };
+    return Row(
+      children: [
+        for (int i = 0; i < days; i++)
+          Expanded(
+            child: _WeekDayCell(
+              // DateTime(y, m, d + i) rolls over month ends and DST correctly.
+              date: DateTime(today.year, today.month, today.day + i),
+              isToday: i == 0,
+              hasBill: due.contains(i),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _WeekDayCell extends StatelessWidget {
+  final DateTime date;
+  final bool isToday;
+  final bool hasBill;
+
+  const _WeekDayCell({
+    required this.date,
+    required this.isToday,
+    required this.hasBill,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    final letter = DateFormat('E').format(date).substring(0, 1);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final d = c.maxWidth < 32 ? c.maxWidth : 32.0;
+        return Semantics(
+          // Its own node: without `container`, the eight cells merge into one
+          // run-on label for a screen reader.
+          container: true,
+          label:
+              '${DateFormat('EEEE d MMMM').format(date)}'
+              '${isToday ? ', today' : ''}${hasBill ? ', bill due' : ''}',
+          excludeSemantics: true,
+          child: Column(
+            children: [
+              Text(
+                letter,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: isToday ? NafiaColors.brand : nc.textMuted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: d,
+                height: d,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isToday
+                      ? NafiaColors.brand
+                      : hasBill
+                      ? NafiaColors.gold.withValues(alpha: 0.10)
+                      : null,
+                  border: hasBill && !isToday
+                      ? Border.all(
+                          color: NafiaColors.gold.withValues(alpha: 0.22),
+                        )
+                      : null,
+                ),
+                child: Text(
+                  '${date.day}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isToday || hasBill
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: isToday
+                        ? Colors.white
+                        : hasBill
+                        ? NafiaColors.gold
+                        : nc.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: hasBill ? NafiaColors.gold : Colors.transparent,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1835,47 +2101,71 @@ class _BillRow extends StatelessWidget {
   final UpcomingBill bill;
   final int daysUntil;
 
-  const _BillRow({required this.bill, required this.daysUntil});
+  /// The reporting currency, for a bill stream cached before its own currency
+  /// was captured.
+  final String? currency;
+
+  const _BillRow({required this.bill, required this.daysUntil, this.currency});
 
   @override
   Widget build(BuildContext context) {
     final urgent = daysUntil <= 3;
-    final dayLabel = daysUntil <= 0 ? 'today' : '${daysUntil}d';
+    final when = daysUntil <= 0
+        ? 'today'
+        : daysUntil == 1
+        ? 'tomorrow'
+        : 'in $daysUntil days';
+    // Per-row amounts stay in the bill's own currency (native rows, converted
+    // totals — the rule everywhere else in the app).
+    final amount = currencyFormatFor(
+      bill.isoCurrencyCode ?? currency,
+      decimalDigits: 2,
+    ).format(bill.amount);
 
     return Row(
       children: [
         MerchantLogo(
           name: bill.displayName,
           logoUrl: bill.logoUrl,
-          size: 22,
-          radius: 7,
+          size: 38,
+          radius: 11,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            bill.displayName,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textPrimary,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                bill.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.nc.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${DateFormat('EEE, MMM d').format(bill.nextDueDate)} · $when',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: urgent ? context.nc.warning : context.nc.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: urgent ? context.nc.warningSurface : context.nc.muted,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            dayLabel,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: urgent ? context.nc.warning : context.nc.textSecondary,
-            ),
+        Text(
+          amount,
+          style: GoogleFonts.dmMono(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: context.nc.textPrimary,
           ),
         ),
       ],
@@ -2022,78 +2312,153 @@ class IslamicToolsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Row(
-      children: [
-        Expanded(
-          child: _IslamicToolCard(
-            feature: FeatureIcon.amana,
-            title: 'Amana',
-            subtitle: 'Manage debts',
-            color: context.nc.violet,
-            onTap: () => context.go('/deen'),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _IslamicToolCard(
-            feature: FeatureIcon.sadaqah,
-            title: 'Sadaqah',
-            subtitle: 'Donate now',
-            color: NafiaColors.gold,
-            // Donating is a write flow end to end — a lapsed user is sent to renew.
-            onTap: guardedWrite(
-              ref,
-              context,
-              () => context.push('/donate/masjid'),
+    final home = ref.watch(homeSummaryProvider);
+    final amanah = ref.watch(amanahSummaryProvider);
+    final amana = _amanaFigure(amanah);
+    final sadaqah = _sadaqahFigure(home);
+
+    // The tiles share one height: a tool with no figure (Zakat) must not sit
+    // shorter than its neighbours, so each card stretches and anchors its well low.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _IslamicToolCard(
+              feature: FeatureIcon.amana,
+              title: 'Amana',
+              figure: amana,
+              color: context.nc.violet,
+              onTap: () => context.go('/deen'),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _IslamicToolCard(
-            feature: FeatureIcon.zakat,
-            title: 'Zakat',
-            subtitle: 'Calculate now',
-            color: const Color(0xFF0D9488),
-            onTap: () => context.push('/insights/zakat'),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _IslamicToolCard(
+              feature: FeatureIcon.sadaqah,
+              title: 'Sadaqah',
+              figure: sadaqah,
+              color: NafiaColors.gold,
+              // Donating is a write flow end to end — a lapsed user is sent to renew.
+              onTap: guardedWrite(
+                ref,
+                context,
+                () => context.push('/donate/masjid'),
+              ),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: _IslamicToolCard(
+              feature: FeatureIcon.zakat,
+              title: 'Zakat',
+              // No zakat figure exists yet (the calculator is not built), so the
+              // tile makes no claim about one — it just says what it does.
+              figure: const _ToolFigure.label('Calculate'),
+              color: const Color(0xFF0D9488),
+              onTap: () => context.push('/insights/zakat'),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  /// The net of the Deen tab's open debts and loans, from the server, in the
+  /// reporting currency: what you owe, or what is owed to you. A skeleton until the
+  /// first response; a dash if it failed or couldn't be converted.
+  static _ToolFigure _amanaFigure(AmanahSummaryState st) {
+    final s = st.summary;
+    if (s == null) {
+      return st.error != null
+          ? const _ToolFigure.value('—', 'net position')
+          : const _ToolFigure.loading();
+    }
+    if (s.incomplete) return const _ToolFigure.value('—', 'net position');
+    if (s.net.abs() < 0.005)
+      return const _ToolFigure.value('None', 'outstanding');
+    final amount = formatCompactAmount(s.net.abs(), s.currency);
+    return _ToolFigure.value(amount, s.net < 0 ? 'you owe' : 'owed to you');
+  }
+
+  /// Sadaqah given this month, in the reporting currency — sent with every hero
+  /// slide, so it doesn't depend on which one is showing. A skeleton while the
+  /// summary is in flight; a dash if it failed or couldn't be converted.
+  static _ToolFigure _sadaqahFigure(HomeSummaryState st) {
+    final m = st.summary.sadaqahThisMonth;
+    if (m == null) {
+      final inFlight =
+          st.isLoading ||
+          st.pending.isNotEmpty ||
+          (st.lastFetchedAt == null && st.error == null);
+      return inFlight
+          ? const _ToolFigure.loading()
+          : const _ToolFigure.value('—', 'this month');
+    }
+    if (m.incomplete) return const _ToolFigure.value('—', 'this month');
+    final currency = st.summary.currency;
+    final value = m.amount == 0
+        ? '${currencySymbolFor(currency)}0'
+        : formatCompactAmount(m.amount, currency);
+    return _ToolFigure.value(value, 'this month');
   }
 }
 
+/// What a tool tile's well shows: a skeleton while its figure loads, a figure with
+/// its caption, or (for a tool with no figure yet) a label alone.
+class _ToolFigure {
+  final bool isLoading;
+  final String? value;
+  final String caption;
+
+  const _ToolFigure.loading() : isLoading = true, value = null, caption = '';
+  const _ToolFigure.value(String this.value, this.caption) : isLoading = false;
+  const _ToolFigure.label(this.caption) : isLoading = false, value = null;
+}
+
+/// A tool on Home: its glyph, its name, and a live figure in a tinted well, so
+/// the tile says something before it is tapped.
 class _IslamicToolCard extends StatelessWidget {
   final FeatureIcon feature;
   final String title;
-  final String subtitle;
+  final _ToolFigure figure;
   final Color color;
   final VoidCallback? onTap;
 
   const _IslamicToolCard({
     required this.feature,
     required this.title,
-    required this.subtitle,
+    required this.figure,
     required this.color,
     this.onTap,
   });
 
+  static TextStyle _valueStyle(Color color) => GoogleFonts.dmMono(
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    color: color,
+  );
+
+  static const TextStyle _captionStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+  );
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final captionStyle = _captionStyle.copyWith(
+      color: context.nc.textSecondary,
+    );
     return GlassCard(
       onTap: onTap,
       tint: color,
-      borderRadius: BorderRadius.circular(18),
-      padding: const EdgeInsets.all(14),
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FeatureIconBadge(
-            feature: feature,
-            color: color,
-            size: 48,
-            borderRadius: BorderRadius.circular(14),
-          ),
+          FeatureGlyph(feature: feature, color: color, size: 34),
           const SizedBox(height: 10),
           Text(
             title,
@@ -2103,13 +2468,268 @@ class _IslamicToolCard extends StatelessWidget {
               color: context.nc.textPrimary,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(fontSize: 11, color: context.nc.textMuted),
+          // Soaks up any slack when a neighbour is taller, so wells line up.
+          const Spacer(),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: isDark ? 0.16 : 0.09),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: figure.isLoading
+                // The same two lines a loaded figure occupies, so nothing jumps.
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonText(
+                        style: _valueStyle(color),
+                        sample: r'$00.0K',
+                        color: color,
+                        widthFactor: 0.9,
+                        minOpacity: 0.18,
+                        maxOpacity: 0.4,
+                      ),
+                      const SizedBox(height: 1),
+                      SkeletonText(
+                        style: captionStyle,
+                        sample: 'owed to you',
+                        color: color,
+                        widthFactor: 0.8,
+                        minOpacity: 0.18,
+                        maxOpacity: 0.4,
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // A long figure shrinks rather than ellipsising.
+                      if (figure.value != null) ...[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            figure.value!,
+                            maxLines: 1,
+                            style: _valueStyle(color),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                      ],
+                      Text(
+                        figure.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: figure.value != null
+                            ? captionStyle
+                            : TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: color,
+                              ),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Section header + empty-slot tile
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A titled section on Home: a small gold khatam and a heading — in place of
+/// the 11px letter-spaced grey caps, which were the page's lowest-contrast text.
+class HomeSectionHeader extends StatelessWidget {
+  final String title;
+
+  const HomeSectionHeader(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // As tall as the heading's type size — drawn smaller it reads as a
+          // bullet that has slipped off the line.
+          // The extra 2px of top padding is a 1px optical nudge: the letters' visual
+          // centre sits a little below the centre of their line box.
+          const ExcludeSemantics(
+            child: Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: CustomPaint(
+                size: Size.square(_kTitleSize),
+                painter: _KhatamPainter(NafiaColors.gold),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            // A tight line box, split evenly above and below the glyphs. The font's
+            // default box carries extra space above the text, so centring the khatam
+            // on it left the mark riding high; this centres it on the letters.
+            textHeightBehavior: const TextHeightBehavior(
+              applyHeightToFirstAscent: true,
+              applyHeightToLastDescent: true,
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+            style: TextStyle(
+              fontSize: _kTitleSize,
+              height: 1.0,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: context.nc.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The section heading's type size, which the khatam beside it matches.
+const double _kTitleSize = 15;
+
+/// The eight-pointed khatam, as sixteen alternating outer / inner vertices.
+class _KhatamPainter extends CustomPainter {
+  final Color color;
+
+  const _KhatamPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final outer = size.width / 2;
+    final inner = outer * 0.62;
+    final path = Path();
+    for (var i = 0; i < 16; i++) {
+      final a = math.pi / 8 * i - math.pi / 2;
+      final r = i.isOdd ? inner : outer;
+      final p = Offset(c.dx + r * math.cos(a), c.dy + r * math.sin(a));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_KhatamPainter old) => old.color != color;
+}
+
+/// A tile with nothing to show yet: a dashed slot that names what would go
+/// there and how to start, in place of a full tile of grey filler.
+class _GhostTile extends StatelessWidget {
+  final FeatureIcon feature;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _GhostTile({
+    required this.feature,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    return PressableScale(
+      onTap: onTap,
+      child: CustomPaint(
+        foregroundPainter: _DashedRRectPainter(
+          color: nc.textMuted.withValues(alpha: 0.5),
+          radius: 22,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: nc.surface.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            children: [
+              FeatureIconBadge(
+                feature: feature,
+                color: color,
+                size: 48,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: nc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: nc.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: nc.brandAccent.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.add_rounded, size: 18, color: nc.brandAccent),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedRRectPainter({required this.color, required this.radius});
+
+  static const double _dash = 6;
+  static const double _gap = 5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 1.5;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final path = Path()..addRRect(RRect.fromRectXY(rect, radius, radius));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += _dash + _gap) {
+        canvas.drawPath(metric.extractPath(d, d + _dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRectPainter old) =>
+      old.color != color || old.radius != radius;
 }

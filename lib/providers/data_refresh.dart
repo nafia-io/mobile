@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'amanah_provider.dart';
+import 'amanah_summary_provider.dart';
 import 'goal_history_provider.dart';
 import 'net_worth_history_provider.dart';
 import 'net_worth_breakdown_provider.dart';
@@ -103,6 +104,7 @@ Future<void> refreshAfterCurrencyChange(Ref ref) async {
 
   // Auto-fetching in build() — invalidate is enough, they repopulate themselves.
   ref.invalidate(amanahProvider);
+  ref.invalidate(amanahSummaryProvider);
   ref.invalidate(goalHistoryProvider);
   ref.invalidate(sadaqahProvider);
 
