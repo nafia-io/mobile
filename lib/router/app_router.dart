@@ -34,6 +34,7 @@ import '../screens/splash_screen.dart';
 import '../services/auth_service.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_branch_container.dart';
+import 'open_link.dart';
 import 'snackbar_clearing_navigator_observer.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
@@ -55,6 +56,8 @@ final goRouter = GoRouter(
   },
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+    // https://nafia.io/open — the "Open Nafia" button in our emails. See open_link.dart.
+    openLinkRoute(),
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => OnboardingScreen(

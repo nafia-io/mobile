@@ -72,6 +72,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       appBar: const NafiaAppBar(title: 'Rules'),
       body: Column(
         children: [
+          const SizedBox(height: NafiaAppBar.bodyGap),
           const CategorizationBanner(),
           const DismissibleInfoBanner(
             storageKey: 'rules_action_composition',
@@ -79,7 +80,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                 'Rules run top to bottom, but only actions of the same kind compete — '
                 'the top match sets each one, while different actions from other '
                 'rules still apply.',
-            margin: EdgeInsets.fromLTRB(20, 4, 20, 8),
+            margin: EdgeInsets.fromLTRB(20, 0, 20, 8),
           ),
           Expanded(
             child: isLoading
@@ -330,6 +331,6 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// The editor opens directly on one blank "Description contains" row — with the
+/// The editor opens directly on one blank "Description or merchant contains" row — with the
 /// DSL reduced to a single condition kind there's nothing to choose up front.
 void _createRule(BuildContext context) => context.push('/rules/new');

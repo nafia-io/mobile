@@ -30,7 +30,7 @@ class TagsScreen extends ConsumerWidget {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 8),
             child: Row(
               children: [
                 Icon(

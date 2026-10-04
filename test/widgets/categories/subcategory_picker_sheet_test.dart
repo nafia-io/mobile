@@ -13,7 +13,6 @@ const _categories = [
     color: '#0891B2',
     builtin: true,
     sadaqah: false,
-    ignored: false,
     sortOrder: 0,
   ),
   Category(
@@ -23,7 +22,6 @@ const _categories = [
     color: '#1D4ED8',
     builtin: false,
     sadaqah: false,
-    ignored: false,
     sortOrder: 1,
   ),
 ];

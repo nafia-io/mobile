@@ -28,7 +28,6 @@ void main() {
     color: '#1D4ED8',
     builtin: false,
     sadaqah: false,
-    ignored: false,
     sortOrder: 0,
   );
 

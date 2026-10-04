@@ -14,7 +14,7 @@
 ///
 /// [text] is the only text field. It matches the merchant name **or** the raw
 /// description — a user can't know which of the two their bank filled in — and
-/// is labelled "Description". `MERCHANT`/`DESCRIPTION` were single-source
+/// is labelled "Description or merchant". `MERCHANT`/`DESCRIPTION` were single-source
 /// variants that were merged into it; [RuleFieldWire.fromWire] folds both, so a
 /// stored rule or an older server payload still parses.
 enum RuleField { text, amount, account, category }
@@ -33,7 +33,7 @@ extension RuleFieldWire on RuleField {
 
   /// User-facing label for the picker and the plain-English rule summary.
   String get label => switch (this) {
-    RuleField.text => 'Description',
+    RuleField.text => 'Description or merchant',
     RuleField.amount => 'Amount',
     RuleField.account => 'Account',
     RuleField.category => 'Category',
@@ -102,7 +102,7 @@ extension RuleOpWire on RuleOp {
 }
 
 /// One human phrase that fixes **both** the field and the operator — the
-/// opening of a sentence, e.g. "Description contains …", "Amount is over …".
+/// opening of a sentence, e.g. "Description or merchant contains …", "Amount is over …".
 class ConditionType {
   final RuleField field;
   final RuleOp op;
@@ -124,12 +124,12 @@ const kConditionTypes = <ConditionType>[
   ConditionType(
     field: RuleField.text,
     op: RuleOp.contains,
-    label: 'Description contains',
+    label: 'Description or merchant contains',
   ),
   ConditionType(
     field: RuleField.text,
     op: RuleOp.notContains,
-    label: 'Description does not contain',
+    label: 'Description or merchant does not contain',
   ),
   ConditionType(
     field: RuleField.amount,

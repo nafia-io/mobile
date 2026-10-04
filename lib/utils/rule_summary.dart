@@ -5,7 +5,7 @@ import '../models/rule.dart';
 /// unusable JSON editor.
 ///
 /// Consecutive leaves that share a field and operator are collapsed into one
-/// clause with a list of values (`Description contains "a", "b" and "c"`), which
+/// clause with a list of values (`Description or merchant contains "a", "b" and "c"`), which
 /// stays exact because the whole condition has a single ALL/ANY. Clauses are
 /// then joined with that same word.
 ///

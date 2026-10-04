@@ -141,7 +141,7 @@ class _DetailBody extends ConsumerWidget {
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
-          12,
+          NafiaAppBar.bodyGap,
           16,
           MediaQuery.paddingOf(context).bottom + 24,
         ),

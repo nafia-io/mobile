@@ -31,6 +31,12 @@ class BackTitleHeader extends StatelessWidget {
   /// Content height below the status bar — [PageTabHeader.collapsedContentHeight].
   static const double contentHeight = 58;
 
+  /// The space between the banner and the first thing in the body (a search
+  /// field, a card, the first row). Every screen under this header starts its
+  /// body with this much — it matches Sadaqah's — so the gap can't drift
+  /// screen to screen the way 0 / 4 / 8 / 12 / 20 had.
+  static const double bodyGap = 16;
+
   /// The banner is always brand blue/navy, so the status bar's icons must be
   /// light whatever the app theme (the bottom-nav shell sets the same).
   static const SystemUiOverlayStyle overlayStyle = SystemUiOverlayStyle(

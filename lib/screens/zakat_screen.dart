@@ -14,7 +14,7 @@ class ZakatScreen extends StatelessWidget {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 24),
           children: [
             Container(
               padding: const EdgeInsets.all(20),

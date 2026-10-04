@@ -121,11 +121,7 @@ class _CategoryGlyphState extends ConsumerState<CategoryGlyph> {
     // constraint — so without this the art stretched to fill the whole plate and
     // no `size` ever changed it. `Align` loosens them; the factors keep it the
     // glyph's size, not the parent's, where the parent is loose.
-    return Align(
-      widthFactor: 1,
-      heightFactor: 1,
-      child: _content(),
-    );
+    return Align(widthFactor: 1, heightFactor: 1, child: _content());
   }
 
   Widget _content() {

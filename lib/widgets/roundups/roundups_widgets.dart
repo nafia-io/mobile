@@ -11,6 +11,7 @@ import '../transaction_skeletons.dart';
 import 'roundup_breakdown_sheet.dart';
 
 import '../glass_card.dart';
+import '../nafia_app_bar.dart';
 
 enum RoundUpsMenuAction { editSetup, toggleSkip, deactivate }
 
@@ -172,7 +173,7 @@ class RoundUpsLoadedView extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 24),
       children: [
         Container(
           padding: const EdgeInsets.all(20),

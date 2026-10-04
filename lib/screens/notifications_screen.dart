@@ -95,7 +95,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         cacheExtent: 700,
         padding: EdgeInsets.fromLTRB(
           20,
-          12,
+          NafiaAppBar.bodyGap,
           20,
           MediaQuery.paddingOf(context).bottom + 24,
         ),

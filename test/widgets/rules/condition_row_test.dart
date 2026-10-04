@@ -218,7 +218,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Description contains'));
+    await tester.tap(find.text('Description or merchant contains'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amount is over'));
     await tester.pumpAndSettle();
@@ -256,9 +256,9 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Description contains'));
+    await tester.tap(find.text('Description or merchant contains'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Description does not contain'));
+    await tester.tap(find.text('Description or merchant does not contain'));
     await tester.pumpAndSettle();
 
     expect(changed!.op, RuleOp.notContains);

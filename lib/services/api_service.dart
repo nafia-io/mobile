@@ -217,7 +217,10 @@ class HomeSummary {
       monthSadaqah ??
       (month == null
           ? null
-          : MonthSadaqah(amount: month!.sadaqah, incomplete: month!.incomplete));
+          : MonthSadaqah(
+              amount: month!.sadaqah,
+              incomplete: month!.incomplete,
+            ));
 
   static const zero = HomeSummary(netWorth: 0, accountCount: 0);
 }
@@ -966,10 +969,7 @@ class ApiService {
   /// category exists.
   static Future<Category> createCategory({
     required String name,
-    String? icon,
     String? color,
-    bool treatAsSadaqah = false,
-    bool ignored = false,
     List<String> subcategoryIds = const [],
   }) async {
     final res = await _post(
@@ -977,11 +977,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({
         'name': name,
-        'icon': icon,
         'color': color,
-        'treatAsSadaqah': treatAsSadaqah,
-        // Wire name unchanged: it is stored in the strict-decoded category document.
-        'excludeFromSpending': ignored,
         'subcategoryIds': subcategoryIds,
       }),
     );
@@ -1040,21 +1036,14 @@ class ApiService {
   static Future<Category> updateCategory(
     String id, {
     String? name,
-    String? icon,
     String? color,
-    bool? treatAsSadaqah,
-    bool? ignored,
   }) async {
     final res = await _patch(
       Uri.parse('${AppConfig.baseUrl}/api/categories/$id'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
         if (name != null) 'name': name,
-        if (icon != null) 'icon': icon,
         if (color != null) 'color': color,
-        if (treatAsSadaqah != null) 'treatAsSadaqah': treatAsSadaqah,
-        // Wire name unchanged: it is stored in the strict-decoded category document.
-        if (ignored != null) 'excludeFromSpending': ignored,
       }),
     );
     if (res.statusCode != 200) throw Exception('updateCategory: ${res.body}');

@@ -1769,8 +1769,8 @@ Future<bool> applyTransactionKind(
       counterpartExternalId: choice.counterpart?.id,
       // A split names its payments or its share, never both: the payments when
       // any were connected (the server works the share out from them).
-      splitShare: choice.kind == TransactionKind.split &&
-              choice.splitPayments.isEmpty
+      splitShare:
+          choice.kind == TransactionKind.split && choice.splitPayments.isEmpty
           ? choice.splitShare
           : null,
       splitPaymentIds: choice.kind == TransactionKind.split

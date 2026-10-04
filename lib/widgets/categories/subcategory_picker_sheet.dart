@@ -170,7 +170,7 @@ class _SubcategoryPickerSheetState extends State<_SubcategoryPickerSheet> {
                               size: 22,
                               color: selected
                                   ? NafiaColors.brand
-                                  : context.nc.border,
+                                  : context.nc.textMuted,
                             ),
                             const SizedBox(width: 12),
                             Expanded(

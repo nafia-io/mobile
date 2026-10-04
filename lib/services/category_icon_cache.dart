@@ -107,9 +107,11 @@ class CategoryIconCache {
     if (isUnavailable(subcategoryId)) return SynchronousFuture(null);
     // A block body, not `=> _inflight.remove(...)`: `whenComplete` waits on a
     // Future the callback returns, and `remove` hands back this very Future.
-    return _inflight[subcategoryId] ??= _resolve(subcategoryId).whenComplete(() {
-      _inflight.remove(subcategoryId);
-    });
+    return _inflight[subcategoryId] ??= _resolve(subcategoryId).whenComplete(
+      () {
+        _inflight.remove(subcategoryId);
+      },
+    );
   }
 
   /// Never throws: whatever goes wrong (no disk, no preferences, a plugin that

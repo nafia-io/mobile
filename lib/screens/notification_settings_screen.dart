@@ -99,7 +99,7 @@ class _NotificationSettingsBody extends StatelessWidget {
     final masterOn = state.preferences.notificationsEnabled;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 40),
       children: [
         if (_osPermissionDenied) ...[
           _PermissionDeniedBanner(),
@@ -271,7 +271,7 @@ class _NotificationSettingsSkeletonState
         builder: (context, _) {
           final opacity = 0.35 + (_controller.value * 0.4);
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+            padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 40),
             child: Opacity(
               opacity: opacity,
               child: Column(

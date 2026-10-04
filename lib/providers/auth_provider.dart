@@ -232,10 +232,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
               {categoryIconsConfigNamespace: iconsVersion},
               const {},
               invalidators: {
-                categoryIconsConfigNamespace: (version) =>
-                    ref
-                        .read(categoryIconCacheProvider)
-                        .invalidate(toVersion: version),
+                categoryIconsConfigNamespace: (version) => ref
+                    .read(categoryIconCacheProvider)
+                    .invalidate(toVersion: version),
               },
             );
           }

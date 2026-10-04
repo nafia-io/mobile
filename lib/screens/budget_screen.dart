@@ -140,7 +140,12 @@ class _BudgetBody extends ConsumerWidget {
           color: NafiaColors.brand,
           onRefresh: () => _refresh(ref),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              BackTitleHeader.bodyGap,
+              16,
+              110,
+            ),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               Align(

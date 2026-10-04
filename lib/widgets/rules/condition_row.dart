@@ -6,7 +6,7 @@ import '../../models/category.dart';
 import '../../models/rule.dart';
 import 'option_picker_sheet.dart';
 
-/// One `WHEN Description contains …` (or `AND …`) row in the sentence-builder
+/// One `WHEN Description or merchant contains …` (or `AND …`) row in the sentence-builder
 /// rule editor. [leadWord] is "WHEN" for the first row, "AND"/"OR" for the rest.
 class ConditionRow extends StatelessWidget {
   final String leadWord;
@@ -30,7 +30,7 @@ class ConditionRow extends StatelessWidget {
     this.categories = const [],
   });
 
-  /// One picker for the whole phrase — "Description contains", "Amount is over",
+  /// One picker for the whole phrase — "Description or merchant contains", "Amount is over",
   /// "Account is", … . Switching to a phrase of a different *kind* (text ↔
   /// amount ↔ account) replaces the leaf so a stale operand can't linger;
   /// switching within a kind keeps the value the user already typed.

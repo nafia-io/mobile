@@ -116,7 +116,12 @@ class GoalDetailScreen extends ConsumerWidget {
               child: CustomScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      NafiaAppBar.bodyGap,
+                      20,
+                      0,
+                    ),
                     sliver: SliverToBoxAdapter(
                       child: _GoalHero(goal: goal, currency: currency),
                     ),

@@ -494,7 +494,10 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
       // been refunded is one or the other for now — it counts net of the
       // refund, and a split counts net of the payments.
       if (_isOutgoing && !_isRefundedPurchase)
-        (kind: TransactionKind.split, onTap: () => _open(TransactionKind.split)),
+        (
+          kind: TransactionKind.split,
+          onTap: () => _open(TransactionKind.split),
+        ),
       // A credit already counted as part of a split says so (and is changed to
       // anything else by picking that); it is never *made* one from here.
       if (tx.kind == TransactionKind.splitPayment)
@@ -540,7 +543,9 @@ class _TransactionKindSheetState extends ConsumerState<_TransactionKindSheet> {
   /// A refund row says which end of it this is, since it is the same word for
   /// both.
   String _explain(TransactionKind kind) {
-    if (kind == TransactionKind.split && _tx.isSplit && _tx.splitShare != null) {
+    if (kind == TransactionKind.split &&
+        _tx.isSplit &&
+        _tx.splitShare != null) {
       return 'Your share is ${formatAmount(_tx.splitShare!, _tx.isoCurrencyCode)} '
           'of ${formatAmount(_tx.displayAmount, _tx.isoCurrencyCode)}';
     }
@@ -959,7 +964,8 @@ class _SplitStepState extends State<_SplitStep> {
     if (!_tx.isSplit) return true;
     return !(_ticked.keys.toSet().length == _initialTicked.length &&
             _ticked.keys.toSet().containsAll(_initialTicked)) ||
-        (_ticked.isEmpty && (_initialShare == null || (now - _initialShare).abs() > 0.004));
+        (_ticked.isEmpty &&
+            (_initialShare == null || (now - _initialShare).abs() > 0.004));
   }
 
   void _setShareText(String text) {

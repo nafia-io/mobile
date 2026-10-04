@@ -36,6 +36,9 @@ class NafiaAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize =>
       const Size.fromHeight(BackTitleHeader.contentHeight);
 
+  /// See [BackTitleHeader.bodyGap].
+  static const double bodyGap = BackTitleHeader.bodyGap;
+
   /// Pops when there is something underneath; otherwise goes Home.
   static void defaultBack(BuildContext context) => popOrGoHome(context);
 

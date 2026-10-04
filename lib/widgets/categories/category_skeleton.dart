@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
-/// Matches [CategoryChip]'s shape — shown on first load only, never on refresh.
+/// Matches the category / subcategory card rows' shape — shown on first load only, never on refresh.
 class CategorySkeleton extends StatefulWidget {
   const CategorySkeleton({super.key});
 
@@ -41,26 +41,44 @@ class _CategorySkeletonState extends State<CategorySkeleton>
         builder: (_, __) => Opacity(
           opacity: _opacity.value,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.nc.muted,
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: context.nc.border,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Container(
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: context.nc.border,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 14,
+                        width: 140,
+                        decoration: BoxDecoration(
+                          color: context.nc.border,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: 10,
+                        width: 90,
+                        decoration: BoxDecoration(
+                          color: context.nc.border,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

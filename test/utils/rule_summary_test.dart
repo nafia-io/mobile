@@ -20,7 +20,7 @@ void main() {
             ),
           ]),
         ),
-        'Description contains "starbucks"',
+        'Description or merchant contains "starbucks"',
       );
     });
 
@@ -35,7 +35,7 @@ void main() {
             ),
           ]),
         ),
-        'Description does not contain "refund"',
+        'Description or merchant does not contain "refund"',
       );
     });
 
@@ -50,7 +50,7 @@ void main() {
             'value': 'costa',
           });
           expect(leaf.field, RuleField.text);
-          expect(ruleSummary(cond([leaf])), 'Description contains "costa"');
+          expect(ruleSummary(cond([leaf])), 'Description or merchant contains "costa"');
         }
       },
     );
@@ -221,7 +221,7 @@ void main() {
               ),
             ]),
           ),
-          'Description contains "bp" and "shell"',
+          'Description or merchant contains "bp" and "shell"',
         );
       },
     );
@@ -249,7 +249,7 @@ void main() {
               ),
             ], match: RuleMatchType.any),
           ),
-          'Description contains "bp", "shell" or "esso"',
+          'Description or merchant contains "bp", "shell" or "esso"',
         );
       },
     );
@@ -270,7 +270,7 @@ void main() {
             ),
           ]),
         ),
-        'Description contains "bp" and Description does not contain "refund"',
+        'Description or merchant contains "bp" and Description or merchant does not contain "refund"',
       );
     });
   });
@@ -297,7 +297,7 @@ void main() {
             ),
           ]),
         ),
-        'Description contains "amazon" and "aws" and Amount is over 100',
+        'Description or merchant contains "amazon" and "aws" and Amount is over 100',
       );
     });
 
@@ -333,7 +333,7 @@ void main() {
     // All ten merchant leaves share field+op, so they collapse to one clause.
     expect(
       s,
-      'Description contains "m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8" and "m9"',
+      'Description or merchant contains "m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8" and "m9"',
     );
   });
 
@@ -347,8 +347,8 @@ void main() {
         expect(
           labels,
           containsAll(<String>[
-            'Description contains',
-            'Description does not contain',
+            'Description or merchant contains',
+            'Description or merchant does not contain',
             'Amount is over',
             'Amount is under',
             'Amount is between',

@@ -1032,7 +1032,7 @@ class _FundPickerScreenState extends ConsumerState<_FundPickerScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          padding: const EdgeInsets.fromLTRB(20, NafiaAppBar.bodyGap, 20, 10),
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: glassSurfaceDecoration(context, radius: 14),
@@ -1142,7 +1142,12 @@ class _FundListScreen extends StatelessWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  NafiaAppBar.bodyGap,
+                  20,
+                  24,
+                ),
                 children: [
                   for (final fund in funds)
                     Padding(

@@ -47,7 +47,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Starbucks'), findsOneWidget);
-    expect(find.text('Description contains "starbucks"'), findsOneWidget);
+    expect(find.text('Description or merchant contains "starbucks"'), findsOneWidget);
     expect(find.text('Dining'), findsOneWidget);
   });
 

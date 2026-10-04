@@ -304,11 +304,11 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
           _ignored = null;
           _setSadaqah = null;
         case _RuleType.normal:
-          // Not ignored and not sadaqah, even in a category that says either.
+          // Not ignored and not sadaqah, even in Charity (which is sadaqah by default).
           _ignored = false;
           _setSadaqah = false;
         case _RuleType.sadaqah:
-          // "Not ignored" first: an ignored category would otherwise win.
+          // Sadaqah, and explicitly not ignored — Ignored outranks Sadaqah.
           _ignored = false;
           _setSadaqah = true;
         case _RuleType.ignored:
@@ -434,7 +434,12 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  NafiaAppBar.bodyGap,
+                  20,
+                  16,
+                ),
                 children: [
                   Text(
                     'Name',

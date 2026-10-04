@@ -74,7 +74,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   slivers: [
                     // ── Hero: what's available for goals ────────────────────────────
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        BackTitleHeader.bodyGap,
+                        20,
+                        0,
+                      ),
                       sliver: SliverToBoxAdapter(
                         child: CashFlowHero(
                           summary: summary,

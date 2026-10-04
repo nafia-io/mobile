@@ -249,18 +249,12 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   /// request, one version bump, no window where the category exists empty.
   Future<Category> createCategory({
     required String name,
-    String? icon,
     String? color,
-    bool treatAsSadaqah = false,
-    bool ignored = false,
     List<String> subcategoryIds = const [],
   }) async {
     final created = await ApiService.createCategory(
       name: name,
-      icon: icon,
       color: color,
-      treatAsSadaqah: treatAsSadaqah,
-      ignored: ignored,
       subcategoryIds: subcategoryIds,
     );
     await refreshFromServer();
@@ -272,27 +266,19 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     return created;
   }
 
+  /// A rename or recolour is display only — nothing already synced re-resolves,
+  /// so unlike a create-with-subcategories or a delete it needs no status check.
   Future<Category> updateCategory(
     String id, {
     String? name,
-    String? icon,
     String? color,
-    bool? treatAsSadaqah,
-    bool? ignored,
   }) async {
     final updated = await ApiService.updateCategory(
       id,
       name: name,
-      icon: icon,
       color: color,
-      treatAsSadaqah: treatAsSadaqah,
-      ignored: ignored,
     );
     await refreshFromServer();
-    // Only a treatAsSadaqah change can dispatch a re-apply server-side.
-    if (treatAsSadaqah != null) {
-      ref.read(categorizationStatusProvider.notifier).checkNow();
-    }
     return updated;
   }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal Links: https://nafia.io/open (the "Open Nafia" button in our emails) opens this app.
+	     The association file is served by the API at /.well-known/apple-app-site-association and claims
+	     only /open. The Associated Domains capability must be enabled for io.nafia in the Apple Developer
+	     portal (automatic signing does this). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:nafia.io</string>
+		<string>applinks:dev.nafia.io</string>
+	</array>
+</dict>
+</plist>
