@@ -1,7 +1,12 @@
 """Generates one icon per transaction subcategory as flutter_svg-safe SVG.
 
-    python3 tool/generate_category_icons.py OUT_DIR
+    python3 tool/generate_category_icons.py ../api/src/main/resources/icons/categories
     python3 tool/generate_category_icons.py --preview PATH.html
+
+The first form is the one that ships: the files are what the API serves from
+`GET /icons/categories/{id}` (`CategoryIconCatalog`) and the app fetches and
+caches, and their bytes are what `revisions.icons` is derived from — so
+regenerating after a change is all it takes to roll an icon out to every device.
 
 Every subcategory in `api/src/main/resources/taxonomy/taxonomy.json` gets a
 glyph — and through `providers/plaid.json` every Plaid personal-finance code

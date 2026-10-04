@@ -14,6 +14,7 @@ import '../../utils/currency_format.dart';
 import '../../utils/transaction_display.dart';
 import '../transaction_detail_sheet.dart';
 import '../animated_sliver_list.dart' show kListItemMotion;
+import '../category_glyph.dart';
 import '../top_toast.dart';
 import '../transaction_kind_sheet.dart';
 import '../transaction_list_item.dart';
@@ -94,6 +95,16 @@ class ReviewCardContent extends ConsumerWidget {
         ? iconForSlug(resolvedCategory.icon)
         : TransactionListItem.categoryIcon(displayCategory);
     final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    // The subcategory's own icon stands in for a missing merchant logo — but only
+    // on an ordinary row; a transfer, refund, split or ignored one keeps the
+    // glyph above that says what it *is*.
+    final glyphSubcategory =
+        isTransfer ||
+            transaction.isRefund ||
+            transaction.isSplitPayment ||
+            transaction.isIgnored
+        ? null
+        : transaction.subcategoryId;
     final displayMerchant = transaction.merchantName ?? transaction.title;
 
     final hsl = HSLColor.fromColor(color);
@@ -141,6 +152,7 @@ class ReviewCardContent extends ConsumerWidget {
                       child: Center(
                         child: _Hero(
                           icon: icon,
+                          subcategoryId: glyphSubcategory,
                           iconUrl: iconUrl,
                           merchant: displayMerchant,
                           subtitle: _subtitle(),
@@ -244,6 +256,7 @@ class ReviewCardContent extends ConsumerWidget {
 /// the whole card, not a banner stacked on a second background.
 class _Hero extends StatelessWidget {
   final IconData icon;
+  final String? subcategoryId;
   final String? iconUrl;
   final String merchant;
   final String subtitle;
@@ -252,6 +265,7 @@ class _Hero extends StatelessWidget {
 
   const _Hero({
     required this.icon,
+    required this.subcategoryId,
     required this.iconUrl,
     required this.merchant,
     required this.subtitle,
@@ -350,7 +364,14 @@ class _Hero extends StatelessWidget {
         width: 1.2,
       ),
     ),
-    child: Icon(icon, color: Colors.white, size: 28),
+    child: subcategoryId == null
+        ? Icon(icon, color: Colors.white, size: 28)
+        : CategoryGlyph(
+            subcategoryId: subcategoryId,
+            color: Colors.white,
+            fallback: icon,
+            size: 32,
+          ),
   );
 }
 

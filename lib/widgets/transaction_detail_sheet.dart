@@ -31,6 +31,7 @@ import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
 import 'categories/category_picker_sheet.dart';
+import 'category_glyph.dart';
 import 'copyable_line.dart';
 import 'nafia_switch.dart';
 import 'top_toast.dart';
@@ -299,6 +300,33 @@ class TransactionDetailContent extends ConsumerWidget {
         ? iconForSlug(resolvedCategory.icon)
         : TransactionListItem.categoryIcon(displayCategory);
     final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    // No merchant logo: the subcategory's own icon (see CategoryGlyph). Only for
+    // an ordinary row — a transfer, refund, split or ignored one is *about* that
+    // fact, and its own glyph above says so better than its category could.
+    final Widget fallbackGlyph =
+        transaction.subcategoryId == null ||
+            isTransfer ||
+            transaction.isRefund ||
+            transaction.isSplitPayment ||
+            transaction.isIgnored
+        ? Icon(icon, color: color, size: 28)
+        // On the same tinted plate the Wallet row holds it on, so the sheet's
+        // icon reads as that row's icon, enlarged — not a bare glyph.
+        : Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: CategoryGlyph(
+              subcategoryId: transaction.subcategoryId,
+              color: color,
+              fallback: icon,
+              size: 32,
+            ),
+          );
 
     // Abbreviated ("Mon, Sep 7, 2026") rather than the full
     // "Monday, September 7, 2026" — the long form is ~200px and forced the
@@ -356,11 +384,10 @@ class TransactionDetailContent extends ConsumerWidget {
                                 width: 64,
                                 height: 64,
                                 fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) =>
-                                    Icon(icon, color: color, size: 28),
+                                errorWidget: (_, __, ___) => fallbackGlyph,
                               ),
                             )
-                          : Icon(icon, color: color, size: 28),
+                          : fallbackGlyph,
                     ),
                     const SizedBox(height: 16),
 

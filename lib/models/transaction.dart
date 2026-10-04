@@ -89,14 +89,15 @@ class Transaction {
   final String? categoryId;
 
   /// The resolved subcategory id — the stable taxonomy atom *under*
-  /// [categoryId] (e.g. "fuel", "transfer_out"). **Detail response only**:
-  /// the transaction list never sends it, so a list row parses this to null
-  /// and simply has no subcategory line to show. Resolved to a display name
-  /// client-side against `subcategoriesProvider` (ids on the wire, names
-  /// from the versioned `categories` config — same discipline as
-  /// [categoryId]). No `with*` copy path touches it: it is a pure function
-  /// of the raw provider code, so a manual category override never changes
-  /// it.
+  /// [categoryId] (e.g. "fuel", "transfer_out"). Sent on the detail response
+  /// and on every list row. Two things read it: the detail sheet resolves it to
+  /// a display name against `subcategoriesProvider` (ids on the wire, names from
+  /// the versioned `categories` config — same discipline as [categoryId]), and a
+  /// row with no merchant logo draws that subcategory's own icon (`CategoryGlyph`).
+  /// Null only for a row from a server that predates it, which draws the
+  /// category's Material glyph instead. No `with*` copy path touches it: it is a
+  /// pure function of the raw provider code, so a manual category override never
+  /// changes it.
   final String? subcategoryId;
 
   final bool pending;

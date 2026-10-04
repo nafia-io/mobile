@@ -7,6 +7,7 @@ import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../utils/transaction_display.dart';
+import 'category_glyph.dart';
 import 'tags/tag_dots.dart';
 
 class TransactionListItem extends ConsumerWidget {
@@ -79,6 +80,16 @@ class TransactionListItem extends ConsumerWidget {
               ? Icons.account_balance_outlined
               : _categoryIcon(displayCategory));
     final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    // No merchant logo: the subcategory's own icon (see CategoryGlyph), or the
+    // Material glyph above when there isn't one. A transfer keeps its arrows.
+    final Widget fallbackGlyph = isTransfer || transaction.subcategoryId == null
+        ? Icon(icon, color: color, size: 19)
+        : CategoryGlyph(
+            subcategoryId: transaction.subcategoryId,
+            color: color,
+            fallback: icon,
+            size: 24,
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -100,11 +111,10 @@ class TransactionListItem extends ConsumerWidget {
                       width: 42,
                       height: 42,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) =>
-                          Icon(icon, color: color, size: 19),
+                      errorWidget: (_, __, ___) => fallbackGlyph,
                     ),
                   )
-                : Icon(icon, color: color, size: 19),
+                : fallbackGlyph,
           ),
           const SizedBox(width: 12),
 

@@ -15,6 +15,7 @@ import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
 import 'tags/tag_dots.dart';
 
+import 'category_glyph.dart';
 import 'glass_card.dart';
 import 'press_and_hold.dart';
 
@@ -232,6 +233,19 @@ class WalletTransactionCard extends ConsumerWidget {
         );
       }
     }
+    // What the plate holds when there is no merchant logo to show: the
+    // subcategory's own icon, fetched once and kept on the device (it draws a
+    // skeleton until it is there, so the row never waits for it), and the
+    // category's Material glyph when the row has no subcategory or the server
+    // has no art for it. A transfer is neither, and keeps its own arrows.
+    final Widget fallbackGlyph = isTransfer || tx.subcategoryId == null
+        ? Icon(icon, color: color, size: 22)
+        : CategoryGlyph(
+            subcategoryId: tx.subcategoryId,
+            color: color,
+            fallback: icon,
+            size: 26,
+          );
     // .toLocal(): tx.datetime is parsed as a UTC instant (_instantFromJsonNullable),
     // so formatting it directly printed the wrong wall-clock time for any non-UTC
     // user — the transaction detail sheet already localizes the same field.
@@ -351,11 +365,10 @@ class WalletTransactionCard extends ConsumerWidget {
                               width: _plate,
                               height: _plate,
                               fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) =>
-                                  Icon(icon, color: color, size: 22),
+                              errorWidget: (_, __, ___) => fallbackGlyph,
                             ),
                           )
-                        : Icon(icon, color: color, size: 22),
+                        : fallbackGlyph,
                   ),
                   // The unread signal, full stop: a small dot tucked into
                   // the icon's own top-left corner — closer to a

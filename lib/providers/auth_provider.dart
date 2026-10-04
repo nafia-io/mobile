@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'categories_provider.dart';
+import 'category_icon_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
 import '../models/tag.dart';
@@ -11,6 +12,7 @@ import '../services/push/pending_deep_link.dart';
 import '../services/push/push_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/category_icon_cache.dart' show categoryIconsConfigNamespace;
 import '../services/config_store.dart';
 import '../services/google_sign_in_service.dart';
 import 'branch_transition_provider.dart';
@@ -23,9 +25,15 @@ import '../utils/jwt_decode.dart';
 
 enum AuthStatus { unknown, authenticated, unauthenticated, connectionError }
 
-/// Namespaces reconciled via [ConfigSyncService] on every session check —
+/// Namespaces whose data is fetched up front and **cleared on sign-out** —
 /// categories today, more will register here as they gain their own
 /// SyncedConfig-style fetcher (budgets, feature flags, ...).
+///
+/// Deliberately **not** the icons ([categoryIconsConfigNamespace]): these are
+/// what a *sign-out* clears, because a second account on the device must never
+/// see the first's. The icon set is the same for everyone and holds nothing of
+/// the user's, so it outlives a sign-out and is invalidated only by its own
+/// version moving.
 const _configNamespaces = [categoriesConfigNamespace];
 
 class AuthState {
@@ -210,6 +218,29 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           }
         } catch (_) {
           // Ignored — see doc comment above.
+        }
+
+        // The icon set rides the same manifest. Nothing is downloaded here: a
+        // changed version only throws away the icons held on the device, and each
+        // is fetched again the first time a row needs it. Its own guard, because
+        // it must run whichever way the category config above was brought up to
+        // date and a failure in either must not take the other with it.
+        try {
+          final iconsVersion = revisions[categoryIconsConfigNamespace];
+          if (iconsVersion != null) {
+            await ConfigSyncService.reconcile(
+              {categoryIconsConfigNamespace: iconsVersion},
+              const {},
+              invalidators: {
+                categoryIconsConfigNamespace: (version) =>
+                    ref
+                        .read(categoryIconCacheProvider)
+                        .invalidate(toVersion: version),
+              },
+            );
+          }
+        } catch (_) {
+          // Ignored — worst case the device keeps the icons it had.
         }
 
         // Fire-and-forget: registers this device only when notification

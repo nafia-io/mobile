@@ -90,4 +90,68 @@ void main() {
 
     expect(updated, {'budgets'});
   });
+
+  group('lazy namespaces (invalidators)', () {
+    test('a stale version invalidates and records the new one — no fetch', () async {
+      await ConfigStore.write('icons', 1, const {});
+      final dropped = <int>[];
+
+      final updated = await ConfigSyncService.reconcile(
+        {'icons': 2},
+        const {},
+        invalidators: {'icons': (v) async => dropped.add(v)},
+      );
+
+      expect(updated, {'icons'});
+      expect(dropped, [2]);
+      expect((await ConfigStore.read('icons'))!.version, 2);
+    });
+
+    test('a matching version leaves what the device holds alone', () async {
+      await ConfigStore.write('icons', 2, const {});
+      final dropped = <int>[];
+
+      final updated = await ConfigSyncService.reconcile(
+        {'icons': 2},
+        const {},
+        invalidators: {'icons': (v) async => dropped.add(v)},
+      );
+
+      expect(updated, isEmpty);
+      expect(dropped, isEmpty);
+    });
+
+    test('a device that never recorded a version starts from a clean slate', () async {
+      final dropped = <int>[];
+
+      await ConfigSyncService.reconcile(
+        {'icons': 7},
+        const {},
+        invalidators: {'icons': (v) async => dropped.add(v)},
+      );
+
+      expect(dropped, [7]);
+      expect((await ConfigStore.read('icons'))!.version, 7);
+    });
+
+    test('sits beside a fetched namespace in the same manifest', () async {
+      var fetches = 0;
+      final dropped = <int>[];
+
+      final updated = await ConfigSyncService.reconcile(
+        {'categories': 5, 'icons': 3},
+        {
+          'categories': () async {
+            fetches++;
+            return (version: 5, data: {'categories': []});
+          },
+        },
+        invalidators: {'icons': (v) async => dropped.add(v)},
+      );
+
+      expect(updated, {'categories', 'icons'});
+      expect(fetches, 1);
+      expect(dropped, [3]);
+    });
+  });
 }

@@ -1527,6 +1527,36 @@ class ApiService {
     );
   }
 
+  /// `GET /api/icons/categories/{subcategoryId}` — the SVG a row draws when it
+  /// has no merchant logo. Null when this server ships no icon for that id
+  /// (404), which is an answer, not a failure; anything else throws so the
+  /// caller can tell "there is no icon" from "I couldn't reach one".
+  ///
+  /// [version] is the icon-set version the file was served from
+  /// (`X-Icon-Set-Version`, the number `revisions.icons` reports). Null when a
+  /// proxy stripped it or the server predates it — the cache then trusts the
+  /// version it already holds.
+  static Future<({String svg, int? version})?> fetchCategoryIcon(
+    String subcategoryId,
+  ) async {
+    final res = await _get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/icons/categories/'
+        '${Uri.encodeComponent(subcategoryId)}',
+      ),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) {
+      throw Exception('fetchCategoryIcon: ${res.statusCode}');
+    }
+    return (
+      // Decoded as bytes: `res.body` would read an `image/*` body as Latin-1.
+      svg: utf8.decode(res.bodyBytes),
+      version: int.tryParse(res.headers['x-icon-set-version'] ?? ''),
+    );
+  }
+
   static Future<Transaction> fetchTransaction(
     String externalId, {
     bool markSeen = true,
