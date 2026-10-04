@@ -12,7 +12,7 @@ Constraints honoured: no filters, no masks, no text, no CSS — only paths,
 basic shapes, linear/radial gradients and clipPaths, so the same file renders
 identically in Figma (createNodeFromSvg) and Flutter (flutter_svg).
 """
-import math, os, sys
+import math, os, random, sys
 
 OUT = next((a for a in sys.argv[1:] if not a.startswith("--") and sys.argv[sys.argv.index(a) - 1] != "--login-out"), "out")
 os.makedirs(OUT, exist_ok=True)
@@ -772,131 +772,202 @@ def join(p="j"):
     return compose(p, defs, "".join(s))
 
 
-# ═══ 8. Trial — a gift of light: the lid lifts and a crescent rises ═════════
-# The paywall's picture. Deliberately NOT an arch: this one is a loose object
-# scene that sits straight on the tour's blue night, 600×560. The "N days free"
-# seal and the callout pills are Flutter overlays pinned to it, so the number
-# comes from the server's offering, never from the art.
-TW, TH = 600, 560
+# ═══ Paywall — the good tree ════════════════════════════════════════════════
+# Ibrahim 14:24–25: a good word is like a good tree, its root firm and its
+# branches in the sky, giving its fruit every season. A date palm in silhouette
+# against a rising dawn, dunes fading into the blue, fine gold roots below.
+# The sky is left transparent so the app's own backdrop shows through, and
+# every layer fades at its edges, so nothing sits on the blue like a sticker.
+#
+# The scene is composed on 600×560 but written on a 900×560 canvas (GT_PAD of
+# land and sky either side), so the app can fit it by height and crop the
+# sides: the dunes always run off both edges of the screen, never end in one.
+#
+# Written as six layers on one canvas, back to front, so the app can
+# move each on its own (`GoodTreeScene`): stars twinkle, the dawn rises and
+# breathes, the land is still, the roots fade up, the ground and trunk are
+# still, and the crown (fronds + dates) sways about the top of the trunk.
+GT_W, GT_H = 600, 560
+GT_PAD = 150            # extra land and sky either side of the composition
+GT_NAVY, GT_NAVY2, GT_NAVY3, GT_DAWN = "#0E1B4D", "#13246A", "#1B3285", "#FFE2A8"
+GT_BASE = (292, 452)    # where the trunk meets the ground
+GT_CROWN = (316, 214)   # where the fronds spring from — the sway's pivot
+
+GT_FRONDS = [   # angle, length, droop, leaflet width, curl — back to front
+    (156, 146, 84, 32, 0.0), (28, 158, 100, 32, 0.0), (118, 112, 44, 28, 0.0),
+    (74, 128, 52, 28, 0.0), (184, 128, 120, 26, 0.0), (-2, 134, 136, 26, 0.0),
+    (97, 96, 30, 24, 0.0), (138, 150, 70, 34, 0.0), (52, 140, 78, 34, 0.0),
+    (212, 104, 128, 22, 0.0), (-28, 110, 134, 22, 0.0), (166, 120, 104, 28, 0.0),
+    (14, 124, 112, 28, 0.0),
+]
 
 
-def trial(p="t"):
-    cx, rim_y = 300, 392            # the box's centre line and the height of its front lip
-    back_y = 366                    # the far edge of the opening
-    bx0, bx1, by1 = 208, 392, 524   # body: left, right, bottom
-    defs = (
-        rad(f"{p}halo", 300, 300, 300, [(0, "#FFFFFF", .20), (.55, "#FFFFFF", .06), (1, "#FFFFFF", 0)])
-        + rad(f"{p}warm", 300, 330, 200, [(0, "#FFE29A", .62), (.5, "#FFD47A", .2), (1, "#FFD47A", 0)])
-        + rad(f"{p}moonglow", 300, 238, 96, [(0, "#FFF0BE", .6), (1, "#FFF0BE", 0)])
-        + lin(f"{p}ray", 0, back_y, 0, 70, [(0, "#FFE9A6", .5), (.55, "#FFE9A6", .14), (1, "#FFE9A6", 0)])
-        + lin(f"{p}body", bx0, 0, bx1, 0, [(0, "#4C7FF5"), (.45, "#2A57D9"), (1, "#1A3A97")])
-        + lin(f"{p}lid", 0, -24, 0, 24, [(0, "#4C7FF5"), (1, "#2748B8")])
-        + lin(f"{p}rib", 0, 0, 1, 0, [(0, "#F6D88A"), (.5, "#E3B655"), (1, "#B98A22")])
-        + lin(f"{p}ribv", 0, 380, 0, 530, [(0, "#F2CE76"), (1, "#C4962A")])
-        + rad(f"{p}rim", cx, back_y + 14, 110, [(0, "#FFFBE8"), (.55, "#FFE9A6"), (1, "#F2C45E")])
-        + lin(f"{p}lip", 0, rim_y, 0, rim_y + 14, [(0, "#8FB0FF"), (1, "#4C7FF5")])
-        + lin(f"{p}cres", 0, 190, 0, 290, [(0, "#FFF1C2"), (1, "#E3B655")])
-        + lin(f"{p}face", 0, -30, 0, 30, [(0, "#F8E19A"), (1, "#C4962A")])
-        + lin(f"{p}edge", 0, -30, 0, 30, [(0, "#B58A23"), (1, "#8A6516")])
-        + lin(f"{p}rimc", -30, -30, 30, 30, [(0, "#FFF1C9"), (1, "#D8AC40")])
-        + lin(f"{p}gold", 0, 0, 600, 560, [(0, GOLD_HI), (.5, GOLD), (1, "#A87C1E")])
-        + f'<clipPath id="{p}bodyclip"><path d="{_gift_body(bx0, bx1, rim_y, by1)}"/></clipPath>'
-        + f'<clipPath id="{p}back"><rect x="0" y="0" width="{TW}" height="438"/></clipPath>'
-        + f'<clipPath id="{p}front"><rect x="0" y="438" width="{TW}" height="{TH - 438}"/></clipPath>'
-    )
-    s = []
-    s.append(f'<ellipse cx="300" cy="300" rx="300" ry="282" fill="url(#{p}halo)"/>')
-    # rays of light fanning out of the opening
-    rays = []
-    for i in range(-4, 5):
-        a0 = math.radians(i * 13 - 3.2)
-        a1 = math.radians(i * 13 + 3.2)
-        r = 330
-        rays.append(
-            f"M{cx - 5} {back_y} L{f(cx + r * math.sin(a0))} {f(back_y - r * math.cos(a0))} "
-            f"L{f(cx + r * math.sin(a1))} {f(back_y - r * math.cos(a1))} L{cx + 5} {back_y} Z"
-        )
-    s.append(f'<path d="{" ".join(rays)}" fill="url(#{p}ray)"/>')
-    s.append(f'<ellipse cx="300" cy="330" rx="200" ry="200" fill="url(#{p}warm)"/>')
-    # a dashed orbit around the box — back half now, front half after the box
-    orbit = f'<ellipse cx="300" cy="438" rx="262" ry="50" fill="none" stroke="{GOLD_HI}" stroke-opacity=".6" stroke-width="1.6" stroke-dasharray="2 9" stroke-linecap="round"/>'
-    s.append(f'<g clip-path="url(#{p}back)">{orbit}</g>')
-    s.append(circle(300 - 262 * math.cos(math.radians(24)), 438 - 50 * math.sin(math.radians(24)), 4, GOLD_HI))
-    # the rising crescent
-    s.append(circle(300, 238, 96, f"url(#{p}moonglow)"))
-    s.append(f'<path d="{crescent(300, 238, 52, 44, 21, -15)}" fill="url(#{p}cres)"/>')
-    s.append(f'<path d="{sparkle(334, 212, 15)}" fill="#FFF8DC"/>')
-    s.append(f'<path d="{sparkle(354, 238, 6)}" fill="#FFFFFF" opacity=".9"/>')
-    # floating coins
-    for x, y, r, rot in [(146, 292, 27, -14), (236, 188, 16, 10), (384, 112, 13, 0)]:
-        s.append(soft_shadow(x - r, y + r * .7, r * 2, r * .5, r * .25, color=MIDNIGHT,
-                             layers=((0, 6, .08), (0, 3, .06))))
-        s.append(f'<g transform="translate({x} {y}) rotate({rot}) scale({f(r / 30)})">{_coin(p, 0, 0, 30)}</g>')
-    # the box: shadow, glowing opening, body, ribbon, medallion
-    s.append(f'<ellipse cx="300" cy="534" rx="150" ry="17" fill="{MIDNIGHT}" opacity=".16"/>')
-    s.append(f'<ellipse cx="300" cy="532" rx="116" ry="11" fill="{MIDNIGHT}" opacity=".28"/>')
-    opening = f"M{bx0 + 14} {back_y} H{bx1 - 14} L{bx1} {rim_y} H{bx0} Z"
-    s.append(f'<path d="{opening}" fill="url(#{p}rim)" stroke="#F2C45E" stroke-width="2" stroke-linejoin="round"/>')
-    # the box's inner side walls, in shade, so the opening has depth
-    s.append(f'<path d="M{bx0 + 14} {back_y} L{bx0 + 30} {back_y} L{bx0 + 18} {rim_y} H{bx0} Z" fill="#B8862A" opacity=".28"/>')
-    s.append(f'<path d="M{bx1 - 14} {back_y} L{bx1 - 30} {back_y} L{bx1 - 18} {rim_y} H{bx1} Z" fill="#B8862A" opacity=".28"/>')
-    body = [f'<path d="{_gift_body(bx0, bx1, rim_y, by1)}" fill="url(#{p}body)"/>']
-    body.append(f'<rect x="{bx0}" y="{rim_y}" width="14" height="{by1 - rim_y}" fill="#FFFFFF" opacity=".10"/>')
-    body.append(rrect(bx0 - 4, rim_y, bx1 - bx0 + 8, 15, 3, f"url(#{p}lip)"))
-    body.append(rrect(bx0 - 4, rim_y + 15, bx1 - bx0 + 8, 3, 0, "#0B1640", ' opacity=".18"'))
-    body.append(f'<rect x="{bx0}" y="{by1 - 22}" width="{bx1 - bx0}" height="22" fill="#0B1640" opacity=".16"/>')
-    body.append(f'<rect x="{cx - 25}" y="{rim_y - 4}" width="50" height="{by1 - rim_y + 8}" fill="url(#{p}ribv)"/>')
-    body.append(f'<rect x="{cx - 25}" y="{rim_y - 4}" width="5" height="{by1 - rim_y + 8}" fill="#FFFFFF" opacity=".28"/>')
-    body.append(f'<rect x="{cx + 17}" y="{rim_y - 4}" width="8" height="{by1 - rim_y + 8}" fill="#7A560F" opacity=".22"/>')
-    s.append(f'<g clip-path="url(#{p}bodyclip)">{"".join(body)}</g>')
-    s.append(circle(cx, 468, 21, CREAM_HI))
-    s.append(circle(cx, 468, 21, "none", f' stroke="{GOLD}" stroke-width="1.6"'))
-    s.append(f'<path d="{star8(cx, 468, 14)}" fill="url(#{p}gold)"/>')
-    s.append(f'<ellipse cx="{cx}" cy="{rim_y - 8}" rx="130" ry="44" fill="url(#{p}warm)" opacity=".6"/>')
-    # front half of the orbit passes in front of the box
-    s.append(f'<g clip-path="url(#{p}front)">{orbit}</g>')
-    s.append(circle(300 + 262 * math.cos(math.radians(32)), 438 + 50 * math.sin(math.radians(32)), 4.5, GOLD_HI))
-    # the lid, lifted off and tossed aside, bow and all
-    lid = [
-        soft_shadow(-92, -20, 184, 54, 10, color=MIDNIGHT, layers=((0, 12, .09), (0, 5, .07))),
-        rrect(-92, -26, 184, 54, 11, f"url(#{p}lid)"),
-        rrect(-92, 14, 184, 14, 7, "#0B1640", ' opacity=".2"'),
-        rrect(-92, -26, 184, 5, 2.5, "#FFFFFF", ' opacity=".26"'),
-        rrect(-24, -26, 48, 54, 2, f"url(#{p}ribv)"),
-        rrect(-24, -26, 5, 54, 2, "#FFFFFF", ' opacity=".26"'),
-        f'<path d="M0 -26 C-38 -82 -84 -56 -60 -32 C-52 -24 -18 -24 0 -26 Z" fill="url(#{p}gold)"/>',
-        f'<path d="M0 -26 C38 -82 84 -56 60 -32 C52 -24 18 -24 0 -26 Z" fill="url(#{p}gold)"/>',
-        f'<path d="M-16 -32 C-38 -58 -64 -52 -52 -38" stroke="#FFF1C9" stroke-opacity=".75" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
-        f'<path d="M16 -32 C38 -58 64 -52 52 -38" stroke="#7A560F" stroke-opacity=".25" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
-        circle(0, -27, 11, f"url(#{p}gold)"),
-        circle(-3, -30, 4, "#FFF1C9", ' opacity=".8"'),
-    ]
-    s.append(f'<g transform="translate(452 322) rotate(17)">{"".join(lid)}</g>')
-    # confetti and twinkles
-    confetti = [
-        (196, 132, 12, 5, 28, GOLD_HI, .9), (410, 112, 10, 4, -24, "#FFFFFF", .8), (262, 86, 9, 4, 52, "#FFFFFF", .65),
-        (356, 78, 12, 5, 12, GOLD_HI, .85), (124, 196, 10, 4, -40, SAGE, .9), (498, 150, 12, 5, 34, GOLD_HI, .8),
-        (88, 372, 10, 4, 18, "#FFFFFF", .6), (520, 424, 11, 4, -30, GOLD_HI, .75), (160, 470, 9, 4, 40, "#FFFFFF", .55),
-        (440, 82, 8, 4, -14, SAGE, .8), (60, 268, 9, 4, 24, GOLD_HI, .7),
-    ]
-    for x, y, w, h, rot, col, op in confetti:
-        extra = f' opacity="{op}"'
-        s.append(f'<g transform="rotate({rot} {x} {y})">{rrect(x - w / 2, y - h / 2, w, h, h / 2, col, extra)}</g>')
-    for x, y, sz, op in [(104, 130, 8, .9), (506, 258, 9, .85), (200, 330, 5, .7), (402, 372, 5, .6), (72, 470, 6, .6), (540, 330, 5, .6)]:
-        s.append(f'<path d="{sparkle(x, y, sz)}" fill="#FFFFFF" opacity="{op}"/>')
-    for x, y, r_, op in [(172, 96, 2.2, .7), (338, 142, 1.8, .6), (450, 262, 2.4, .5), (112, 330, 2, .6), (560, 214, 2.2, .6)]:
-        s.append(circle(x, y, r_, "#FFFFFF", f' opacity="{op}"'))
-    for x, y, r_ in [(534, 98, 9), (78, 74, 7)]:
-        s.append(f'<path d="{star8(x, y, r_)}" fill="url(#{p}gold)" opacity=".85"/>')
-    return svg("".join(s), defs, TW, TH)
+def _gt_line(points):
+    return "M" + " L".join(f"{f(x)} {f(y)}" for x, y in points)
 
 
-def _gift_body(x0, x1, rim_y, y1):
-    """The box's front face: a straight lip, a flat base, softly rounded."""
-    return (
-        f"M{x0 + 3} {rim_y} H{x1 - 3} Q{x1} {rim_y} {x1} {rim_y + 3} V{y1 - 14} "
-        f"Q{x1} {y1} {x1 - 14} {y1} H{x0 + 14} Q{x0} {y1} {x0} {y1 - 14} V{rim_y + 3} Q{x0} {rim_y} {x0 + 3} {rim_y} Z"
-    )
+def _gt_bez(p0, p1, p2, p3, t):
+    u = 1 - t
+    return (u**3 * p0[0] + 3*u*u*t * p1[0] + 3*u*t*t * p2[0] + t**3 * p3[0],
+            u**3 * p0[1] + 3*u*u*t * p1[1] + 3*u*t*t * p2[1] + t**3 * p3[1])
+
+
+def _gt_ridge(y0, amp, phase, freq=1.0, n=90):
+    pts = []
+    for i in range(n + 1):
+        x = -20 - GT_PAD + (GT_W + 40 + 2 * GT_PAD) * i / n
+        y = y0 - amp * (0.6 * math.sin(freq * x / 95 + phase) + 0.4 * math.sin(freq * x / 41 + phase * 1.7))
+        pts.append((x, y))
+    return pts
+
+
+def _gt_trunk():
+    p0, p3 = GT_BASE, GT_CROWN
+    p1, p2 = (282, 380), (322, 290)
+    left, right, rings = [], [], []
+    n = 40
+    for i in range(n + 1):
+        t = i / n
+        x, y = _gt_bez(p0, p1, p2, p3, t)
+        x2, y2 = _gt_bez(p0, p1, p2, p3, min(1, t + 0.01))
+        a = math.atan2(y2 - y, x2 - x) + math.pi / 2
+        w = 11.5 - 5 * t + (3 if t < 0.06 else 0) * (1 - t / 0.06)   # flared foot
+        left.append((x + w * math.cos(a), y + w * math.sin(a)))
+        right.append((x - w * math.cos(a), y - w * math.sin(a)))
+        if 0.04 < t < 0.97 and i % 2 == 0:
+            c = (x - 2.2 * math.sin(a + math.pi / 2), y + 2.2)   # a leaf-scar chevron
+            rings.append(_gt_line([left[-1], c, right[-1]]))
+    return poly_path(left + right[::-1]), rings
+
+
+def _gt_frond(angle_deg, length, droop, width, curl=0.0):
+    """A pinnate frond: a curved spine with leaflets combed towards the tip."""
+    a = math.radians(angle_deg)
+    cx, cy = GT_CROWN
+    tip = (cx + length * math.cos(a), cy - length * math.sin(a) + droop)
+    c1 = (cx + length * 0.45 * math.cos(a), cy - length * 0.45 * math.sin(a) - length * 0.18)
+    c2 = (cx + length * 0.85 * math.cos(a), cy - length * 0.85 * math.sin(a) + droop * 0.35 - length * curl)
+    spine = [_gt_bez(GT_CROWN, c1, c2, tip, i / 60) for i in range(61)]
+    leaflets = []
+    for i in range(3, 60):
+        t = i / 60
+        x, y = spine[i]
+        x2, y2 = spine[i + 1]
+        d = math.atan2(y2 - y, x2 - x)
+        span = width * min(1, t * 5) * (1 - t) ** 0.75
+        for side in (1, -1):
+            la = d + side * math.radians(30)
+            lx = x + span * math.cos(la)
+            ly = y + span * math.sin(la) + span * 0.18
+            nx, ny = -math.sin(d) * 2.1, math.cos(d) * 2.1
+            leaflets.append(poly_path([(x + nx, y + ny), (lx, ly), (x - nx, y - ny)]))
+    return spine, leaflets
+
+
+def _gt_dates(rng, cx, cy, n=22, spread=13, drop=30):
+    out = [f'<path d="{_gt_line([GT_CROWN, ((GT_CROWN[0] + cx) / 2, GT_CROWN[1] + 4), (cx, cy)])}" stroke="{GOLD}" stroke-width="2" fill="none" stroke-linecap="round"/>']
+    for i in range(n):
+        t = i / (n - 1)
+        r = spread * (1 - 0.55 * t) * math.sqrt(rng.random())
+        a = rng.random() * 2 * math.pi
+        x = cx + r * math.cos(a)
+        y = cy + 4 + drop * t + r * 0.35 * math.sin(a)
+        out.append(f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="3.4" ry="4.4" fill="url(#gtdate)"/>')
+    return "".join(out)
+
+
+def _gt_roots(rng):
+    out = []
+    bx, by = GT_BASE[0], GT_BASE[1] + 2
+    for k, (ang, ln) in enumerate([(-70, 70), (-100, 82), (-125, 62), (-52, 58), (-142, 44), (-30, 40), (-88, 96)]):
+        a = math.radians(ang)
+        pts = [(bx, by)]
+        x, y = bx, by
+        for i in range(12):
+            x += (ln / 12) * math.cos(a) + rng.uniform(-1.5, 1.5)
+            y -= (ln / 12) * math.sin(a)
+            a += rng.uniform(-0.08, 0.08)
+            pts.append((x, y))
+        out.append(f'<path d="{_gt_line(pts)}" stroke="url(#gtroot)" stroke-width="{1.6 if k % 2 else 1.1}" fill="none" stroke-linecap="round"/>')
+        fx, fy = pts[8]
+        fa = math.radians(ang + (25 if k % 2 else -25))
+        out.append(f'<path d="{_gt_line([(fx, fy), (fx + 22 * math.cos(fa), fy - 22 * math.sin(fa))])}" stroke="url(#gtroot)" stroke-width="0.9" fill="none" stroke-linecap="round"/>')
+    return "".join(out)
+
+
+def _gt_y_at(line_pts, x):
+    """The height of a ridge line at x."""
+    return min(line_pts, key=lambda p: abs(p[0] - x))[1]
+
+
+def _gt_small_palm(x, y, s, fill, op):
+    """A distant palm on a dune line: trunk and a few fronds, no detail."""
+    out = [f'<path d="M{f(x - 1.6*s)} {f(y)} Q{f(x + 2*s)} {f(y - 30*s)} {f(x + 4*s)} {f(y - 56*s)} L{f(x + 6*s)} {f(y - 56*s)} Q{f(x + 4*s)} {f(y - 30*s)} {f(x + 1.6*s)} {f(y)} Z" fill="{fill}" opacity="{op}"/>']
+    cx, cy = x + 5 * s, y - 56 * s
+    for ang, ln, dr in [(160, 30, 18), (20, 30, 18), (120, 24, 4), (60, 24, 4), (190, 24, 26), (-10, 24, 26), (90, 18, -2)]:
+        a = math.radians(ang)
+        tx, ty = cx + ln * s * math.cos(a), cy - ln * s * math.sin(a) + dr * s
+        mx, my = cx + ln * s * 0.5 * math.cos(a), cy - ln * s * 0.5 * math.sin(a) - 6 * s
+        out.append(f'<path d="M{f(cx)} {f(cy)} Q{f(mx)} {f(my)} {f(tx)} {f(ty)} Q{f(mx)} {f(my + 5*s)} {f(cx)} {f(cy + 2*s)} Z" fill="{fill}" opacity="{op}"/>')
+    return "".join(out)
+
+
+def good_tree_layers():
+    """{layer name: svg}. Each file carries only the gradients it uses."""
+    rng = random.Random(7)
+    g = {
+        "dawn": rad("gtdawn", 250, 420, 330, [(0, GT_DAWN, .8), (.3, "#F6C98A", .36), (.62, "#C79BD0", .12), (1, "#C79BD0", 0)])
+                + rad("gtsun", 250, 418, 54, [(0, "#FFF6DD", 1), (.7, "#FFE6B0", .85), (1, "#FFE6B0", 0)]),
+        "land": lin("gtfar", 0, 380, 0, 560, [(0, "#3C55B8", .55), (1, "#3C55B8", 0)])
+                + lin("gtmid", 0, 410, 0, 560, [(0, GT_NAVY3, .85), (.75, GT_NAVY3, .25), (1, GT_NAVY3, 0)])
+                + rad("gthalo", 316, 230, 170, [(0, "#FFF0C8", .22), (1, "#FFF0C8", 0)]),
+        "roots": lin("gtroot", 0, 452, 0, 545, [(0, GOLD_HI, 1), (.6, GOLD_HI, .45), (1, GOLD_HI, 0)]),
+        "ground": lin("gtnear", 0, 440, 0, 560, [(0, GT_NAVY, .95), (.45, GT_NAVY, .5), (1, GT_NAVY, 0)])
+                  + lin("gtrim", 0, 432, 0, 452, [(0, GOLD_HI, .9), (1, GOLD_HI, 0)])
+                  + lin("gttrunk", 270, 0, 330, 0, [(0, GT_NAVY, 1), (.7, GT_NAVY2, 1), (1, "#22388C", 1)]),
+        "crown": '<radialGradient id="gtdate" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="#F0C66A"/><stop offset="1" stop-color="#C4962A"/></radialGradient>',
+    }
+    s = {}
+    stars = []
+    for _ in range(26):
+        x, y = rng.uniform(20 - GT_PAD, 580 + GT_PAD), rng.uniform(10, 300)
+        stars.append(circle(x, y, rng.uniform(.8, 1.7), "#FFFFFF", f' opacity="{f(rng.uniform(.15, .55) * (1 - y / 360))}"'))
+    s["stars"] = "".join(stars)
+    # As round as its gradient, or the glow ends in a visible edge above the sun.
+    s["dawn"] = circle(250, 420, 330, "url(#gtdawn)") + circle(250, 418, 54, "url(#gtsun)")
+    far_line = _gt_ridge(398, 10, 0.4)
+    mid_line = _gt_ridge(426, 8, 2.1, 1.3)
+    edge_r, edge_l = GT_W + 20 + GT_PAD, -20 - GT_PAD
+    s["land"] = (f'<path d="{poly_path(far_line + [(edge_r, GT_H), (edge_l, GT_H)])}" fill="url(#gtfar)"/>'
+                 + _gt_small_palm(470, _gt_y_at(far_line, 470) + 2, 0.9, "#2A3F9C", .8)
+                 + _gt_small_palm(512, _gt_y_at(far_line, 512) + 2, 0.62, "#2A3F9C", .7)
+                 + f'<path d="{poly_path(mid_line + [(edge_r, GT_H), (edge_l, GT_H)])}" fill="url(#gtmid)"/>'
+                 + _gt_small_palm(110, _gt_y_at(mid_line, 110) + 3, 1.05, GT_NAVY3, .9)
+                 + circle(316, 230, 170, "url(#gthalo)"))
+    s["roots"] = _gt_roots(rng)
+    near = []
+    for i in range(91):
+        x = -20 - GT_PAD + (GT_W + 40 + 2 * GT_PAD) * i / 90
+        near.append((x, 470 - 26 * math.exp(-((x - 292) / 150) ** 2) - 6 * math.sin(x / 70)))
+    tr, rings = _gt_trunk()
+    s["ground"] = (f'<path d="{poly_path(near + [(GT_W + 20 + GT_PAD, GT_H), (-20 - GT_PAD, GT_H)])}" fill="url(#gtnear)"/>'
+                   + f'<path d="{_gt_line([(x, y) for x, y in near if 120 < x < 470])}" stroke="url(#gtrim)" stroke-opacity=".55" stroke-width="1.4" fill="none"/>'
+                   + f'<path d="{tr}" fill="url(#gttrunk)"/>'
+                   + "".join(f'<path d="{r}" stroke="#2B47A8" stroke-opacity=".55" stroke-width="1.2" fill="none"/>' for r in rings))
+    crown = [_gt_dates(rng, 300, 236), _gt_dates(rng, 334, 240, n=18, spread=11, drop=26)]
+    for k, (ang, ln, dr, wd, cu) in enumerate(GT_FRONDS):
+        spine, leaflets = _gt_frond(ang, ln, dr, wd, cu)
+        col = GT_NAVY2 if k < 2 else GT_NAVY
+        crown.append(f'<path d="{"".join(leaflets)}" fill="{col}"/>'
+                     + f'<path d="{_gt_line(spine)}" stroke="{col}" stroke-width="3" fill="none" stroke-linecap="round"/>'
+                     + f'<path d="{_gt_line(spine[2:40])}" stroke="{GOLD_HI}" stroke-opacity=".22" stroke-width="1" fill="none" stroke-linecap="round"/>')
+    s["crown"] = "".join(crown)
+    # userSpaceOnUse gradients resolve in the referencing element's space, so
+    # they move with the translated group and need no shift of their own.
+    return {f"good_tree_{k}": svg(f'<g transform="translate({GT_PAD} 0)">{s[k]}</g>',
+                                  g.get(k, ""), GT_W + 2 * GT_PAD, GT_H)
+            for k in ["stars", "dawn", "land", "roots", "ground", "crown"]}
+
 
 
 # ═══ Login hero objects ═════════════════════════════════════════════════════
@@ -1081,7 +1152,7 @@ def lattice(p="l", w=430, h=400, s=54):
 ALL = {
     "welcome": welcome(), "clarity": clarity(), "intention": intention(),
     "giving": giving(), "zakat": zakat(), "connect": connect(), "join": join(),
-    "trial": trial(),
+    **good_tree_layers(),
 }
 # The app paints its lattice with IslamicLatticePainter; this SVG is only for Figma.
 if "--lattice" in sys.argv:

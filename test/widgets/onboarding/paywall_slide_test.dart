@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/subscription.dart';
+import 'package:nafia/widgets/onboarding/good_tree_scene.dart';
 import 'package:nafia/widgets/onboarding/moon_phase.dart';
 import 'package:nafia/widgets/onboarding/slides/paywall_slide.dart';
-import 'package:nafia/widgets/onboarding/trial_seal.dart';
 
 Offering _offering({
   int trialDays = 7,
@@ -90,8 +90,22 @@ void _size(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-Finder get _art =>
-    find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture');
+Finder get _art => find.byType(GoodTreeScene);
+
+/// Where the palm is drawn: the scene's layers all share one rectangle.
+Rect _tree(WidgetTester tester) => tester.getRect(
+  find
+      .descendant(
+        of: _art,
+        matching: find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == 'SvgPicture',
+        ),
+      )
+      .first,
+);
+
+/// The verse under the tree.
+Finder get _verse => find.textContaining('Like a good tree');
 
 void main() {
   setUpAll(_loadRoboto);
@@ -104,10 +118,9 @@ void main() {
         _slide(offering: _offering(trialDays: 14, priceCents: 999)),
       );
 
-      expect(find.textContaining('free for 14 days'), findsOneWidget);
+      // The eyebrow carries the offer; the timeline and the fine print the price.
+      expect(find.text('14 DAYS FREE'), findsOneWidget);
       expect(find.text('Start 14-day free trial'), findsOneWidget);
-      // The seal carries the number; the timeline and the fine print the price.
-      expect(tester.widget<TrialSeal>(find.byType(TrialSeal)).days, 14);
       expect(find.textContaining(r'$9.99 / month'), findsWidgets);
       expect(find.text('Day 14'), findsOneWidget);
       expect(find.textContaining('Oct 16'), findsOneWidget);
@@ -120,7 +133,7 @@ void main() {
       _slide(offering: _offering(trialDays: 3, priceCents: 299)),
     );
 
-    expect(find.textContaining('free for 3 days'), findsOneWidget);
+    expect(find.text('3 DAYS FREE'), findsOneWidget);
     expect(find.text('Start 3-day free trial'), findsOneWidget);
     expect(find.textContaining(r'$2.99 / month'), findsWidgets);
     expect(find.text('Day 3'), findsOneWidget);
@@ -130,8 +143,9 @@ void main() {
   testWidgets('a one-day trial is singular everywhere', (tester) async {
     await _pump(tester, _slide(offering: _offering(trialDays: 1)));
 
-    expect(find.textContaining('free for 1 day.'), findsOneWidget);
-    expect(find.text('DAY FREE'), findsOneWidget);
+    expect(find.text('1 DAY FREE'), findsOneWidget);
+    expect(find.text('Start 1-day free trial'), findsOneWidget);
+    expect(find.text('Day 1'), findsOneWidget);
   });
 
   testWidgets(
@@ -160,20 +174,18 @@ void main() {
           .widgetList<MoonPhase>(find.byType(MoonPhase))
           .toList();
       expect(moons.map((m) => m.fullness), orderedEquals([0.16, 0.55, 1]));
-      // The trust points on the picture.
-      expect(find.text('No charge'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'no trial available -> Subscribe, no seal, no timeline, the benefits instead',
+    'no trial available -> Subscribe, no offer, no timeline, the benefits instead',
     (tester) async {
       await _pump(tester, _slide(trialAvailable: false));
 
       expect(find.text('Subscribe'), findsOneWidget);
-      expect(find.byType(TrialSeal), findsNothing);
-      expect(find.textContaining('days free'), findsNothing);
+      expect(find.textContaining('FREE'), findsNothing);
+      // The same picture either way.
+      expect(_art, findsOneWidget);
       expect(find.textContaining('free trial'), findsNothing);
       expect(find.text('Reminder'), findsNothing);
       expect(find.text('Every account, always in sync'), findsOneWidget);
@@ -190,7 +202,7 @@ void main() {
       );
 
       expect(find.text('Subscribe'), findsOneWidget);
-      expect(find.byType(TrialSeal), findsNothing);
+      expect(find.textContaining('FREE'), findsNothing);
     },
   );
 
@@ -211,7 +223,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Start free trial'), findsOneWidget);
-    expect(find.byType(TrialSeal), findsNothing);
+    expect(find.text('TRY NAFIA FREE'), findsOneWidget);
     expect(find.textContaining('— / month'), findsWidgets);
   });
 
@@ -266,7 +278,7 @@ void main() {
 
         final screen = Offset.zero & size;
         final headline = find.textContaining(
-          trial ? 'Try everything' : 'Your whole financial',
+          trial ? 'Budget, give and pay' : 'Your whole financial',
         );
         final facts = trial
             ? find.text("We'll notify you before you're charged.")
@@ -297,38 +309,53 @@ void main() {
           lessThanOrEqualTo(tester.getRect(cta).top),
         );
 
-        if (trial) {
-          final seal = tester.getRect(find.byType(TrialSeal));
-          expect(screen.contains(seal.topLeft), isTrue);
-          expect(screen.contains(seal.bottomRight), isTrue);
-        }
+        // The verse under the tree is whole, on screen, and above the copy.
+        final verse = tester.getRect(_verse);
+        expect(screen.contains(verse.topLeft), isTrue, reason: '$verse');
+        expect(screen.contains(verse.bottomRight), isTrue, reason: '$verse');
+        expect(verse.bottom, lessThanOrEqualTo(tester.getRect(headline).top));
       });
     }
   }
 
-  testWidgets(
-    'on a short phone the pills step aside rather than cover the gift',
-    (tester) async {
-      _size(tester, const Size(320, 568));
-      await _pump(tester, _slide(), textScale: _scale);
+  testWidgets('on a short phone the palm shrinks, keeping its proportions', (
+    tester,
+  ) async {
+    _size(tester, const Size(320, 568));
+    await _pump(tester, _slide(), textScale: _scale);
 
-      expect(find.text('No charge'), findsNothing);
-      expect(find.byType(TrialSeal), findsOneWidget);
-      // What the pills said is still said, lower down.
-      expect(find.textContaining('Cancel anytime'), findsOneWidget);
-    },
-  );
+    expect(tester.takeException(), isNull);
+    // The whole palm shows, and the land either runs off both edges or, when
+    // there is too little height for that, fades out before it ends.
+    final tree = _tree(tester);
+    expect(
+      (tree.left <= 0 && tree.right >= 320) ||
+          find
+              .byKey(const ValueKey('good-tree-sides-fade'))
+              .evaluate()
+              .isNotEmpty,
+      isTrue,
+      reason: '$tree',
+    );
+    expect(
+      tree.width / tree.height,
+      moreOrLessEquals(
+        GoodTreeScene.artSize.width / GoodTreeScene.artSize.height,
+        epsilon: 0.01,
+      ),
+    );
+  });
 
   testWidgets('with room to spare the picture grows instead of leaving a gap', (
     tester,
   ) async {
-    _size(tester, const Size(390, 700));
+    _size(tester, const Size(390, 640));
     await _pump(tester, _slide(), textScale: _scale);
-    final short = tester.getRect(_art.first).height;
+    final short = _tree(tester).height;
 
-    _size(tester, const Size(390, 932));
+    _size(tester, const Size(430, 932));
     await _pump(tester, _slide(), textScale: _scale);
-    final tall = tester.getRect(_art.first).height;
+    final tall = _tree(tester).height;
 
     expect(tall, greaterThan(short));
   });
@@ -345,40 +372,6 @@ void main() {
     expect(find.byType(SingleChildScrollView), findsOneWidget);
   });
 
-  // The server can set any trial length, so the seal must hold a 1-, 2- or
-  // 3-digit number and a singular or plural label inside its star.
-  for (final days in const [1, 7, 14, 30, 100]) {
-    testWidgets('the seal keeps "$days" and its label inside the star', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_host(Center(child: TrialSeal(days: days))));
-
-      final seal = tester.getRect(find.byType(TrialSeal));
-      // The circle through the star's notches is the most the text may use.
-      final inscribed = Rect.fromCircle(
-        center: seal.center,
-        radius: seal.width / 2 * TrialSeal.notch,
-      );
-      for (final t in [
-        find.text('$days'),
-        find.text(days == 1 ? 'DAY FREE' : 'DAYS FREE'),
-      ]) {
-        final r = tester.getRect(t);
-        // A rectangle is inside a circle when its far corners are.
-        expect(
-          [
-            r.topLeft,
-            r.topRight,
-            r.bottomLeft,
-            r.bottomRight,
-          ].every((p) => (p - seal.center).distance <= inscribed.width / 2),
-          isTrue,
-          reason: '${r.size} at $r must sit inside $inscribed',
-        );
-      }
-    });
-  }
-
   testWidgets('with reduce-motion it lands fully formed and holds still', (
     tester,
   ) async {
@@ -391,7 +384,9 @@ void main() {
     // No entrance to wait for and no looping float, so this settles at once.
     await tester.pumpAndSettle();
 
-    expect(find.byType(TrialSeal), findsOneWidget);
+    expect(_art, findsOneWidget);
+    // Settled: the verse is already up.
+    expect(_verse, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

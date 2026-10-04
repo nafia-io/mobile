@@ -6,15 +6,10 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../../config/theme.dart';
 import '../../../models/subscription.dart';
 import '../../../utils/currency_format.dart';
-import '../illustration_canvas.dart';
+import '../good_tree_scene.dart';
 import '../moon_phase.dart';
-import '../onboarding_callout.dart';
 import '../onboarding_primary_button.dart';
 import '../onboarding_text_styles.dart';
-import '../trial_seal.dart';
-
-const _kTrialArt = 'assets/illustrations/onboarding/trial.svg';
-const _kTrialArtSize = Size(600, 560);
 
 /// Below this much room the whole composition cannot fit, so it scrolls rather
 /// than overflow. Phones are taller than this; it is a landscape / split-screen
@@ -25,22 +20,23 @@ const _kMinFitHeight = 540.0;
 /// the free-trial prompt.
 ///
 /// It speaks the tour's visual language (blue night, gold eyebrow, Fraunces
-/// headline, white callout pills, a white pill CTA) but is not another arch:
-/// the picture is a gift whose lid has just lifted, a crescent rising out of it,
-/// stamped with a khatam "N days free" seal.
+/// headline, a white pill CTA). The picture is a [GoodTreeScene]: a date palm
+/// at dawn, the good tree of Ibrahim 14:24 — rooted, fruitful, lasting — with
+/// the verse on the tour's sill plaque, drawn into the screen's own blue
+/// rather than placed on it, and quietly alive (the crown sways, the dawn
+/// breathes).
 ///
 /// **It never scrolls.** Everything but the picture has a fixed height, and the
 /// picture takes whatever is left, so the same composition fits a 568pt phone
-/// and a 932pt one: the art simply breathes. Below the picture a three-step
-/// timeline answers the questions a trial raises — what happens today, that
-/// there is a reminder before any charge, and when the first charge is — and the
-/// call to action sits under it.
+/// and a 932pt one: the scene simply grows. Below it a three-step timeline
+/// answers the questions a trial raises — what happens today, that there is a
+/// reminder before any charge, and when the first charge is — and the call to
+/// action sits under it.
 ///
-/// Every figure comes from [offering]; nothing about the price or the trial
-/// length is hardcoded, which is the whole point of the trial being
-/// server-configurable. Without a trial to offer it becomes a plain
-/// subscribe screen: same picture, no seal, the benefits in place of the
-/// timeline.
+/// Every figure about the plan comes from [offering]; nothing about the price
+/// or the trial length is hardcoded, which is the whole point of the trial
+/// being server-configurable. Without a trial to offer it becomes a plain
+/// subscribe screen: the same showcase, the benefits in place of the timeline.
 class PaywallSlide extends StatefulWidget {
   const PaywallSlide({
     super.key,
@@ -197,112 +193,11 @@ class _PaywallSlideState extends State<PaywallSlide>
     );
   }
 
-  Widget _art() {
-    final days = _days;
-    return FadeTransition(
-      opacity: _fade(0.0, 0.5),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.94, end: 1).animate(_fade(0.0, 0.6)),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // The seal is drawn, not scaled, so it follows the art's size by hand.
-            final seal = (constraints.maxHeight * 0.34).clamp(70.0, 104.0);
-            const margin = 16.0;
-            // On a short phone the art is too small to carry pills over it; the
-            // timeline and the fine print already say the same things.
-            final pills = constraints.maxHeight >= 230;
-            return IllustrationCanvas(
-              asset: _kTrialArt,
-              artSize: _kTrialArtSize,
-              widthFactor: 1,
-              verticalBias: 1,
-              overlays: (anchor) => [
-                if (days != null)
-                  Pinned(
-                    // Never above the picture's top edge, however small it is.
-                    at: _clampTop(anchor(488, 126), seal * 0.62),
-                    alignment: Alignment.center,
-                    child: _bobbing(
-                      child: TrialSeal(days: days, size: seal),
-                    ),
-                  ),
-                // The pills hang off the picture's edges, but never off the screen's.
-                if (pills && _hasTrial)
-                  Pinned(
-                    at: _clampX(anchor(-100, 452), margin, constraints),
-                    child: _callout(
-                      label: 'No charge',
-                      value: 'today',
-                      dot: NafiaColors.positive,
-                      start: 0.45,
-                      end: 0.8,
-                    ),
-                  ),
-                if (pills)
-                  Pinned(
-                    at: _clampX(anchor(700, 452), margin, constraints),
-                    alignment: Alignment.topRight,
-                    child: _callout(
-                      label: 'Cancel',
-                      value: 'anytime',
-                      dot: OnboardingText.goldOnBlue,
-                      start: 0.55,
-                      end: 0.9,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Offset _clampTop(Offset at, double min) =>
-      Offset(at.dx, math.max(at.dy, min));
-
-  /// Keeps a pill's pinned edge at least [margin] inside the screen.
-  Offset _clampX(Offset at, double margin, BoxConstraints c) =>
-      Offset(at.dx.clamp(margin, c.maxWidth - margin), at.dy);
-
-  Widget _callout({
-    required String label,
-    required String value,
-    required Color dot,
-    required double start,
-    required double end,
-  }) => AnimatedBuilder(
-    animation: _entrance,
-    builder: (context, _) => OnboardingCallout(
-      label: label,
-      value: value,
-      dotColor: dot,
-      focus: _entrance.value,
-      start: start,
-      end: end,
-    ),
-  );
-
-  /// The seal pops in with a little overshoot, then drifts and tilts gently.
-  Widget _bobbing({required Widget child}) => AnimatedBuilder(
-    animation: Listenable.merge([_entrance, _float]),
-    child: child,
-    builder: (context, child) {
-      final pop = Curves.elasticOut.transform(
-        ((_entrance.value - 0.3) / 0.45).clamp(0.0, 1.0),
-      );
-      final sway = Curves.easeInOut.transform(_float.value) - 0.5;
-      return Opacity(
-        opacity: pop.clamp(0.0, 1.0),
-        child: Transform.translate(
-          offset: Offset(0, sway * 7),
-          child: Transform.rotate(
-            angle: -0.17 + sway * 0.06,
-            child: Transform.scale(scale: pop, child: child),
-          ),
-        ),
-      );
-    },
+  // The scene choreographs its own entrance (dawn up, roots, the verse) off
+  // the paywall's clock; it only needs fading in as a whole.
+  Widget _art() => FadeTransition(
+    opacity: _fade(0.0, 0.4),
+    child: GoodTreeScene(entrance: _entrance),
   );
 
   Widget _copy(double headlineSize) {
@@ -310,10 +205,11 @@ class _PaywallSlideState extends State<PaywallSlide>
     final String eyebrow;
     final String headline;
     if (_hasTrial) {
-      eyebrow = 'TRY NAFIA FREE';
-      headline = days == null
-          ? 'Try everything,\nfree to start.'
-          : 'Try everything,\nfree for $days ${days == 1 ? 'day' : 'days'}.';
+      // The offer is the eyebrow; the headline sells what the trial opens.
+      eyebrow = days == null
+          ? 'TRY NAFIA FREE'
+          : '$days ${days == 1 ? 'DAY' : 'DAYS'} FREE';
+      headline = 'Budget, give and pay\nzakat, all in one app.';
     } else {
       eyebrow = 'NAFIA MEMBERSHIP';
       headline = 'Your whole financial\nlife, in one place.';
