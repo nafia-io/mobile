@@ -2,9 +2,9 @@
 ///
 /// Two pure functions, because they answer two genuinely different questions:
 ///  - [resolveOnboardingStep] — "which step is this user actually on?"
-///  - [routerRedirectFor] — "where should the router send them?" (not the same: the
-///    accounts step is advisory, and a lapsed user with data is never redirected away
-///    from it — that's a home-screen banner, not a route change).
+///  - [routerRedirectFor] — "where should a launch send them?" (not the same: the
+///    accounts step is asked until it has been answered, and a lapsed user with data
+///    is never redirected — that's a home-screen banner, not a route change).
 ///
 /// The step is **derived, never stored**. `hasSeenTour` is the one local flag (the tour
 /// is a marketing asset, and a pre-signup reinstall has no server state); everything
@@ -29,9 +29,14 @@ OnboardingStep resolveOnboardingStep({
   return OnboardingStep.done;
 }
 
-/// Where the router should send someone for a given step. Null means "leave them where
-/// they are".
-String? routerRedirectFor(OnboardingStep step) {
+/// Where a launch should send someone for a given step. Null means "leave them where
+/// they are" (Home).
+///
+/// [connectAnswered]: whether this account has already answered the connect-a-bank
+/// step on this device (connected, or chose "I'll connect later"). Someone who closed
+/// the app after starting a trial but before answering it is taken back to it; someone
+/// who answered is not asked again on every launch.
+String? routerRedirectFor(OnboardingStep step, {bool connectAnswered = false}) {
   switch (step) {
     case OnboardingStep.tour:
       return '/onboarding';
@@ -40,8 +45,8 @@ String? routerRedirectFor(OnboardingStep step) {
     case OnboardingStep.paywall:
       return '/onboarding?step=paywall';
     case OnboardingStep.accounts:
-      // Advisory — "I'll connect later" must not bounce the user straight back in.
-      return null;
+      // "I'll connect later" must not bounce the user straight back in.
+      return connectAnswered ? null : '/onboarding?step=accounts';
     case OnboardingStep.done:
       return null;
   }

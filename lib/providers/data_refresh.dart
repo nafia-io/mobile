@@ -73,6 +73,7 @@ Future<void> refreshAfterDataChange(
   // so a Reports tab opened before a sync (or a rule edit) kept the old figures.
   ref.invalidate(reportBreakdownProvider);
   ref.invalidate(reportSummaryProvider);
+  ref.invalidate(reportTransactionsProvider);
   ref.invalidate(reportSubcategoriesProvider);
   ref.invalidate(reportFlowProvider);
 }

@@ -12,16 +12,21 @@ import 'package:flutter_svg/flutter_svg.dart';
 class IllustrationCanvas extends StatelessWidget {
   const IllustrationCanvas({
     super.key,
-    required this.asset,
+    this.asset,
+    this.art,
     this.overlays,
     this.widthFactor = 0.86,
     this.verticalBias = 0,
     this.artSize = viewBox,
-  });
+  }) : assert(asset != null || art != null);
 
   static const Size viewBox = Size(600, 720);
 
-  final String asset;
+  /// The SVG to draw — or, in its place, [art]: a widget drawing the same
+  /// picture its own way (the connect slide's arch building itself), laid out
+  /// in the same box.
+  final String? asset;
+  final Widget? art;
 
   /// The SVG's own viewBox, for art that is not the 600×720 arch (the paywall's
   /// 600×560 gift). [overlays] anchors are in these coordinates.
@@ -57,7 +62,7 @@ class IllustrationCanvas extends StatelessWidget {
               top: top,
               width: w,
               height: h,
-              child: SvgPicture.asset(asset, fit: BoxFit.contain),
+              child: art ?? SvgPicture.asset(asset!, fit: BoxFit.contain),
             ),
             ...?overlays?.call(anchor),
           ],

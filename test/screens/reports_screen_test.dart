@@ -13,6 +13,7 @@ import 'package:nafia/models/report_breakdown.dart';
 import 'package:nafia/models/report_flow.dart';
 import 'package:nafia/models/report_query.dart';
 import 'package:nafia/models/report_summary.dart';
+import 'package:nafia/models/report_transactions.dart';
 import 'package:nafia/models/tag.dart';
 import 'package:nafia/models/transaction.dart';
 import 'package:nafia/providers/categories_provider.dart';
@@ -28,6 +29,8 @@ import 'package:nafia/widgets/reports/report_group_by_toggle.dart';
 import 'package:nafia/widgets/reports/report_pill.dart';
 import 'package:nafia/widgets/reports/charts/donut_chart.dart';
 import 'package:nafia/widgets/reports/report_subcategory_section.dart';
+import 'package:nafia/widgets/reports/report_transactions_section.dart';
+import 'package:nafia/widgets/wallet_transaction_card.dart';
 import 'package:nafia/widgets/skeleton_text.dart';
 import 'package:nafia/widgets/reports/report_summary_section.dart';
 import 'package:nafia/widgets/reports/report_legend.dart';
@@ -144,7 +147,37 @@ void main() {
   /// also tests about subcategories; the ones that are swap it.
   late Future<ReportBreakdown> Function(ReportSliceKey key) subcategoryLoader;
 
+  /// Every transactions page fetch, in order — which selection the list under the Summary asked about.
+  late List<({ReportSummaryKey key, int page})> transactionAsks;
+
+  /// What the transactions fetch returns: two rows by default, so the tests about the pie and the
+  /// Summary are not also tests about the list.
+  late Future<ReportTransactionsPage> Function(ReportSummaryKey key, int page)
+  transactionsLoader;
+
   setUp(() {
+    transactionAsks = [];
+    transactionsLoader = (key, _) async => ReportTransactionsPage(
+      transactions: [
+        Transaction(
+          id: 'rtx-${key.subcategoryId ?? key.bucketId}-1',
+          accountExternalId: 'acc',
+          title: 'Landlord',
+          merchantName: 'Landlord',
+          amount: 600,
+          date: DateTime(2026, 9, 1),
+        ),
+        Transaction(
+          id: 'rtx-${key.subcategoryId ?? key.bucketId}-2',
+          accountExternalId: 'acc',
+          title: 'Power Co',
+          merchantName: 'Power Co',
+          amount: 140,
+          date: DateTime(2026, 9, 12),
+        ),
+      ],
+      total: 2,
+    );
     cachedTags = const [];
     breakdownQueries = [];
     summaryKeys = [];
@@ -185,6 +218,10 @@ void main() {
           reportSubcategoriesProvider.overrideWith((ref, key) {
             subcategoryKeys.add(key);
             return subcategoryLoader(key);
+          }),
+          reportTransactionsFetcherProvider.overrideWithValue((key, page) {
+            transactionAsks.add((key: key, page: page));
+            return transactionsLoader(key, page);
           }),
           monthlySnapshotProvider.overrideWith(
             (ref, query) async => MonthlySnapshot(
@@ -1423,5 +1460,152 @@ void main() {
         expect(find.byType(PieChart), findsNothing);
       },
     );
+  });
+
+  // The transactions the Summary counts, listed under it for a selected slice (or piece of one).
+  group('the transactions behind a selection', () {
+    Future<void> openSpending(WidgetTester tester) async {
+      await pump(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Spending');
+    }
+
+    Future<void> reveal(WidgetTester tester) => tester.scrollUntilVisible(
+      find.byType(WalletTransactionCard).first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    testWidgets('are not listed, or fetched, for the whole flow', (
+      tester,
+    ) async {
+      await openSpending(tester);
+
+      expect(find.byType(ReportTransactionsSection), findsOneWidget);
+      expect(find.textContaining('Transactions in'), findsNothing);
+      expect(find.byType(WalletTransactionCard), findsNothing);
+      expect(transactionAsks, isEmpty);
+    });
+
+    testWidgets('selecting a slice lists its transactions, under the Summary', (
+      tester,
+    ) async {
+      await openSpending(tester);
+
+      await tapChart(tester, angleDeg: 90); // Housing
+
+      expect(transactionAsks.map((a) => a.key.bucketId), ['housing']);
+      expect(transactionAsks.single.key.subcategoryId, isNull);
+      expect(transactionAsks.single.key.query.flow, ReportFlowType.expense);
+      await reveal(tester);
+      expect(find.byType(WalletTransactionCard), findsNWidgets(2));
+      expect(find.text('Sep 1'), findsWidgets);
+      final summary = tester
+          .getBottomLeft(find.byType(ReportSummarySection))
+          .dy;
+      expect(
+        tester.getTopLeft(find.text('Transactions in Housing')).dy,
+        greaterThan(summary),
+      );
+    });
+
+    testWidgets('selecting a piece of the slice narrows the list to it', (
+      tester,
+    ) async {
+      subcategoryLoader = (_) async => const ReportBreakdown(
+        total: 900,
+        currency: 'USD',
+        hasData: true,
+        incomplete: false,
+        buckets: [
+          ReportBucket(
+            id: 'rent',
+            name: 'Rent',
+            amount: 600,
+            percentage: 66.7,
+            transactionCount: 1,
+          ),
+          ReportBucket(
+            id: 'utilities',
+            name: 'Utilities',
+            amount: 300,
+            percentage: 33.3,
+            transactionCount: 3,
+          ),
+        ],
+      );
+      await openSpending(tester);
+      await tapChart(tester, angleDeg: 90); // Housing
+      await tapChart(tester, angleDeg: 90); // its Rent piece
+
+      expect(transactionAsks.last.key.bucketId, 'housing');
+      expect(transactionAsks.last.key.subcategoryId, 'rent');
+      await reveal(tester);
+      expect(
+        find.byKey(const ValueKey('report-transaction-rtx-rent-1')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('clearing the selection takes the list away again', (
+      tester,
+    ) async {
+      await openSpending(tester);
+      await tapChart(tester, angleDeg: 90);
+      await reveal(tester);
+      expect(find.byType(WalletTransactionCard), findsNWidgets(2));
+
+      await tapChart(tester); // nothing
+
+      expect(find.textContaining('Transactions in'), findsNothing);
+      expect(find.byType(WalletTransactionCard), findsNothing);
+    });
+
+    testWidgets('a merchant pie lists a merchant\'s transactions too', (
+      tester,
+    ) async {
+      await openSpending(tester);
+      containerOf(
+        tester,
+      ).read(reportQueryProvider.notifier).setGroupBy(ReportGroupBy.merchant);
+      await tester.pumpAndSettle();
+
+      await tapChart(tester, angleDeg: 90);
+
+      expect(transactionAsks.last.key.query.groupBy, ReportGroupBy.merchant);
+      expect(transactionAsks.last.key.subcategoryId, isNull);
+      await reveal(tester);
+      expect(find.byType(WalletTransactionCard), findsNWidgets(2));
+    });
+
+    testWidgets('the Income tab lists the money in behind its slice', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Income');
+
+      await tapChart(tester, angleDeg: 90);
+
+      expect(transactionAsks.last.key.query.flow, ReportFlowType.income);
+    });
+
+    testWidgets('pull to refresh asks again for the selection\'s list', (
+      tester,
+    ) async {
+      await openSpending(tester);
+      await tapChart(tester, angleDeg: 90);
+      expect(transactionAsks, hasLength(1));
+
+      await tester.fling(
+        find.byType(Scrollable).first,
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(transactionAsks, hasLength(2));
+      expect(transactionAsks.last.page, 0);
+    });
   });
 }

@@ -11,6 +11,7 @@ import 'report_group_by_toggle.dart';
 import 'report_legend.dart';
 import 'report_subcategory_section.dart';
 import 'report_summary_section.dart';
+import 'report_transactions_section.dart';
 import 'report_tab_body.dart';
 
 /// The Spending and Income tabs — one widget over whichever [flow] the tab
@@ -32,6 +33,10 @@ import 'report_tab_body.dart';
 /// further ([reportPieceSelectionProvider]) and the Summary narrows to it. The first expansion
 /// loads on demand (the pieces are fetched when a slice is selected); so does the second (the
 /// piece's Summary), each behind its own skeleton.
+///
+/// Under the Summary, a selected slice (or piece) also lists the transactions it counts
+/// ([ReportTransactionsSection]) — newest first, ten at a time — each opening the usual transaction
+/// sheet. Like the Summary it follows the selection, and shows nothing for the whole flow.
 class BreakdownTab extends ConsumerWidget {
   const BreakdownTab({
     super.key,
@@ -122,6 +127,9 @@ class BreakdownTab extends ConsumerWidget {
       );
       if (subcategoryKey != null)
         ref.invalidate(reportSubcategoriesProvider(subcategoryKey));
+      // The list under the Summary needs no line here: refreshing the breakdown swaps this tab's
+      // lower half for its skeletons, which unmounts the list, and it is autoDispose — so it loads
+      // again from its first page when the figures return. (`reports_screen_test` pins that.)
     }
 
     // A month with nothing in it: no chart, legend or Summary — one centred placeholder.
@@ -209,6 +217,14 @@ class BreakdownTab extends ConsumerWidget {
             selected: selected,
             selectedPiece: selectedPiece,
             pieceColor: pieceColor,
+            onOpenTransaction: (tx) => showTransactionDetail(context, tx),
+          ),
+          // What the Summary above counts, row by row — only while a slice is selected, narrowed
+          // to a piece when one is. Draws nothing otherwise.
+          ReportTransactionsSection(
+            query: query,
+            selected: selected,
+            selectedPiece: selectedPiece,
             onOpenTransaction: (tx) => showTransactionDetail(context, tx),
           ),
         ],

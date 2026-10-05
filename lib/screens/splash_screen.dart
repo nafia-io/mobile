@@ -75,6 +75,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     });
   }
 
+  Future<void> _routeAuthenticated(AuthState session) async {
+    final step = resolveOnboardingStep(
+      hasSeenTour: true,
+      isAuthenticated: true,
+      entitled: ref.read(isEntitledProvider),
+      hasLinkedAccounts: session.hasLinkedAccounts,
+    );
+    // Only the connect step needs to know; nothing else waits on the read.
+    final answered =
+        step == OnboardingStep.accounts &&
+        await OnboardingService.hasAnsweredConnectStep(session.userId);
+    if (!mounted) return;
+    final target =
+        routerRedirectFor(step, connectAnswered: answered) ?? '/home';
+    context.go(target);
+    // A push tapped while we were still booting was stashed rather
+    // than navigated (it would have been wiped by the `go` above).
+    // Apply it now, on top of Home. Only when we did land on Home —
+    // an unfinished onboarding step must not be skipped past.
+    if (target == '/home') _applyPendingDeepLink();
+  }
+
   Future<void> _routeUnauthenticated() async {
     final hasSeenOnboarding = await OnboardingService.hasSeenOnboarding();
     if (!mounted) return;
@@ -109,19 +131,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               // Resume the onboarding flow at the right step. authenticated ⇒ past
               // the tour; entitlement + linked-accounts come from the session we
               // just resolved.
-              final step = resolveOnboardingStep(
-                hasSeenTour: true,
-                isAuthenticated: true,
-                entitled: ref.read(isEntitledProvider),
-                hasLinkedAccounts: value.hasLinkedAccounts,
-              );
-              final target = routerRedirectFor(step) ?? '/home';
-              context.go(target);
-              // A push tapped while we were still booting was stashed rather
-              // than navigated (it would have been wiped by the `go` above).
-              // Apply it now, on top of Home. Only when we did land on Home —
-              // an unfinished onboarding step must not be skipped past.
-              if (target == '/home') _applyPendingDeepLink();
+              _routeAuthenticated(value);
             case AuthStatus.unauthenticated:
               _routeUnauthenticated();
             case AuthStatus.connectionError:

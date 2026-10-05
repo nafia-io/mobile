@@ -26,6 +26,7 @@ import '../models/spending_series.dart';
 import '../models/date_range.dart';
 import '../models/report_query.dart';
 import '../models/report_summary.dart';
+import '../models/report_transactions.dart';
 import '../models/report_breakdown.dart';
 import '../models/report_flow.dart';
 import '../models/monthly_snapshot.dart';
@@ -1892,6 +1893,43 @@ class ApiService {
     if (res.statusCode != 200)
       throw Exception(_apiError(res, 'Failed to fetch report summary'));
     return ReportSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// One page of the transactions [fetchReportSummary] counts for the same arguments — the whole
+  /// flow, the slice [bucketId] or its subcategory piece [subcategoryId] — newest first. Pass the
+  /// same `groupBy` as the pie, and a `limit` only where the pie itself sent one, so `other` names
+  /// the same tail. The page's `total` is the Summary's own transaction count.
+  static Future<ReportTransactionsPage> fetchReportTransactions({
+    required DateRange range,
+    ReportFlowType flow = ReportFlowType.expense,
+    ReportGroupBy groupBy = ReportGroupBy.category,
+    List<String> tagIds = const [],
+    String? bucketId,
+    String? subcategoryId,
+    int page = 0,
+    int pageSize = 10,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/reports/transactions')
+        .replace(
+          queryParameters: {
+            'from': range.fromParam,
+            'to': range.toParam,
+            'flow': flow.value,
+            'groupBy': groupBy.value,
+            if (tagIds.isNotEmpty) 'tags': tagIds.join(','),
+            'bucketId': ?bucketId,
+            'subcategoryId': ?subcategoryId,
+            'page': '$page',
+            'pageSize': '$pageSize',
+          },
+        );
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode != 200) {
+      throw Exception(_apiError(res, 'Failed to fetch report transactions'));
+    }
+    return ReportTransactionsPage.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
   }
 
   /// What one slice of the *category* pie breaks into, by subcategory — the pieces drawn

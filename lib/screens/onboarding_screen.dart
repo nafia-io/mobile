@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../config/theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/onboarding_service.dart';
@@ -15,6 +16,8 @@ import '../widgets/onboarding/slides/account_setup_slide.dart';
 import '../widgets/onboarding/slides/join_slide.dart';
 import '../widgets/onboarding/slides/paywall_slide.dart';
 import '../widgets/onboarding/slides/tour_slides.dart';
+import '../widgets/onboarding/subscribe_transition.dart';
+import '../widgets/onboarding/trial_started_clock.dart';
 
 /// The five feature slides; the tour's last page — the way in — follows. Both are
 /// pages of the tour and share its dots, so the progress marks count them all.
@@ -36,7 +39,9 @@ const _kCtaHeight = 84.0;
 ///   screen).
 /// * **The gated steps** — paywall, then connect a bank — shown in place of the
 ///   tour once someone is signed in, never swipeable. Reached from the tour's
-///   own sign-up, or via `/onboarding?step=…` on a cold start.
+///   own sign-up, or via `/onboarding?step=…` on a cold start. Subscribing
+///   plays one continuous shot from the one into the other
+///   ([SubscribeTransition]).
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.initialStep = OnboardingStep.tour});
 
@@ -52,6 +57,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   late OnboardingStep _step;
   bool _purchasing = false;
   String? _purchaseError;
+
+  /// Set when this screen's own purchase succeeds: the connect step is then
+  /// reached through the subscribe → connect shot rather than simply shown.
+  bool _celebrate = false;
+
+  /// Whether the paywall was offering a trial when its button was tapped —
+  /// what the shot welcomes. Entitlement changes once the purchase lands, and
+  /// the live flag would then say "no trial" under someone who just took one.
+  bool _offeredTrial = false;
 
   @override
   void initState() {
@@ -111,6 +125,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _subscribe() async {
+    _offeredTrial = _trialOffered();
     setState(() {
       _purchasing = true;
       _purchaseError = null;
@@ -120,6 +135,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (!mounted) return;
       setState(() {
         _purchasing = false;
+        _celebrate = true;
         _step = OnboardingStep.accounts;
       });
     } catch (e) {
@@ -140,15 +156,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         body: OnboardingBackdrop(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 350),
+            // The gated steps share one key: paywall → connect is the
+            // transition's own shot, not a cross-fade between two screens.
             child: KeyedSubtree(
-              key: ValueKey(_step),
-              child: switch (_step) {
-                OnboardingStep.paywall => _paywall(),
-                OnboardingStep.accounts => AccountSetupSlide(
-                  onDone: () => context.go('/home'),
-                ),
-                _ => _tour(),
-              },
+              key: ValueKey(_step == OnboardingStep.tour ? 'tour' : 'gated'),
+              child: _step == OnboardingStep.tour ? _tour() : _gated(),
             ),
           ),
         ),
@@ -156,15 +168,47 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _paywall() {
+  Widget _gated() => SubscribeTransition(
+    showPaywall: _step == OnboardingStep.paywall || _celebrate,
+    showConnect: _step == OnboardingStep.accounts,
+    play: _celebrate,
+    paywall: _paywall,
+    connect: (clock, rootMarkerKey) => AccountSetupSlide(
+      onDone: _connectAnswered,
+      transition: clock,
+      rootMarkerKey: rootMarkerKey,
+    ),
+  );
+
+  /// A bank was connected, or "I'll connect later": either way the step is
+  /// answered, so a relaunch goes to Home rather than back here.
+  void _connectAnswered() {
+    OnboardingService.markConnectStepAnswered(
+      ref.read(authProvider).value?.userId,
+    );
+    context.go('/home');
+  }
+
+  bool _trialOffered() {
+    final offering = ref.read(offeringProvider).value;
+    return ref.read(subscriptionProvider).trialAvailable ||
+        (offering?.trialEnabled ?? false);
+  }
+
+  Widget _paywall(TrialStartedClock? celebration, Key rootMarkerKey) {
     final offering = ref.watch(offeringProvider).value;
     final sub = ref.watch(subscriptionProvider);
     return PaywallSlide(
       offering: offering,
-      trialAvailable: sub.trialAvailable || (offering?.trialEnabled ?? false),
-      purchasing: _purchasing,
+      trialAvailable: _celebrate
+          ? _offeredTrial
+          : sub.trialAvailable || (offering?.trialEnabled ?? false),
+      // Its spinner is what the button closes over.
+      purchasing: _purchasing || _celebrate,
       onSubscribe: _subscribe,
       errorText: _purchaseError,
+      celebration: celebration,
+      rootMarkerKey: rootMarkerKey,
     );
   }
 

@@ -8,6 +8,8 @@ import 'package:nafia/models/subscription.dart';
 import 'package:nafia/providers/onboarding_flow.dart';
 import 'package:nafia/providers/subscription_provider.dart';
 import 'package:nafia/screens/onboarding_screen.dart';
+import 'package:nafia/services/onboarding_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nafia/widgets/onboarding/slides/paywall_slide.dart';
 
 /// The paywall and connect-a-bank steps are shown in place of the tour once
@@ -105,13 +107,19 @@ void main() {
     expect(find.text('Connect a bank'), findsOneWidget);
   });
 
-  testWidgets("I'll connect later goes home", (tester) async {
+  testWidgets("I'll connect later goes home, and is remembered as an answer", (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
     await pumpStep(tester, OnboardingStep.accounts);
+    expect(await OnboardingService.hasAnsweredConnectStep(null), isFalse);
 
     await tester.tap(find.text("I'll connect later"));
     await tester.pumpAndSettle();
 
     expect(find.text('HOME'), findsOneWidget);
+    // So the next launch goes to Home instead of asking again.
+    expect(await OnboardingService.hasAnsweredConnectStep(null), isTrue);
   });
 
   testWidgets('the paywall step is shown on its own, not as a tour page', (

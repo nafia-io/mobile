@@ -3,8 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nafia/models/subscription.dart';
 import 'package:nafia/providers/auth_provider.dart';
+import 'package:nafia/providers/subscription_provider.dart';
 import 'package:nafia/screens/splash_screen.dart';
+import 'package:nafia/services/onboarding_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Simulates a session check that never resolves, so tests can exercise the
 // splash screen's connection-trouble watchdog without a real network call.
@@ -23,7 +28,186 @@ class _ConnectionErrorAuthNotifier extends AuthNotifier {
       const AuthState(status: AuthStatus.connectionError);
 }
 
+// A signed-in account, resolved the way the real session check resolves it:
+// the subscription summary from `/auth/me` is applied before the session is.
+class _SignedInAuthNotifier extends AuthNotifier {
+  _SignedInAuthNotifier(this.summary, {this.linked = false});
+
+  final SubscriptionSummary summary;
+  final bool linked;
+
+  @override
+  Future<AuthState> build() async {
+    // As the real check does, after `/auth/me` has answered.
+    await Future<void>.value();
+    ref.read(subscriptionProvider.notifier).applyFromSession(summary);
+    return AuthState(
+      status: AuthStatus.authenticated,
+      userId: 'u1',
+      hasLinkedAccounts: linked,
+    );
+  }
+}
+
+/// Where a cold start lands, as text: `onboarding:<step>`, `home` or `login`.
+Future<String> _coldStartLandsOn(
+  WidgetTester tester,
+  _SignedInAuthNotifier auth,
+) async {
+  final router = GoRouter(
+    initialLocation: '/',
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, s) =>
+            Text('onboarding:${s.uri.queryParameters['step'] ?? 'tour'}'),
+      ),
+      GoRoute(path: '/home', builder: (_, _) => const Text('home')),
+      GoRoute(path: '/login', builder: (_, _) => const Text('login')),
+    ],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [authProvider.overrideWith(() => auth)],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  // The session resolves, then the router navigates; the splash's logo
+  // breathes forever, so step frames rather than settle.
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  final landed = find.byWidgetPredicate(
+    (w) =>
+        w is Text &&
+        RegExp(r'^(onboarding:\w+|home|login)$').hasMatch(w.data ?? ''),
+  );
+  expect(landed, findsOneWidget);
+  return tester.widget<Text>(landed).data!;
+}
+
 void main() {
+  group('a cold start resumes onboarding where it was left', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets(
+      'signed in, trial never started, no bank: the start-trial screen',
+      (tester) async {
+        final landed = await _coldStartLandsOn(
+          tester,
+          _SignedInAuthNotifier(
+            // What the server sends for an account with no subscription row.
+            const SubscriptionSummary(
+              status: SubscriptionStatus.none,
+              entitled: false,
+            ),
+          ),
+        );
+        expect(landed, 'onboarding:paywall');
+      },
+    );
+
+    testWidgets(
+      'signed in, trial taken and since ended, no bank: the paywall again',
+      (tester) async {
+        final landed = await _coldStartLandsOn(
+          tester,
+          _SignedInAuthNotifier(
+            SubscriptionSummary(
+              status: SubscriptionStatus.expired,
+              entitled: false,
+              currentPeriodEnd: DateTime.now().toUtc().subtract(
+                const Duration(days: 1),
+              ),
+            ),
+          ),
+        );
+        expect(landed, 'onboarding:paywall');
+      },
+    );
+
+    testWidgets(
+      'trial started, no bank connected yet: the connect-a-bank screen',
+      (tester) async {
+        final landed = await _coldStartLandsOn(
+          tester,
+          _SignedInAuthNotifier(
+            SubscriptionSummary(
+              status: SubscriptionStatus.trialing,
+              entitled: true,
+              currentPeriodEnd: DateTime.now().toUtc().add(
+                const Duration(days: 6),
+              ),
+              trialEnd: DateTime.now().toUtc().add(const Duration(days: 6)),
+            ),
+          ),
+        );
+        expect(landed, 'onboarding:accounts');
+      },
+    );
+
+    testWidgets(
+      'trial started and "I\'ll connect later" chosen: Home, not asked again',
+      (tester) async {
+        await OnboardingService.markConnectStepAnswered('u1');
+        final landed = await _coldStartLandsOn(
+          tester,
+          _SignedInAuthNotifier(
+            SubscriptionSummary(
+              status: SubscriptionStatus.trialing,
+              entitled: true,
+              currentPeriodEnd: DateTime.now().toUtc().add(
+                const Duration(days: 6),
+              ),
+              trialEnd: DateTime.now().toUtc().add(const Duration(days: 6)),
+            ),
+          ),
+        );
+        expect(landed, 'home');
+      },
+    );
+
+    testWidgets(
+      'another account\'s "later" on this device does not answer for this one',
+      (tester) async {
+        await OnboardingService.markConnectStepAnswered('someone-else');
+        final landed = await _coldStartLandsOn(
+          tester,
+          _SignedInAuthNotifier(
+            SubscriptionSummary(
+              status: SubscriptionStatus.trialing,
+              entitled: true,
+              currentPeriodEnd: DateTime.now().toUtc().add(
+                const Duration(days: 6),
+              ),
+              trialEnd: DateTime.now().toUtc().add(const Duration(days: 6)),
+            ),
+          ),
+        );
+        expect(landed, 'onboarding:accounts');
+      },
+    );
+
+    testWidgets('trial started and a bank connected: Home', (tester) async {
+      final landed = await _coldStartLandsOn(
+        tester,
+        _SignedInAuthNotifier(
+          SubscriptionSummary(
+            status: SubscriptionStatus.trialing,
+            entitled: true,
+            currentPeriodEnd: DateTime.now().toUtc().add(
+              const Duration(days: 6),
+            ),
+            trialEnd: DateTime.now().toUtc().add(const Duration(days: 6)),
+          ),
+          linked: true,
+        ),
+      );
+      expect(landed, 'home');
+    });
+  });
+
   Future<void> pumpSplash(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(

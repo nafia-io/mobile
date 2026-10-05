@@ -82,8 +82,19 @@ void main() {
       );
     });
 
-    test('accounts and done redirect nowhere', () {
-      expect(routerRedirectFor(OnboardingStep.accounts), isNull);
+    test('accounts reopens the connect step until it has been answered', () {
+      expect(
+        routerRedirectFor(OnboardingStep.accounts),
+        '/onboarding?step=accounts',
+      );
+      expect(
+        routerRedirectFor(OnboardingStep.accounts, connectAnswered: true),
+        isNull,
+        reason: '"I\'ll connect later" is an answer, not asked every launch',
+      );
+    });
+
+    test('done redirects nowhere', () {
       expect(routerRedirectFor(OnboardingStep.done), isNull);
     });
   });

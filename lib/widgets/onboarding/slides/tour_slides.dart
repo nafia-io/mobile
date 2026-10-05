@@ -35,11 +35,16 @@ class TourSlide extends StatelessWidget {
     this.footerHeight = 0,
     this.artShare = _kArtShare,
     this.copyMinHeight = 0,
+    this.art,
   });
 
   /// How "in view" this slide is: 0 off-screen, 1 centred (see [Reveal]).
   final double focus;
   final String asset;
+
+  /// Drawn in place of [asset] when given — a picture that animates itself
+  /// (the connect slide's arch), so it is not also settled in by [focus].
+  final Widget? art;
   final String eyebrow;
   final String headline;
   final String body;
@@ -83,17 +88,23 @@ class TourSlide extends StatelessWidget {
           children: [
             SizedBox(
               height: artHeight,
-              child: Opacity(
-                opacity: 0.35 + 0.65 * settle,
-                child: Transform.scale(
-                  scale: 0.94 + 0.06 * settle,
-                  child: IllustrationCanvas(
-                    asset: asset,
-                    verticalBias: 1,
-                    overlays: overlays,
-                  ),
-                ),
-              ),
+              child: art != null
+                  ? IllustrationCanvas(
+                      art: art,
+                      verticalBias: 1,
+                      overlays: overlays,
+                    )
+                  : Opacity(
+                      opacity: 0.35 + 0.65 * settle,
+                      child: Transform.scale(
+                        scale: 0.94 + 0.06 * settle,
+                        child: IllustrationCanvas(
+                          asset: asset,
+                          verticalBias: 1,
+                          overlays: overlays,
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: 22),
             Expanded(

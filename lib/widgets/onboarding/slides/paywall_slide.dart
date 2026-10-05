@@ -10,6 +10,8 @@ import '../good_tree_scene.dart';
 import '../moon_phase.dart';
 import '../onboarding_primary_button.dart';
 import '../onboarding_text_styles.dart';
+import '../trial_started_clock.dart';
+import '../trial_started_welcome.dart';
 
 /// Below this much room the whole composition cannot fit, so it scrolls rather
 /// than overflow. Phones are taller than this; it is a landscape / split-screen
@@ -37,6 +39,12 @@ const _kMinFitHeight = 540.0;
 /// or the trial length is hardcoded, which is the whole point of the trial
 /// being server-configurable. Without a trial to offer it becomes a plain
 /// subscribe screen: the same showcase, the benefits in place of the timeline.
+///
+/// [celebration] is set once the subscription has started, by the subscribe →
+/// connect transition, whose clock it then follows: the button closes into a
+/// tick, the offer and the timeline step aside for [TrialStartedWelcome], and
+/// dawn breaks on the tree. [rootMarkerKey] marks where the tree's root grows
+/// from, for the transition to draw on.
 class PaywallSlide extends StatefulWidget {
   const PaywallSlide({
     super.key,
@@ -46,6 +54,8 @@ class PaywallSlide extends StatefulWidget {
     required this.onSubscribe,
     this.errorText,
     this.now,
+    this.celebration,
+    this.rootMarkerKey,
   });
 
   final Offering? offering;
@@ -56,6 +66,9 @@ class PaywallSlide extends StatefulWidget {
 
   /// "Today", for the date the trial ends on. Injectable so a test can pin it.
   final DateTime? now;
+
+  final TrialStartedClock? celebration;
+  final Key? rootMarkerKey;
 
   @override
   State<PaywallSlide> createState() => _PaywallSlideState();
@@ -166,17 +179,37 @@ class _PaywallSlideState extends State<PaywallSlide>
                 // The one flexible thing: the picture takes what is left.
                 Expanded(child: _art()),
                 SizedBox(height: compact ? 8 : 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: _copy(headlineSize),
-                ),
-                SizedBox(height: compact ? 12 : 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _staggered(
-                    0.35,
-                    0.75,
-                    _hasTrial ? _timeline() : _Benefits(compact: compact),
+                _welcomeOver(
+                  headlineSize,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _leaving(
+                        0.35,
+                        0.75,
+                        10,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 28),
+                          child: _copy(headlineSize),
+                        ),
+                      ),
+                      SizedBox(height: compact ? 12 : 16),
+                      _leaving(
+                        0.45,
+                        0.85,
+                        12,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: _staggered(
+                            0.35,
+                            0.75,
+                            _hasTrial
+                                ? _timeline()
+                                : _Benefits(compact: compact),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 SizedBox(height: compact ? 12 : 18),
@@ -197,8 +230,76 @@ class _PaywallSlideState extends State<PaywallSlide>
   // the paywall's clock; it only needs fading in as a whole.
   Widget _art() => FadeTransition(
     opacity: _fade(0.0, 0.4),
-    child: GoodTreeScene(entrance: _entrance),
+    child: GoodTreeScene(
+      entrance: _entrance,
+      celebration: widget.celebration,
+      rootMarkerKey: widget.rootMarkerKey,
+    ),
   );
+
+  // ── Celebration (the subscribe → connect transition) ────────────────────
+
+  /// [child] stepping down and away between [a] and [b] seconds of the
+  /// celebration; untouched on the paywall itself.
+  Widget _leaving(double a, double b, double dy, Widget child) {
+    final clock = widget.celebration;
+    if (clock == null) return child;
+    return AnimatedBuilder(
+      animation: clock.animation,
+      child: child,
+      builder: (context, child) {
+        final t = clock.phase(a, b, Curves.easeInCubic);
+        return Opacity(
+          opacity: 1 - t,
+          child: Transform.translate(offset: Offset(0, dy * t), child: child),
+        );
+      },
+    );
+  }
+
+  /// The welcome, laid over where the offer was, so the eye stays where it
+  /// was reading; it lifts away again as the camera goes down the root.
+  Widget _welcomeOver(double headlineSize, Widget offer) {
+    final clock = widget.celebration;
+    if (clock == null) return offer;
+    final days = _days;
+    final end = days == null
+        ? null
+        : DateFormat.MMMd().format(
+            (widget.now ?? DateTime.now()).add(Duration(days: days)),
+          );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        offer,
+        Positioned(
+          top: 0,
+          left: 28,
+          right: 28,
+          child: AnimatedBuilder(
+            animation: clock.animation,
+            builder: (context, child) {
+              final t = clock.phase(3.5, 3.95, Curves.easeInCubic);
+              return Opacity(
+                opacity: 1 - t,
+                child: Transform.translate(
+                  offset: Offset(0, -12 * t),
+                  child: child,
+                ),
+              );
+            },
+            child: TrialStartedWelcome(
+              clock: clock,
+              hasTrial: _hasTrial,
+              days: days,
+              endDate: end,
+              headlineSize: headlineSize,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _copy(double headlineSize) {
     final days = _days;
@@ -286,40 +387,132 @@ class _PaywallSlideState extends State<PaywallSlide>
             ),
             const SizedBox(height: 8),
           ],
-          _BreathingGlow(
-            animation: _float,
-            child: OnboardingPrimaryButton(
-              label: label,
-              onPressed: widget.purchasing ? null : widget.onSubscribe,
-              loading: widget.purchasing,
+          _SuccessMorph(
+            clock: widget.celebration,
+            child: _BreathingGlow(
+              animation: _float,
+              child: OnboardingPrimaryButton(
+                label: label,
+                onPressed: widget.purchasing ? null : widget.onSubscribe,
+                loading: widget.purchasing,
+              ),
             ),
           ),
           const SizedBox(height: 10),
-          Text.rich(
-            textAlign: TextAlign.center,
-            TextSpan(
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.72),
-                fontSize: 12.5,
-                height: 1.3,
-              ),
-              children: [
-                if (_hasTrial) const TextSpan(text: 'Then '),
-                TextSpan(
-                  text: '$_price / month',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
+          _leaving(
+            0.3,
+            0.6,
+            6,
+            Text.rich(
+              textAlign: TextAlign.center,
+              TextSpan(
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 12.5,
+                  height: 1.3,
                 ),
-                const TextSpan(text: ' · Cancel anytime'),
-              ],
+                children: [
+                  if (_hasTrial) const TextSpan(text: 'Then '),
+                  TextSpan(
+                    text: '$_price / month',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const TextSpan(text: ' · Cancel anytime'),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// The moment the subscription starts, the button closes into a white circle
+/// and a tick is drawn in it, then the circle lifts away. [child] (the button,
+/// by then showing its spinner) is covered by the pill as it closes. Without a
+/// [clock] it is just [child].
+class _SuccessMorph extends StatelessWidget {
+  const _SuccessMorph({required this.clock, required this.child});
+
+  final TrialStartedClock? clock;
+  final Widget child;
+
+  static const double _height = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = clock;
+    if (c == null) return child;
+    return AnimatedBuilder(
+      animation: c.animation,
+      builder: (context, _) {
+        final cover = c.phase(0.1, 0.25);
+        final close = c.phase(0.3, 0.75, Curves.easeInOutCubic);
+        final tick = c.phase(0.7, 1.0);
+        final away = c.phase(1.35, 1.75, Curves.easeInCubic);
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Hidden only once the pill fully covers it.
+            Opacity(opacity: c.t < 0.3 ? 1 : 0, child: child),
+            if (cover > 0 && away < 1)
+              LayoutBuilder(
+                builder: (context, box) {
+                  final w = box.maxWidth - (box.maxWidth - _height) * close;
+                  return Opacity(
+                    opacity: cover * (1 - away),
+                    child: Transform.scale(
+                      scale: 1 - 0.18 * away,
+                      child: Container(
+                        width: w,
+                        height: _height,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(_height / 2),
+                        ),
+                        child: CustomPaint(painter: _TickPainter(tick)),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TickPainter extends CustomPainter {
+  const _TickPainter(this.progress);
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final c = size.center(Offset.zero);
+    final path = Path()
+      ..moveTo(c.dx - 10, c.dy)
+      ..lineTo(c.dx - 3, c.dy + 7)
+      ..lineTo(c.dx + 10, c.dy - 8);
+    final paint = Paint()
+      ..color = NafiaColors.brandDeep
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final m in path.computeMetrics()) {
+      canvas.drawPath(m.extractPath(0, m.length * progress), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TickPainter old) => old.progress != progress;
 }
 
 /// The CTA's lift off the blue slowly breathes, drawing the eye to it without

@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'illustration_canvas.dart' show Pinned;
 import 'onboarding_callout.dart';
 import 'onboarding_text_styles.dart';
+import 'trial_started_clock.dart';
 
 /// The paywall's picture: a date palm at dawn — "a good word is like a good
 /// tree, its root firm and its branches in the sky, giving its fruit every
@@ -25,12 +26,25 @@ import 'onboarding_text_styles.dart';
 /// the scene's own 8s loop. Under reduce-motion there is no loop and the
 /// caller hands an [entrance] that is already 1: the settled frame, still.
 ///
+/// [celebration] is the subscribe → connect transition's clock: once someone
+/// subscribes, dawn breaks fully (the sun swells and climbs, the stars fade),
+/// the crown stirs, and the verse steps aside as the camera goes down the root
+/// — which the transition draws on from [rootMarkerKey], an empty box at
+/// [trunkFoot].
+///
 /// The Figma counterpart is `Illustration/good-tree` and `Verse plaque` in the
 /// onboarding file's "Paywall v5 — The good tree" section.
 class GoodTreeScene extends StatefulWidget {
-  const GoodTreeScene({super.key, required this.entrance});
+  const GoodTreeScene({
+    super.key,
+    required this.entrance,
+    this.celebration,
+    this.rootMarkerKey,
+  });
 
   final Animation<double> entrance;
+  final TrialStartedClock? celebration;
+  final Key? rootMarkerKey;
 
   /// The canvas: the 600×560 composition with 150 of land and sky either
   /// side, so the dunes can always run off both edges of the screen.
@@ -41,6 +55,9 @@ class GoodTreeScene extends StatefulWidget {
 
   /// The sun, which the dawn swells from.
   static const Offset sun = Offset(400, 418);
+
+  /// Where the trunk meets the ground — the root grows down from here.
+  static const Offset trunkFoot = Offset(442, 454);
 
   /// Under the tree, on the ground: where the verse plaque is centred.
   static const Offset plaqueAt = Offset(450, 532);
@@ -64,6 +81,8 @@ class GoodTreeScene extends StatefulWidget {
 
 class _GoodTreeSceneState extends State<GoodTreeScene>
     with SingleTickerProviderStateMixin {
+  /// Keeps the scene's State when the transition puts a mask over it.
+  final _sceneKey = GlobalKey(debugLabel: 'good tree');
   late final AnimationController _loop = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 8),
@@ -90,7 +109,11 @@ class _GoodTreeSceneState extends State<GoodTreeScene>
 
   @override
   Widget build(BuildContext context) {
-    final motion = Listenable.merge([widget.entrance, _loop]);
+    final cel = widget.celebration;
+    final motion = Listenable.merge([widget.entrance, _loop, ?cel?.animation]);
+    // The transition's beats (TrialStartedClock); all 0 on the paywall.
+    double beat(double a, double b, [Curve curve = Curves.easeInOutCubic]) =>
+        cel == null ? 0 : cel.phase(a, b, curve);
     return LayoutBuilder(
       builder: (context, c) {
         const art = GoodTreeScene.artSize;
@@ -133,84 +156,101 @@ class _GoodTreeSceneState extends State<GoodTreeScene>
         double enter(double a, double b) => _phase(widget.entrance.value, a, b);
 
         final verse = maxPlaqueWidth(c.maxWidth);
-        return ClipRect(
-          child: Semantics(
-            image: true,
-            label:
-                'A date palm at dawn. Like a good tree: its root firm, '
-                'its branches in the sky. Ibrahim 14:24.',
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: left,
-                  top: top,
-                  width: w,
-                  height: h,
-                  child: sidesFade(
-                    enabled: fadeSides,
-                    child: Stack(
-                      children: [
-                        layer(
-                          'stars',
-                          (svg) => Opacity(
-                            opacity:
-                                (0.78 + 0.22 * math.sin(loop() * 2)) *
-                                enter(0, 0.6).clamp(0.4, 1),
-                            child: svg,
+        final scene = Semantics(
+          key: _sceneKey,
+          image: true,
+          label:
+              'A date palm at dawn. Like a good tree: its root firm, '
+              'its branches in the sky. Ibrahim 14:24.',
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: left,
+                top: top,
+                width: w,
+                height: h,
+                child: sidesFade(
+                  enabled: fadeSides,
+                  child: Stack(
+                    children: [
+                      layer(
+                        'stars',
+                        (svg) => Opacity(
+                          opacity:
+                              (0.78 + 0.22 * math.sin(loop() * 2)) *
+                              enter(0, 0.6).clamp(0.4, 1) *
+                              (1 - 0.65 * beat(0.6, 2.4)),
+                          child: svg,
+                        ),
+                      ),
+                      layer('dawn', (svg) {
+                        final up = enter(0, 0.9);
+                        // Dawn breaks: the glow climbs and swells about the
+                        // sun. Never more climb than swell, or the glow's
+                        // own bottom edge would come up into view.
+                        final breaks = beat(0.5, 2.6);
+                        final breathe =
+                            0.91 + 0.09 * math.cos(loop()) * (1 - breaks);
+                        return Opacity(
+                          opacity: ((0.35 + 0.65 * up) * breathe).clamp(
+                            0.0,
+                            1.0,
                           ),
-                        ),
-                        layer('dawn', (svg) {
-                          final up = enter(0, 0.9);
-                          return Opacity(
-                            opacity:
-                                (0.35 + 0.65 * up) *
-                                (0.91 + 0.09 * math.cos(loop())),
-                            child: Transform.translate(
-                              offset: Offset(0, 14 * scale * (1 - up)),
-                              child: Transform.scale(
-                                scale: 1 + 0.025 * (1 - math.cos(loop())),
-                                alignment: pivot(GoodTreeScene.sun),
-                                child: svg,
-                              ),
+                          child: Transform.translate(
+                            offset: Offset(
+                              0,
+                              14 * scale * (1 - up) - 20 * scale * breaks,
                             ),
-                          );
-                        }),
-                        layer('land', (svg) => svg),
-                        layer(
-                          'roots',
-                          (svg) => Opacity(opacity: enter(0.45, 1), child: svg),
-                        ),
-                        layer('ground', (svg) => svg),
-                        layer('crown', (svg) {
-                          // Two out-of-step swells, so the sway never reads as a
-                          // metronome. About ±1.4°.
-                          final deg =
-                              1.0 * math.sin(loop()) +
-                              0.4 * math.sin(2 * loop() + 0.8);
-                          return Transform.rotate(
-                            key: const ValueKey('good-tree-crown'),
-                            angle: deg * math.pi / 180,
-                            alignment: pivot(GoodTreeScene.crownPivot),
-                            child: svg,
-                          );
-                        }),
-                      ],
-                    ),
+                            child: Transform.scale(
+                              scale:
+                                  1 +
+                                  0.025 * (1 - math.cos(loop())) +
+                                  0.18 * breaks,
+                              alignment: pivot(GoodTreeScene.sun),
+                              child: svg,
+                            ),
+                          ),
+                        );
+                      }),
+                      layer('land', (svg) => svg),
+                      layer(
+                        'roots',
+                        (svg) => Opacity(opacity: enter(0.45, 1), child: svg),
+                      ),
+                      layer('ground', (svg) => svg),
+                      layer('crown', (svg) {
+                        // Two out-of-step swells, so the sway never reads as a
+                        // metronome. About ±1.4°.
+                        final deg =
+                            1.0 * math.sin(loop()) +
+                            0.4 * math.sin(2 * loop() + 0.8) +
+                            _stir(cel?.t ?? 0);
+                        return Transform.rotate(
+                          key: const ValueKey('good-tree-crown'),
+                          angle: deg * math.pi / 180,
+                          alignment: pivot(GoodTreeScene.crownPivot),
+                          child: svg,
+                        );
+                      }),
+                    ],
                   ),
                 ),
-                Pinned(
-                  at: anchor(GoodTreeScene.plaqueAt),
-                  alignment: Alignment.center,
-                  // The scene's label already says the verse.
-                  child: ExcludeSemantics(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: verse),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: AnimatedBuilder(
-                          animation: widget.entrance,
-                          builder: (context, _) => OnboardingSillPlaque(
+              ),
+              Pinned(
+                at: anchor(GoodTreeScene.plaqueAt),
+                alignment: Alignment.center,
+                // The scene's label already says the verse.
+                child: ExcludeSemantics(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: verse),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedBuilder(
+                        animation: motion,
+                        builder: (context, _) => Opacity(
+                          opacity: 1 - beat(3.3, 3.8, Curves.easeInCubic),
+                          child: OnboardingSillPlaque(
                             focus: widget.entrance.value,
                             start: 0.5,
                             end: 0.95,
@@ -239,12 +279,62 @@ class _GoodTreeSceneState extends State<GoodTreeScene>
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                left: anchor(GoodTreeScene.trunkFoot).dx,
+                top: anchor(GoodTreeScene.trunkFoot).dy,
+                child: SizedBox.shrink(key: widget.rootMarkerKey),
+              ),
+            ],
+          ),
+        );
+        if (cel == null) return ClipRect(child: scene);
+        // As the camera leaves, the scene's bottom edge — a clip, where the
+        // ground was simply cut off by the copy below — is feathered, so the
+        // landscape lifts away without a hard line under it. The same
+        // [scene] (by its key) with and without the mask: nothing reloads.
+        return ClipRect(
+          child: AnimatedBuilder(
+            animation: cel.animation,
+            child: scene,
+            builder: (context, scene) {
+              final f = cel.phase(3.4, 4.0, Curves.easeInOutCubic);
+              return ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, 1 - 0.16 * f, 1],
+                  colors: [
+                    const Color(0xFF000000),
+                    const Color(0xFF000000),
+                    Color.fromRGBO(0, 0, 0, 1 - f),
+                  ],
+                ).createShader(bounds),
+                child: scene,
+              );
+            },
           ),
         );
       },
     );
+  }
+
+  /// The crown stirring as dawn breaks, in degrees on top of its sway: a lean
+  /// one way, a lean back, settling as the camera leaves — the storyboard's
+  /// keyframes (0.6s 0°, 1.9s −1.4°, 3.2s 0.9°, 4.2s 0°), eased between.
+  static double _stir(double t) {
+    const keys = [(0.6, 0.0), (1.9, -1.4), (3.2, 0.9), (4.2, 0.0)];
+    if (t <= keys.first.$1 || t >= keys.last.$1) return 0;
+    for (var i = 1; i < keys.length; i++) {
+      final (t1, v1) = keys[i];
+      if (t <= t1) {
+        final (t0, v0) = keys[i - 1];
+        final u = Curves.easeInOutCubic.transform((t - t0) / (t1 - t0));
+        return v0 + (v1 - v0) * u;
+      }
+    }
+    return 0;
   }
 
   /// Fades the outer eighth of each side of [child] into transparency, so the

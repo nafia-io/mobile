@@ -61,6 +61,7 @@ void main() {
     for (final provider in const [
       'reportBreakdownProvider',
       'reportSummaryProvider',
+      'reportTransactionsProvider',
       'reportSubcategoriesProvider',
       'reportFlowProvider',
     ]) {

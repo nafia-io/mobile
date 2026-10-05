@@ -182,25 +182,35 @@ def frame_back(p):
     )
 
 
-def frame_front(p):
-    out = []
-    # double gold trim
-    out.append(f'<path d="{arch_path(AX0-14, AX1+14, ATOP-22, ASPRING, ABOT)}" fill="none" stroke="url(#{p}gold)" stroke-width="3"/>')
-    out.append(f'<path d="{arch_path(AX0-26, AX1+26, ATOP-38, ASPRING, ABOT)}" fill="none" stroke="{GOLD_HI}" stroke-opacity=".38" stroke-width="1.2"/>')
-    out.append(f'<path d="{arch_path(AX0, AX1, ATOP, ASPRING, ABOT)}" fill="none" stroke="url(#{p}gold)" stroke-width="1.6"/>')
-    # small studs where the trim springs
-    for x in (AX0 - 14, AX1 + 14):
-        out.append(circle(x, ASPRING, 4.5, f"url(#{p}gold)"))
-    # finial: stem, bulbs and crescent
+def frame_front_parts(p):
+    """The arch's gold work, by part (back to front) — so the connect slide's
+    entrance can draw the trims itself and bring the rest in one by one."""
     top = ATOP - 38
-    out.append(rrect(298.5, top - 30, 3, 32, 1.5, f"url(#{p}goldv)"))
-    out.append(circle(300, top - 6, 5.5, f"url(#{p}goldv)"))
-    out.append(circle(300, top - 19, 3.8, f"url(#{p}goldv)"))
-    out.append(f'<path d="{crescent(300, top - 42, 11, 9.4, 4.6, -3.2)}" fill="url(#{p}goldv)"/>')
-    # sill
-    out.append(rrect(AX0 - 36, ABOT, (AX1 - AX0) + 72, 12, 6, f"url(#{p}gold)"))
-    out.append(rrect(AX0 - 20, ABOT + 14, (AX1 - AX0) + 40, 5, 2.5, GOLD, ' opacity=".45"'))
-    return "".join(out)
+    return {
+        # double gold trim
+        "trims": (
+            f'<path d="{arch_path(AX0-14, AX1+14, ATOP-22, ASPRING, ABOT)}" fill="none" stroke="url(#{p}gold)" stroke-width="3"/>'
+            + f'<path d="{arch_path(AX0-26, AX1+26, ATOP-38, ASPRING, ABOT)}" fill="none" stroke="{GOLD_HI}" stroke-opacity=".38" stroke-width="1.2"/>'
+            + f'<path d="{arch_path(AX0, AX1, ATOP, ASPRING, ABOT)}" fill="none" stroke="url(#{p}gold)" stroke-width="1.6"/>'
+        ),
+        # small studs where the trim springs
+        "studs": "".join(circle(x, ASPRING, 4.5, f"url(#{p}gold)") for x in (AX0 - 14, AX1 + 14)),
+        # finial: stem, bulbs and crescent
+        "finial": (
+            rrect(298.5, top - 30, 3, 32, 1.5, f"url(#{p}goldv)")
+            + circle(300, top - 6, 5.5, f"url(#{p}goldv)")
+            + circle(300, top - 19, 3.8, f"url(#{p}goldv)")
+            + f'<path d="{crescent(300, top - 42, 11, 9.4, 4.6, -3.2)}" fill="url(#{p}goldv)"/>'
+        ),
+        "sill": (
+            rrect(AX0 - 36, ABOT, (AX1 - AX0) + 72, 12, 6, f"url(#{p}gold)")
+            + rrect(AX0 - 20, ABOT + 14, (AX1 - AX0) + 40, 5, 2.5, GOLD, ' opacity=".45"')
+        ),
+    }
+
+
+def frame_front(p):
+    return "".join(frame_front_parts(p).values())
 
 
 def floaters(p, items):
@@ -647,7 +657,10 @@ def zakat(p="z"):
 
 
 # ═══ 6. Connect — a bank, joined to Nafia by a guarded golden thread ═══════
-def connect(p="k"):
+def connect_parts(p="k"):
+    """The connect slide's art by layer, back to front: (defs, {layer: svg}).
+    [connect] stacks them as one picture; [connect_layers] writes them as
+    separate files for the subscribe → connect transition."""
     gd, ground = cream_ground(p)
     defs = gd + (
         lin(f"{p}pillar", 0, 0, 30, 0, [(0, "#3B6FF0"), (1, BLUE)])
@@ -655,7 +668,8 @@ def connect(p="k"):
         + lin(f"{p}lock", 270, 380, 330, 440, [(0, "#F0CC74"), (1, "#A87C1E")])
         + rad(f"{p}glow", 300, 410, 120, [(0, "#FFF3CF", .95), (1, "#FFF3CF", 0)])
     )
-    s = [ground]
+    L = {"ground": [ground], "bank": [], "thread": [], "lock": [], "ledger": [], "tick": []}
+    s = L["bank"]
     # ── the bank: pediment with a khatam medallion, five columns, stepped base
     s.append(f'<ellipse cx="300" cy="354" rx="156" ry="9" fill="{BLUE_DEEP}" opacity=".10"/>')
     s.append(f'<path d="M300 146 L420 214 H180 Z" fill="url(#{p}roof)"/>')
@@ -672,10 +686,12 @@ def connect(p="k"):
     s.append(rrect(170, 324, 260, 14, 4, BLUE_DEEP))
     s.append(rrect(156, 338, 288, 14, 4, "#2A4BB0"))
     # ── the thread: bank to ledger, through the lock
+    s = L["thread"]
     s.append(circle(300, 410, 120, f"url(#{p}glow)"))
     s.append(f'<path d="M300 356 V378 M300 442 V470" stroke="{GOLD}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>')
     for (y, r, op) in [(364, 3.2, .9), (456, 3.2, .9)]:
         s.append(circle(300, y, r, GOLD_HI, f' opacity="{op}"'))
+    s = L["lock"]
     s.append(circle(300, 410, 34, "#FFFFFF"))
     s.append(circle(300, 410, 28, f"url(#{p}lock)"))
     s.append(f'<path d="M290 404 V398 Q290 388 300 388 Q310 388 310 398 V404" stroke="#FFFFFF" stroke-width="4" fill="none" stroke-linecap="round"/>')
@@ -685,6 +701,7 @@ def connect(p="k"):
     for (x, y, sz, col) in [(352, 392, 8, GOLD_HI), (246, 432, 6, GOLD_HI), (360, 440, 4, BLUE)]:
         s.append(f'<path d="{sparkle(x, y, sz)}" fill="{col}"/>')
     # ── the ledger: Nafia, already filling with sorted rows
+    s = L["ledger"]
     lx, ly, lw, lh = 150, 476, 300, 186
     s.append(soft_shadow(lx, ly, lw, lh, 24, layers=((0, 16, .05), (0, 7, .05), (0, 3, .05))))
     s.append(rrect(lx, ly, lw, lh, 24, "#FFFFFF"))
@@ -698,10 +715,43 @@ def connect(p="k"):
         s.append(rrect(lx + 66, ry + 9, tw, 8, 4, INK, ' opacity=".75"'))
         s.append(rrect(lx + lw - 22 - aw, ry + 9, aw, 8, 4, GOLD if g == "heart" else INK, ' opacity=".78"'))
     # connected tick on the ledger's corner
+    s = L["tick"]
     s.append(circle(lx + lw - 4, ly + 4, 20, GREEN))
     s.append(circle(lx + lw - 4, ly + 4, 20, "none", ' stroke="#FFFFFF" stroke-width="3"'))
     s.append(f'<path d="M{lx+lw-13} {ly+4} L{lx+lw-6} {ly+11} L{lx+lw+6} {ly-3}" stroke="#FFFFFF" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
-    return compose(p, defs, "".join(s))
+    return defs, {k: "".join(v) for k, v in L.items()}
+
+
+def connect(p="k"):
+    defs, parts = connect_parts(p)
+    return compose(p, defs, "".join(parts.values()))
+
+
+def connect_layers(p="k"):
+    """{connect_<layer>: svg} on the same 600×720 canvas, back to front:
+    halo, floaters, interior, bank, thread, lock, ledger, tick, studs, finial,
+    sill. The gold trims are not among them — the app draws those itself
+    (`ConnectArch`), so they can be traced from the apex down. Each file
+    carries only the gradients it uses."""
+    import re
+    defs, parts = connect_parts(p)
+    defs = frame_defs(p) + defs
+    front = frame_front_parts(p)
+    clip = lambda body: f'<g clip-path="url(#{p}clip)">{body}</g>'
+    layers = {
+        "halo": frame_back(p),
+        "floaters": floaters(p, DEFAULT_FLOAT),
+        "interior": clip(parts["ground"]),
+        **{k: clip(parts[k]) for k in ("bank", "thread", "lock", "ledger", "tick")},
+        "studs": front["studs"], "finial": front["finial"], "sill": front["sill"],
+    }
+    out = {}
+    for name, body in layers.items():
+        used = set(re.findall(r"url\(#(\w+)\)", body))
+        keep = "".join(m.group(0) for m in re.finditer(
+            r'<(linearGradient|radialGradient|clipPath) id="(\w+)".*?</\1>', defs) if m.group(2) in used)
+        out[f"connect_{name}"] = svg(body, keep)
+    return out
 
 
 # ═══ 7. Join — a doorway of light, lanterns either side, steps leading in ══
@@ -1152,7 +1202,7 @@ def lattice(p="l", w=430, h=400, s=54):
 ALL = {
     "welcome": welcome(), "clarity": clarity(), "intention": intention(),
     "giving": giving(), "zakat": zakat(), "connect": connect(), "join": join(),
-    **good_tree_layers(),
+    **good_tree_layers(), **connect_layers(),
 }
 # The app paints its lattice with IslamicLatticePainter; this SVG is only for Figma.
 if "--lattice" in sys.argv:
