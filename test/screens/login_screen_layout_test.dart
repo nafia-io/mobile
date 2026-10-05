@@ -13,6 +13,7 @@ import 'package:nafia/screens/login_screen.dart';
 import 'package:nafia/services/auth_flow.dart';
 import 'package:nafia/widgets/navigation/header_back_button.dart';
 import 'package:nafia/widgets/onboarding/auth_buttons.dart';
+import 'package:nafia/widgets/onboarding/email_code_step.dart';
 import 'package:nafia/widgets/onboarding/login_hero.dart';
 import 'package:nafia/widgets/top_toast.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart'
@@ -30,10 +31,32 @@ class _FakeAuthFlow extends AuthFlow {
     return result;
   }
 
+  /// What `register` answers; a confirmed-email server's sign-up by default.
+  AuthOutcome registerResult = const AuthVerificationRequired(CodeSent());
+
+  /// What `verifyEmail` answers for each code, in turn; [result] once spent.
+  final codeAnswers = <AuthOutcome>[];
+
   @override
   Future<AuthOutcome> register(String email, String password) async {
     calls.add('register $email/$password');
-    return result;
+    return registerResult;
+  }
+
+  @override
+  Future<AuthOutcome> verifyEmail(
+    String email,
+    String password,
+    String code,
+  ) async {
+    calls.add('verify $email/$password/$code');
+    return codeAnswers.isEmpty ? result : codeAnswers.removeAt(0);
+  }
+
+  @override
+  Future<CodeRequestOutcome> resendCode(String email, String password) async {
+    calls.add('resend $email/$password');
+    return const CodeSent();
   }
 
   @override
@@ -1068,24 +1091,200 @@ void main() {
       expect(tester.widget<TextField>(emailField).focusNode!.hasFocus, isFalse);
     });
 
+    Future<void> fillRegistration(WidgetTester tester) async {
+      await tester.enterText(emailField, 'new@b.com');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password (min. 8 characters)'),
+        'longenough',
+      );
+    }
+
+    Future<void> tapCreate(WidgetTester tester) async {
+      await tester.tap(
+        find.widgetWithText(GestureDetector, 'Create an account').first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final codeField = find.byKey(const ValueKey('code-input-field'));
+
     testWidgets(
-      'Create an account registers, and a new account goes on to connect a bank',
+      'Create an account opens the account and asks for the emailed code',
+      (tester) async {
+        await pump(tester, mode: AuthMode.register);
+        await fillRegistration(tester);
+
+        await tapCreate(tester);
+
+        expect(flow.calls, ['register new@b.com/longenough']);
+        expect(find.byType(EmailCodeStep), findsOneWidget);
+        expect(find.text('Check your email'), findsOneWidget);
+        expect(find.text('new@b.com'), findsOneWidget);
+        // Straight into the boxes — the person is here to type a code.
+        expect(tester.widget<TextField>(codeField).focusNode!.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'the last digit confirms the email, and a new account goes on to '
+      'connect a bank',
       (tester) async {
         await pump(tester, mode: AuthMode.register);
         flow.result = const AuthSucceeded(newAccount: true);
-        await tester.enterText(emailField, 'new@b.com');
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Password (min. 8 characters)'),
-          'longenough',
+        await fillRegistration(tester);
+        await tapCreate(tester);
+
+        await tester.enterText(codeField, '482913');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+
+        expect(flow.calls, [
+          'register new@b.com/longenough',
+          'verify new@b.com/longenough/482913',
+        ]);
+        expect(find.text('ONBOARDING accounts'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a wrong code is said on the step, and the next try goes through',
+      (tester) async {
+        await pump(tester, mode: AuthMode.register);
+        flow.codeAnswers.add(
+          const AuthCodeRejected(
+            "That code isn't right. 4 tries left.",
+            reason: CodeRejection.invalid,
+            attemptsRemaining: 4,
+          ),
         );
+        flow.result = const AuthSucceeded(newAccount: true);
+        await fillRegistration(tester);
+        await tapCreate(tester);
+
+        await tester.enterText(codeField, '000000');
+        await tester.pump();
+        // The shake plays on the wrong digits before they are cleared.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text("That code isn't right. 4 tries left."),
+          findsOneWidget,
+        );
+        expect(find.byType(EmailCodeStep), findsOneWidget);
+        expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
+
+        await tester.enterText(codeField, '482913');
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text('ONBOARDING accounts'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'back goes to the form with both fields kept, and going on again does '
+      'not try to create the account twice',
+      (tester) async {
+        await pump(tester, mode: AuthMode.register, pushed: true);
+        await fillRegistration(tester);
+        await tapCreate(tester);
+
+        // The system back steps back one step — not off the screen.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(EmailCodeStep), findsNothing);
+        expect(find.text('Create your account'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(emailField).controller!.text,
+          'new@b.com',
+        );
+
+        await tapCreate(tester);
+        expect(find.byType(EmailCodeStep), findsOneWidget);
+        expect(flow.calls, [
+          'register new@b.com/longenough',
+        ], reason: 'the account exists; registering again would be a 409');
+      },
+    );
+
+    testWidgets('signing in to a sign-up never finished opens the code step', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openEmail(tester);
+      flow.result = const AuthVerificationRequired(CodeSent());
+      await tester.enterText(emailField, 'half@b.com');
+      await tester.enterText(passwordField, 'password1');
+
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(flow.calls, ['login half@b.com/password1']);
+      expect(find.byType(EmailCodeStep), findsOneWidget);
+      expect(find.text('half@b.com'), findsOneWidget);
+
+      flow.result = const AuthSucceeded(newAccount: true);
+      await tester.enterText(codeField, '482913');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(flow.calls.last, 'verify half@b.com/password1/482913');
+      expect(find.text('ONBOARDING accounts'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the code step slides in from the right, the form out to the left',
+      (tester) async {
+        await pump(tester, mode: AuthMode.register);
+        await fillRegistration(tester);
+        final formLeft = tester.getTopLeft(emailField).dx;
 
         await tester.tap(
           find.widgetWithText(GestureDetector, 'Create an account').first,
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
 
-        expect(flow.calls, ['register new@b.com/longenough']);
-        expect(find.text('ONBOARDING accounts'), findsOneWidget);
+        expect(tester.getTopLeft(emailField).dx, lessThan(formLeft));
+        expect(
+          tester.getTopLeft(find.byType(EmailCodeStep)).dx,
+          greaterThan(formLeft),
+        );
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'an address that already has an account is turned to signing in, '
+      'keeping the password',
+      (tester) async {
+        await pump(tester, mode: AuthMode.register);
+        flow.registerResult = const AuthEmailTaken();
+        await fillRegistration(tester);
+
+        await tapCreate(tester);
+
+        expect(find.byType(EmailCodeStep), findsNothing);
+        expect(find.text('Sign in with email'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(emailField).controller!.text,
+          'new@b.com',
+        );
+        expect(
+          tester.widget<TextField>(passwordField).controller!.text,
+          'longenough',
+          reason: 'an unfinished sign-up is most likely theirs: one tap on',
+        );
+        expect(
+          find.text(
+            'An account with this email already exists. Sign in instead.',
+          ),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(kTopToastExitDuration);
       },
     );
 

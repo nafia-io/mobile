@@ -65,6 +65,12 @@ Future<void> showTransactionDetail(
   Transaction seed, {
   bool markSeenOnOpen = true,
 }) {
+  // Let go of whatever field holds focus (the Wallet search box, typically)
+  // *before* the route is pushed. Flutter restores a popped route's previously
+  // focused node, so a field left focused here would be handed focus back the
+  // moment the sheet closes and Android would raise the keyboard over a screen
+  // the user only wanted to return to.
+  FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,

@@ -693,10 +693,6 @@ class _HeroSlide extends StatelessWidget {
                       ? '—'
                       : formatCompactAmount(debt!.owed, currency),
                   valueColor: const Color(0xFFFF9F5A),
-                  caption: (debt!.incomplete || debt!.change == null)
-                      ? null
-                      : '${debt!.change! >= 0 ? '+' : '-'}'
-                            '${formatCompactAmount(debt!.change!.abs(), currency)}',
                 ),
               ),
             ],
@@ -713,16 +709,11 @@ class _StatChip extends StatelessWidget {
   final Color valueColor;
   final bool isLoading;
 
-  /// A small line under the label — used only by the Debt chip's "+$300"
-  /// change-since-period-start figure. Null on every other chip.
-  final String? caption;
-
   const _StatChip({
     required this.label,
     required this.value,
     required this.valueColor,
     this.isLoading = false,
-    this.caption,
   });
 
   @override
@@ -766,17 +757,6 @@ class _StatChip extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.65),
             ),
           ),
-          if (caption != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              caption!,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.5),
-              ),
-            ),
-          ],
         ],
       ),
     );

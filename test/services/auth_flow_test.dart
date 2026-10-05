@@ -161,8 +161,169 @@ void main() {
       final f = flow((_) async => json(409, {}));
       expect(
         failed(await f.register('a@b.com', 'longenough')).message,
-        'An account with this email already exists',
+        'An account with this email already exists. Sign in instead.',
       );
+    });
+  });
+
+  group('email confirmation', () {
+    test(
+      'a sign-up that must confirm its email gets the code\'s clocks, no session',
+      () async {
+        final f = flow(
+          (_) async => json(202, {
+            'verificationRequired': true,
+            'expiresInSeconds': 300,
+            'resendInSeconds': 30,
+            'codeLength': 6,
+          }),
+        );
+
+        final o = await f.register('new@b.com', 'longenough');
+
+        final code = (o as AuthVerificationRequired).code;
+        expect(code.expiresIn, const Duration(minutes: 5));
+        expect(code.resendIn, const Duration(seconds: 30));
+        expect(code.codeLength, 6);
+        expect(saved, isEmpty, reason: 'no session until the code is in');
+      },
+    );
+
+    test('an address with an account — finished or not — is turned to '
+        'signing in', () async {
+      final o = await flow(
+        (_) async => json(409, {'error': 'Email already in use'}),
+      ).register('a@b.com', 'longenough');
+      expect(o, isA<AuthEmailTaken>());
+      expect((o as AuthFailed).message, contains('Sign in'));
+    });
+
+    test('logging in to an unfinished sign-up asks for the code', () async {
+      final f = flow(
+        (_) async => json(403, {
+          'code': 'EMAIL_NOT_VERIFIED',
+          'expiresInSeconds': 240,
+          'resendInSeconds': 0,
+          'codeLength': 6,
+        }),
+      );
+
+      final o = await f.login('a@b.com', 'password1');
+
+      final code = (o as AuthVerificationRequired).code;
+      expect(code.expiresIn, const Duration(minutes: 4));
+      expect(code.resendIn, Duration.zero);
+      expect(saved, isEmpty);
+    });
+
+    test('any other 403 on login is still just wrong credentials', () async {
+      final o = await flow(
+        (_) async => json(403, {'error': 'no'}),
+      ).login('a@b.com', 'password1');
+      expect(failed(o).message, 'Invalid email or password');
+    });
+
+    test('verifying sends the address, the password and the code', () async {
+      final f = flow(
+        (_) async => json(200, {'token': 'T3', 'newAccount': true}),
+      );
+
+      final o = await f.verifyEmail('new@b.com', 'longenough', '482913');
+
+      expect((o as AuthSucceeded).newAccount, isTrue);
+      expect(saved, ['T3']);
+      expect(sent.single.url.path, '/api/auth/register/verify');
+      expect(jsonDecode(sent.single.body), {
+        'email': 'new@b.com',
+        'password': 'longenough',
+        'code': '482913',
+      });
+    });
+
+    test(
+      'a wrong code says how many tries are left, and saves nothing',
+      () async {
+        final o =
+            await flow(
+                  (_) async => json(400, {
+                    'code': 'INVALID_CODE',
+                    'attemptsRemaining': 3,
+                  }),
+                ).verifyEmail('a@b.com', 'longenough', '000000')
+                as AuthCodeRejected;
+        expect(o.reason, CodeRejection.invalid);
+        expect(o.attemptsRemaining, 3);
+        expect(o.message, "That code isn't right. 3 tries left.");
+        expect(saved, isEmpty);
+      },
+    );
+
+    test(
+      'an expired code, a burned one and a locked account are told apart',
+      () async {
+        Future<AuthCodeRejected> answer(
+          int status,
+          Map<String, dynamic> body,
+        ) async =>
+            await flow(
+                  (_) async => json(status, body),
+                ).verifyEmail('a@b.com', 'longenough', '1')
+                as AuthCodeRejected;
+
+        expect(
+          (await answer(410, {'code': 'CODE_EXPIRED'})).reason,
+          CodeRejection.expired,
+        );
+        expect(
+          (await answer(429, {'code': 'TOO_MANY_ATTEMPTS'})).reason,
+          CodeRejection.tooManyAttempts,
+        );
+        final locked = await answer(429, {
+          'code': 'VERIFICATION_LOCKED',
+          'retryAfterSeconds': 1500,
+        });
+        expect(locked.reason, CodeRejection.locked);
+        expect(locked.retryAfter, const Duration(seconds: 1500));
+        expect(locked.message, contains('25 minutes'));
+      },
+    );
+
+    test('resending sends the password, and the server\'s wait wins', () async {
+      final f = flow(
+        (_) async =>
+            json(429, {'code': 'RESEND_TOO_SOON', 'retryAfterSeconds': 20}),
+      );
+
+      final o = await f.resendCode('a@b.com', 'longenough') as CodeNotSent;
+
+      expect(o.reason, CodeRequestFailure.tooSoon);
+      expect(o.retryAfter, const Duration(seconds: 20));
+      expect(sent.single.url.path, '/api/auth/register/code');
+      expect(jsonDecode(sent.single.body), {
+        'email': 'a@b.com',
+        'password': 'longenough',
+      });
+    });
+
+    test('three an hour, then the cap says how long', () async {
+      final o =
+          await flow(
+                (_) async => json(429, {
+                  'code': 'TOO_MANY_CODES',
+                  'retryAfterSeconds': 1800,
+                }),
+              ).resendCode('a@b.com', 'longenough')
+              as CodeNotSent;
+      expect(o.reason, CodeRequestFailure.tooMany);
+      expect(o.message, contains('30 minutes'));
+    });
+
+    test('a new code on its way carries its clocks', () async {
+      final o = await flow(
+        (_) async =>
+            json(202, {'expiresInSeconds': 300, 'resendInSeconds': 30}),
+      ).resendCode('a@b.com', 'longenough');
+      expect((o as CodeSent).expiresIn, const Duration(minutes: 5));
     });
   });
 

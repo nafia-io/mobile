@@ -39,6 +39,8 @@ class _JoinSlideState extends ConsumerState<JoinSlide> {
         continueAfterAuth(context, ref, newAccount: newAccount);
       case AuthFailed(:final message):
         showTopToast(context, message: message);
+      // Only an email sign-up or log-in needs a code; Google confirms the address itself.
+      case AuthVerificationRequired():
       case AuthCancelled():
         break;
     }

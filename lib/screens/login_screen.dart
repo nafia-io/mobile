@@ -12,6 +12,8 @@ import '../providers/auth_flow_provider.dart';
 import '../services/auth_flow.dart';
 import '../widgets/navigation/header_back_button.dart';
 import '../widgets/onboarding/auth_buttons.dart';
+import '../widgets/onboarding/auth_form_parts.dart';
+import '../widgets/onboarding/email_code_step.dart';
 import '../widgets/onboarding/login_hero.dart';
 import '../widgets/onboarding/onboarding_backdrop.dart';
 import '../widgets/onboarding/onboarding_text_styles.dart';
@@ -42,6 +44,12 @@ const _kExpandCurve = Curves.easeInOutCubic;
 ///
 /// Inside the form, **Create an account** flips it to registration and the primary
 /// button's label is replaced in place, from "Sign in".
+///
+/// Registering is two steps in the same sheet: the email and password (which
+/// create the account, unconfirmed), then the six-digit code emailed to that
+/// address ([EmailCodeStep]), which opens it. Signing in to a sign-up that was
+/// never finished lands on the same code step. It slides in from the right as
+/// the form slides out to the left, and back the other way.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
     super.key,
@@ -77,6 +85,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// against, so it never moves as the sheet grows over it. Measured, because it
   /// depends on the font size and the bottom inset; this is a first guess.
   double _collapsedHeight = 322;
+
+  /// On the code step of a sign-up (the form's second step).
+  bool _codeStep = false;
+
+  /// Where, and until when, the last code went — kept across a trip back to
+  /// the form, so returning with the same details goes straight back to the
+  /// boxes (the account already exists; registering again would be a 409).
+  String? _codeSentTo;
+  String? _codePassword;
+  DateTime? _codeExpiresAt;
+  DateTime _resendAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _codeLength = 6;
 
   /// True from the moment the form starts closing until the sheet has finished
   /// shrinking. Measuring in that window reads the sheet *mid-collapse* — still
@@ -120,11 +140,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _closing = true;
       _emailOpen = false;
+      _codeStep = false;
     });
   }
 
   /// Runs one sign-in attempt behind the loading state and acts on how it ended.
   Future<void> _run(Future<AuthOutcome> Function(AuthFlow flow) attempt) async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
     setState(() => _isLoading = true);
     final outcome = await attempt(ref.read(authFlowProvider));
     if (!mounted) return;
@@ -132,6 +155,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     switch (outcome) {
       case AuthSucceeded(:final newAccount):
         continueAfterAuth(context, ref, newAccount: newAccount);
+      // Signed up, or signed in to a sign-up never finished: the code is in
+      // the inbox (or can be sent soon), and the account opens once it is in.
+      case AuthVerificationRequired(:final code):
+        _codeSent(email, password, code);
+        _showCodeStep();
+      case AuthEmailTaken(:final message):
+        showTopToast(context, message: message);
+        _turnToSignIn();
       case AuthFailed(:final message):
         showTopToast(context, message: message);
       case AuthCancelled():
@@ -139,11 +170,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _submit() => _run(
-    (flow) => _isSignUp
-        ? flow.register(_emailController.text, _passwordController.text)
-        : flow.login(_emailController.text, _passwordController.text),
-  );
+  void _submit() {
+    final email = _emailController.text.trim();
+    // Back from the code step and on again with the same details: the
+    // account already exists, so go back to its boxes rather than be told so.
+    if (email == _codeSentTo && _passwordController.text == _codePassword) {
+      _showCodeStep();
+      return;
+    }
+    _run(
+      (flow) => _isSignUp
+          ? flow.register(email, _passwordController.text)
+          : flow.login(email, _passwordController.text),
+    );
+  }
+
+  /// "This email already exists": on to Sign in, keeping what was typed — an
+  /// unfinished sign-up is most likely theirs, and signing in with the same
+  /// password picks it up again with a fresh code.
+  void _turnToSignIn() => setState(() => _isSignUp = false);
+
+  /// Remembers the code's clocks, and the address and password the account
+  /// was opened with — what the code step's resend and verify send, even if
+  /// the fields are edited on the way back.
+  void _codeSent(String email, String password, CodeSent sent) {
+    final now = DateTime.now();
+    setState(() {
+      _codeSentTo = email;
+      _codePassword = password;
+      _codeExpiresAt = now.add(sent.expiresIn);
+      _resendAt = now.add(sent.resendIn);
+      _codeLength = sent.codeLength;
+    });
+  }
+
+  void _showCodeStep() => setState(() => _codeStep = true);
+
+  /// Back to the email and password, both kept.
+  void _leaveCodeStep() => setState(() => _codeStep = false);
+
+  /// The account opens with the code. On success the boxes light up for a
+  /// moment before the screen moves on.
+  Future<AuthOutcome> _verifyCode(String code) async {
+    final outcome = await ref
+        .read(authFlowProvider)
+        .verifyEmail(_codeSentTo!, _codePassword!, code);
+    if (!mounted) return outcome;
+    if (outcome case AuthSucceeded(:final newAccount)) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 700), () {
+          if (mounted) continueAfterAuth(context, ref, newAccount: newAccount);
+        }),
+      );
+    }
+    return outcome;
+  }
+
+  Future<CodeRequestOutcome> _resendCode() async {
+    final email = _codeSentTo!;
+    final password = _codePassword!;
+    final outcome = await ref
+        .read(authFlowProvider)
+        .resendCode(email, password);
+    if (mounted && outcome is CodeSent) _codeSent(email, password, outcome);
+    return outcome;
+  }
 
   /// The email carries over — it's the same person changing which door they
   /// use. The password doesn't: a sign-up password and a sign-in attempt are
@@ -190,7 +281,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         body: PopScope(
           canPop: !_emailOpen && !pushed,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _emailOpen) _closeEmail();
+            if (didPop) return;
+            // One step at a time: the code step goes back to the form, the
+            // form back to the three buttons.
+            if (_codeStep) {
+              _leaveCodeStep();
+            } else if (_emailOpen) {
+              _closeEmail();
+            }
           },
           child: OnboardingBackdrop(
             scene: true,
@@ -399,7 +497,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ? CrossFadeState.showSecond
                     : CrossFadeState.showFirst,
                 firstChild: _buildOptions(context),
-                secondChild: _buildEmailForm(context),
+                secondChild: _StepSwitcher(
+                  child: _codeStep && _codeExpiresAt != null
+                      ? KeyedSubtree(
+                          key: const ValueKey(_SheetStep.code),
+                          child: EmailCodeStep(
+                            email: _codeSentTo ?? _emailController.text.trim(),
+                            codeLength: _codeLength,
+                            expiresAt: _codeExpiresAt!,
+                            resendAt: _resendAt,
+                            onSubmit: _verifyCode,
+                            onResend: _resendCode,
+                            onBack: _leaveCodeStep,
+                            blinkCaret:
+                                widget.animateHero &&
+                                !MediaQuery.disableAnimationsOf(context),
+                          ),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey(_SheetStep.form),
+                          child: _buildEmailForm(context),
+                        ),
+                ),
               ),
             ],
           ),
@@ -539,7 +658,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          _PrimaryButton(
+          AuthPrimaryButton(
             onPressed: _isLoading ? null : _submit,
             isLoading: _isLoading,
             label: _isSignUp ? 'Create an account' : 'Sign in',
@@ -550,7 +669,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: NafiaColors.brand,
               backgroundColor: Colors.white,
-              side: BorderSide(color: _fieldBorder(context), width: 1.2),
+              side: BorderSide(color: authFieldBorder(context), width: 1.2),
               minimumSize: const Size(double.infinity, 48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -665,6 +784,55 @@ class _Scrim extends StatelessWidget {
   }
 }
 
+enum _SheetStep { form, code }
+
+/// Moves between the email form and the code step like pages of one sheet:
+/// the code step comes in from the right as the form leaves to the left, and
+/// going back reverses it — each step always enters and leaves on its own
+/// side, which is all the direction there is. The sheet's height follows.
+class _StepSwitcher extends StatelessWidget {
+  const _StepSwitcher({required this.child});
+
+  final Widget child;
+
+  static const _duration = Duration(milliseconds: 380);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: _duration,
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: _duration,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, animation) {
+          final fromRight = child.key == const ValueKey(_SheetStep.code);
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.25, 1),
+            ),
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(fromRight ? 0.18 : -0.18, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Cross-fades [child] with a short rise, keyed by its own `key` — so a label
 /// that changes (Sign in → Create an account) is replaced in place, not blinked.
 class _Swap extends StatelessWidget {
@@ -701,11 +869,6 @@ class _Swap extends StatelessWidget {
 /// same tone as the arch interiors on the tour.
 const _kSheetCream = Color(0xFFFBF8F2);
 
-Color _fieldBorder(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? context.nc.border
-    : const Color(0xFFE6DDCD);
-
 // ── Text field ───────────────────────────────────────────────────────────────
 class _Field extends StatelessWidget {
   final TextEditingController controller;
@@ -739,7 +902,7 @@ class _Field extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final rest = isDark
         ? BorderSide.none
-        : BorderSide(color: _fieldBorder(context), width: 1.2);
+        : BorderSide(color: authFieldBorder(context), width: 1.2);
     return TextField(
       controller: controller,
       focusNode: focusNode,
@@ -780,77 +943,6 @@ class _Field extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(
           vertical: 15,
           horizontal: 16,
-        ),
-      ),
-    );
-  }
-}
-
-/// The form's primary action. Its [label] is replaced in place when the mode
-/// flips — the old word slides away as the new one rises in.
-class _PrimaryButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-  final bool isLoading;
-  final String label;
-
-  const _PrimaryButton({
-    required this.onPressed,
-    required this.isLoading,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 54,
-        decoration: BoxDecoration(
-          gradient: onPressed == null
-              ? const LinearGradient(
-                  colors: [Color(0xFF9CA3AF), Color(0xFF9CA3AF)],
-                )
-              : const LinearGradient(
-                  colors: [Color(0xFF2A5FE6), NafiaColors.brandDeep],
-                ),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Center(
-          child: isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                )
-              : AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeIn,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.5),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: Text(
-                    label,
-                    key: ValueKey(label),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
         ),
       ),
     );

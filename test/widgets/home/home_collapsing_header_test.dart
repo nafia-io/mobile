@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/services/api_service.dart';
 import 'package:nafia/services/home_hero_page_pref.dart';
+import 'package:nafia/widgets/glass_card.dart';
 import 'package:nafia/widgets/home/home_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -296,7 +297,7 @@ void main() {
       expect(find.text('Debt'), findsNothing);
     });
 
-    testWidgets('shows the amount owed and the change since period start', (
+    testWidgets('shows only the amount owed — no change line in a third row', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -306,33 +307,47 @@ void main() {
 
       expect(find.text('Debt'), findsOneWidget);
       expect(find.text('\$1.42K'), findsOneWidget);
-      expect(find.text('+\$300'), findsOneWidget);
+      expect(find.text('+\$300'), findsNothing);
     });
 
-    testWidgets('a negative change (paid down) renders with a minus sign', (
+    testWidgets('a paid-down or unknown change draws no extra line either', (
       tester,
     ) async {
       await tester.pumpWidget(
         _wrap(_header(debtYear: const DebtSummary(owed: 700, change: -150))),
       );
       await tester.pumpAndSettle();
+      expect(find.text('\$700'), findsOneWidget);
+      expect(find.text('-\$150'), findsNothing);
 
-      expect(find.text('-\$150'), findsOneWidget);
+      await tester.pumpWidget(
+        _wrap(_header(debtYear: const DebtSummary(owed: 900, change: null))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('\$900'), findsOneWidget);
+      expect(find.textContaining('+'), findsNothing);
     });
 
-    testWidgets(
-      'a null change (no snapshot far enough back) shows the owed amount with no caption',
-      (tester) async {
-        await tester.pumpWidget(
-          _wrap(_header(debtYear: const DebtSummary(owed: 900, change: null))),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('is the same height as the Income chip beside it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(_header(debtYear: const DebtSummary(owed: 1420, change: 300))),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('Debt'), findsOneWidget);
-        expect(find.text('\$900'), findsOneWidget);
-        expect(find.textContaining('+'), findsNothing);
-      },
-    );
+      double chipHeight(String label) => tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.text(label),
+                  matching: find.byType(GlassOnColor),
+                )
+                .first,
+          )
+          .height;
+      expect(chipHeight('Debt'), chipHeight('Income'));
+    });
 
     testWidgets(
       'the debt shown is the slide\'s own period, not another slide\'s',
@@ -340,14 +355,14 @@ void main() {
         await tester.pumpWidget(
           _wrap(
             _header(
-              debtYear: const DebtSummary(owed: 1000, change: 50),
-              debtAllTime: const DebtSummary(owed: 1000, change: 900),
+              debtYear: const DebtSummary(owed: 1420, change: 50),
+              debtAllTime: const DebtSummary(owed: 2840, change: 900),
             ),
           ),
         );
         await tester.pumpAndSettle();
         expect(
-          find.text('+\$50.00'),
+          find.text('\$1.42K'),
           findsOneWidget,
           reason: 'opens on the year slide',
         );
@@ -356,7 +371,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Total Net Worth'), findsOneWidget);
         expect(
-          find.text('+\$900'),
+          find.text('\$2.84K'),
           findsOneWidget,
           reason: 'now on the all-time slide',
         );

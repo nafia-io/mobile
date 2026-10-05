@@ -623,4 +623,49 @@ void main() {
       expect(find.text('Detected automatically'), findsOneWidget);
     },
   );
+
+  /// Android raised the keyboard when the sheet closed: the Wallet search box
+  /// kept focus under the sheet, and popping the route handed focus straight
+  /// back to it. `showTransactionDetail` lets go of focus before it pushes.
+  testWidgets('closing the sheet does not give focus back to a text field', (
+    tester,
+  ) async {
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
+        child: MaterialApp(
+          theme: NafiaTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Column(
+                children: [
+                  TextField(focusNode: field),
+                  ElevatedButton(
+                    onPressed: () => showTransactionDetail(context, seed()),
+                    child: const Text('open'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    field.requestFocus();
+    await tester.pump();
+    expect(field.hasPrimaryFocus, isTrue);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    Navigator.of(
+      tester.element(find.byType(TransactionDetailContent).first),
+      rootNavigator: true,
+    ).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TransactionDetailContent), findsNothing);
+    expect(field.hasFocus, isFalse);
+  });
 }
