@@ -56,7 +56,10 @@ Future<void> _drainToasts(WidgetTester tester) async {
   await tester.pump(kTopToastExitDuration);
 }
 
-Finder get _nameRow => find.widgetWithText(InkWell, 'Name');
+const _greeting = 'Assalamu alaikum, friend';
+
+/// The name in the Profile header — the one place a name is shown and edited.
+Finder _headerName(String text) => find.text(text);
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -70,27 +73,27 @@ void main() {
     expect(find.text('Maybe later, inshaAllah'), findsOneWidget);
   });
 
-  testWidgets('answering saves the name, greets them, and fills the Name row', (
-    tester,
-  ) async {
-    final auth = await _openProfile(tester, _session());
+  testWidgets(
+    'answering saves the name, greets them, and shows it in the header',
+    (tester) async {
+      final auth = await _openProfile(tester, _session());
 
-    await tester.enterText(find.byType(TextField), 'Layla Haddad');
-    await tester.pump();
-    await tester.tap(find.text('Save my name'));
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Layla Haddad');
+      await tester.pump();
+      await tester.tap(find.text('Save my name'));
+      await tester.pumpAndSettle();
 
-    expect(auth.saves, ['Layla Haddad']);
-    expect(find.text(_playfulTitle), findsNothing);
-    expect(find.text('Ahlan, Layla!'), findsOneWidget);
-    // Header and Name row both show it now.
-    expect(find.text('Layla Haddad'), findsWidgets);
-    expect(find.text('Add'), findsNothing);
-    await _drainToasts(tester);
-  });
+      expect(auth.saves, ['Layla Haddad']);
+      expect(find.text(_playfulTitle), findsNothing);
+      expect(find.text('Ahlan, Layla!'), findsOneWidget);
+      expect(find.text('Layla Haddad'), findsOneWidget);
+      expect(find.text(_greeting), findsNothing);
+      await _drainToasts(tester);
+    },
+  );
 
   testWidgets(
-    'dismissing says there is no rush, and the Name row stays as the way back',
+    'dismissing says there is no rush, and the header greeting stays as the way back',
     (tester) async {
       final auth = await _openProfile(tester, _session());
 
@@ -100,9 +103,9 @@ void main() {
       expect(find.text(_playfulTitle), findsNothing);
       expect(find.textContaining('No rush!'), findsOneWidget);
       expect(auth.saves, isEmpty);
-      // Still no name, and the row invites one.
-      expect(_nameRow, findsOneWidget);
-      expect(find.text('Add'), findsOneWidget);
+      // Still no name: the header greets instead, and there is no Name row.
+      expect(find.text(_greeting), findsOneWidget);
+      expect(find.text('Name'), findsNothing);
       await _drainToasts(tester);
     },
   );
@@ -123,14 +126,14 @@ void main() {
   });
 
   testWidgets(
-    'the Name row, after a dismissal, opens the plain editor and saves',
+    'tapping the header greeting, after a dismissal, opens the plain editor and saves',
     (tester) async {
       final auth = await _openProfile(tester, _session());
       await tester.tap(find.text('Maybe later, inshaAllah'));
       await tester.pumpAndSettle();
       await _drainToasts(tester);
 
-      await tester.tap(_nameRow);
+      await tester.tap(_headerName(_greeting));
       await tester.pumpAndSettle();
       expect(find.text('Your name'), findsOneWidget);
       expect(find.textContaining('habibi'), findsNothing);
@@ -142,7 +145,7 @@ void main() {
 
       expect(auth.saves, ['Idris Malik']);
       expect(find.text('Ahlan, Idris!'), findsOneWidget);
-      expect(find.text('Add'), findsNothing);
+      expect(find.text('Idris Malik'), findsOneWidget);
       await _drainToasts(tester);
     },
   );
@@ -153,9 +156,9 @@ void main() {
       final auth = await _openProfile(tester, _session(name: 'Sumayya Ali'));
 
       expect(find.text(_playfulTitle), findsNothing);
-      expect(find.text('Add'), findsNothing);
+      expect(find.text(_greeting), findsNothing);
 
-      await tester.tap(_nameRow);
+      await tester.tap(_headerName('Sumayya Ali'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,

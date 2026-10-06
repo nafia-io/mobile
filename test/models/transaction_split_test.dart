@@ -21,42 +21,50 @@ void main() {
   };
 
   group('the kinds', () {
-    test('a split is spending; its payment is a pair that leaves the totals', () {
-      expect(TransactionKind.fromWire('SPLIT'), TransactionKind.split);
-      expect(
-        TransactionKind.fromWire('SPLIT_PAYMENT'),
-        TransactionKind.splitPayment,
-      );
-      expect(TransactionKind.split.leavesTotals, isFalse);
-      expect(TransactionKind.split.isPair, isFalse);
-      expect(TransactionKind.splitPayment.leavesTotals, isTrue);
-      expect(TransactionKind.splitPayment.isPair, isTrue);
-    });
+    test(
+      'a split is spending; its payment is a pair that leaves the totals',
+      () {
+        expect(TransactionKind.fromWire('SPLIT'), TransactionKind.split);
+        expect(
+          TransactionKind.fromWire('SPLIT_PAYMENT'),
+          TransactionKind.splitPayment,
+        );
+        expect(TransactionKind.split.leavesTotals, isFalse);
+        expect(TransactionKind.split.isPair, isFalse);
+        expect(TransactionKind.splitPayment.leavesTotals, isTrue);
+        expect(TransactionKind.splitPayment.isPair, isTrue);
+      },
+    );
   });
 
   group('what a split counts for', () {
-    test('a split reads its share and the payments toward it from the detail', () {
-      final tx = Transaction.fromJson(
-        row(
-          'dinner',
-          90,
-          extra: {
-            'kind': 'SPLIT',
-            'kindSource': 'MANUAL',
-            'splitShare': 60.0,
-            'splitPayments': [row('venmo', -30)],
-          },
-        ),
-      );
-      expect(tx.isSplit, isTrue);
-      expect(tx.splitShare, 60);
-      expect(tx.splitPayments.map((p) => p.id), ['venmo']);
-      expect(tx.countedAmount, 60);
-      expect(tx.splitCovered, 30);
-    });
+    test(
+      'a split reads its share and the payments toward it from the detail',
+      () {
+        final tx = Transaction.fromJson(
+          row(
+            'dinner',
+            90,
+            extra: {
+              'kind': 'SPLIT',
+              'kindSource': 'MANUAL',
+              'splitShare': 60.0,
+              'splitPayments': [row('venmo', -30)],
+            },
+          ),
+        );
+        expect(tx.isSplit, isTrue);
+        expect(tx.splitShare, 60);
+        expect(tx.splitPayments.map((p) => p.id), ['venmo']);
+        expect(tx.countedAmount, 60);
+        expect(tx.splitCovered, 30);
+      },
+    );
 
     test('a split not yet told its share counts the whole amount', () {
-      final tx = Transaction.fromJson(row('dinner', 90, extra: {'kind': 'SPLIT'}));
+      final tx = Transaction.fromJson(
+        row('dinner', 90, extra: {'kind': 'SPLIT'}),
+      );
       expect(tx.countedAmount, 90);
       expect(tx.splitCovered, 0);
     });
@@ -79,12 +87,17 @@ void main() {
       expect(dto.transactions[1].splitShare, isNull);
     });
 
-    test('an older server without the map leaves a split at its full amount', () {
-      final dto = TransactionsDto.fromJson({
-        'transactions': [row('dinner', 90, extra: {'kind': 'SPLIT'})],
-      });
-      expect(dto.transactions.single.countedAmount, 90);
-    });
+    test(
+      'an older server without the map leaves a split at its full amount',
+      () {
+        final dto = TransactionsDto.fromJson({
+          'transactions': [
+            row('dinner', 90, extra: {'kind': 'SPLIT'}),
+          ],
+        });
+        expect(dto.transactions.single.countedAmount, 90);
+      },
+    );
   });
 
   group('copy paths', () {
@@ -106,22 +119,25 @@ void main() {
       expect(copy.splitPayments, hasLength(1));
     });
 
-    test('taking the server\'s kind state takes its share and payments too', () {
-      final fresh = Transaction.fromJson(
-        row(
-          'dinner',
-          90,
-          extra: {
-            'kind': 'SPLIT',
-            'splitShare': 30.0,
-            'splitPayments': [row('venmo', -30), row('zelle', -30)],
-          },
-        ),
-      );
-      final copy = dinner.withKindState(fresh);
-      expect(copy.splitShare, 30);
-      expect(copy.splitPayments, hasLength(2));
-    });
+    test(
+      'taking the server\'s kind state takes its share and payments too',
+      () {
+        final fresh = Transaction.fromJson(
+          row(
+            'dinner',
+            90,
+            extra: {
+              'kind': 'SPLIT',
+              'splitShare': 30.0,
+              'splitPayments': [row('venmo', -30), row('zelle', -30)],
+            },
+          ),
+        );
+        final copy = dinner.withKindState(fresh);
+        expect(copy.splitShare, 30);
+        expect(copy.splitPayments, hasLength(2));
+      },
+    );
 
     test('becoming anything else forgets the split', () {
       final normal = dinner.withKind(TransactionKind.normal);
@@ -132,10 +148,9 @@ void main() {
 
     test('a person\'s split answer is manual and carries what they chose', () {
       final venmo = Transaction.fromJson(row('venmo', -30));
-      final split = Transaction.fromJson(row('dinner', 90)).withSplit(
-        share: 60,
-        payments: [venmo],
-      );
+      final split = Transaction.fromJson(
+        row('dinner', 90),
+      ).withSplit(share: 60, payments: [venmo]);
       expect(split.kind, TransactionKind.split);
       expect(split.kindManual, isTrue);
       expect(split.splitShare, 60);

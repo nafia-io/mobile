@@ -40,7 +40,9 @@ class _FakeCache extends CategoryIconCache {
 /// The fake is handed over through the provider, as the app hands over the real one.
 Widget _host(Widget child, _FakeCache cache) => ProviderScope(
   overrides: [categoryIconCacheProvider.overrideWithValue(cache)],
-  child: MaterialApp(home: Scaffold(body: Center(child: child))),
+  child: MaterialApp(
+    home: Scaffold(body: Center(child: child)),
+  ),
 );
 
 CategoryGlyph _glyph({
@@ -84,66 +86,69 @@ void main() {
     expect(find.byType(SkeletonPulse), findsNothing);
   });
 
-  testWidgets('the skeleton takes the icon\'s own footprint, so nothing moves', (
-    tester,
-  ) async {
-    final cache = _FakeCache();
-    await tester.pumpWidget(_host(_glyph(), cache));
-    final loading = tester.getSize(find.byType(CategoryGlyph));
+  testWidgets(
+    'the skeleton takes the icon\'s own footprint, so nothing moves',
+    (tester) async {
+      final cache = _FakeCache();
+      await tester.pumpWidget(_host(_glyph(), cache));
+      final loading = tester.getSize(find.byType(CategoryGlyph));
 
-    cache.pending['fuel']!.complete(_svg);
-    await tester.pump();
+      cache.pending['fuel']!.complete(_svg);
+      await tester.pump();
 
-    expect(tester.getSize(find.byType(CategoryGlyph)), loading);
-    expect(loading, const Size(22, 22));
-  });
+      expect(tester.getSize(find.byType(CategoryGlyph)), loading);
+      expect(loading, const Size(22, 22));
+    },
+  );
 
-  testWidgets('keeps its own size inside a plate that gives it tight constraints', (
-    tester,
-  ) async {
-    // This is how every row holds it: a Container with a fixed width and height.
-    // Without loosening, the glyph (and its skeleton) filled the whole plate.
-    final cache = _FakeCache()..held['fuel'] = _svg;
-    final slow = _FakeCache();
-    for (final c in [cache, slow]) {
-      await tester.pumpWidget(
-        _host(
-          Container(width: 44, height: 44, child: _glyph(size: 18)),
-          c,
-        ),
-      );
-      expect(
-        tester.getSize(find.byType(CategoryGlyph)),
-        const Size(44, 44),
-        reason: 'the plate itself is unchanged',
-      );
-      final inner = find.descendant(
-        of: find.byType(CategoryGlyph),
-        matching: find.byWidgetPredicate(
-          (w) => w is SvgPicture || w is SkeletonPulse,
-        ),
-      );
-      expect(
-        tester.getSize(inner.first),
-        const Size(18, 18),
-        reason: 'the art is 18, centred in it',
-      );
-      expect(tester.getCenter(inner.first), tester.getCenter(find.byType(Container).last));
-    }
-  });
+  testWidgets(
+    'keeps its own size inside a plate that gives it tight constraints',
+    (tester) async {
+      // This is how every row holds it: a Container with a fixed width and height.
+      // Without loosening, the glyph (and its skeleton) filled the whole plate.
+      final cache = _FakeCache()..held['fuel'] = _svg;
+      final slow = _FakeCache();
+      for (final c in [cache, slow]) {
+        await tester.pumpWidget(
+          _host(Container(width: 44, height: 44, child: _glyph(size: 18)), c),
+        );
+        expect(
+          tester.getSize(find.byType(CategoryGlyph)),
+          const Size(44, 44),
+          reason: 'the plate itself is unchanged',
+        );
+        final inner = find.descendant(
+          of: find.byType(CategoryGlyph),
+          matching: find.byWidgetPredicate(
+            (w) => w is SvgPicture || w is SkeletonPulse,
+          ),
+        );
+        expect(
+          tester.getSize(inner.first),
+          const Size(18, 18),
+          reason: 'the art is 18, centred in it',
+        );
+        expect(
+          tester.getCenter(inner.first),
+          tester.getCenter(find.byType(Container).last),
+        );
+      }
+    },
+  );
 
-  testWidgets('no icon for the id (or no way to reach one) draws the fallback', (
-    tester,
-  ) async {
-    final cache = _FakeCache();
-    await tester.pumpWidget(_host(_glyph(), cache));
+  testWidgets(
+    'no icon for the id (or no way to reach one) draws the fallback',
+    (tester) async {
+      final cache = _FakeCache();
+      await tester.pumpWidget(_host(_glyph(), cache));
 
-    cache.pending['fuel']!.complete(null);
-    await tester.pump();
+      cache.pending['fuel']!.complete(null);
+      await tester.pump();
 
-    expect(find.byIcon(Icons.receipt_outlined), findsOneWidget);
-    expect(find.byType(SkeletonPulse), findsNothing);
-  });
+      expect(find.byIcon(Icons.receipt_outlined), findsOneWidget);
+      expect(find.byType(SkeletonPulse), findsNothing);
+    },
+  );
 
   testWidgets('an id the server is known not to have never shows a skeleton', (
     tester,
@@ -157,34 +162,36 @@ void main() {
     expect(cache.requested, isEmpty);
   });
 
-  testWidgets('a row with no subcategory draws the fallback and asks for nothing', (
-    tester,
-  ) async {
-    final cache = _FakeCache();
+  testWidgets(
+    'a row with no subcategory draws the fallback and asks for nothing',
+    (tester) async {
+      final cache = _FakeCache();
 
-    await tester.pumpWidget(_host(_glyph(id: null), cache));
+      await tester.pumpWidget(_host(_glyph(id: null), cache));
 
-    expect(find.byIcon(Icons.receipt_outlined), findsOneWidget);
-    expect(cache.requested, isEmpty);
-  });
+      expect(find.byIcon(Icons.receipt_outlined), findsOneWidget);
+      expect(cache.requested, isEmpty);
+    },
+  );
 
-  testWidgets('a recycled row asks for its new subcategory, and ignores the old answer', (
-    tester,
-  ) async {
-    final cache = _FakeCache();
-    await tester.pumpWidget(_host(_glyph(id: 'fuel'), cache));
+  testWidgets(
+    'a recycled row asks for its new subcategory, and ignores the old answer',
+    (tester) async {
+      final cache = _FakeCache();
+      await tester.pumpWidget(_host(_glyph(id: 'fuel'), cache));
 
-    await tester.pumpWidget(_host(_glyph(id: 'phone'), cache));
-    expect(cache.requested, ['fuel', 'phone']);
+      await tester.pumpWidget(_host(_glyph(id: 'phone'), cache));
+      expect(cache.requested, ['fuel', 'phone']);
 
-    // The slow answer for the row's *previous* subcategory lands late.
-    cache.pending['phone']!.complete(_svg);
-    cache.pending['fuel']!.complete(null);
-    await tester.pump();
+      // The slow answer for the row's *previous* subcategory lands late.
+      cache.pending['phone']!.complete(_svg);
+      cache.pending['fuel']!.complete(null);
+      await tester.pump();
 
-    expect(find.byType(SvgPicture), findsOneWidget);
-    expect(find.byIcon(Icons.receipt_outlined), findsNothing);
-  });
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(find.byIcon(Icons.receipt_outlined), findsNothing);
+    },
+  );
 
   testWidgets('dropping the whole set sends a drawn icon back to load again', (
     tester,
@@ -206,7 +213,9 @@ void main() {
     expect(find.byType(SvgPicture), findsOneWidget);
   });
 
-  testWidgets('disposing before the answer arrives is harmless', (tester) async {
+  testWidgets('disposing before the answer arrives is harmless', (
+    tester,
+  ) async {
     final cache = _FakeCache();
     await tester.pumpWidget(_host(_glyph(), cache));
 
@@ -290,7 +299,11 @@ void main() {
           data.getUint8(((uy * 4).round() * 96 + (ux * 4).round()) * 4 + 3);
 
       expect(alpha(12, 12), 255, reason: 'the slash itself, on the diagonal');
-      expect(alpha(15.5, 13.8), lessThan(10), reason: 'the gap beside the slash');
+      expect(
+        alpha(15.5, 13.8),
+        lessThan(10),
+        reason: 'the gap beside the slash',
+      );
       expect(alpha(16.4, 13.2), 255, reason: 'the bottle again, past the gap');
     });
   });

@@ -11,7 +11,7 @@ const kMaxNameLength = 80;
 /// Two voices over one form. [playful] is the first-time ask on Profile — warm,
 /// a little cheeky, with a way out that is itself a joke ("Maybe later,
 /// inshaAllah" — which every Muslim knows can mean anything). The edit voice is
-/// plain: someone who tapped the Name row came to change a name, not to be
+/// plain: someone who tapped their name in the header came to change a name, not to be
 /// entertained.
 ///
 /// Resolves to the name the server stored (trimmed, whitespace collapsed), or

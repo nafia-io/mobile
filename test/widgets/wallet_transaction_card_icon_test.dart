@@ -85,22 +85,31 @@ void main() {
     expect(find.byType(SvgPicture), findsOneWidget);
   });
 
-  testWidgets('the merchant logo stays primary: our icon is not even asked for', (
+  testWidgets(
+    'the merchant logo stays primary: our icon is not even asked for',
+    (tester) async {
+      final cache = await pump(
+        tester,
+        tx(iconUrl: 'https://logos.example/p.png'),
+      );
+
+      expect(find.byType(CachedNetworkImage), findsOneWidget);
+      expect(find.byType(CategoryGlyph), findsNothing);
+      expect(cache.pending, isEmpty, reason: 'nothing was requested');
+    },
+  );
+
+  testWidgets('Plaid\'s generic category disc counts as no logo', (
     tester,
   ) async {
-    final cache = await pump(tester, tx(iconUrl: 'https://logos.example/p.png'));
-
-    expect(find.byType(CachedNetworkImage), findsOneWidget);
-    expect(find.byType(CategoryGlyph), findsNothing);
-    expect(cache.pending, isEmpty, reason: 'nothing was requested');
-  });
-
-  testWidgets('Plaid\'s generic category disc counts as no logo', (tester) async {
     final cache = _FakeCache()..held['fuel'] = _svg;
 
     await pump(
       tester,
-      tx(iconUrl: 'https://plaid-category-icons.plaid.com/PFC_TRANSPORTATION.png'),
+      tx(
+        iconUrl:
+            'https://plaid-category-icons.plaid.com/PFC_TRANSPORTATION.png',
+      ),
       cache: cache,
     );
 
@@ -108,21 +117,22 @@ void main() {
     expect(find.byType(CategoryGlyph), findsOneWidget);
   });
 
-  testWidgets('the row is on screen before its icon is: a skeleton holds the plate', (
-    tester,
-  ) async {
-    final cache = await pump(tester, tx());
+  testWidgets(
+    'the row is on screen before its icon is: a skeleton holds the plate',
+    (tester) async {
+      final cache = await pump(tester, tx());
 
-    // The transaction itself is all there while the icon is still on its way.
-    expect(find.text('Petro-Canada'), findsOneWidget);
-    expect(find.byType(SkeletonPulse), findsOneWidget);
+      // The transaction itself is all there while the icon is still on its way.
+      expect(find.text('Petro-Canada'), findsOneWidget);
+      expect(find.byType(SkeletonPulse), findsOneWidget);
 
-    cache.pending['fuel']!.complete(_svg);
-    await tester.pump();
+      cache.pending['fuel']!.complete(_svg);
+      await tester.pump();
 
-    expect(find.byType(SkeletonPulse), findsNothing);
-    expect(find.byType(SvgPicture), findsOneWidget);
-  });
+      expect(find.byType(SkeletonPulse), findsNothing);
+      expect(find.byType(SvgPicture), findsOneWidget);
+    },
+  );
 
   testWidgets('with no subcategory the plate keeps the Material glyph', (
     tester,

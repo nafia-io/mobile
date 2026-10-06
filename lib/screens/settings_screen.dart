@@ -2,6 +2,7 @@ import '../providers/data_refresh.dart';
 import '../widgets/currency_change_sheet.dart';
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -50,7 +51,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// A password account starts with no name (registration asks only for email and
   /// password). The first time Profile opens without one, ask — once. A dismissal is
-  /// an answer; the Name row below is the way back. Skipped until the session has
+  /// an answer; tapping the name in the header is the way back. Skipped until the session has
   /// actually resolved, and re-tried when it does (see the `ref.listen` in build).
   Future<void> _maybeAskForName(AuthState? auth) async {
     if (_askDecided || !mounted || auth == null || !auth.isAuthenticated) {
@@ -72,7 +73,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// Opens the name sheet and says something kind about the outcome. [playful] is
-  /// the first-time ask; the Name row uses the plain voice.
+  /// the first-time ask; tapping the header name uses the plain voice.
   Future<void> _editName({required bool playful}) async {
     final saved = await showNameSheet(
       context,
@@ -86,7 +87,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } else if (playful) {
       showTopToast(
         context,
-        message: 'No rush! You can add your name anytime from the Name row.',
+        message:
+            'No rush! You can add your name anytime by tapping your name at the top.',
       );
     }
   }
@@ -97,8 +99,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       authProvider,
       (_, next) => _maybeAskForName(next.value),
     );
-    final displayName = ref.watch(authProvider).value?.displayName;
-    final hasName = displayName != null && displayName.trim().isNotEmpty;
     final topPadding = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -114,7 +114,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           slivers: [
             SliverPersistentHeader(
               pinned: true,
-              delegate: _ProfileHeaderDelegate(topPadding: topPadding),
+              delegate: _ProfileHeaderDelegate(
+                topPadding: topPadding,
+                onEditName: () => _editName(playful: false),
+              ),
             ),
             SliverToBoxAdapter(
               child: Padding(
@@ -124,14 +127,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _ProfileCardGroup(
                       iconColor: NafiaColors.brand,
                       items: [
-                        _ProfileItemData(
-                          icon: Icons.person_outline_rounded,
-                          label: 'Name',
-                          subtitle: 'How Nafia greets you',
-                          trailingValue: hasName ? displayName : 'Add',
-                          subtitleColor: hasName ? null : NafiaColors.brand,
-                          onTap: () => _editName(playful: false),
-                        ),
                         _ProfileItemData(
                           icon: Icons.credit_card_outlined,
                           label: 'Connected Accounts',
@@ -319,37 +314,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           label: 'Delete Account',
                           subtitle:
                               'Permanently delete your account and all data',
-                          onTap: () async {
-                            final confirmed = await showConfirmationSheet(
-                              context,
-                              title: 'Delete Account',
-                              body:
-                                  'This will permanently erase your account, bank connections, and all transaction history. This action cannot be undone.',
-                              confirmLabel: 'Delete Account',
-                              destructive: true,
-                            );
-                            if (confirmed == true && context.mounted) {
-                              try {
-                                await _runWithLoadingOverlay(context, () async {
-                                  await ApiService.deleteAccount();
-                                  await ref
-                                      .read(authProvider.notifier)
-                                      .logout();
-                                }());
-                                if (context.mounted) context.go('/login');
-                              } catch (_) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Failed to delete account. Please try again.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
-                            }
-                          },
+                          // A screen, not a dialog: what goes, why they are
+                          // leaving, and a pause before the button unlocks.
+                          onTap: () => context.push('/settings/delete-account'),
                         ),
                       ],
                     ),
@@ -408,8 +375,12 @@ Future<T> _runWithLoadingOverlay<T>(
 /// feedback loop and no need for extra content to pad out the scroll range.
 class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double topPadding;
+  final VoidCallback onEditName;
 
-  const _ProfileHeaderDelegate({required this.topPadding});
+  const _ProfileHeaderDelegate({
+    required this.topPadding,
+    required this.onEditName,
+  });
 
   @override
   double get maxExtent => _ProfileHeader._expandedHeight + topPadding;
@@ -424,7 +395,7 @@ class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
-    return _ProfileHeader(t: t, topPadding: topPadding);
+    return _ProfileHeader(t: t, topPadding: topPadding, onEditName: onEditName);
   }
 
   @override
@@ -440,8 +411,13 @@ class _ProfileHeaderDelegate extends SliverPersistentHeaderDelegate {
 class _ProfileHeader extends ConsumerWidget {
   final double t;
   final double topPadding;
+  final VoidCallback onEditName;
 
-  const _ProfileHeader({required this.t, required this.topPadding});
+  const _ProfileHeader({
+    required this.t,
+    required this.topPadding,
+    required this.onEditName,
+  });
 
   static const double _expandedHeight = 160;
   static const double _collapsedHeight = 58;
@@ -460,10 +436,17 @@ class _ProfileHeader extends ConsumerWidget {
     final auth = ref
         .watch(authProvider)
         .when(data: (s) => s, loading: () => null, error: (_, __) => null);
-    final displayName = auth?.displayName;
+    final displayName = auth?.displayName?.trim();
+    final hasName = displayName != null && displayName.isNotEmpty;
     final email = auth?.email;
-    final nameLabel = displayName ?? email ?? 'Your Account';
-    final initial = nameLabel.isNotEmpty ? nameLabel[0].toUpperCase() : '?';
+    final avatarUrl = auth?.avatarUrl;
+    // No name yet (password sign-ups start without one): a greeting that doubles
+    // as the invitation to tap and give one. The pencil is there either way.
+    final nameLabel = hasName ? displayName : 'Assalamu alaikum, friend';
+    final initialSource = hasName ? displayName : (email ?? '');
+    final initial = initialSource.isNotEmpty
+        ? initialSource[0].toUpperCase()
+        : '?';
     final showEmail = email != null && email != nameLabel;
 
     final contentHeight = lerpDouble(_expandedHeight, _collapsedHeight, t)!;
@@ -473,6 +456,16 @@ class _ProfileHeader extends ConsumerWidget {
       t,
     )!;
     final avatarFontSize = lerpDouble(24, 14, t)!;
+    final initialText = Center(
+      child: Text(
+        initial,
+        style: GoogleFonts.fraunces(
+          fontSize: avatarFontSize,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+      ),
+    );
     final identityLeft = lerpDouble(20, 68, t)!;
     final identityTop = lerpDouble(68, 12, t)!;
     final identityGap = lerpDouble(16, 10, t)!;
@@ -525,21 +518,33 @@ class _ProfileHeader extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      width: avatarSize,
-                      height: avatarSize,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: NafiaColors.gold,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        initial,
-                        style: GoogleFonts.fraunces(
-                          fontSize: avatarFontSize,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                    GestureDetector(
+                      onTap: onEditName,
+                      child: Container(
+                        width: avatarSize,
+                        height: avatarSize,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: NafiaColors.gold,
+                          shape: BoxShape.circle,
                         ),
+                        // The Google photo when we have one; the gold initial while
+                        // it loads, if it fails, and for accounts with no picture.
+                        child: avatarUrl == null
+                            ? initialText
+                            : ClipOval(
+                                child: CachedNetworkImage(
+                                  imageUrl: avatarUrl,
+                                  width: avatarSize,
+                                  height: avatarSize,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration: const Duration(
+                                    milliseconds: 150,
+                                  ),
+                                  placeholder: (_, __) => initialText,
+                                  errorWidget: (_, __, ___) => initialText,
+                                ),
+                              ),
                       ),
                     ),
                     SizedBox(width: identityGap),
@@ -547,12 +552,43 @@ class _ProfileHeader extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          nameLabel,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: nameFontSize,
-                            fontWeight: FontWeight.w600,
+                        GestureDetector(
+                          onTap: onEditName,
+                          behavior: HitTestBehavior.opaque,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.sizeOf(context).width -
+                                  identityLeft -
+                                  avatarSize -
+                                  identityGap -
+                                  20,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    nameLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: nameFontSize,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: nameFontSize - 2,
+                                  color: hasName
+                                      ? Colors.white.withValues(alpha: 0.55)
+                                      : NafiaColors.gold,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         if (detailsFade > 0.01) ...[

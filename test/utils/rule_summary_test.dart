@@ -50,7 +50,10 @@ void main() {
             'value': 'costa',
           });
           expect(leaf.field, RuleField.text);
-          expect(ruleSummary(cond([leaf])), 'Description or merchant contains "costa"');
+          expect(
+            ruleSummary(cond([leaf])),
+            'Description or merchant contains "costa"',
+          );
         }
       },
     );

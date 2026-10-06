@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../screens/delete_account_screen.dart';
 import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
 import '../screens/categories_screen.dart';
@@ -163,6 +164,16 @@ final goRouter = GoRouter(
       path: '/settings/subscription',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const SubscriptionScreen(),
+    ),
+    GoRoute(
+      path: '/settings/delete-account',
+      parentNavigatorKey: _rootNavigatorKey,
+      // Full screen, presented like a sheet (slides up, closes with ✕): a
+      // decision of its own, not another page in Profile.
+      pageBuilder: (context, state) => const MaterialPage(
+        fullscreenDialog: true,
+        child: DeleteAccountScreen(),
+      ),
     ),
     GoRoute(
       path: '/settings/payment-methods',

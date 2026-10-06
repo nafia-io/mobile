@@ -83,8 +83,11 @@ _open(
 }
 
 void main() {
-  Transaction friend(String id, double amount, {String title = 'Venmo from Sam'}) =>
-      _tx(id, amount, title: title);
+  Transaction friend(
+    String id,
+    double amount, {
+    String title = 'Venmo from Sam',
+  }) => _tx(id, amount, title: title);
 
   Future<void> openSplitStep(WidgetTester tester) async {
     await tester.tap(find.text('Split'));
@@ -100,7 +103,10 @@ void main() {
   }
 
   Future<void> typeShare(WidgetTester tester, String text) async {
-    await tester.enterText(find.byKey(const ValueKey('split-share-field')), text);
+    await tester.enterText(
+      find.byKey(const ValueKey('split-share-field')),
+      text,
+    );
     await tester.pumpAndSettle();
   }
 
@@ -133,19 +139,29 @@ void main() {
       expect(find.text('Split'), findsNothing);
     });
 
-    testWidgets('a credit already counted as a split payment says so, and keeps it', (
-      tester,
-    ) async {
-      final h = await _open(
-        tester,
-        _tx('venmo', -30, kind: TransactionKind.splitPayment, counterpartId: 'dinner'),
-      );
-      expect(find.text('Split payment'), findsOneWidget);
-      await tester.tap(find.text('Split payment'));
-      await tester.pumpAndSettle();
-      expect(h.closed(), isTrue);
-      expect(h.result(), isNull, reason: 'it is changed through the purchase');
-    });
+    testWidgets(
+      'a credit already counted as a split payment says so, and keeps it',
+      (tester) async {
+        final h = await _open(
+          tester,
+          _tx(
+            'venmo',
+            -30,
+            kind: TransactionKind.splitPayment,
+            counterpartId: 'dinner',
+          ),
+        );
+        expect(find.text('Split payment'), findsOneWidget);
+        await tester.tap(find.text('Split payment'));
+        await tester.pumpAndSettle();
+        expect(h.closed(), isTrue);
+        expect(
+          h.result(),
+          isNull,
+          reason: 'it is changed through the purchase',
+        );
+      },
+    );
   });
 
   group('your share', () {
@@ -208,50 +224,59 @@ void main() {
       expect(saveEnabled(tester), isTrue);
     });
 
-    testWidgets('an existing split opens with its entered share, and only a change saves', (
-      tester,
-    ) async {
-      await _open(
-        tester,
-        _tx('dinner', 90, kind: TransactionKind.split, splitShare: 45),
-      );
-      await openSplitStep(tester);
-      expect(shown(tester), '45.00');
-      expect(saveEnabled(tester), isFalse);
+    testWidgets(
+      'an existing split opens with its entered share, and only a change saves',
+      (tester) async {
+        await _open(
+          tester,
+          _tx('dinner', 90, kind: TransactionKind.split, splitShare: 45),
+        );
+        await openSplitStep(tester);
+        expect(shown(tester), '45.00');
+        expect(saveEnabled(tester), isFalse);
 
-      await typeShare(tester, '40');
-      expect(saveEnabled(tester), isTrue);
-    });
+        await typeShare(tester, '40');
+        expect(saveEnabled(tester), isTrue);
+      },
+    );
   });
 
   group('connecting what others paid', () {
-    testWidgets('ticking a payment makes the share what is left of the purchase', (
-      tester,
-    ) async {
-      final h = await _open(
-        tester,
-        _tx('dinner', 90),
-        candidates: [friend('venmo', -30), friend('zelle', -20, title: 'Zelle from Jo')],
-      );
-      await openSplitStep(tester);
+    testWidgets(
+      'ticking a payment makes the share what is left of the purchase',
+      (tester) async {
+        final h = await _open(
+          tester,
+          _tx('dinner', 90),
+          candidates: [
+            friend('venmo', -30),
+            friend('zelle', -20, title: 'Zelle from Jo'),
+          ],
+        );
+        await openSplitStep(tester);
 
-      await tapVisible(tester, find.text('Venmo from Sam'));
-      expect(shown(tester), '60.00');
-      await tapVisible(tester, find.text('Zelle from Jo'));
-      expect(shown(tester), '40.00');
-      expect(find.text(r'Others covered $50.00'), findsOneWidget);
+        await tapVisible(tester, find.text('Venmo from Sam'));
+        expect(shown(tester), '60.00');
+        await tapVisible(tester, find.text('Zelle from Jo'));
+        expect(shown(tester), '40.00');
+        expect(find.text(r'Others covered $50.00'), findsOneWidget);
 
-      await tester.tap(saveButton());
-      await tester.pumpAndSettle();
-      final choice = h.result()!;
-      expect(choice.splitPayments.map((t) => t.id), ['venmo', 'zelle']);
-      expect(choice.splitShare, 40);
-    });
+        await tester.tap(saveButton());
+        await tester.pumpAndSettle();
+        final choice = h.result()!;
+        expect(choice.splitPayments.map((t) => t.id), ['venmo', 'zelle']);
+        expect(choice.splitShare, 40);
+      },
+    );
 
     testWidgets('a typed share and ticked payments replace one another', (
       tester,
     ) async {
-      await _open(tester, _tx('dinner', 90), candidates: [friend('venmo', -30)]);
+      await _open(
+        tester,
+        _tx('dinner', 90),
+        candidates: [friend('venmo', -30)],
+      );
       await openSplitStep(tester);
 
       await typeShare(tester, '50');
@@ -259,7 +284,11 @@ void main() {
       expect(shown(tester), '60.00', reason: 'ticking replaced the typed 50');
 
       await typeShare(tester, '20');
-      expect(find.text(r'Others covered $70.00'), findsOneWidget, reason: 'typing replaced the tick');
+      expect(
+        find.text(r'Others covered $70.00'),
+        findsOneWidget,
+        reason: 'typing replaced the tick',
+      );
       expect(find.text(r'More than what’s left'), findsNothing);
     });
 
@@ -269,7 +298,10 @@ void main() {
       await _open(
         tester,
         _tx('dinner', 90),
-        candidates: [friend('big', -70, title: 'Big one'), friend('also', -30, title: 'Also big')],
+        candidates: [
+          friend('big', -70, title: 'Big one'),
+          friend('also', -30, title: 'Also big'),
+        ],
       );
       await openSplitStep(tester);
 
@@ -280,10 +312,22 @@ void main() {
     });
 
     testWidgets('payments already connected open ticked', (tester) async {
-      final venmo = _tx('venmo', -30, title: 'Venmo from Sam', kind: TransactionKind.splitPayment, counterpartId: 'dinner');
+      final venmo = _tx(
+        'venmo',
+        -30,
+        title: 'Venmo from Sam',
+        kind: TransactionKind.splitPayment,
+        counterpartId: 'dinner',
+      );
       await _open(
         tester,
-        _tx('dinner', 90, kind: TransactionKind.split, splitShare: 60, splitPayments: [venmo]),
+        _tx(
+          'dinner',
+          90,
+          kind: TransactionKind.split,
+          splitShare: 60,
+          splitPayments: [venmo],
+        ),
         candidates: [venmo],
       );
       await openSplitStep(tester);
@@ -291,28 +335,38 @@ void main() {
       expect(saveEnabled(tester), isFalse, reason: 'nothing has changed');
     });
 
-    testWidgets('a seed that did not know its payments learns them from the candidates', (
-      tester,
-    ) async {
-      final venmo = _tx('venmo', -30, title: 'Venmo from Sam', kind: TransactionKind.splitPayment, counterpartId: 'dinner');
-      // A list row: it knows the share (60) but not where it came from.
-      await _open(
-        tester,
-        _tx('dinner', 90, kind: TransactionKind.split, splitShare: 60),
-        candidates: [venmo],
-      );
-      await openSplitStep(tester);
+    testWidgets(
+      'a seed that did not know its payments learns them from the candidates',
+      (tester) async {
+        final venmo = _tx(
+          'venmo',
+          -30,
+          title: 'Venmo from Sam',
+          kind: TransactionKind.splitPayment,
+          counterpartId: 'dinner',
+        );
+        // A list row: it knows the share (60) but not where it came from.
+        await _open(
+          tester,
+          _tx('dinner', 90, kind: TransactionKind.split, splitShare: 60),
+          candidates: [venmo],
+        );
+        await openSplitStep(tester);
 
-      expect(find.text(r'Others covered $30.00'), findsOneWidget);
-      expect(saveEnabled(tester), isFalse);
-      await tapVisible(tester, find.text('Venmo from Sam'));
-      expect(shown(tester), isEmpty, reason: 'unticked: nothing chosen');
-    });
+        expect(find.text(r'Others covered $30.00'), findsOneWidget);
+        expect(saveEnabled(tester), isFalse);
+        await tapVisible(tester, find.text('Venmo from Sam'));
+        expect(shown(tester), isEmpty, reason: 'unticked: nothing chosen');
+      },
+    );
 
     testWidgets('an empty window says so', (tester) async {
       await _open(tester, _tx('dinner', 90));
       await openSplitStep(tester);
-      expect(find.text('No payments on file around this purchase.'), findsOneWidget);
+      expect(
+        find.text('No payments on file around this purchase.'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -323,12 +377,17 @@ void main() {
       final h = await _open(
         tester,
         _tx('dinner', 90),
-        answer: (q, w) => q == 'cash app' ? [friend('cash', -25, title: 'Cash App from Jo')] : const [],
+        answer: (q, w) => q == 'cash app'
+            ? [friend('cash', -25, title: 'Cash App from Jo')]
+            : const [],
       );
       await openSplitStep(tester);
       expect(h.asked.single, (query: null, widen: false));
 
-      await tester.enterText(find.byKey(const ValueKey('split-search-field')), 'cash app');
+      await tester.enterText(
+        find.byKey(const ValueKey('split-search-field')),
+        'cash app',
+      );
       await tester.pump(const Duration(milliseconds: 100));
       expect(h.asked, hasLength(1), reason: 'not on every keystroke');
       await tester.pump(const Duration(milliseconds: 400));
@@ -338,10 +397,15 @@ void main() {
       expect(find.text('Cash App from Jo'), findsOneWidget);
     });
 
-    testWidgets('a search that finds nothing names what was searched', (tester) async {
+    testWidgets('a search that finds nothing names what was searched', (
+      tester,
+    ) async {
       await _open(tester, _tx('dinner', 90));
       await openSplitStep(tester);
-      await tester.enterText(find.byKey(const ValueKey('split-search-field')), 'zzz');
+      await tester.enterText(
+        find.byKey(const ValueKey('split-search-field')),
+        'zzz',
+      );
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Nothing matches “zzz”.'), findsOneWidget);
@@ -351,29 +415,36 @@ void main() {
       final h = await _open(tester, _tx('dinner', 90));
       await openSplitStep(tester);
 
-      await tapVisible(tester, find.byKey(const ValueKey('split-look-further')));
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('split-look-further')),
+      );
 
       expect(h.asked.last, (query: null, widen: true));
       expect(find.byKey(const ValueKey('split-look-further')), findsNothing);
     });
 
-    testWidgets('a payment already ticked stays on screen through a search that does not return it', (
-      tester,
-    ) async {
-      await _open(
-        tester,
-        _tx('dinner', 90),
-        answer: (q, w) => q == null ? [friend('venmo', -30)] : const [],
-      );
-      await openSplitStep(tester);
-      await tapVisible(tester, find.text('Venmo from Sam'));
+    testWidgets(
+      'a payment already ticked stays on screen through a search that does not return it',
+      (tester) async {
+        await _open(
+          tester,
+          _tx('dinner', 90),
+          answer: (q, w) => q == null ? [friend('venmo', -30)] : const [],
+        );
+        await openSplitStep(tester);
+        await tapVisible(tester, find.text('Venmo from Sam'));
 
-      await tester.enterText(find.byKey(const ValueKey('split-search-field')), 'other');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('split-search-field')),
+          'other',
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Venmo from Sam'), findsOneWidget);
-      expect(shown(tester), '60.00');
-    });
+        expect(find.text('Venmo from Sam'), findsOneWidget);
+        expect(shown(tester), '60.00');
+      },
+    );
   });
 }

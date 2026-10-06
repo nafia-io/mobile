@@ -41,6 +41,10 @@ class AuthState {
   final String? userId;
   final String? email;
   final String? displayName;
+
+  /// Google profile picture (from /auth/me); null for password accounts, offline
+  /// sessions, and older servers — the Profile header then shows the initial.
+  final String? avatarUrl;
   final Map<String, String> categoryNames;
 
   /// The currency all cross-currency figures are reported in (from /auth/me).
@@ -64,6 +68,7 @@ class AuthState {
     this.userId,
     this.email,
     this.displayName,
+    this.avatarUrl,
     this.categoryNames = const {},
     this.primaryCurrency = 'USD',
     this.supportedCurrencies = const [],
@@ -76,6 +81,7 @@ class AuthState {
     String? userId,
     String? email,
     String? displayName,
+    String? avatarUrl,
     Map<String, String>? categoryNames,
     String? primaryCurrency,
     List<String>? supportedCurrencies,
@@ -86,6 +92,7 @@ class AuthState {
     userId: userId ?? this.userId,
     email: email ?? this.email,
     displayName: displayName ?? this.displayName,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
     categoryNames: categoryNames ?? this.categoryNames,
     primaryCurrency: primaryCurrency ?? this.primaryCurrency,
     supportedCurrencies: supportedCurrencies ?? this.supportedCurrencies,
@@ -172,6 +179,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           hasLinkedAccounts,
           reviewMode,
           serverName,
+          avatarUrl,
         ) = session;
         ref.read(reviewModeProvider.notifier).applyFromSession(reviewMode);
 
@@ -256,6 +264,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           // The server's answer wins; the token's claim is only the fallback for
           // a server that doesn't report one (and for the offline path below).
           displayName: serverName ?? displayName,
+          avatarUrl: avatarUrl,
           categoryNames: categoryNames,
           primaryCurrency: primaryCurrency,
           supportedCurrencies: supportedCurrencies,
@@ -380,6 +389,24 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
           .then((_) => GoogleSignIn.instance.signOut())
           .catchError((_) {}),
     ]);
+    await _clearLocalSession();
+  }
+
+  /// Ends the session of an account the server has just **deleted**. Unlike
+  /// [logout] it makes no call with the old token: the account (and its push
+  /// devices) are already gone, so an unregister would come back 401 — and an
+  /// authenticated 401 is a session expiry, which would sign out *and* navigate
+  /// to login over the farewell. The token is cleared first, so nothing after
+  /// this carries it.
+  Future<void> endDeletedSession() async {
+    await AuthService.clearAll();
+    await GoogleSignInService.ensureInitialized()
+        .then((_) => GoogleSignIn.instance.signOut())
+        .catchError((_) {});
+    await _clearLocalSession();
+  }
+
+  Future<void> _clearLocalSession() async {
     await AuthService.clearAll();
     await ConfigStore.clearAll(_configNamespaces);
     // A stashed push destination is per-session — must not leak into a

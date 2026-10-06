@@ -52,7 +52,9 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pump();
-      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(key),
+      );
       final data = await tester.runAsync(() async {
         final image = await boundary.toImage();
         return image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
@@ -74,10 +76,17 @@ void main() {
     expect(data.getUint8(pole + 2), lessThan(60));
 
     // The cloth, away from the crescent, is the same colour at ~20% — the tint.
-    final cloth = px(64, 26); // unit (16, 6.5): inside the pennant, clear of crescent and edges
+    final cloth = px(
+      64,
+      26,
+    ); // unit (16, 6.5): inside the pennant, clear of crescent and edges
     final alpha = data.getUint8(cloth + 3);
     expect(alpha, inInclusiveRange(30, 80), reason: 'cloth is a soft tint');
-    expect(data.getUint8(cloth), greaterThan(180), reason: 'tint is the colour');
+    expect(
+      data.getUint8(cloth),
+      greaterThan(180),
+      reason: 'tint is the colour',
+    );
 
     // And a different colour is a different icon, not a stale cached one.
     final blue = await pixels(const Color(0xFF1030D0));

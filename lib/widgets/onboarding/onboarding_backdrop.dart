@@ -15,10 +15,17 @@ class OnboardingBackdrop extends StatelessWidget {
     super.key,
     required this.child,
     this.scene = false,
+    this.night = false,
   });
 
   final Widget child;
   final bool scene;
+
+  /// The deep night sky whatever the theme — for a page whose small copy must
+  /// read at a glance (the delete-account flow). The bright brand blue holds
+  /// white headlines but not 72%-white body text: that measured 3.5–4.3:1, under
+  /// the 4.5:1 small text needs; on the night it is 9–11:1.
+  final bool night;
 
   static const LinearGradient _light = LinearGradient(
     begin: Alignment.topCenter,
@@ -36,7 +43,7 @@ class OnboardingBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = night || Theme.of(context).brightness == Brightness.dark;
     final asset =
         'assets/illustrations/backgrounds/'
         'login_${isDark ? 'dark' : 'light'}.svg';

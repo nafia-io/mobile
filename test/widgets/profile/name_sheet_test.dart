@@ -64,7 +64,9 @@ void main() {
     },
   );
 
-  testWidgets('the Name row opens the plain voice, prefilled', (tester) async {
+  testWidgets('editing an existing name opens the plain voice, prefilled', (
+    tester,
+  ) async {
     await _Harness(
       tester,
     ).open(onSave: (n) async => n, initialName: 'Omar Farouk');

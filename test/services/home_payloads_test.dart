@@ -1,16 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/services/api_service.dart';
 
-Map<String, dynamic> _summary({Object? monthSadaqah, String period = 'year'}) => {
-  'currency': 'USD',
-  'netWorth': 0,
-  'netWorthByCurrency': <String, dynamic>{},
-  'netWorthUnconvertible': <String, dynamic>{},
-  'accountCount': 1,
-  'period': period,
-  'totals': {'income': 1, 'expenses': 2, 'sadaqah': 600},
-  'monthSadaqah': ?monthSadaqah,
-};
+Map<String, dynamic> _summary({Object? monthSadaqah, String period = 'year'}) =>
+    {
+      'currency': 'USD',
+      'netWorth': 0,
+      'netWorthByCurrency': <String, dynamic>{},
+      'netWorthUnconvertible': <String, dynamic>{},
+      'accountCount': 1,
+      'period': period,
+      'totals': {'income': 1, 'expenses': 2, 'sadaqah': 600},
+      'monthSadaqah': ?monthSadaqah,
+    };
 
 void main() {
   group('HomeSummary month sadaqah', () {

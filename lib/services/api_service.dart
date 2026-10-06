@@ -1,3 +1,4 @@
+import '../models/account_deletion.dart';
 import '../models/currency_change_preview.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -808,6 +809,7 @@ class ApiService {
       bool hasLinkedAccounts,
       ReviewMode reviewMode,
       String? displayName,
+      String? avatarUrl,
     )?
   >
   validateSession({int? knownCategoriesVersion}) async {
@@ -863,6 +865,8 @@ class ApiService {
       hasLinkedAccounts,
       reviewMode,
       displayName,
+      // Absent for password accounts and on an older server.
+      body['avatarUrl'] as String?,
     );
   }
 
@@ -1247,10 +1251,35 @@ class ApiService {
     );
   }
 
-  static Future<void> deleteAccount() async {
+  /// What deleting the account would erase, and whether a subscription would
+  /// go on billing (a store one only the store can cancel).
+  static Future<DeletionPreview> fetchDeletionPreview() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/account/deletion-preview'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) {
+      throw Exception('fetchDeletionPreview: ${res.statusCode}');
+    }
+    return DeletionPreview.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// Deletes the account. [reasons] and [comment] are the optional "why",
+  /// kept by the server without anything that ties them to the person.
+  static Future<void> deleteAccount({
+    Set<DeletionReason> reasons = const {},
+    String? comment,
+  }) async {
     final res = await _delete(
       Uri.parse('${AppConfig.baseUrl}/api/auth/account'),
-      headers: await _authHeaders(),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'reasons': [for (final r in reasons) r.wire],
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+      }),
     );
     if (res.statusCode != 204) throw Exception('deleteAccount: ${res.body}');
   }

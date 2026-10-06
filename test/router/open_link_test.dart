@@ -26,13 +26,16 @@ void main() {
     expect(kOpenLinkPath, '/open');
   });
 
-  testWidgets('opening /open lands on the splash, which decides login / onboarding / home', (tester) async {
-    final router = _router(initial: '/open');
-    await _pump(tester, router);
+  testWidgets(
+    'opening /open lands on the splash, which decides login / onboarding / home',
+    (tester) async {
+      final router = _router(initial: '/open');
+      await _pump(tester, router);
 
-    expect(find.text('splash'), findsOneWidget);
-    expect(router.routeInformationProvider.value.uri.path, '/splash');
-  });
+      expect(find.text('splash'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/splash');
+    },
+  );
 
   testWidgets('a query string on the link is harmless', (tester) async {
     final router = _router(initial: '/open?from=welcome');
@@ -41,7 +44,9 @@ void main() {
     expect(find.text('splash'), findsOneWidget);
   });
 
-  testWidgets('the link also works while the app is already running', (tester) async {
+  testWidgets('the link also works while the app is already running', (
+    tester,
+  ) async {
     final router = _router();
     await _pump(tester, router);
     expect(find.text('home'), findsOneWidget);
