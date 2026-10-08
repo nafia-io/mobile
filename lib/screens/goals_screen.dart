@@ -11,10 +11,13 @@ import '../providers/subscription_provider.dart';
 import '../providers/goals_provider.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../widgets/app_empty_state.dart';
-import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
+import '../widgets/goals/goals_month_summary.dart';
 import '../widgets/goals/goals_widgets.dart';
+import '../models/set_aside.dart';
+import '../providers/goal_plan_provider.dart';
+import '../utils/currency_format.dart';
 
 import '../widgets/glass_card.dart';
 
@@ -55,10 +58,18 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final debt = amanah.error != null && amanah.records.isEmpty
         ? const OutstandingDebt(total: 0, incomplete: true)
         : ref.watch(outstandingDebtProvider);
+    final setAside = ref.watch(setAsideProvider(SetAsideMonth.of(DateTime.now())));
+    final available = availableForGoals(
+      netFlow: summary.netFlow,
+      debts: debt.total,
+    );
+    final availableUnknown = summary.incomplete || debt.incomplete || debtLoading;
     final showSkeleton = state.isLoading && state.goals.isEmpty;
     final showError =
         !showSkeleton && state.error != null && state.goals.isEmpty;
     final activeGoals = state.goals.where((g) => !g.isCompleted).toList();
+    final payDownGoals = activeGoals.where((g) => g.isPayDown).toList();
+    final savingGoals = activeGoals.where((g) => !g.isPayDown).toList();
     final completedGoals = state.goals.where((g) => g.isCompleted).toList();
     final showEmptyState = !showSkeleton && !showError && state.goals.isEmpty;
 
@@ -72,37 +83,30 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               Expanded(
                 child: CustomScrollView(
                   slivers: [
-                    // ── Hero: what's available for goals ────────────────────────────
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        20,
-                        BackTitleHeader.bodyGap,
-                        20,
-                        0,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: CashFlowHero(
-                          summary: summary,
-                          debt: debt,
-                          debtLoading: debtLoading,
-                          goals: state.goals,
-                          currency: currency,
+                    // ── This month: what the goals and debts have set aside ─────────
+                    if (!showEmptyState && !showError)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          20,
+                          BackTitleHeader.bodyGap,
+                          20,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: GoalsMonthSummary(
+                            setAside: setAside.value,
+                            loading: setAside.isLoading && !setAside.hasValue,
+                            available: available,
+                            availableUnknown: availableUnknown,
+                            availableNote: available > 0
+                                ? null
+                                : (summary.netFlow <= 0
+                                      ? 'Spending is ahead of income'
+                                      : 'Debts come first'),
+                            currency: currency,
+                          ),
                         ),
                       ),
-                    ),
-
-                    // ── Virtual-goals explainer ──────────────────────────────────────
-                    const SliverToBoxAdapter(
-                      child: DismissibleInfoBanner(
-                        storageKey: 'goals_virtual_explainer',
-                        title: 'Goals are virtual',
-                        message:
-                            'They\'re just for tracking progress toward a target — creating '
-                            'or funding one never moves money or touches your real account '
-                            'balances.',
-                        margin: EdgeInsets.fromLTRB(20, 12, 20, 4),
-                      ),
-                    ),
 
                     // ── First-load skeleton ─────────────────────────────────────────
                     if (showSkeleton)
@@ -155,16 +159,28 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                       // active list read as busier than it is. Colour index comes from
                       // the goal's position in the *full* list, so a card keeps its
                       // colour when it moves between sections.
-                      if (activeGoals.isNotEmpty) ...[
+                      if (payDownGoals.isNotEmpty) ...[
                         _SectionLabel(
-                          completedGoals.isEmpty ? 'YOUR GOALS' : 'IN PROGRESS',
+                          'PAYING BACK',
+                          trailing: _monthTotal(payDownGoals, currency),
                         ),
                         _GoalCardGroup(
-                          goals: activeGoals,
+                          goals: payDownGoals,
                           colorIndexOf: (g) => state.goals.indexOf(g),
                         ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
                       ],
+                      if (savingGoals.isNotEmpty) ...[
+                        _SectionLabel(
+                          'SAVING',
+                          trailing: _monthTotal(savingGoals, currency),
+                        ),
+                        _GoalCardGroup(
+                          goals: savingGoals,
+                          colorIndexOf: (g) => state.goals.indexOf(g),
+                        ),
+                      ],
+                      if (activeGoals.isNotEmpty)
+                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
                       if (completedGoals.isNotEmpty) ...[
                         const _SectionLabel('COMPLETED'),
                         _GoalCardGroup(
@@ -200,43 +216,10 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 
   // ── Sheets ────────────────────────────────────────────────────────────────
 
+  /// The create flow is a full-screen route (`/goals/new`); the old sheet was one screen of three
+  /// fields and a slider. Editing a goal still opens [GoalFormSheet].
   void _showCreateGoalSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: context.nc.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => GoalFormSheet(
-        currency: ref.read(primaryCurrencyProvider),
-        onSubmit:
-            ({
-              required name,
-              required emoji,
-              required targetAmount,
-              required allocationPercent,
-              required initialAmount,
-              targetDate,
-              clearTargetDate = false,
-            }) {
-              return ref
-                  .read(goalsProvider.notifier)
-                  .create(
-                    name: name,
-                    emoji: emoji,
-                    targetAmount: targetAmount,
-                    allocationPercent: allocationPercent,
-                    initialAmount: initialAmount,
-                    targetDate: targetDate,
-                  );
-            },
-        onSaved: (goal) {
-          if (context.mounted) context.push('/goals/${goal.id}');
-        },
-      ),
-    );
+    context.push('/goals/new');
   }
 }
 
@@ -255,27 +238,55 @@ class _CenteredInRemainingSpace extends StatelessWidget {
   );
 }
 
-/// One uppercase section heading in the goals list.
+/// One uppercase section heading in the goals list, with what its goals have set aside this month.
 class _SectionLabel extends StatelessWidget {
   final String text;
+  final String? trailing;
 
-  const _SectionLabel(this.text);
+  const _SectionLabel(this.text, {this.trailing});
 
   @override
   Widget build(BuildContext context) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
     sliver: SliverToBoxAdapter(
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: context.nc.textMuted,
-          letterSpacing: 1.0,
-        ),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textMuted,
+              letterSpacing: 1.0,
+            ),
+          ),
+          const Spacer(),
+          if (trailing != null)
+            Flexible(
+              child: Text(
+                trailing!,
+                key: const Key('goals-section-month'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.nc.textMuted),
+              ),
+            ),
+        ],
       ),
     ),
   );
+}
+
+/// "$120 of $421 this month" for a section: its goals' portions and what they have so far, or null when
+/// none has a plan (or a figure could not be converted).
+String? _monthTotal(List<Goal> goals, String currency) {
+  final planned = goals.where((g) => g.plan != null && !g.incomplete && g.plan!.status != GoalPlanStatus.done);
+  if (planned.length < 2) return null;
+  final target = planned.fold<double>(0, (a, g) => a + g.plan!.monthlyTarget);
+  final soFar = planned.fold<double>(0, (a, g) => a + g.plan!.setAsideSoFar);
+  if (target <= 0) return null;
+  final fmt = currencyFormatFor(currency, decimalDigits: 0);
+  return '${fmt.format(soFar)} of ${fmt.format(target)} this month';
 }
 
 /// A group of goal cards rendered as one continuous rounded card with hairline
@@ -309,7 +320,7 @@ class _GoalCardGroup extends ConsumerWidget {
                 if (i < goals.length - 1)
                   Divider(
                     height: 1,
-                    indent: 68,
+                    indent: 72,
                     endIndent: 16,
                     color: context.nc.borderLight,
                   ),

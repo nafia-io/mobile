@@ -11,6 +11,7 @@ import '../models/account.dart';
 import '../providers/accounts_provider.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
+import 'amount_input.dart';
 import 'animated_sliver_list.dart' show kListItemMotion;
 import 'keyboard_safe_sheet_height.dart';
 import 'skeleton_text.dart';
@@ -1097,9 +1098,6 @@ class _SplitStepState extends State<_SplitStep> {
   /// left, what was paid and what others covered on the right. Typing in it
   /// replaces any ticked credits; ticking credits fills it in.
   Widget _shareCard(String? currency, double? share) {
-    final symbol = NumberFormat.simpleCurrency(
-      name: (currency ?? 'USD').toUpperCase(),
-    ).currencySymbol;
     final covered = _total - (share ?? _total);
     final invalid = _typedInvalid;
     return Column(
@@ -1129,15 +1127,14 @@ class _SplitStepState extends State<_SplitStep> {
                         color: context.nc.textMuted,
                       ),
                     ),
-                    TextField(
-                      key: const ValueKey('split-share-field'),
+                    AmountInput(
+                      style: AmountInputStyle.inline,
+                      fieldKey: const ValueKey('split-share-field'),
                       controller: _share,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                      ],
+                      currencyCode: currency ?? 'USD',
+                      hint: '0.00',
+                      fontSize: 28,
+                      accent: NafiaColors.brand,
                       onChanged: (_) {
                         _touched = true;
                         // A typed share and connected payments are two ways
@@ -1146,35 +1143,6 @@ class _SplitStepState extends State<_SplitStep> {
                           if (_share.text.trim().isNotEmpty) _ticked = {};
                         });
                       },
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: context.nc.textPrimary,
-                      ),
-                      cursorColor: NafiaColors.brand,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.only(top: 2),
-                        prefixText: symbol,
-                        prefixStyle: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: context.nc.textMuted,
-                        ),
-                        hintText: '0.00',
-                        hintStyle: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: context.nc.textMuted.withValues(alpha: 0.5),
-                        ),
-                      ),
                     ),
                   ],
                 ),

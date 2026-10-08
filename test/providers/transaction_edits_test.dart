@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/transaction.dart';
-import 'package:nafia/providers/category_transactions_provider.dart';
+import 'package:nafia/providers/scoped_transactions_provider.dart';
 import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/providers/transaction_edits.dart';
 import 'package:nafia/providers/transactions_provider.dart';
@@ -124,7 +124,7 @@ void main() {
 
   test('a category\'s transaction list takes the edit too', () {
     final cat = container.read(categoryTransactionsProvider('dining').notifier);
-    cat.state = cat.state.copyWith(transactions: [tx('t1'), tx('t2')]);
+    cat.state = cat.state.copyWith(items: [tx('t1'), tx('t2')]);
     hold(list: [tx('t1')]);
 
     publish('t1', (t) => t.withKind(TransactionKind.ignored));

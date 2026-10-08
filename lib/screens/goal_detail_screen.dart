@@ -7,22 +7,45 @@ import '../models/goal_monthly_contribution.dart';
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/goal_history_provider.dart';
+import '../providers/amanah_provider.dart';
+import '../providers/amanah_summary_provider.dart';
+import '../providers/goal_contributions_provider.dart';
+import '../models/goal_contribution.dart';
 import '../providers/goals_provider.dart';
 import '../utils/calendar_date.dart';
 import '../utils/currency_format.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/fetch_error.dart';
 import '../services/api_service.dart';
+import '../widgets/goals/goal_outlook_card.dart';
+import '../widgets/motion.dart';
+import '../widgets/floating_add_button.dart';
+import '../widgets/goals/goal_contribution_widgets.dart';
+import '../widgets/goals/link_transactions_sheet.dart';
 import '../widgets/goals/goal_spend_sheet.dart';
+import '../widgets/contribution_sheet.dart';
+import '../widgets/paged_list_slivers.dart';
+import '../widgets/goal_icon.dart';
 import '../widgets/goals/goals_widgets.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/navigation/back_title_header.dart';
-import '../widgets/navigation/header_back_button.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_skeletons.dart';
 
 import '../widgets/glass_card.dart';
+import '../widgets/donations/donations_widgets.dart' show SlidingSegmentedControl;
+
+/// Which of a goal's two lists is showing: what went into it (0), or how each month went (1).
+class _GoalViewNotifier extends Notifier<int> {
+  _GoalViewNotifier(this.goalId);
+  final String goalId;
+  @override
+  int build() => 0;
+  void show(int view) => state = view;
+}
+
+final _goalViewProvider = NotifierProvider.autoDispose.family<_GoalViewNotifier, int, String>((goalId) => _GoalViewNotifier(goalId));
 
 const _monthNames = [
   'January',
@@ -51,14 +74,40 @@ NumberFormat _targetFmt(Goal goal, String? reportingCurrency) =>
 class GoalDetailScreen extends ConsumerWidget {
   final String goalId;
 
-  const GoalDetailScreen({super.key, required this.goalId});
+  /// Takes back a payment that was typed in, on the debt (debt id, payment id). Injected so widget
+  /// tests can drive success and failure without HTTP; the real request by default.
+  final Future<void> Function(String debtId, String paymentId)? onRemovePayment;
+
+  /// Takes back money added by hand to a savings goal (goal id, contribution id); and records it (goal id,
+  /// amount, day). Injected for the same reason.
+  final Future<void> Function(String goalId, String contributionId)? onRemoveContribution;
+  final Future<void> Function(String goalId, double amount, DateTime date)? onAddMoney;
+
+  const GoalDetailScreen({super.key, required this.goalId, this.onRemovePayment, this.onRemoveContribution, this.onAddMoney});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goalsState = ref.watch(goalsProvider);
     final goal = goalsState.goals.where((g) => g.id == goalId).firstOrNull;
+    final payDown = goal?.isPayDown ?? false;
+    // What went into the goal and how each month went: both kinds of goal have both, and a switch
+    // chooses between them. Each is paged on its own, and only the one on screen asks for more.
     final historyState = ref.watch(goalHistoryProvider(goalId));
+    final contributions = ref.watch(goalContributionsProvider(goalId));
+    final view = ref.watch(_goalViewProvider(goalId));
     final currency = ref.watch(primaryCurrencyProvider);
+    // With nothing to list yet the list is not shown at all (the first contribution comes from the goal's
+    // options, the button at the bottom right) and the months are.
+    final hasContributions = contributions.items.isNotEmpty || contributions.isLoading || contributions.error != null;
+    final showContributions = view == 0 && hasContributions;
+
+    // A change to the goal (a payment linked, unlinked or typed in, money added, anywhere) may have added or
+    // removed rows: reload the list in place, as the category screen does.
+    ref.listen<GoalsState>(goalsProvider, (prev, next) {
+      if (prev != null && !next.isLoading && next.error == null) {
+        ref.read(goalContributionsProvider(goalId).notifier).refresh();
+      }
+    });
 
     if (goal == null) {
       return Scaffold(
@@ -92,24 +141,31 @@ class GoalDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: context.nc.scaffold,
+      // The goal's options (add a contribution, link transactions, edit, complete, delete) are one tap
+      // from the thumb, bottom right, where the app puts what you do on a screen.
+      floatingActionButton: Semantics(
+        button: true,
+        label: 'Goal options',
+        excludeSemantics: true,
+        child: FloatingAddButton(
+          key: const Key('goal-options'),
+          icon: Icons.more_horiz_rounded,
+          onTap: () => _openOptionsSheet(context, ref, goal),
+        ),
+      ),
       body: Column(
         children: [
-          BackTitleHeader(
-            title: goal.name,
-            actions: [
-              HeaderActionButton(
-                icon: Icons.more_vert_rounded,
-                semanticLabel: 'Goal options',
-                onTap: () => _openOptionsSheet(context, ref, goal),
-              ),
-            ],
-          ),
+          BackTitleHeader(title: goal.name),
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (n) {
                 if (n is ScrollEndNotification &&
                     n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
-                  ref.read(goalHistoryProvider(goalId).notifier).loadMore();
+                  if (showContributions) {
+                    ref.read(goalContributionsProvider(goalId).notifier).loadMore();
+                  } else {
+                    ref.read(goalHistoryProvider(goalId).notifier).loadMore();
+                  }
                 }
                 return false;
               },
@@ -126,82 +182,133 @@ class GoalDetailScreen extends ConsumerWidget {
                       child: _GoalHero(goal: goal, currency: currency),
                     ),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
-                    sliver: SliverToBoxAdapter(
-                      child: Text(
-                        'MONTHLY HISTORY',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: context.nc.textMuted,
-                          letterSpacing: 1.0,
+                  // This month, the months coming up and where the goal lands: one card, for every
+                  // goal still going (an undated one too: it is told when it would land at its pace).
+                  if (!goal.isCompleted)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: GoalOutlookCard(
+                          goal: goal,
+                          onEdit: () => _showEditGoalSheet(context, ref, goal),
                         ),
                       ),
                     ),
-                  ),
-                  if (historyState.isLoading && historyState.entries.isEmpty)
+                  // Two views of the same goal, once there is something to list: what went into it, and how each
+                  // month went. Both are for both kinds of goal: a debt's months say what was recommended against
+                  // what was paid, a savings goal's what was planned against what was set aside.
+                  if (hasContributions)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                      sliver: SliverList.list(
-                        children: List.generate(
-                          4,
-                          (_) => const Padding(
-                            padding: EdgeInsets.only(bottom: 10),
-                            child: TransactionSkeleton(),
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (historyState.error != null &&
-                      historyState.entries.isEmpty)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                       sliver: SliverToBoxAdapter(
-                        child: FetchErrorState(
-                          title: 'Could not load history',
-                          onRetry: () => ref
-                              .read(goalHistoryProvider(goalId).notifier)
-                              .fetch(),
+                        child: SlidingSegmentedControl(
+                          key: const Key('goal-view-switch'),
+                          labels: const ['Contributions', 'By month'],
+                          selectedIndex: view,
+                          height: 44,
+                          fontSize: 13,
+                          onChanged: (i) => ref.read(_goalViewProvider(goalId).notifier).show(i),
                         ),
                       ),
-                    )
-                  else if (historyEntries.isEmpty)
+                    ),
+                  if (showContributions)
+                    PagedListSlivers<GoalContribution>(
+                      state: contributions,
+                      dateOf: (c) => c.date,
+                      keyOf: (c) => c.id,
+                      onRemoved: (id) => ref.read(goalContributionsProvider(goalId).notifier).finishRemoval(id),
+                      label: 'CONTRIBUTIONS',
+                      emptySubtitle: '',
+                      // The spacer below clears the button.
+                      bottomPadding: 8,
+                      // The screen's own context, not the row's: the row is gone once its exit has finished,
+                      // and what answers after that (a failure's message) must still have somewhere to show.
+                      itemBuilder: (_, c) => ContributionRow(
+                        contribution: c,
+                        onRemove: () => _confirmRemoveContribution(context, ref, goal, c),
+                      ),
+                    ),
+                  if (!showContributions) ...[
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
                       sliver: SliverToBoxAdapter(
                         child: Text(
-                          'No history yet.',
+                          'MONTHLY HISTORY',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                             color: context.nc.textMuted,
+                            letterSpacing: 1.0,
                           ),
                         ),
                       ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                      sliver: SliverList.separated(
-                        itemCount:
-                            historyEntries.length +
-                            (historyState.isLoadingMore ? 2 : 0),
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) {
-                          if (i >= historyEntries.length) {
-                            return const TransactionSkeleton();
-                          }
-                          return _MonthRow(
-                            entry: historyEntries[i],
-                            currency: currency,
-                            isGoalAchieved: isGoalAchieved,
-                            onDeleteManualSpend: (tx) =>
-                                _confirmDeleteSpend(context, ref, goal, tx),
-                          );
-                        },
-                      ),
                     ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                    if (historyState.isLoading && historyState.entries.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        sliver: SliverList.list(
+                          children: List.generate(
+                            4,
+                            (_) => const Padding(
+                              padding: EdgeInsets.only(bottom: 10),
+                              child: TransactionSkeleton(),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (historyState.error != null &&
+                        historyState.entries.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: FetchErrorState(
+                            title: 'Could not load history',
+                            onRetry: () => ref
+                                .read(goalHistoryProvider(goalId).notifier)
+                                .fetch(),
+                          ),
+                        ),
+                      )
+                    else if (historyEntries.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: Text(
+                            'No history yet.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.nc.textMuted,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        sliver: SliverList.separated(
+                          itemCount:
+                              historyEntries.length +
+                              (historyState.isLoadingMore ? 2 : 0),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, i) {
+                            if (i >= historyEntries.length) {
+                              return const TransactionSkeleton();
+                            }
+                            return _MonthRow(
+                              entry: historyEntries[i],
+                              currency: currency,
+                              isGoalAchieved: isGoalAchieved,
+                              payDown: payDown,
+                              onDeleteManualSpend: (tx) =>
+                                  _confirmDeleteSpend(context, ref, goal, tx),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                  // Room under the last thing for the options button.
+                  SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
                 ],
               ),
             ),
@@ -219,17 +326,113 @@ class GoalDetailScreen extends ConsumerWidget {
     final action = await showGoalOptionsSheet(
       context,
       isCompleted: goal.isCompleted,
+      isPayDown: goal.isPayDown,
     );
     if (!context.mounted || action == null) return;
     switch (action) {
       case GoalMenuAction.addSpend:
         _showAddSpendSheet(context, ref, goal);
+      case GoalMenuAction.addContribution || GoalMenuAction.linkTransactions:
+        _runContributionAction(context, ref, goal, action);
       case GoalMenuAction.toggleComplete:
         _toggleComplete(context, ref, goal);
       case GoalMenuAction.edit:
         _showEditGoalSheet(context, ref, goal);
       case GoalMenuAction.delete:
         _confirmDelete(context, ref, goal);
+    }
+  }
+
+  /// "Add a contribution" (a payment typed in, or for a savings goal money added) or "Link transactions",
+  /// from the menu or the list.
+  Future<void> _runContributionAction(BuildContext context, WidgetRef ref, Goal goal, GoalMenuAction action) async {
+    if (action == GoalMenuAction.linkTransactions) {
+      final n = await showLinkTransactionsSheet(context, goal: goal);
+      if (n != null && n > 0 && context.mounted) {
+        showTopToast(context, message: n == 1 ? 'Payment linked.' : '$n payments linked.');
+      }
+      return;
+    }
+    if (!goal.isPayDown) {
+      await showContributionSheet(
+        context,
+        title: 'Add money to ${goal.name}',
+        paidLine: '${formatAmount(goal.currentAmount, goal.currency)} of ${formatAmount(goal.targetAmount, goal.currency)}',
+        currency: goal.currency,
+        remaining: (goal.targetAmount - goal.currentAmount).clamp(0.0, double.infinity),
+        accent: NafiaColors.brand,
+        onSave: (amount, date) async {
+          await (onAddMoney ?? _addMoney)(goal.id, amount, date);
+          ref.invalidate(goalHistoryProvider(goal.id));
+          await ref.read(goalsProvider.notifier).fetch();
+        },
+      );
+      return;
+    }
+    final id = goal.amanahId;
+    if (id == null) return;
+    // The sheet speaks in the debt's own currency and what is still owed on it, which only the debt
+    // knows (the goal's own figures are in the reporting currency).
+    var record = ref.read(amanahProvider).records.where((r) => r.id == id).firstOrNull;
+    if (record == null) {
+      await ref.read(amanahProvider.notifier).fetch();
+      record = ref.read(amanahProvider).records.where((r) => r.id == id).firstOrNull;
+    }
+    if (record == null || !context.mounted) {
+      if (context.mounted) showTopToast(context, message: 'Couldn’t load the debt. Try again.');
+      return;
+    }
+    final debt = record;
+    await showContributionSheet(
+      context,
+      title: goal.name,
+      paidLine: '${formatAmount(debt.paidAmount, debt.currency)} paid of ${formatAmount(debt.amount, debt.currency)}',
+      currency: debt.currency,
+      remaining: debt.amount - debt.paidAmount,
+      accent: NafiaColors.brand,
+      onSave: (amount, paidOn) => ref.read(amanahProvider.notifier).contribute(debt.id, amount, paidOn: paidOn),
+    );
+  }
+
+  static Future<void> _addMoney(String goalId, double amount, DateTime date) =>
+      ApiService.addGoalContribution(goalId, amount, date: date);
+
+  /// A payment typed in, or money the person added to a savings goal, is taken back here; a linked
+  /// transaction is unlinked from the transaction itself, so the goal and the transaction stay in step,
+  /// and what Nafia set aside or allocated is not the person's to remove.
+  Future<void> _confirmRemoveContribution(BuildContext context, WidgetRef ref, Goal goal, GoalContribution c) async {
+    if (!c.isManualPayment && !c.isManualAdd) return;
+    final amount = formatAmount(c.amount, c.currency);
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Remove this contribution?',
+      body: c.isManualAdd
+          ? '$amount on ${DateFormat('MMM d, yyyy').format(c.date)} will no longer count toward this goal.'
+          : '$amount on ${DateFormat('MMM d, yyyy').format(c.date)} will no longer count toward what you have paid.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    final debtId = goal.amanahId;
+    if (confirmed != true || (c.isManualPayment && debtId == null) || !context.mounted) return;
+    // The row starts leaving at once (it slides and fades out) while the request runs. If the request
+    // fails the row comes back: it springs open if it is still leaving, and a reload puts it back if
+    // its exit had already finished (the answer can arrive after the 260ms it takes to leave).
+    final list = ref.read(goalContributionsProvider(goal.id).notifier);
+    list.beginRemoval(c.id);
+    try {
+      if (c.isManualAdd) {
+        await (onRemoveContribution ?? ApiService.deleteGoalContribution)(goal.id, c.id);
+        ref.invalidate(goalHistoryProvider(goal.id));
+      } else {
+        await (onRemovePayment ?? ApiService.deleteAmanahPayment)(debtId!, c.id);
+        ref.invalidate(amanahProvider);
+        ref.invalidate(amanahSummaryProvider);
+      }
+      await ref.read(goalsProvider.notifier).fetch();
+    } catch (_) {
+      list.cancelRemoval(c.id);
+      list.refresh();
+      if (context.mounted) showTopToast(context, message: 'Couldn’t remove that contribution.');
     }
   }
 
@@ -326,10 +529,12 @@ class GoalDetailScreen extends ConsumerWidget {
         title: 'Mark as complete?',
         // Said plainly because it is visible: a goal that hasn't reached its target
         // can see its progress tick down as this month's share moves to its siblings.
-        body:
-            '“${goal.name}” will be marked done and stop taking a share of your '
-            'monthly savings. You can reopen it any time.'
-            '${hasRules ? _kRulesEndNote : ''}',
+        body: goal.isPayDown
+            ? '“${goal.name}” will be marked done and stop setting money aside '
+                  'each month. The debt itself stays in Amana. You can reopen it any time.'
+            : '“${goal.name}” will be marked done and stop taking a share of your '
+                  'monthly savings. You can reopen it any time.'
+                  '${hasRules ? _kRulesEndNote : ''}',
         confirmLabel: 'Mark complete',
       );
       if (confirmed != true || !context.mounted) return;
@@ -374,6 +579,7 @@ class GoalDetailScreen extends ConsumerWidget {
               required initialAmount,
               targetDate,
               clearTargetDate = false,
+              icon,
             }) async {
               await ref
                   .read(goalsProvider.notifier)
@@ -386,6 +592,7 @@ class GoalDetailScreen extends ConsumerWidget {
                     initialAmount: initialAmount,
                     targetDate: targetDate,
                     clearTargetDate: clearTargetDate,
+                    icon: icon,
                   );
               ref.invalidate(goalHistoryProvider(goal.id));
               return goal;
@@ -404,9 +611,10 @@ class GoalDetailScreen extends ConsumerWidget {
     final confirmed = await showConfirmationSheet(
       context,
       title: 'Delete Goal?',
-      body:
-          'Remove "${goal.name}"? Any allocated savings will be untracked.'
-          '${hasRules ? _kRulesEndNote : ''}',
+      body: goal.isPayDown
+          ? 'Remove "${goal.name}"? The debt stays in Amana; only this plan for paying it back goes.'
+          : 'Remove "${goal.name}"? Any allocated savings will be untracked.'
+                '${hasRules ? _kRulesEndNote : ''}',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -457,24 +665,16 @@ class _GoalHero extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Center(
-                  child: Text(goal.emoji, style: const TextStyle(fontSize: 28)),
-                ),
-              ),
+              GoalIconBadge.forGoal(goal, size: 56),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${money(goal.currentAmount)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
+                      goal.isPayDown
+                          ? '${money(goal.currentAmount)} paid of ${_targetFmt(goal, currency).format(goal.targetAmount)}'
+                          : '${money(goal.currentAmount)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -484,7 +684,11 @@ class _GoalHero extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      goal.allocationPercent > 0
+                      goal.isPayDown
+                          ? 'Every payment on the debt counts'
+                          : goal.plan != null
+                          ? 'Planned month by month to its date'
+                          : goal.allocationPercent > 0
                           ? '${goal.allocationPercent.toStringAsFixed(0)}% of monthly savings'
                           : 'Auto from monthly savings',
                       style: TextStyle(
@@ -503,13 +707,16 @@ class _GoalHero extends StatelessWidget {
                   color: context.nc.positive,
                 )
               else
-                Text(
-                  incomplete ? '—' : '$percent%',
+                CountUp(
+                  value: percent.toDouble(),
+                  builder: (_, v) => Text(
+                  incomplete ? '—' : '${v.round()}%',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: incomplete ? context.nc.textMuted : accentColor,
                     letterSpacing: -0.3,
+                  ),
                   ),
                 ),
             ],
@@ -529,12 +736,16 @@ class _GoalHero extends StatelessWidget {
                   color: context.nc.positive,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'Completed \u00b7 no longer taking a share of monthly savings',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: context.nc.textMuted,
+                Expanded(
+                  child: Text(
+                    goal.isPayDown
+                        ? 'Completed \u00b7 no longer setting money aside each month'
+                        : 'Completed \u00b7 no longer taking a share of monthly savings',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: context.nc.textMuted,
+                    ),
                   ),
                 ),
               ],
@@ -544,7 +755,12 @@ class _GoalHero extends StatelessWidget {
             const SizedBox(height: 12),
             _TargetDateRow(goal: goal, due: due),
           ],
-          if (goal.initialAmount > 0 || goal.flowAmount > 0 || incomplete) ...[
+          // A debt has one figure — what has been paid — already said above. "Started with" and "from
+          // savings" are how a savings goal is made up, and would repeat it.
+          if (!goal.isPayDown &&
+              (goal.initialAmount > 0 ||
+                  goal.flowAmount > 0 ||
+                  incomplete)) ...[
             const SizedBox(height: 16),
             Row(
               children: [
@@ -564,42 +780,46 @@ class _GoalHero extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 20),
-          Divider(height: 1, color: context.nc.border),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Icon(
-                Icons.shopping_bag_outlined,
-                size: 16,
-                color: NafiaColors.gold,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Spent toward purchase',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: context.nc.textSecondary,
+          // "Spent toward purchase" is the other half of a savings goal. A debt has no purchase, and
+          // its payments are what the bar above already shows.
+          if (!goal.isPayDown) ...[
+            const SizedBox(height: 20),
+            Divider(height: 1, color: context.nc.border),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 16,
+                  color: NafiaColors.gold,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Spent toward purchase',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.nc.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                '${money(goal.totalSpent)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: context.nc.textPrimary,
+                Text(
+                  '${money(goal.totalSpent)} of ${_targetFmt(goal, currency).format(goal.targetAmount)}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.nc.textPrimary,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          FlatProgressBar(
-            progress: incomplete ? 0.0 : goal.spentProgress,
-            color: NafiaColors.gold,
-          ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            FlatProgressBar(
+              progress: incomplete ? 0.0 : goal.spentProgress,
+              color: NafiaColors.gold,
+            ),
+          ],
         ],
       ),
     );
@@ -718,6 +938,10 @@ class _MonthRow extends StatelessWidget {
   final String currency;
   final bool isGoalAchieved;
 
+  /// A debt's month says what was recommended against what was paid; a savings goal's what it was planned
+  /// against what was set aside.
+  final bool payDown;
+
   /// Invoked when a hand-entered spend is tapped. Null leaves manual rows inert,
   /// which is what a preview or a test without a callback wants.
   final void Function(GoalLinkedTransaction tx)? onDeleteManualSpend;
@@ -726,6 +950,7 @@ class _MonthRow extends StatelessWidget {
     required this.entry,
     required this.currency,
     required this.isGoalAchieved,
+    this.payDown = false,
     this.onDeleteManualSpend,
   });
 
@@ -792,7 +1017,10 @@ class _MonthRow extends StatelessWidget {
                       // The percent actually applied that month — carried
                       // forward from whatever the allocation was set to at
                       // the time, so later changes never rewrite this.
-                      'Total: ${incomplete ? '—' : fmt.format(entry.cumulativeAmount)} · ${entry.allocationPercentApplied.round()}% applied',
+                      // A planned goal is not a percentage of anything, so only a percentage goal says one.
+                      entry.planned == null
+                          ? 'Total: ${incomplete ? '—' : fmt.format(entry.cumulativeAmount)} · ${entry.allocationPercentApplied.round()}% applied'
+                          : '${payDown ? 'Paid so far' : 'Total'}: ${incomplete ? '—' : fmt.format(entry.cumulativeAmount)}',
                       style: TextStyle(
                         fontSize: 12,
                         color: context.nc.textMuted,
@@ -801,7 +1029,7 @@ class _MonthRow extends StatelessWidget {
                     // Debts rank above goals, so when one took part of the month's
                     // savings first, the percent above is a share of what was left —
                     // say so, or the contribution reads as short of its own percent.
-                    if (!incomplete && entry.takenByDebts > 0) ...[
+                    if (!payDown && !incomplete && entry.takenByDebts > 0) ...[
                       const SizedBox(height: 2),
                       Text(
                         '${fmt.format(entry.takenByDebts)} went to debts first',
@@ -811,19 +1039,65 @@ class _MonthRow extends StatelessWidget {
                         ),
                       ),
                     ],
+                    // A goal on a monthly plan says what the month was meant to set aside and whether a
+                    // closed month met it — the server's rule, the same one the Insights card uses.
+                    if (!incomplete && entry.planned != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              entry.portion == GoalPortionStatus.short
+                                  ? '${payDown ? 'Recommended' : 'Planned'} ${fmt.format(entry.planned!)} \u00b7 ${payDown ? 'Paid ${fmt.format(entry.portionCovered ?? entry.contribution)} \u00b7 ' : ''}${fmt.format(entry.planned! - (entry.portionCovered ?? entry.contribution))} short'
+                                  : payDown
+                                  ? 'Recommended ${fmt.format(entry.planned!)} \u00b7 Paid ${fmt.format(entry.portionCovered ?? entry.contribution)}'
+                                  : 'Planned ${fmt.format(entry.planned!)}',
+                              key: const Key('month-planned'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: entry.portion == GoalPortionStatus.short ? context.nc.warning : context.nc.textMuted,
+                              ),
+                            ),
+                          ),
+                          if (entry.portion != null) ...[
+                            const SizedBox(width: 6),
+                            PortionChip(key: const Key('month-portion'), status: entry.portion!),
+                          ],
+                        ],
+                      ),
+                    ],
+                    // What Nafia set aside to hand over is shown apart from what was paid: it is the money to
+                    // pay with, not a payment, and never counts toward the month.
+                    if (payDown && !incomplete && entry.reserved > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nafia set aside ${fmt.format(entry.reserved)} · not paid yet',
+                        key: const Key('month-reserved'),
+                        style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      ),
+                    ],
+                    // Money the person added to a savings goal by hand, apart from what Nafia added.
+                    if (!payDown && !incomplete && entry.manualAdded > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'You added ${fmt.format(entry.manualAdded)} · Nafia added ${fmt.format(entry.contribution)}',
+                        key: const Key('month-manual'),
+                        style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                      ),
+                    ],
                   ],
                 ),
               ),
               Text(
                 incomplete
                     ? '—'
-                    : (entry.contribution > 0
-                          ? '+${fmt.format(entry.contribution)}'
+                    : (entry.contribution + entry.manualAdded > 0
+                          ? '+${fmt.format(entry.contribution + entry.manualAdded)}'
                           : fmt.format(0)),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: !incomplete && entry.contribution > 0
+                  color: !incomplete && entry.contribution + entry.manualAdded > 0
                       ? context.nc.positive
                       : context.nc.textMuted,
                 ),

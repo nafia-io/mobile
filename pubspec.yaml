@@ -104,7 +104,9 @@ flutter:
     - assets/illustrations/onboarding/
     - assets/illustrations/login/
     - assets/illustrations/backgrounds/
+    - assets/illustrations/goals/
     - assets/icons/features/
+    - assets/icons/goals/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

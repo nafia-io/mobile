@@ -16,6 +16,7 @@ import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../utils/currency_format.dart';
+import '../widgets/amount_input.dart';
 import '../widgets/animated_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/donations/donations_widgets.dart';
@@ -569,74 +570,13 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    currencySymbolFor(currency),
-                    style: NafiaNumberText.style(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w600,
-                      color: hasValue
-                          ? NafiaColors.brand
-                          : context.nc.textMuted,
-                    ),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: IntrinsicWidth(
-                    child: TextField(
-                      controller: _amountController,
-                      focusNode: _amountFocusNode,
-                      textAlign: TextAlign.center,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                      ],
-                      onChanged: (_) => setState(() {}),
-                      style: NafiaNumberText.style(
-                        fontSize: 54,
-                        fontWeight: FontWeight.w600,
-                        color: context.nc.textPrimary,
-                        letterSpacing: -1.4,
-                        height: 1.1,
-                      ),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        hintText: '0',
-                        hintStyle: NafiaNumberText.style(
-                          fontSize: 54,
-                          fontWeight: FontWeight.w600,
-                          color: context.nc.textMuted,
-                          height: 1.1,
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              currency.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textMuted,
-                letterSpacing: 1.4,
-              ),
+            AmountInput(
+              style: AmountInputStyle.hero,
+              controller: _amountController,
+              focusNode: _amountFocusNode,
+              currencyCode: currency,
+              fontSize: 54,
+              onChanged: (_) => setState(() {}),
             ),
           ],
         ),

@@ -1,3 +1,5 @@
+import 'goal.dart';
+
 const kGoalHistoryPageSize = 6;
 
 /// One record of money spent toward a goal — either a bank transaction the user
@@ -93,6 +95,26 @@ class GoalMonthlyContribution {
   /// goals, so the server takes them out of [netFlow] before any of it is split.
   final double debts;
 
+  /// This month's portion: what the plan asked this goal to set aside (a pay-down goal: its debt's
+  /// share of the month). Null for a goal funded by a percentage.
+  final double? planned;
+
+  /// What went toward [planned]: a savings goal's allocation and what was added by hand; a debt, what
+  /// was paid to the person (never what was merely set aside for it, see [reserved]).
+  final double? portionCovered;
+
+  /// A pay-down goal: what the month's surplus set aside to hand over beyond what was paid. Not a payment.
+  final double reserved;
+
+  /// A savings goal: money the user added by hand this month. Counts in [cumulativeAmount] and [portionCovered].
+  final double manualAdded;
+
+  /// True once the month was closed: its allocation is frozen and will not change.
+  final bool closed;
+
+  /// Whether a closed month met [planned]; null for the month in progress and without a plan.
+  final GoalPortionStatus? portion;
+
   /// What goals could actually draw from this month: `max(0, netFlow − debts)`.
   /// Every goal's [allocationPercentApplied] is a share of this, not of [netFlow].
   final double availableForGoals;
@@ -113,6 +135,12 @@ class GoalMonthlyContribution {
     required this.linkedTransactions,
     this.incomplete = false,
     this.debts = 0.0,
+    this.planned,
+    this.portionCovered,
+    this.portion,
+    this.reserved = 0.0,
+    this.manualAdded = 0.0,
+    this.closed = false,
     double? availableForGoals,
   }) : availableForGoals = availableForGoals ?? netFlow;
 
@@ -135,6 +163,12 @@ class GoalMonthlyContribution {
                 )
                 .toList() ??
             const [],
+        planned: (json['planned'] as num?)?.toDouble(),
+        portionCovered: (json['portionCovered'] as num?)?.toDouble(),
+        portion: GoalPortionStatus.fromWire(json['portion'] as String?),
+        reserved: (json['reserved'] as num?)?.toDouble() ?? 0.0,
+        manualAdded: (json['manualAdded'] as num?)?.toDouble() ?? 0.0,
+        closed: json['closed'] as bool? ?? false,
         incomplete: json['incomplete'] as bool? ?? false,
         // Absent on an older server (and on the wire whenever it equals its
         // default) — no debts, so everything net flow produced was available.

@@ -96,6 +96,7 @@ const Map<String, IconData> kNotificationIcons = {
   'info': Icons.info_outline_rounded,
   'warning': Icons.warning_amber_rounded,
   'savings': Icons.savings_rounded,
+  'payments': Icons.payments_rounded,
   'flag': Icons.flag_rounded,
   'account_balance': Icons.account_balance_rounded,
   'receipt_long': Icons.receipt_long_rounded,
@@ -104,6 +105,9 @@ const Map<String, IconData> kNotificationIcons = {
   'link_off': Icons.link_off_rounded,
   'mosque': Icons.mosque_rounded,
   'celebration': Icons.celebration_rounded,
+  // Goal moments (GoalNotifications on the server): a plan that changed, a date coming up.
+  'event_repeat': Icons.event_repeat_rounded,
+  'event': Icons.event_rounded,
 };
 
 IconData notificationIconFor(String slug) =>

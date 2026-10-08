@@ -6,6 +6,7 @@ import '../../models/user_asset.dart';
 import '../../providers/asset_types_provider.dart';
 import '../../utils/category_color.dart';
 import '../../utils/currency_format.dart';
+import '../amount_input.dart';
 import '../currency_picker_sheet.dart';
 import '../date_picker_field.dart';
 
@@ -167,46 +168,11 @@ class _MarkAssetSoldSheetState extends ConsumerState<_MarkAssetSoldSheet> {
                 'SOLD FOR (${currencySymbolFor(_currency)})',
               ),
               const SizedBox(height: 6),
-              TextFormField(
+              AmountInput(
                 controller: _valueCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                validator: (v) {
-                  final d = double.tryParse(v ?? '');
-                  if (d == null || d <= 0) return 'Enter a valid value > 0';
-                  return null;
-                },
-                style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.nc.negative,
-                      width: 1,
-                    ),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: context.nc.negative,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
+                currencyCode: _currency,
+                hint: '0.00',
+                validator: (d) => d == null || d <= 0 ? 'Enter a valid value > 0' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, 'CURRENCY'),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../goals/set_aside_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/insights_query.dart';
 import '../../models/report_query.dart';
@@ -64,6 +65,17 @@ class CashFlowTab extends ConsumerWidget {
                 CashFlowSummaryCard(snapshot: snap, debt: debtAsync?.value),
           ),
         ),
+        // What goals and debts reserve out of this month: context for the figures above. Hidden
+        // while a tag scope is on (a reservation is not a slice of tagged spending) and when
+        // nothing is reserved.
+        if (!tagScope.isActive)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SetAsideSection(
+              month: selectedMonth,
+              builder: (s) => SetAsideCard(setAside: s),
+            ),
+          ),
         const SizedBox(height: 20),
         flowAsync.when(
           loading: () => const Padding(

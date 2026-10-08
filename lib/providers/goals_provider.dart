@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/goal.dart';
+import '../models/goal_preview.dart';
 import '../services/api_service.dart';
+import 'goal_plan_provider.dart';
 import 'rules_provider.dart';
 
 class GoalsState {
@@ -39,6 +41,11 @@ class GoalsNotifier extends Notifier<GoalsState> {
     try {
       final goals = await ApiService.fetchGoals();
       state = state.copyWith(goals: goals, isLoading: false);
+      // Every goal competes for the same month's money: a change to one (its target, its date,
+      // completing or deleting it) moves every outlook and what the month sets aside.
+      ref.invalidate(goalOutlookProvider);
+      ref.invalidate(setAsideProvider);
+      ref.invalidate(currentSetAsideProvider);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
@@ -46,12 +53,19 @@ class GoalsNotifier extends Notifier<GoalsState> {
 
   Future<Goal?> create({
     required String name,
-    required String emoji,
-    required double targetAmount,
-    required double allocationPercent,
-    required double initialAmount,
+    String? emoji,
+    double targetAmount = 0,
+    double allocationPercent = 0,
+    double initialAmount = 0,
     int? priority,
     DateTime? targetDate,
+    GoalType type = GoalType.save,
+    String? icon,
+    List<String>? accountScope,
+    List<GoalFundingLine> funding = const [],
+    String? amanahId,
+    NewDebtDraft? newDebt,
+    String? currency,
   }) async {
     try {
       final goal = await ApiService.createGoal(
@@ -62,6 +76,13 @@ class GoalsNotifier extends Notifier<GoalsState> {
         initialAmount: initialAmount,
         priority: priority,
         targetDate: targetDate,
+        type: type,
+        icon: icon,
+        accountScope: accountScope,
+        funding: funding,
+        amanahId: amanahId,
+        newDebt: newDebt,
+        currency: currency,
       );
       // Re-fetch so currentAmount reflects the recomputed allocations
       await fetch();
@@ -83,6 +104,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
     bool? completed,
     DateTime? targetDate,
     bool clearTargetDate = false,
+    String? icon,
   }) async {
     try {
       await ApiService.updateGoal(
@@ -96,6 +118,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
         completed: completed,
         targetDate: targetDate,
         clearTargetDate: clearTargetDate,
+        icon: icon,
       );
       await fetch();
     } catch (e) {

@@ -1,5 +1,151 @@
 import '../utils/calendar_date.dart';
 
+/// What a goal is for. Mirrors the server's `GoalType`.
+enum GoalType {
+  /// Put money away toward something.
+  save('SAVE'),
+
+  /// Settle an Amana debt by its due date.
+  paydown('PAYDOWN');
+
+  const GoalType(this.wire);
+  final String wire;
+
+  static GoalType fromWire(String? v) =>
+      v == 'PAYDOWN' ? GoalType.paydown : GoalType.save;
+}
+
+/// Where a dated goal stands against this month's plan. Mirrors `GoalPlanStatus`.
+enum GoalPlanStatus {
+  onTrack,
+  behind,
+  noPlan,
+  done;
+
+  static GoalPlanStatus fromWire(String? v) {
+    switch (v) {
+      case 'BEHIND':
+        return GoalPlanStatus.behind;
+      case 'DONE':
+        return GoalPlanStatus.done;
+      case 'NO_PLAN':
+        return GoalPlanStatus.noPlan;
+      default:
+        return GoalPlanStatus.onTrack;
+    }
+  }
+}
+
+/// Whether one month set aside the portion it was meant to. Mirrors the server's
+/// `GoalPortionStatus`: the same rule judges a goal's history, its plan and the Insights card.
+enum GoalPortionStatus {
+  /// The month set aside its portion.
+  met,
+
+  /// A closed month that set aside less than its portion.
+  short,
+
+  /// The month in progress is projected to set it all aside by its end.
+  onPace,
+
+  /// The month in progress is projected to fall short.
+  atRisk;
+
+  static GoalPortionStatus? fromWire(String? v) => switch (v) {
+    'MET' => GoalPortionStatus.met,
+    'SHORT' => GoalPortionStatus.short,
+    'ON_PACE' => GoalPortionStatus.onPace,
+    'AT_RISK' => GoalPortionStatus.atRisk,
+    _ => null,
+  };
+}
+
+/// Where a goal is headed, from the forecast. Mirrors `GoalOutlookVerdict`.
+enum GoalOutlookVerdict {
+  done,
+  onTrack,
+  behind,
+  noDate,
+  noHistory;
+
+  static GoalOutlookVerdict? fromWire(String? v) => switch (v) {
+    'DONE' => GoalOutlookVerdict.done,
+    'ON_TRACK' => GoalOutlookVerdict.onTrack,
+    'BEHIND' => GoalOutlookVerdict.behind,
+    'NO_DATE' => GoalOutlookVerdict.noDate,
+    'NO_HISTORY' => GoalOutlookVerdict.noHistory,
+    _ => null,
+  };
+}
+
+/// A dated goal's plan for the month in progress: its portion (a savings goal: *still missing ÷
+/// months left*, so a short month raises the next ones; a pay-down goal: its debt's share), and
+/// what the month has provided toward it. [shortfall] is what the last closed month missed by.
+///
+/// The forecast fields say how this month and the goal are going: what the month is
+/// [projectedThisMonth] to provide by its end at the usual spending, whether that meets the portion
+/// ([monthStatus]), the month the goal is projected to land ([projectedFinish]) and the [verdict].
+class GoalPlan {
+  final double monthlyTarget;
+  final double setAsideSoFar;
+  final GoalPlanStatus status;
+  final double shortfall;
+  final int monthsLeft;
+  final double? projectedThisMonth;
+  final GoalPortionStatus? monthStatus;
+
+  /// The first day of the month the goal is projected to be covered in.
+  final DateTime? projectedFinish;
+  final GoalOutlookVerdict? verdict;
+
+  const GoalPlan({
+    required this.monthlyTarget,
+    required this.setAsideSoFar,
+    required this.status,
+    this.shortfall = 0,
+    this.monthsLeft = 0,
+    this.projectedThisMonth,
+    this.monthStatus,
+    this.projectedFinish,
+    this.verdict,
+  });
+
+  factory GoalPlan.fromJson(Map<String, dynamic> json) => GoalPlan(
+    monthlyTarget: (json['monthlyTarget'] as num?)?.toDouble() ?? 0,
+    setAsideSoFar: (json['setAsideSoFar'] as num?)?.toDouble() ?? 0,
+    status: GoalPlanStatus.fromWire(json['status'] as String?),
+    shortfall: (json['shortfall'] as num?)?.toDouble() ?? 0,
+    monthsLeft: (json['monthsLeft'] as num?)?.toInt() ?? 0,
+    projectedThisMonth: (json['projectedThisMonth'] as num?)?.toDouble(),
+    monthStatus: GoalPortionStatus.fromWire(json['monthStatus'] as String?),
+    projectedFinish: parseYearMonth(json['projectedFinish'] as String?),
+    verdict: GoalOutlookVerdict.fromWire(json['verdict'] as String?),
+  );
+}
+
+/// "YYYY-MM" as the first day of that month, or null.
+DateTime? parseYearMonth(String? ym) {
+  if (ym == null || ym.length < 7) return null;
+  final y = int.tryParse(ym.substring(0, 4));
+  final m = int.tryParse(ym.substring(5, 7));
+  return (y == null || m == null) ? null : DateTime(y, m);
+}
+
+/// Money a goal started with, from one account, in the goal's currency.
+class GoalFundingLine {
+  final String accountId;
+  final double amount;
+  const GoalFundingLine({required this.accountId, required this.amount});
+
+  factory GoalFundingLine.fromJson(Map<String, dynamic> json) =>
+      GoalFundingLine(
+        accountId: json['accountId'] as String,
+        amount: (json['amount'] as num).toDouble(),
+      );
+
+  Map<String, dynamic> toJson() => {'accountId': accountId, 'amount': amount};
+}
+
 class Goal {
   final String id;
   final String userId;
@@ -56,6 +202,25 @@ class Goal {
   /// a wrong number. Always false for single-currency users.
   final bool incomplete;
 
+  /// Save for something, or pay down a debt. See [GoalType].
+  final GoalType type;
+
+  /// A slug in the goal icon set (`widgets/goal_icon.dart`), or null to show [emoji] — every goal
+  /// made before icons existed.
+  final String? icon;
+
+  /// The Amana debt a pay-down goal settles.
+  final String? amanahId;
+
+  /// The accounts this goal is limited to; null means every account.
+  final List<String>? accountScope;
+
+  /// This month's plan; null for a goal with no target date, and for a pay-down goal.
+  final GoalPlan? plan;
+
+  /// What the goal started with, per account.
+  final List<GoalFundingLine> funding;
+
   const Goal({
     required this.id,
     required this.userId,
@@ -74,7 +239,15 @@ class Goal {
     this.targetDate,
     this.completedAt,
     this.incomplete = false,
+    this.type = GoalType.save,
+    this.icon,
+    this.amanahId,
+    this.accountScope,
+    this.plan,
+    this.funding = const [],
   });
+
+  bool get isPayDown => type == GoalType.paydown;
 
   double get progress =>
       targetAmount > 0 ? (currentAmount / targetAmount).clamp(0.0, 1.0) : 0.0;
@@ -125,6 +298,10 @@ class Goal {
     int? completedAt,
     bool clearCompletedAt = false,
     bool? incomplete,
+    String? icon,
+    List<String>? accountScope,
+    bool clearAccountScope = false,
+    GoalPlan? plan,
   }) => Goal(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -143,6 +320,12 @@ class Goal {
     targetDate: clearTargetDate ? null : (targetDate ?? this.targetDate),
     completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
     incomplete: incomplete ?? this.incomplete,
+    type: type,
+    icon: icon ?? this.icon,
+    amanahId: amanahId,
+    accountScope: clearAccountScope ? null : (accountScope ?? this.accountScope),
+    plan: plan ?? this.plan,
+    funding: funding,
   );
 
   factory Goal.fromJson(Map<String, dynamic> json) => Goal(
@@ -165,6 +348,17 @@ class Goal {
         : DateTime.tryParse(json['targetDate'] as String),
     completedAt: (json['completedAt'] as num?)?.toInt(),
     incomplete: json['incomplete'] as bool? ?? false,
+    type: GoalType.fromWire(json['type'] as String?),
+    icon: json['icon'] as String?,
+    amanahId: json['amanahId'] as String?,
+    accountScope: (json['accountScope'] as List?)?.map((e) => e as String).toList(),
+    plan: json['plan'] is Map<String, dynamic>
+        ? GoalPlan.fromJson(json['plan'] as Map<String, dynamic>)
+        : null,
+    funding: [
+      for (final f in (json['funding'] as List?) ?? const [])
+        GoalFundingLine.fromJson(f as Map<String, dynamic>),
+    ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -185,5 +379,9 @@ class Goal {
     'targetDate': targetDate == null ? null : formatIsoDate(targetDate!),
     'completedAt': completedAt,
     'incomplete': incomplete,
+    'type': type.wire,
+    'icon': icon,
+    'amanahId': amanahId,
+    'accountScope': accountScope,
   };
 }

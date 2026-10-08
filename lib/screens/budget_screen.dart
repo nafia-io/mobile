@@ -1,6 +1,7 @@
 import '../models/insights_query.dart';
 import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
+import '../widgets/goals/set_aside_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
@@ -161,6 +162,16 @@ class _BudgetBody extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
+              // Once goals and debts have what they are due this month, what is left to spend.
+              SetAsideSection(
+                month: selectedMonth,
+                builder: (s) => s.planned <= 0
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: SafeToSpendCard(setAside: s),
+                      ),
+              ),
               BudgetMonthHeader(
                 totalBudgeted: board.totalBudgeted,
                 totalSpent: board.totalSpent,

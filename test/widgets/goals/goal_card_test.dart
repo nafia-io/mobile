@@ -191,4 +191,72 @@ void main() {
       expect(find.text('Mark as Complete'), findsNothing);
     });
   });
+
+  group('what a goal says about this month', () {
+    Goal withPlan(GoalPlan plan, {GoalType type = GoalType.save}) => Goal(
+      id: 'g', userId: 'u', name: 'Hajj', emoji: '🎯', targetAmount: 8000, allocationPercent: 0, priority: 1,
+      initialAmount: 0, currentAmount: 1000, flowAmount: 1000, confirmedAmount: 1000, totalSpent: 0, createdAt: 0, type: type,
+    ).copyWith(plan: plan);
+    GoalPlan p({GoalOutlookVerdict? verdict, GoalPortionStatus? month, DateTime? finish, GoalPlanStatus status = GoalPlanStatus.onTrack, double shortfall = 0, double soFar = 0}) =>
+        GoalPlan(monthlyTarget: 615, setAsideSoFar: soFar, status: status, shortfall: shortfall, verdict: verdict, monthStatus: month, projectedFinish: finish);
+
+    test('says how much of the portion is in, in the goal\'s own words', () {
+      expect(goalMonthLine(withPlan(p(soFar: 120)), 'USD')!.progress, r'$120 of $615 set aside');
+      expect(goalMonthLine(withPlan(p(soFar: 120), type: GoalType.paydown), 'USD')!.progress, r'$120 of $615 paid');
+    });
+    test('behind says when it lands', () {
+      final l = goalMonthLine(withPlan(p(verdict: GoalOutlookVerdict.behind, finish: DateTime(2027, 11))), 'USD')!;
+      expect(l.outlook, 'Lands Nov 2027');
+      expect(l.warn, isTrue);
+    });
+    test('behind with no landing month says off track', () {
+      expect(goalMonthLine(withPlan(p(verdict: GoalOutlookVerdict.behind)), 'USD')!.outlook, 'Off track');
+    });
+    test('a month at risk warns, and leaves saying so to the chip', () {
+      final l = goalMonthLine(withPlan(p(verdict: GoalOutlookVerdict.onTrack, month: GoalPortionStatus.atRisk)), 'USD')!;
+      expect(l.warn, isTrue);
+      expect(l.outlook, 'On track');
+    });
+    test('on track says so', () {
+      final l = goalMonthLine(withPlan(p(verdict: GoalOutlookVerdict.onTrack, month: GoalPortionStatus.onPace)), 'USD')!;
+      expect(l.outlook, 'On track');
+      expect(l.warn, isFalse);
+    });
+    test('without a forecast it falls back to last month', () {
+      final l = goalMonthLine(withPlan(p(status: GoalPlanStatus.behind, shortfall: 120)), 'USD')!;
+      expect(l.outlook, r'$120 behind last month');
+    });
+    test('a done goal has no line', () {
+      expect(goalMonthLine(withPlan(p(verdict: GoalOutlookVerdict.done)), 'USD'), isNull);
+    });
+
+    Future<void> pump(WidgetTester tester, Goal g) => _pumpCard(tester, g);
+
+    testWidgets('a planned goal shows the chip, this month\'s portion and where it lands', (tester) async {
+      await pump(tester, withPlan(p(verdict: GoalOutlookVerdict.behind, month: GoalPortionStatus.atRisk, finish: DateTime(2027, 11), soFar: 100)));
+      expect(find.text('At risk'), findsOneWidget);
+      expect(find.text('To save this month'), findsOneWidget);
+      expect(find.text(r'$100 of $615 set aside'), findsOneWidget);
+      expect(find.byKey(const Key('goal-plan-line')), findsOneWidget);
+      expect(find.text('Lands Nov 2027'), findsOneWidget);
+    });
+
+    testWidgets('a debt reads "paid", not "saved"', (tester) async {
+      await pump(tester, withPlan(p(month: GoalPortionStatus.onPace), type: GoalType.paydown));
+      expect(find.text(r'$1,000 paid of $8,000'), findsOneWidget);
+      expect(find.text('To pay this month'), findsOneWidget);
+      expect(find.text(r'$0 of $615 paid'), findsOneWidget);
+    });
+
+    testWidgets('a goal with no plan has no month block', (tester) async {
+      await pump(tester, _goal(current: 400, confirmed: 400));
+      expect(find.byKey(const Key('goal-month-block')), findsNothing);
+    });
+
+    testWidgets('a reached goal drops the month block', (tester) async {
+      await pump(tester, withPlan(p(month: GoalPortionStatus.met)).copyWith(currentAmount: 8000, confirmedAmount: 8000));
+      expect(find.byKey(const Key('goal-month-block')), findsNothing);
+      expect(find.text('Reached'), findsOneWidget);
+    });
+  });
 }

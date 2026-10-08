@@ -12,6 +12,7 @@ import 'upcoming_bills_provider.dart';
 import 'home_summary_provider.dart';
 import 'auth_provider.dart';
 import 'budgets_provider.dart';
+import 'goal_plan_provider.dart';
 import 'goals_provider.dart';
 import 'insights_provider.dart';
 import 'monthly_summary_provider.dart';
@@ -76,6 +77,12 @@ Future<void> refreshAfterDataChange(
   ref.invalidate(reportTransactionsProvider);
   ref.invalidate(reportSubcategoriesProvider);
   ref.invalidate(reportFlowProvider);
+  // What goals reserve out of a month moves with every figure above it (the month's net flow is
+  // what funds a plan), and Home, Budgets and Cash flow all read it from here.
+  ref.invalidate(setAsideProvider);
+  ref.invalidate(currentSetAsideProvider);
+  // A goal's outlook is projected from the same month: new spending moves it.
+  ref.invalidate(goalOutlookProvider);
 }
 
 /// The refresh after the user's **reporting currency** changes.

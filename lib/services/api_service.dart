@@ -12,6 +12,11 @@ import '../models/net_worth_history.dart';
 import '../models/category.dart';
 import '../models/charity_organization.dart';
 import '../models/goal.dart';
+import '../models/set_aside.dart';
+import '../models/goal_contribution.dart';
+import '../models/goal_outlook.dart';
+import '../models/goal_preview.dart';
+import '../models/account_earmark.dart';
 import '../models/goal_monthly_contribution.dart';
 import '../models/donation.dart';
 import '../models/linked_item_dto.dart';
@@ -2621,30 +2626,115 @@ class ApiService {
         .toList();
   }
 
+  /// Creates a goal. A savings goal needs [targetAmount]; a pay-down goal ([type] paydown) takes
+  /// its target and date from the debt, named by [amanahId] or created alongside as [newDebt].
   static Future<Goal> createGoal({
     required String name,
-    required String emoji,
-    required double targetAmount,
-    required double allocationPercent,
-    required double initialAmount,
+    String? emoji,
+    double targetAmount = 0,
+    double allocationPercent = 0,
+    double initialAmount = 0,
     int? priority,
     DateTime? targetDate,
+    GoalType type = GoalType.save,
+    String? icon,
+    List<String>? accountScope,
+    List<GoalFundingLine> funding = const [],
+    String? amanahId,
+    NewDebtDraft? newDebt,
+    String? currency,
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
         'name': name,
-        'emoji': emoji,
+        if (emoji != null) 'emoji': emoji,
         'targetAmount': targetAmount,
+        if (currency != null) 'currency': currency,
         'allocationPercent': allocationPercent,
         'initialAmount': initialAmount,
         if (priority != null) 'priority': priority,
         if (targetDate != null) 'targetDate': formatIsoDate(targetDate),
+        'type': type.wire,
+        if (icon != null) 'icon': icon,
+        if (accountScope != null) 'accountScope': accountScope,
+        if (funding.isNotEmpty) 'funding': funding.map((f) => f.toJson()).toList(),
+        if (amanahId != null) 'amanahId': amanahId,
+        if (newDebt != null)
+          'newDebt': {
+            if (newDebt.description != null) 'description': newDebt.description,
+            'counterparty': newDebt.counterparty,
+            'amount': newDebt.amount,
+            if (newDebt.currency != null) 'currency': newDebt.currency,
+            if (newDebt.dueDate != null) 'dueDate': formatIsoDate(newDebt.dueDate!),
+          },
       }),
     );
     if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoal'));
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /api/goals/{id}/outlook` — this month's portion and how it is going, the months ahead,
+  /// and when the goal is projected to land.
+  static Future<GoalOutlook> fetchGoalOutlook(String goalId) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/outlook'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalOutlook'));
+    return GoalOutlook.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /api/goals/{id}/outlook/upcoming` — a page of the months coming up (page 0 is the first page
+  /// that ships with the outlook). A page past the end is empty.
+  static Future<OutlookUpcomingPage> fetchGoalUpcoming(String goalId, {required int page, int pageSize = kUpcomingPageSize}) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/outlook/upcoming')
+          .replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalUpcoming'));
+    return OutlookUpcomingPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `POST /api/goals/preview` — "can I afford this?" for a goal that does not exist yet. Writes nothing.
+  static Future<GoalPreview> previewGoal(GoalPreviewRequest request) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/preview'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode(request.toJson()),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'previewGoal'));
+    return GoalPreview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /api/goals/earmarks` — each account's balance, what live goals have claimed from it, and
+  /// what is free to put toward a new goal.
+  static Future<List<AccountEarmark>> fetchAccountEarmarks() async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/earmarks'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchAccountEarmarks'));
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => AccountEarmark.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// `GET /api/goals/set-aside` — what goals and debts reserve out of a month, and what is safe to
+  /// spend after it. Defaults to the current month.
+  static Future<SetAside> fetchSetAside({int? year, int? month}) async {
+    final q = <String, String>{
+      if (year != null) 'year': '$year',
+      if (month != null) 'month': '$month',
+    };
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/set-aside').replace(queryParameters: q.isEmpty ? null : q),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchSetAside'));
+    return SetAside.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   /// Sparse PATCH — omitted fields are left alone. In particular, omitting
@@ -2660,10 +2750,16 @@ class ApiService {
     bool? completed,
     DateTime? targetDate,
     bool clearTargetDate = false,
+    String? icon,
+    List<String>? accountScope,
+    bool clearAccountScope = false,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (emoji != null) body['emoji'] = emoji;
+    if (icon != null) body['icon'] = icon;
+    if (accountScope != null) body['accountScope'] = accountScope;
+    if (clearAccountScope) body['clearAccountScope'] = true;
     if (targetAmount != null) body['targetAmount'] = targetAmount;
     if (allocationPercent != null)
       body['allocationPercent'] = allocationPercent;
@@ -2778,6 +2874,8 @@ class ApiService {
     String? dueDate,
     String? notes,
     String? currency,
+    bool createGoal = false,
+    String? goalIcon,
   }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah'),
@@ -2790,11 +2888,39 @@ class ApiService {
         if (dueDate != null) 'dueDate': dueDate,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
         if (currency != null && currency.isNotEmpty) 'currency': currency,
+        // The debt and its pay-down goal are made together; the server refuses both or neither.
+        if (createGoal) 'createGoal': {if (goalIcon != null) 'icon': goalIcon},
       }),
     );
     if (res.statusCode != 201)
       throw Exception(_apiError(res, 'createAmanah failed'));
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `POST /api/amanah/{id}/goal` — a pay-down goal for a debt that already exists.
+  static Future<Goal> createGoalForDebt(String amanahId, {String? icon, DateTime? targetDate}) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$amanahId/goal'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        if (icon != null) 'icon': icon,
+        if (targetDate != null) 'targetDate': formatIsoDate(targetDate),
+      }),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoalForDebt'));
+    return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /api/amanah/{id}/payments` — what has been paid toward a debt, oldest first.
+  static Future<List<AmanahPayment>> fetchAmanahPayments(String amanahId) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$amanahId/payments'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchAmanahPayments'));
+    return (jsonDecode(res.body) as List<dynamic>)
+        .map((e) => AmanahPayment.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   static Future<AmanahRecord> updateAmanah(
@@ -2842,15 +2968,79 @@ class ApiService {
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
-  static Future<AmanahRecord> contributeAmanah(String id, double amount) async {
+  /// Records a payment toward a debt. [paidOn] is the day it was made (today or earlier); absent
+  /// means today.
+  static Future<AmanahRecord> contributeAmanah(String id, double amount, {DateTime? paidOn}) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$id/contribute'),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'amount': amount}),
+      body: jsonEncode({'amount': amount, if (paidOn != null) 'paidOn': formatIsoDate(paidOn)}),
     );
     if (res.statusCode != 200)
       throw Exception(_apiError(res, 'contributeAmanah failed'));
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Takes back a payment that was typed in. A linked transaction's is taken back by unlinking it.
+  static Future<void> deleteAmanahPayment(String amanahId, String paymentId) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/amanah/$amanahId/payments/${Uri.encodeComponent(paymentId)}'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteAmanahPayment'));
+  }
+
+  /// `GET /api/goals/{id}/contributions` — everything that went into a goal, newest first, a page at a time.
+  /// A savings goal: what it started with, what the system added each month, what the user added. A
+  /// pay-down goal: the payments to the person, and what each month set aside to hand over (not a payment).
+  static Future<GoalContributionsPage> fetchGoalContributions(String goalId, {int page = 0, int pageSize = kTransactionPageSize}) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/contributions')
+          .replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalContributions'));
+    return GoalContributionsPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `POST /api/goals/{id}/contributions` — money the user put toward a savings goal by hand. [date] is
+  /// today or earlier; absent means today.
+  static Future<GoalContribution> addGoalContribution(String goalId, double amount, {DateTime? date, String? note}) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/contributions'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'amount': amount, if (date != null) 'date': formatIsoDate(date), if (note != null) 'note': note}),
+    );
+    if (res.statusCode != 201) throw Exception(_apiError(res, 'addGoalContribution'));
+    return GoalContribution.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteGoalContribution(String goalId, String contributionId) async {
+    final res = await _delete(
+      Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/contributions/${Uri.encodeComponent(contributionId)}'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoalContribution'));
+  }
+
+  /// Whether the optional goal emails are on, read off `/auth/me` (on when the server doesn't say).
+  static Future<bool> fetchGoalEmailsEnabled() async {
+    final res = await http
+        .get(Uri.parse('${AppConfig.baseUrl}/api/auth/me?categoriesVersion=0'), headers: await _authHeaders())
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalEmailsEnabled'));
+    return (jsonDecode(res.body) as Map<String, dynamic>)['goalEmailsEnabled'] as bool? ?? true;
+  }
+
+  /// `PUT /api/auth/me/goal-emails` — switches the optional goal emails (the monthly summary) on or off.
+  static Future<bool> setGoalEmailsEnabled(bool enabled) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/auth/me/goal-emails'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'enabled': enabled}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'setGoalEmailsEnabled'));
+    return (jsonDecode(res.body) as Map<String, dynamic>)['enabled'] as bool? ?? enabled;
   }
 
   static Future<void> deleteAmanah(String id) async {

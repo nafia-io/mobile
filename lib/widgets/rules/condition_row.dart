@@ -4,6 +4,7 @@ import '../../config/theme.dart';
 import '../../models/account.dart';
 import '../../models/category.dart';
 import '../../models/rule.dart';
+import '../amount_input.dart';
 import 'option_picker_sheet.dart';
 
 /// One `WHEN Description or merchant contains …` (or `AND …`) row in the sentence-builder
@@ -328,7 +329,9 @@ class _AmountInput extends StatelessWidget {
   }
 }
 
-class _NumberField extends StatefulWidget {
+/// A rule's amount threshold: a bare number, since it is compared in each transaction's own
+/// currency. The app's shared [AmountInput] without a currency.
+class _NumberField extends StatelessWidget {
   final double? initial;
   final String hint;
   final ValueChanged<double?> onChanged;
@@ -341,51 +344,8 @@ class _NumberField extends StatefulWidget {
   });
 
   @override
-  State<_NumberField> createState() => _NumberFieldState();
-}
-
-class _NumberFieldState extends State<_NumberField> {
-  late TextEditingController _ctrl;
-
-  static String _fmt(double? v) {
-    if (v == null) return '';
-    if (v == v.roundToDouble()) return v.toInt().toString();
-    return v.toString();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: _fmt(widget.initial));
-  }
-
-  @override
-  void didUpdateWidget(covariant _NumberField old) {
-    super.didUpdateWidget(old);
-    // Resync only when the value was changed elsewhere (e.g. an op swap).
-    final parsed = double.tryParse(_ctrl.text.trim());
-    if (old.initial != widget.initial && parsed != widget.initial) {
-      _ctrl.text = _fmt(widget.initial);
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _ctrl,
-      style: _fieldTextStyle(context),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-      decoration: _fieldDecoration(context, hint: widget.hint),
-      onChanged: (v) => widget.onChanged(double.tryParse(v.trim())),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AmountInput(compact: true, initial: initial, hint: hint, onChanged: onChanged);
 }
 
 /// A phrase-chip-styled picker that opens the account list; stores `Account.id`

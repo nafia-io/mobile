@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/theme.dart';
 import '../../models/goal.dart';
 import '../../utils/currency_format.dart';
+import '../amount_input.dart';
 import '../date_picker_field.dart';
 
 /// Sheet for recording money paid toward a goal that we never saw — cash, or a
@@ -146,25 +146,10 @@ class _GoalSpendSheetState extends State<GoalSpendSheet> {
 
             _FieldLabel('Amount'),
             const SizedBox(height: 8),
-            TextField(
+            AmountInput(
               controller: _amountController,
+              currencyCode: widget.currency,
               autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-              ],
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textPrimary,
-              ),
-              decoration: _fieldDecoration(
-                context,
-                hint: '0',
-                prefixText: '\$ ',
-              ),
             ),
             const SizedBox(height: 16),
 

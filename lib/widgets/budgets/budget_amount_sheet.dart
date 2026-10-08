@@ -6,6 +6,7 @@ import '../../models/category.dart';
 import '../../models/spending_series.dart';
 import '../../utils/category_color.dart';
 import '../../utils/category_icons.dart';
+import '../amount_input.dart';
 import '../confirmation_sheet.dart';
 
 /// The create/edit sheet for a budget's monthly limit.
@@ -208,41 +209,11 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
+              AmountInput(
                 controller: _controller,
+                currencyCode: widget.currencyCode ?? kDefaultCurrency,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  prefixText: '${currencySymbolFor(widget.currencyCode)} ',
-                  prefixStyle: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textMuted,
-                  ),
-                  filled: true,
-                  fillColor: context.nc.muted,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: color, width: 1.5),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 16,
-                  ),
-                ),
+                accent: color,
               ),
               if (suggestions.isNotEmpty) ...[
                 const SizedBox(height: 12),

@@ -62,23 +62,32 @@ class _AnimatedListSlotState extends State<AnimatedListSlot>
       value: widget.animateIn ? 0 : 1,
     );
     _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-    if (widget.animateIn) _c.forward();
+    if (widget.removing) {
+      // Mounted already leaving: a row that was drawn as a plain row until now (a lazy list only
+      // wraps the rows that leave). It starts fully open and plays its exit from there.
+      _c.value = 1;
+      _playExit();
+    } else if (widget.animateIn) {
+      _c.forward();
+    }
+  }
+
+  void _playExit() {
+    _c.reverse().whenCompleteOrCancel(() {
+      // `whenCompleteOrCancel` also fires when a re-add cancels the reverse
+      // (via `_c.forward()` below), so confirm the collapse actually landed
+      // and the parent still wants this row gone before splicing it out.
+      if (mounted && widget.removing && _c.status == AnimationStatus.dismissed) {
+        widget.onRemoved();
+      }
+    });
   }
 
   @override
   void didUpdateWidget(covariant AnimatedListSlot old) {
     super.didUpdateWidget(old);
     if (widget.removing && !old.removing) {
-      _c.reverse().whenCompleteOrCancel(() {
-        // `whenCompleteOrCancel` also fires when a re-add cancels the reverse
-        // (via `_c.forward()` below), so confirm the collapse actually landed
-        // and the parent still wants this row gone before splicing it out.
-        if (mounted &&
-            widget.removing &&
-            _c.status == AnimationStatus.dismissed) {
-          widget.onRemoved();
-        }
-      });
+      _playExit();
     } else if (!widget.removing && old.removing) {
       // Re-added before its exit finished — spring it back open.
       _c.forward();

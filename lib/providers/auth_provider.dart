@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'categories_provider.dart';
+import 'goal_emails_provider.dart';
 import 'category_icon_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
@@ -423,6 +424,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     // A second account must not inherit the first's review deck.
     ref.invalidate(reviewModeProvider);
     ref.invalidate(reviewQueueProvider);
+    ref.invalidate(goalEmailsProvider);
     // Same class of bug: a second account on this device must not inherit the first's
     // entitlement while /auth/me is still in flight.
     ref.invalidate(subscriptionProvider);

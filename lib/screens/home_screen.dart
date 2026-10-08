@@ -19,6 +19,8 @@ import '../services/push/push_service.dart';
 import '../services/timezone_service.dart';
 import '../widgets/notifications/notification_priming_sheet.dart';
 import '../widgets/accounts/net_worth_breakdown_sheet.dart';
+import '../widgets/goals/set_aside_cards.dart';
+import '../providers/goal_plan_provider.dart';
 import '../widgets/home/home_widgets.dart';
 import '../widgets/home/home_notification_stack.dart';
 import '../widgets/home/quick_settings_sheet.dart';
@@ -203,7 +205,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           debtAllTime: homeSummary.summary.debtAllTime,
           // Device clock -> the period boundaries the user actually sees;
           // the server buckets the same way from the X-Timezone header.
-          monthLabel: DateFormat('MMMM yyyy').format(DateTime.now()),
+          monthLabel: [
+            DateFormat('MMMM yyyy').format(DateTime.now()),
+            ?setAsideHeroLabel(ref.watch(currentSetAsideProvider).value),
+          ].join(' \u00b7 '),
           yearLabel: '${DateTime.now().year}',
           onPeriodShown: (p) =>
               ref.read(homeSummaryProvider.notifier).fetchPeriod(p),

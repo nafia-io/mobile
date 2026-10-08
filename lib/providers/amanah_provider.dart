@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/amanah.dart';
+import '../models/goal.dart';
 import '../services/api_service.dart';
 import 'amanah_summary_provider.dart';
 import 'goal_history_provider.dart';
+import 'goal_plan_provider.dart';
 import 'goals_provider.dart';
 
 class AmanahState {
@@ -49,6 +51,9 @@ class AmanahNotifier extends Notifier<AmanahState> {
       ref.read(goalsProvider.notifier).fetch();
     }
     ref.invalidate(goalHistoryProvider);
+    // What a debt claims is part of what a month reserves.
+    ref.invalidate(setAsideProvider);
+    ref.invalidate(currentSetAsideProvider);
     // Home's Amana tile is the net of these same records — refetch (keeping the
     // old figure up meanwhile) rather than invalidate, so it never flashes a skeleton.
     if (ref.exists(amanahSummaryProvider)) {
@@ -80,6 +85,8 @@ class AmanahNotifier extends Notifier<AmanahState> {
     String? dueDate,
     String? notes,
     String? currency,
+    bool createGoal = false,
+    String? goalIcon,
   }) async {
     try {
       final record = await ApiService.createAmanah(
@@ -90,10 +97,26 @@ class AmanahNotifier extends Notifier<AmanahState> {
         dueDate: dueDate,
         notes: notes,
         currency: currency,
+        createGoal: createGoal,
+        goalIcon: goalIcon,
       );
       state = state.copyWith(records: _sortedInsert(state.records, record));
       _goalsMayHaveMoved();
       return record;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return null;
+    }
+  }
+
+  /// A pay-down goal for a debt that already exists. Returns the goal, or null on failure; the
+  /// debt then reports [AmanahRecord.goalId] (refetched, so the card shows the link at once).
+  Future<Goal?> createGoalFor(String id, {String? icon, DateTime? targetDate}) async {
+    try {
+      final goal = await ApiService.createGoalForDebt(id, icon: icon, targetDate: targetDate);
+      await fetch();
+      _goalsMayHaveMoved();
+      return goal;
     } catch (e) {
       state = state.copyWith(error: e.toString());
       return null;
@@ -163,7 +186,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     }
   }
 
-  Future<void> contribute(String id, double amount) async {
+  Future<void> contribute(String id, double amount, {DateTime? paidOn}) async {
     // Optimistic update: increment paidAmount locally
     state = state.copyWith(
       records: state.records.map((r) {
@@ -173,7 +196,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
       }).toList(),
     );
     try {
-      final updated = await ApiService.contributeAmanah(id, amount);
+      final updated = await ApiService.contributeAmanah(id, amount, paidOn: paidOn);
       state = state.copyWith(records: _sortedReplace(state.records, updated));
       _goalsMayHaveMoved();
     } catch (e) {

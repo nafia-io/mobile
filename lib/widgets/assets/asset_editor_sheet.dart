@@ -10,6 +10,7 @@ import '../../providers/data_refresh.dart';
 import '../../providers/user_assets_provider.dart';
 import '../../utils/category_color.dart';
 import '../../utils/currency_format.dart';
+import '../amount_input.dart';
 import '../currency_picker_sheet.dart';
 import '../date_picker_field.dart';
 import '../top_toast.dart';
@@ -235,20 +236,11 @@ class _AssetEditorSheetState extends ConsumerState<_AssetEditorSheet> {
               ],
               _fieldLabel(context, 'VALUE (${currencySymbolFor(_currency)})'),
               const SizedBox(height: 6),
-              _textField(
+              AmountInput(
                 controller: _valueCtrl,
+                currencyCode: _currency,
                 hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                validator: (v) {
-                  final d = double.tryParse(v ?? '');
-                  if (d == null || d <= 0) return 'Enter a valid value > 0';
-                  return null;
-                },
+                validator: (d) => d == null || d <= 0 ? 'Enter a valid value > 0' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, 'PURCHASE DATE (OPTIONAL)'),

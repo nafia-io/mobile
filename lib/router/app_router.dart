@@ -28,6 +28,8 @@ import '../screens/notification_settings_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/zakat_screen.dart';
+import '../models/goal.dart' show GoalType;
+import '../screens/goal_create_screen.dart';
 import '../screens/goals_screen.dart';
 import '../screens/goal_detail_screen.dart';
 import '../screens/review_screen.dart';
@@ -223,6 +225,20 @@ final goRouter = GoRouter(
         autoOpenAddSheet: state.uri.queryParameters['action'] == 'add',
       ),
       routes: [
+        // Before ':id', or "new" would be read as a goal id.
+        GoRoute(
+          path: 'new',
+          parentNavigatorKey: _rootNavigatorKey,
+          pageBuilder: (context, state) => MaterialPage(
+            fullscreenDialog: true,
+            child: GoalCreateScreen(
+              amanahId: state.uri.queryParameters['amanahId'],
+              initialType: state.uri.queryParameters['type'] == 'paydown'
+                  ? GoalType.paydown
+                  : null,
+            ),
+          ),
+        ),
         GoRoute(
           path: ':id',
           parentNavigatorKey: _rootNavigatorKey,

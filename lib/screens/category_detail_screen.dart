@@ -2,16 +2,13 @@ import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import '../utils/calendar_date.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../models/spending_series.dart';
-import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budgets_provider.dart';
 import '../providers/categories_provider.dart';
-import '../providers/category_transactions_provider.dart';
+import '../providers/scoped_transactions_provider.dart';
 import '../providers/insights_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
@@ -20,11 +17,8 @@ import '../widgets/budgets/budget_amount_sheet.dart';
 import '../widgets/budgets/budget_history_chart.dart';
 import '../widgets/budgets/budget_options_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
-import '../widgets/empty_state_placeholder.dart';
 import '../widgets/top_toast.dart';
-import '../widgets/transaction_detail_sheet.dart';
-import '../widgets/transaction_skeletons.dart';
-import '../widgets/wallet_transaction_card.dart';
+import '../widgets/scoped_transaction_slivers.dart';
 import '../widgets/category_detail/category_detail_widgets.dart';
 
 import '../widgets/glass_card.dart';
@@ -40,31 +34,6 @@ class CategoryDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
-  static String _dateLabel(DateTime date) => relativeDayLabel(date, (d) {
-    final pattern = d.year == DateTime.now().year
-        ? 'EEEE, MMMM d'
-        : 'EEEE, MMMM d, yyyy';
-    return DateFormat(pattern).format(d);
-  });
-
-  /// Builds the flat list of items (date-header strings + transactions) for the sliver.
-  List<Object> _buildItems(List<Transaction> transactions, bool isLoadingMore) {
-    final items = <Object>[];
-    String? lastLabel;
-    for (final tx in transactions) {
-      final label = _dateLabel(tx.date);
-      if (label != lastLabel) {
-        items.add(label);
-        lastLabel = label;
-      }
-      items.add(tx);
-    }
-    if (isLoadingMore) {
-      for (var i = 0; i < 3; i++) items.add(_SkeletonSentinel(i));
-    }
-    return items;
-  }
-
   @override
   Widget build(BuildContext context) {
     final category = resolveBudgetCategory(
@@ -143,10 +112,6 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
           (HSLColor.fromColor(color).lightness + 0.1).clamp(0.0, 1.0),
         )
         .toColor();
-
-    final items = txState.isLoading
-        ? <Object>[]
-        : _buildItems(txState.transactions, txState.isLoadingMore);
 
     void openAmountSheet({Budget? existing}) {
       showBudgetAmountSheet(
@@ -362,164 +327,20 @@ class _CategoryDetailScreenState extends ConsumerState<CategoryDetailScreen> {
                   ),
                 ),
 
-              // ── Transactions section header ──────────────────────────────
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
-                  child: Row(
-                    children: [
-                      Text(
-                        'TRANSACTIONS',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: context.nc.textMuted,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                      if (!txState.isLoading &&
-                          txState.transactions.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.nc.muted,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            '${txState.transactions.length}${txState.hasMore ? '+' : ''}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: context.nc.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+              // ── Transactions ─────────────────────────────────────────────
+              ScopedTransactionSlivers(
+                state: txState,
+                onRemoved: (id) => ref.read(categoryTransactionsProvider(widget.item.categoryId).notifier).finishRemoval(id),
+                emptySubtitle: 'Transactions in this category will show up here.',
+                showCategory: false,
+                // This list includes rows the category's own spent figure above leaves out —
+                // say so on the row.
+                showKind: true,
               ),
-
-              // ── Initial skeleton ────────────────────────────────────────
-              if (txState.isLoading)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (_, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: i % 4 == 0
-                            ? SkeletonDateHeader(wide: i == 0)
-                            : const TransactionSkeleton(),
-                      ),
-                      childCount: 8,
-                    ),
-                  ),
-                )
-              // ── Error ────────────────────────────────────────────────────
-              // SliverFillRemaining + Center rather than a boxed-in
-              // SliverToBoxAdapter — that left the empty/error card pinned
-              // right under the TRANSACTIONS label instead of centered in
-              // whatever space is actually left below it.
-              else if (txState.error != null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                    child: Center(
-                      child: CategoryEmptyBox(
-                        icon: Icons.wifi_off_rounded,
-                        message: 'Could not load transactions',
-                      ),
-                    ),
-                  ),
-                )
-              // ── Empty ────────────────────────────────────────────────────
-              // The app's shared standard placeholder (icon circle + title +
-              // subtitle — see EmptyStatePlaceholder), not CategoryEmptyBox's
-              // bordered card, matching the same shape used for e.g. the
-              // Accounts screen's "no accounts connected" state.
-              else if (txState.transactions.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                    child: const Center(
-                      child: EmptyStatePlaceholder(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'No transactions yet',
-                        subtitle:
-                            'Transactions in this category will show up here.',
-                      ),
-                    ),
-                  ),
-                )
-              // ── Transaction list ─────────────────────────────────────────
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    0,
-                    20,
-                    MediaQuery.of(context).padding.bottom + 120,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((_, i) {
-                      final item = items[i];
-
-                      if (item is String) {
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            top: i == 0 ? 4 : 20,
-                            bottom: 10,
-                          ),
-                          child: Text(
-                            item,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: context.nc.textSecondary,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        );
-                      }
-
-                      if (item is _SkeletonSentinel) {
-                        return const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
-                          child: TransactionSkeleton(),
-                        );
-                      }
-
-                      final tx = item as Transaction;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: WalletTransactionCard(
-                          tx: tx,
-                          showCategory: false,
-                          // This list includes rows the category's own spent
-                          // figure above leaves out — say so on the row.
-                          showKind: true,
-                          onTap: () => showTransactionDetail(context, tx),
-                        ),
-                      );
-                    }, childCount: items.length),
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _SkeletonSentinel {
-  final int index;
-  const _SkeletonSentinel(this.index);
 }

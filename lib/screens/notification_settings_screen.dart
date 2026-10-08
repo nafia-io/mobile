@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../models/notification_preferences.dart';
+import '../providers/goal_emails_provider.dart';
 import '../providers/push_provider.dart';
 import '../services/push/push_service.dart';
 import '../widgets/fetch_error.dart';
@@ -139,6 +140,18 @@ class _NotificationSettingsBody extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
+        const SizedBox(height: 10),
+        Text(
+          'EMAIL',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: context.nc.textMuted,
+          ),
+        ),
+        const SizedBox(height: 10),
+        const GoalEmailsRow(),
       ],
     );
   }
@@ -293,6 +306,31 @@ class _NotificationSettingsSkeletonState
           );
         },
       ),
+    );
+  }
+}
+
+/// The monthly goals email: independent of push permission, since it is email.
+class GoalEmailsRow extends ConsumerWidget {
+  const GoalEmailsRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(goalEmailsProvider);
+    final ready = state.hasValue;
+    return SwitchRow(
+      title: 'Monthly goals email',
+      subtitle: 'A summary of your goals and debts after each month closes',
+      value: state.value ?? true,
+      enabled: ready,
+      onChanged: !ready
+          ? (_) {}
+          : (enabled) async {
+              final ok = await ref.read(goalEmailsProvider.notifier).set(enabled);
+              if (!ok && context.mounted) {
+                showTopToast(context, message: "Couldn't save that change. Please try again.");
+              }
+            },
     );
   }
 }

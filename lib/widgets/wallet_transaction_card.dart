@@ -80,6 +80,11 @@ class WalletTransactionCard extends ConsumerWidget {
   final bool showSeenState;
   final VoidCallback? onLongPress;
 
+  /// Draws this icon on the plate instead of a merchant logo or the category's, in the brand colour.
+  /// For a row that is not a bank transaction at all (a payment typed in by hand), so it reads as part
+  /// of the same list but is plainly not one of the bank's.
+  final IconData? iconOverride;
+
   const WalletTransactionCard({
     super.key,
     required this.tx,
@@ -93,6 +98,7 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showKind = false,
     this.showSeenState = false,
     this.onLongPress,
+    this.iconOverride,
   });
 
   bool get _unseen => showSeenState && !tx.seen;
@@ -210,7 +216,8 @@ class WalletTransactionCard extends ConsumerWidget {
         ? Icons.swap_horiz_rounded
         : (isIncome ? Icons.credit_card_outlined : categoryIcon(category));
     // A matched card payment: no visual merchant icon makes sense for it.
-    var iconUrl = isTransfer ? null : tx.categoryIconUrl;
+    var iconUrl = isTransfer || iconOverride != null ? null : tx.categoryIconUrl;
+    if (iconOverride != null) color = context.nc.brandAccent;
     // No real merchant logo (none at all, or only Plaid's generic category
     // disc): draw the user's own category — its icon and colour, tinted — so a
     // row with nothing better to show still reads as belonging to its category.
@@ -238,7 +245,9 @@ class WalletTransactionCard extends ConsumerWidget {
     // skeleton until it is there, so the row never waits for it), and the
     // category's Material glyph when the row has no subcategory or the server
     // has no art for it. A transfer is neither, and keeps its own arrows.
-    final Widget fallbackGlyph = isTransfer || tx.subcategoryId == null
+    final Widget fallbackGlyph = iconOverride != null
+        ? Icon(iconOverride, color: color, size: 22)
+        : isTransfer || tx.subcategoryId == null
         ? Icon(icon, color: color, size: 22)
         : CategoryGlyph(
             subcategoryId: tx.subcategoryId,

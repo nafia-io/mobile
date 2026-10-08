@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
+import 'package:nafia/models/goal.dart';
 import 'package:nafia/models/transaction.dart';
 import 'package:nafia/models/review.dart';
 import 'package:nafia/providers/categories_provider.dart';
+import 'package:nafia/providers/goals_provider.dart';
 import 'package:nafia/providers/transaction_edits.dart';
 import 'package:nafia/providers/review_provider.dart';
 import 'package:nafia/providers/transactions_provider.dart';
 import 'package:nafia/services/root_container.dart';
 import 'package:nafia/widgets/top_toast.dart';
+import 'package:nafia/widgets/goal_icon.dart';
 import 'package:nafia/widgets/nafia_switch.dart';
 import 'package:nafia/widgets/transaction_detail_sheet.dart';
 
@@ -21,6 +25,30 @@ class _StubCategories extends CategoriesNotifier {
   @override
   CategoriesState build() => const CategoriesState();
 }
+
+class _Goals extends GoalsNotifier {
+  final List<Goal> goals;
+  _Goals(this.goals);
+  @override
+  GoalsState build() => GoalsState(goals: goals, isLoading: false);
+}
+
+Goal _goal(String id, String name, {String? icon, String emoji = '🎯'}) => Goal(
+  id: id,
+  userId: 'u',
+  name: name,
+  emoji: emoji,
+  icon: icon,
+  targetAmount: 1000,
+  allocationPercent: 0,
+  priority: 1,
+  initialAmount: 0,
+  currentAmount: 0,
+  flowAmount: 0,
+  confirmedAmount: 0,
+  totalSpent: 0,
+  createdAt: 0,
+);
 
 class _AlwaysOnReviewMode extends ReviewModeNotifier {
   @override
@@ -66,6 +94,7 @@ void main() {
     Transaction tx, {
     Size logicalSize = const Size(450, 1200),
     double topInset = 0,
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = logicalSize * 2;
     tester.view.devicePixelRatio = 2.0;
@@ -74,7 +103,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new)],
+        overrides: [categoriesConfigProvider.overrideWith(_StubCategories.new), ...overrides],
         child: MaterialApp(
           theme: NafiaTheme.light,
           home: Builder(
@@ -188,6 +217,40 @@ void main() {
     expect(find.text('More options'), findsNothing);
     expect(find.text('Count as Sadaqah'), findsNothing);
     expect(find.byType(NafiaSwitch), findsNothing);
+  });
+
+  group('linking to a goal', () {
+    final hajj = _goal('g1', 'Hajj fund', icon: 'hajj');
+    final old = _goal('g2', 'Old car', emoji: '🚗'); // made before goals had icons
+    List<Override> goals() => [goalsProvider.overrideWith(() => _Goals([hajj, old]))];
+
+    testWidgets('the linked row shows the goal\'s own icon and just its name', (tester) async {
+      await open(tester, seed(goalId: 'g1'), overrides: goals());
+      expect(find.text('Hajj fund'), findsOneWidget);
+      expect(find.text('🎯 Hajj fund'), findsNothing, reason: 'no emoji pasted in front of the name');
+      final badge = tester.widget<GoalIconBadge>(find.byType(GoalIconBadge));
+      expect(badge.icon, GoalIcon.hajj);
+      expect(tester.getSize(find.byType(GoalIconBadge)), const Size(34, 34));
+    });
+
+    testWidgets('a goal that is not linked leaves the plain flag', (tester) async {
+      await open(tester, seed(), overrides: goals());
+      expect(find.text('Not linked'), findsOneWidget);
+      expect(find.byType(GoalIconBadge), findsNothing);
+      expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+    });
+
+    testWidgets('the picker draws each goal with its icon, and an emoji only for one that has none', (tester) async {
+      await open(tester, seed(), overrides: goals());
+      await tester.tap(find.text('Link to a Goal'));
+      await tester.pumpAndSettle();
+      final badges = tester.widgetList<GoalIconBadge>(find.byType(GoalIconBadge)).toList();
+      expect(badges.length, 2);
+      expect(badges.map((b) => b.icon), [GoalIcon.hajj, isNull]);
+      expect(find.text('🎯'), findsNothing, reason: 'the old emoji tile is gone for a goal with an icon');
+      expect(find.text('🚗'), findsOneWidget, reason: 'a goal from before icons still reads');
+      expect(tester.getSize(find.byType(GoalIconBadge).first), const Size(40, 40));
+    });
   });
 
   testWidgets('sadaqah reads as the transaction\'s type', (tester) async {

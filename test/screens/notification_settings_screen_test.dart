@@ -3,6 +3,7 @@ import 'package:nafia/config/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/notification_preferences.dart';
+import 'package:nafia/providers/goal_emails_provider.dart';
 import 'package:nafia/providers/push_provider.dart';
 import 'package:nafia/screens/notification_settings_screen.dart';
 import 'package:nafia/services/push/push_service.dart';
@@ -58,6 +59,10 @@ class _RecordingPushSettingsNotifier extends PushSettingsNotifier {
 }
 
 void main() {
+  setUp(() {
+    GoalEmailsNotifier.fetchApi = () async => true;
+  });
+
   // Every fixture below passes preferences.notificationsEnabled as it would
   // actually arrive after PushSettingsNotifier.fetch() has run —
   // reconcilePreferences() (tested directly in push_provider_test.dart)
@@ -90,6 +95,7 @@ void main() {
       expect(find.text('Allow notifications'), findsOneWidget);
       final switches = tester
           .widgetList<SwitchRow>(find.byType(SwitchRow))
+          .where((r) => r.title != 'Monthly goals email')
           .toList();
       final masterSwitch = switches.first;
       expect(masterSwitch.value, isFalse);
@@ -160,6 +166,7 @@ void main() {
       );
       final switches = tester
           .widgetList<SwitchRow>(find.byType(SwitchRow))
+          .where((r) => r.title != 'Monthly goals email')
           .toList();
       final masterSwitch = switches.first;
       expect(masterSwitch.value, isTrue);
@@ -261,7 +268,11 @@ void main() {
       expect(row.value, isTrue, reason: 'unset topics default to on');
       expect(row.enabled, isTrue);
       expect(
-        tester.widgetList<SwitchRow>(find.byType(SwitchRow)).last.title,
+        tester
+            .widgetList<SwitchRow>(find.byType(SwitchRow))
+            .where((r) => r.title != 'Monthly goals email')
+            .last
+            .title,
         'Transaction review',
       );
     },
@@ -327,6 +338,11 @@ void main() {
             )
             .value,
         isFalse,
+      );
+      await tester.dragUntilVisible(
+        find.text('Transactions & payments'),
+        find.byType(Scrollable),
+        const Offset(0, 300),
       );
       expect(
         tester

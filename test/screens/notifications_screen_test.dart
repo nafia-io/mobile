@@ -189,7 +189,9 @@ void main() {
   testWidgets('rows from the same calendar day sit under one day header', (
     tester,
   ) async {
-    final day = DateTime.now().subtract(const Duration(days: 40));
+    // Anchored at 09:00 so "+3 hours" stays on the same calendar day whatever time the suite runs.
+    final then = DateTime.now().subtract(const Duration(days: 40));
+    final day = DateTime(then.year, then.month, then.day, 9);
     await pump(
       tester,
       pages: [

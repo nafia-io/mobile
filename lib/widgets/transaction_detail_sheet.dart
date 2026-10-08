@@ -33,6 +33,7 @@ import '../utils/transaction_display.dart';
 import 'categories/category_picker_sheet.dart';
 import 'category_glyph.dart';
 import 'copyable_line.dart';
+import 'goal_icon.dart';
 import 'nafia_switch.dart';
 import 'top_toast.dart';
 import 'skeleton_text.dart';
@@ -630,6 +631,10 @@ class _ActionRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool busy;
 
+  /// Replaces the round icon plate, for a row that has a picture of its own to show (a linked
+  /// goal's badge). It is the same 34pt as the plate, so the rows still line up.
+  final Widget? leading;
+
   const _ActionRow({
     required this.icon,
     required this.iconColor,
@@ -638,6 +643,7 @@ class _ActionRow extends StatelessWidget {
     required this.trailing,
     required this.onTap,
     this.busy = false,
+    this.leading,
   });
 
   @override
@@ -653,15 +659,16 @@ class _ActionRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 16, color: iconColor),
-                ),
+                leading ??
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 16, color: iconColor),
+                    ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1091,9 +1098,8 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       icon: Icons.flag_outlined,
       iconColor: linkedGoal != null ? NafiaColors.brand : context.nc.textMuted,
       title: 'Link to a Goal',
-      subtitle: linkedGoal != null
-          ? '${linkedGoal.emoji} ${linkedGoal.name}'
-          : 'Not linked',
+      leading: linkedGoal == null ? null : GoalIconBadge.forGoal(linkedGoal, size: 34),
+      subtitle: linkedGoal?.name ?? 'Not linked',
       trailing: const _RowChevron(),
       onTap: _openPicker,
       busy: _busy,
@@ -1194,20 +1200,7 @@ Future<String?> _showGoalPicker(
                 final isSelected = goal.id == currentGoalId;
                 return ListTile(
                   onTap: () => Navigator.pop(sheetCtx, goal.id),
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: NafiaColors.brand.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: Text(
-                        goal.emoji,
-                        style: const TextStyle(fontSize: 18),
-                      ),
-                    ),
-                  ),
+                  leading: GoalIconBadge.forGoal(goal, size: 40),
                   title: Text(
                     goal.name,
                     style: TextStyle(

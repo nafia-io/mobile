@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/goal.dart';
+import 'package:nafia/widgets/goal_icon.dart';
 import 'package:nafia/widgets/goals/goals_widgets.dart';
 
-Goal _goal({DateTime? targetDate}) => Goal(
+Goal _goal({DateTime? targetDate, GoalType type = GoalType.save}) => Goal(
   id: 'g1',
   userId: 'u1',
   name: 'Car',
@@ -19,12 +20,15 @@ Goal _goal({DateTime? targetDate}) => Goal(
   totalSpent: 0,
   createdAt: 0,
   targetDate: targetDate,
+  type: type,
 );
 
 class _Captured {
   DateTime? targetDate;
   bool? clearTargetDate;
   bool called = false;
+  String? icon;
+  double? targetAmount;
 }
 
 Future<_Captured> _pump(WidgetTester tester, {Goal? existing}) async {
@@ -47,9 +51,12 @@ Future<_Captured> _pump(WidgetTester tester, {Goal? existing}) async {
                   required initialAmount,
                   targetDate,
                   clearTargetDate = false,
+                  icon,
                 }) async {
                   captured
                     ..called = true
+                    ..icon = icon
+                    ..targetAmount = targetAmount
                     ..targetDate = targetDate
                     ..clearTargetDate = clearTargetDate;
                   return existing;
@@ -115,5 +122,42 @@ void main() {
     expect(captured.called, isTrue);
     expect(captured.targetDate, isNull);
     expect(captured.clearTargetDate, isFalse);
+  });
+
+  testWidgets('picking an icon on an edit sends its slug', (tester) async {
+    final captured = await _pump(tester, existing: _goal());
+
+    await tester.tap(find.byType(GoalIconBadge).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Pick an icon'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Hajj'));
+    await tester.pumpAndSettle();
+    await tapButton(tester, 'Save Changes');
+
+    expect(captured.icon, 'hajj');
+  });
+
+  testWidgets('an edit that does not touch the icon sends none', (
+    tester,
+  ) async {
+    final captured = await _pump(tester, existing: _goal());
+    await tapButton(tester, 'Save Changes');
+    expect(captured.icon, isNull);
+  });
+
+  testWidgets('a pay-down goal offers no amount fields and keeps its target', (
+    tester,
+  ) async {
+    final captured = await _pump(
+      tester,
+      existing: _goal(type: GoalType.paydown),
+    );
+
+    expect(find.text('Target amount'), findsNothing);
+    expect(find.text('I already have (optional)'), findsNothing);
+    await tapButton(tester, 'Save Changes');
+
+    expect(captured.called, isTrue);
+    expect(captured.targetAmount, 5000);
   });
 }

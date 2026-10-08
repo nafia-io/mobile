@@ -23,13 +23,13 @@ void main() {
     );
   });
 
-  test('the contribution label uses the record\'s own currency', () {
-    expect(
-      source.contains(
-        'CONTRIBUTION AMOUNT (\${currencySymbolFor(widget.record.currency)})',
-      ),
-      isTrue,
-    );
+  test('the contribution sheet is given the record\'s own currency', () {
+    // The shared sheet (widgets/contribution_sheet.dart) shows that currency's symbol and caps the
+    // amount at what is owed in it; contribution_sheet_test and the goal screen test (a £ debt)
+    // pin what it does with it.
+    expect(source.contains('showContributionSheet('), isTrue);
+    expect(source.contains('currency: record.currency,'), isTrue);
+    expect(source.contains('remaining: record.amount - record.paidAmount,'), isTrue);
   });
 
   test('the record sheet label uses the currency it will be saved in', () {

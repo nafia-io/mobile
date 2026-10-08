@@ -7,7 +7,7 @@ import 'package:nafia/models/category.dart';
 import 'package:nafia/models/spending_series.dart';
 import 'package:nafia/providers/budgets_provider.dart';
 import 'package:nafia/providers/categories_provider.dart';
-import 'package:nafia/providers/category_transactions_provider.dart';
+import 'package:nafia/providers/scoped_transactions_provider.dart';
 import 'package:nafia/providers/insights_provider.dart';
 import 'package:nafia/providers/monthly_summary_provider.dart';
 import 'package:nafia/screens/category_detail_screen.dart';
@@ -37,13 +37,7 @@ class _EmptyCategoryTransactionsNotifier extends CategoryTransactionsNotifier {
   _EmptyCategoryTransactionsNotifier(super.categoryId);
 
   @override
-  CategoryTransactionsState build() => const CategoryTransactionsState(
-    transactions: [],
-    isLoading: false,
-    isLoadingMore: false,
-    hasMore: false,
-    page: 0,
-  );
+  CategoryTransactionsState build() => const CategoryTransactionsState(isLoading: false);
 }
 
 const _dining = Category(id: 'dining', name: 'Dining');

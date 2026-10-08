@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../utils/currencies.dart';
 import '../../utils/currency_format.dart';
+import '../amount_input.dart';
+import '../contribution_sheet.dart';
 import '../currency_picker_sheet.dart';
 import '../date_picker_field.dart';
 import '../../utils/calendar_date.dart';
@@ -16,6 +18,7 @@ import '../../models/amanah.dart';
 import '../../models/sadaqah_feed_item.dart';
 import '../../providers/amanah_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/goals_provider.dart';
 import '../../providers/sadaqah_provider.dart';
 import '../action_sheet_menu.dart';
 import '../animated_sliver_list.dart';
@@ -33,6 +36,8 @@ import '../transaction_skeletons.dart';
 import '../wallet_transaction_card.dart';
 
 import '../glass_card.dart';
+import '../goal_icon.dart';
+import '../nafia_switch.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sub-tab enum (still public for deen_screen.dart)
@@ -237,7 +242,7 @@ void showAmanahRecordSheet(
         type: type,
         existing: record,
         currency: record?.currency ?? ref.watch(primaryCurrencyProvider),
-        onSave: (desc, amount, counterparty, dueDate, notes, currency) async {
+        onSave: (desc, amount, counterparty, dueDate, notes, currency, createGoal) async {
           if (record != null) {
             // Currency is set once at creation — the server ignores it on
             // update, so it isn't forwarded here.
@@ -262,6 +267,7 @@ void showAmanahRecordSheet(
                   dueDate: dueDate,
                   notes: notes,
                   currency: currency,
+                  createGoal: createGoal,
                 );
           }
         },
@@ -615,13 +621,13 @@ class _SectionLabel extends StatelessWidget {
 // avatar carries the debt/loan direction instead.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _AmanaCard extends StatelessWidget {
+class _AmanaCard extends ConsumerWidget {
   final AmanahRecord record;
 
   const _AmanaCard({required this.record});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDebt = record.type == AmanahType.DEBT_OWED;
     final accent = _cardAccentColor(context, record.type);
     final partly = record.paidAmount > 0;
@@ -762,9 +768,125 @@ class _AmanaCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (isDebt && !record.isPaid) ...[
+              const SizedBox(height: 12),
+              record.goalId != null
+                  ? _DebtGoalChip(record: record)
+                  : _CreateDebtGoal(record: record),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A debt that has a pay-down goal says so, and opens it. Its monthly plan is that goal's.
+class _DebtGoalChip extends ConsumerWidget {
+  final AmanahRecord record;
+  const _DebtGoalChip({required this.record});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goal = ref.watch(
+      goalsProvider.select(
+        (s) => s.goals.where((g) => g.id == record.goalId).firstOrNull,
+      ),
+    );
+    final teal = GoalTone.teal.color(context);
+    final plan = goal?.plan;
+    return Semantics(
+      button: true,
+      label: 'Open the pay-down goal',
+      child: GestureDetector(
+        key: const Key('debt-goal-chip'),
+        onTap: () => context.push('/goals/${record.goalId}'),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
+          decoration: BoxDecoration(
+            color: teal.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              GoalIconBadge(icon: GoalIcon.debtFree, size: 30),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  goal == null
+                      ? 'Pay-down goal'
+                      : plan != null && plan.monthlyTarget > 0
+                          ? 'Goal · ${goal.name} · ${_fmtAmount(plan.monthlyTarget, goal.currency)} a month'
+                          : 'Goal · ${goal.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: teal,
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: teal),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A debt with no goal: why a date helps, and one tap to make the goal.
+class _CreateDebtGoal extends StatelessWidget {
+  final AmanahRecord record;
+  const _CreateDebtGoal({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (record.dueDate == null)
+          Container(
+            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: nc.goldLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 16, color: NafiaColors.gold),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'No date, so the whole balance is set aside from every month until it\u2019s paid. A date spreads it out.',
+                    style: TextStyle(fontSize: 11.5, height: 1.4, color: nc.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SizedBox(
+          width: double.infinity,
+          height: 44,
+          child: OutlinedButton.icon(
+            key: const Key('debt-create-goal'),
+            onPressed: () => context.push('/goals/new?amanahId=${record.id}'),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Create a pay-down goal'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(64, 44),
+              foregroundColor: nc.brandAccent,
+              side: BorderSide(color: nc.brandAccent, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1076,6 +1198,26 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
                 ),
                 divider,
               ],
+              if (isDebt && !record.isPaid) ...[
+                ActionSheetMenuRow(
+                  icon: Icons.flag_outlined,
+                  iconBackground: GoalTone.teal.color(modalCtx).withValues(alpha: 0.12),
+                  iconColor: GoalTone.teal.color(modalCtx),
+                  title: record.goalId == null ? 'Pay down with a goal' : 'View goal',
+                  subtitle: record.goalId == null
+                      ? 'Spread it over the months to its due date'
+                      : 'See the plan and what has been paid',
+                  onTap: () {
+                    Navigator.of(modalCtx).pop();
+                    context.push(
+                      record.goalId == null
+                          ? '/goals/new?amanahId=${record.id}'
+                          : '/goals/${record.goalId}',
+                    );
+                  },
+                ),
+                divider,
+              ],
               ActionSheetMenuRow(
                 icon: Icons.edit_outlined,
                 iconBackground: NafiaColors.brand.withValues(alpha: 0.10),
@@ -1151,245 +1293,19 @@ void _showContributionSheet(
   AmanahRecord record,
   AmanahNotifier notifier,
 ) {
-  showModalBottomSheet(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _ContributionSheet(
-      record: record,
-      onSave: (amount) => notifier.contribute(record.id, amount),
-    ),
+  showContributionSheet(
+    context,
+    title: record.description,
+    paidLine: '${_fmtAmount(record.paidAmount, record.currency)} paid of ${_fmtAmount(record.amount, record.currency)}',
+    currency: record.currency,
+    remaining: record.amount - record.paidAmount,
+    accent: switch (record.type) {
+      AmanahType.DEBT_OWED => context.nc.negative,
+      AmanahType.LOAN_GIVEN => NafiaColors.brand,
+      AmanahType.PLEDGE => NafiaColors.gold,
+    },
+    onSave: (amount, paidOn) => notifier.contribute(record.id, amount, paidOn: paidOn),
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Progress bar
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ProgressBar extends StatelessWidget {
-  final double progress; // 0.0 – 1.0
-  final Color color;
-
-  const _ProgressBar({required this.progress, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = (progress * 100).round();
-    return Row(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 5,
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: context.nc.borderLight,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '$pct%',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: color,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Contribution Sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ContributionSheet extends StatefulWidget {
-  final AmanahRecord record;
-  final Future<void> Function(double amount) onSave;
-
-  const _ContributionSheet({required this.record, required this.onSave});
-
-  @override
-  State<_ContributionSheet> createState() => _ContributionSheetState();
-}
-
-class _ContributionSheetState extends State<_ContributionSheet> {
-  final _amountCtrl = TextEditingController();
-  bool _saving = false;
-  bool _isValid = false;
-
-  double get _remaining => widget.record.amount - widget.record.paidAmount;
-
-  @override
-  void initState() {
-    super.initState();
-    _amountCtrl.addListener(_checkValidity);
-  }
-
-  void _checkValidity() {
-    final val = double.tryParse(_amountCtrl.text) ?? 0;
-    final valid = val > 0 && val <= _remaining;
-    if (valid != _isValid) setState(() => _isValid = valid);
-  }
-
-  @override
-  void dispose() {
-    _amountCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    final accentColor = _accentColorFor(widget.record.type);
-    final fmt = _fmtAmount(widget.record.amount, widget.record.currency);
-    final paidFmt = _fmtAmount(
-      widget.record.paidAmount,
-      widget.record.currency,
-    );
-    final remainFmt = _fmtAmount(_remaining, widget.record.currency);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: context.nc.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.nc.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              widget.record.description,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: context.nc.textPrimary,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$paidFmt paid of $fmt',
-              style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            _ProgressBar(progress: widget.record.progress, color: accentColor),
-            const SizedBox(height: 24),
-            // A contribution pays down *this* debt, and the server never restamps the
-            // row's currency — so the figure typed here is in the record's currency,
-            // not whatever the user currently reports in.
-            _fieldLabel(
-              context,
-              'CONTRIBUTION AMOUNT (${currencySymbolFor(widget.record.currency)})',
-            ),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _amountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-              ],
-              autofocus: true,
-              style: TextStyle(fontSize: 15, color: context.nc.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Max $remainFmt remaining',
-                hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
-                filled: true,
-                fillColor: context.nc.muted,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton(
-                onPressed: (_saving || !_isValid) ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: accentColor.withValues(alpha: 0.35),
-                  disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Text(
-                        'Save Contribution',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _submit() async {
-    setState(() => _saving = true);
-    try {
-      await widget.onSave(double.parse(_amountCtrl.text));
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Color _accentColorFor(AmanahType type) {
-    switch (type) {
-      case AmanahType.DEBT_OWED:
-        return context.nc.negative;
-      case AmanahType.LOAN_GIVEN:
-        return NafiaColors.brand;
-      case AmanahType.PLEDGE:
-        return NafiaColors.gold;
-    }
-  }
-
-  String _fmtAmount(double v, String currency) => formatAmount(v, currency);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1406,6 +1322,7 @@ class _RecordSheet extends StatefulWidget {
     String? dueDate,
     String? notes,
     String currency,
+    bool createGoal,
   )
   onSave;
 
@@ -1432,6 +1349,7 @@ class _RecordSheetState extends State<_RecordSheet> {
   final _notesCtrl = TextEditingController();
   DateTime? _dueDate;
   late String _currency = widget.currency;
+  bool _createGoal = false;
   bool _saving = false;
   bool _isValid = false;
   final _formKey = GlobalKey<FormState>();
@@ -1460,7 +1378,8 @@ class _RecordSheetState extends State<_RecordSheet> {
         _descCtrl.text.trim().isNotEmpty &&
         (double.tryParse(_amountCtrl.text) ?? 0) > 0 &&
         _counterpartyCtrl.text.trim().isNotEmpty;
-    if (valid != _isValid) setState(() => _isValid = valid);
+    // The pay-down toggle shows a live figure from the amount, so it follows every keystroke.
+    if (valid != _isValid || _createGoal) setState(() => _isValid = valid);
   }
 
   @override
@@ -1590,20 +1509,11 @@ class _RecordSheetState extends State<_RecordSheet> {
               ],
               _fieldLabel(context, 'AMOUNT (${currencySymbolFor(_currency)})'),
               const SizedBox(height: 6),
-              _buildTextField(
+              AmountInput(
                 controller: _amountCtrl,
+                currencyCode: _currency,
                 hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                validator: (v) {
-                  final d = double.tryParse(v ?? '');
-                  if (d == null || d <= 0) return 'Enter a valid amount > 0';
-                  return null;
-                },
+                validator: (d) => d == null || d <= 0 ? 'Enter a valid amount > 0' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, counterpartyLabel),
@@ -1621,6 +1531,16 @@ class _RecordSheetState extends State<_RecordSheet> {
                 date: _dueDate,
                 onChanged: (d) => setState(() => _dueDate = d),
               ),
+              if (!isEdit && widget.type == AmanahType.DEBT_OWED) ...[
+                const SizedBox(height: 16),
+                _PayDownGoalToggle(
+                  on: _createGoal,
+                  amount: double.tryParse(_amountCtrl.text),
+                  dueDate: _dueDate,
+                  currency: _currency,
+                  onChanged: (v) => setState(() => _createGoal = v),
+                ),
+              ],
               const SizedBox(height: 16),
               _fieldLabel(context, 'NOTES (OPTIONAL)'),
               const SizedBox(height: 6),
@@ -1686,6 +1606,7 @@ class _RecordSheetState extends State<_RecordSheet> {
         dueDateStr,
         _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         _currency,
+        _createGoal && widget.type == AmanahType.DEBT_OWED && widget.existing == null,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -2774,6 +2695,87 @@ class ZakatTabContent extends StatelessWidget {
             'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
         buttonLabel: 'Open Zakat',
         onButtonTap: onNavigate,
+      ),
+    );
+  }
+}
+
+
+/// "Create a pay-down goal" under the date, with the monthly amount it would mean, worked out here
+/// (the debt's own amount over the months to its date) so the figure appears as the user types. The
+/// server makes the goal and its real plan when the debt is saved.
+class _PayDownGoalToggle extends StatelessWidget {
+  final bool on;
+  final double? amount;
+  final DateTime? dueDate;
+  final String currency;
+  final ValueChanged<bool> onChanged;
+
+  const _PayDownGoalToggle({
+    required this.on,
+    required this.amount,
+    required this.dueDate,
+    required this.currency,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    final teal = GoalTone.teal.color(context);
+    final due = dueDate;
+    final now = DateTime.now();
+    final months = due == null
+        ? null
+        : ((due.year - now.year) * 12 + due.month - now.month + 1).clamp(1, 1200);
+    final monthly = (amount != null && amount! > 0 && months != null) ? amount! / months : null;
+    return Container(
+      key: const Key('amanah-paydown-toggle'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: teal.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: teal.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GoalIconBadge(icon: GoalIcon.debtFree, size: 34),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Create a pay-down goal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: nc.textPrimary)),
+                    Text('Track it with a monthly plan', style: TextStyle(fontSize: 11.5, color: nc.textSecondary)),
+                  ],
+                ),
+              ),
+              NafiaSwitch(value: on, onChanged: onChanged),
+            ],
+          ),
+          if (on) ...[
+            const SizedBox(height: 10),
+            if (monthly != null)
+              Text(
+                '${_fmtAmount(monthly, currency)} a month for $months ${months == 1 ? 'month' : 'months'}',
+                key: const Key('amanah-paydown-monthly'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: nc.textPrimary),
+              )
+            else
+              Text(
+                'Add a payback date to spread it over the months.',
+                style: TextStyle(fontSize: 12, color: nc.textSecondary),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              'Payments you link to the goal update this debt.',
+              style: TextStyle(fontSize: 11.5, color: nc.textSecondary),
+            ),
+          ],
+        ],
       ),
     );
   }

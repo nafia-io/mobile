@@ -31,6 +31,9 @@ class AmanahRecord {
   /// True when this row can't contribute to a converted total.
   bool get incomplete => reportingAmount == null;
 
+  /// The live pay-down goal that settles this debt, if there is one.
+  final String? goalId;
+
   const AmanahRecord({
     required this.id,
     required this.type,
@@ -47,6 +50,7 @@ class AmanahRecord {
     this.reportingCurrency = 'USD',
     this.reportingAmount,
     this.reportingPaidAmount,
+    this.goalId,
   });
 
   double get progress =>
@@ -68,6 +72,7 @@ class AmanahRecord {
     String? reportingCurrency,
     double? reportingAmount,
     double? reportingPaidAmount,
+    String? goalId,
   }) => AmanahRecord(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -84,6 +89,7 @@ class AmanahRecord {
     reportingCurrency: reportingCurrency ?? this.reportingCurrency,
     reportingAmount: reportingAmount ?? this.reportingAmount,
     reportingPaidAmount: reportingPaidAmount ?? this.reportingPaidAmount,
+    goalId: goalId ?? this.goalId,
   );
 
   factory AmanahRecord.fromJson(Map<String, dynamic> json) => AmanahRecord(
@@ -115,6 +121,7 @@ class AmanahRecord {
     reportingPaidAmount: json.containsKey('reportingPaidAmount')
         ? (json['reportingPaidAmount'] as num?)?.toDouble()
         : ((json['paidAmount'] as num?)?.toDouble() ?? 0.0),
+    goalId: json['goalId'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -193,5 +200,35 @@ class AmanahSummary {
     lent: (j['lent'] as num?)?.toDouble() ?? 0,
     net: (j['net'] as num?)?.toDouble() ?? 0,
     incomplete: j['incomplete'] as bool? ?? false,
+  );
+}
+
+/// One dated payment toward a debt, in the debt's own [currency].
+class AmanahPayment {
+  final String id;
+  final double amount;
+  final String currency;
+  final DateTime paidOn;
+
+  /// MANUAL (typed in), TRANSACTION (a bank transaction linked to the debt's goal) or LEGACY.
+  final String source;
+  final bool linkedToTransaction;
+
+  const AmanahPayment({
+    required this.id,
+    required this.amount,
+    required this.currency,
+    required this.paidOn,
+    required this.source,
+    required this.linkedToTransaction,
+  });
+
+  factory AmanahPayment.fromJson(Map<String, dynamic> json) => AmanahPayment(
+    id: json['id'] as String,
+    amount: (json['amount'] as num).toDouble(),
+    currency: json['currency'] as String? ?? 'USD',
+    paidOn: DateTime.parse(json['paidOn'] as String),
+    source: json['source'] as String? ?? 'MANUAL',
+    linkedToTransaction: json['linkedToTransaction'] as bool? ?? false,
   );
 }
