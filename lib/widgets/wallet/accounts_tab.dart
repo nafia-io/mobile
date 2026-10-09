@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../models/account_class.dart';
 import '../../models/bank_connection.dart';
+import '../../models/link_quota.dart';
 import '../../models/user_asset.dart';
 import '../../providers/accounts_provider.dart';
 import '../../providers/asset_types_provider.dart';
@@ -202,13 +203,23 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       // No "keep data" choice — deleting an account always removes its
       // transaction history too, and the confirmation says so up front
       // rather than asking the user to pick between two outcomes.
+      final owner = summary.connections
+          .where(
+            (c) => c.accounts.any((a) => a.externalId == account.externalId),
+          )
+          .firstOrNull;
+      final isLastAccount =
+          owner != null &&
+          owner.status != ConnectionStatus.disconnected &&
+          owner.accounts.where((a) => a.hiddenAt == null).length == 1;
       final confirmed = await showConfirmationSheet(
         context,
         title: 'Delete ${account.name}?',
         body:
             '${account.name} stops counting toward your net worth and its transaction '
             'history is permanently deleted. This can\'t be undone — you can add the '
-            'account back later, but its history won\'t return.',
+            'account back later, but its history won\'t return.'
+            '${isLastAccount ? '\n\n${LinkQuota.disconnectWarningFor(summary.linkQuota, owner.displayName)}' : ''}',
         confirmLabel: 'Delete account',
         destructive: true,
       );

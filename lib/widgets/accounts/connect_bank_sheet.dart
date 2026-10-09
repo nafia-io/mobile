@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
 import '../../models/bank_connection.dart';
+import '../../models/link_quota.dart';
 import '../action_sheet_menu.dart';
 import 'bank_icon.dart';
+import 'link_quota_meter.dart';
 
 /// The result of [showConnectBankSheet] — either the user picked one of
 /// their existing, still-live bank connections (add an account to it via
@@ -32,11 +34,13 @@ class ConnectBankChoiceNew extends ConnectBankChoice {
 /// they already have rather than defaulting to a brand-new (billed) one.
 ///
 /// If [connections] is empty, callers should skip this sheet entirely and
-/// go straight to a new-bank Link — there's nothing to choose between.
+/// go straight to a new-bank Link — unless [quota] says a new bank can't be
+/// connected, in which case this sheet is what explains why.
 Future<ConnectBankChoice?> showConnectBankSheet(
   BuildContext context,
-  List<BankConnection> connections,
-) {
+  List<BankConnection> connections, {
+  LinkQuota? quota,
+}) {
   return showModalBottomSheet<ConnectBankChoice>(
     context: context,
     useRootNavigator: true,
@@ -54,8 +58,9 @@ Future<ConnectBankChoice?> showConnectBankSheet(
           children: [
             ActionSheetMenuHeader(
               title: 'Connect a bank',
-              subtitle:
-                  'Choose a bank you\'ve already connected, or add a new one',
+              subtitle: connections.isEmpty
+                  ? 'You\'ve reached your bank connection limit'
+                  : 'Choose a bank you\'ve already connected, or add a new one',
               leading: Container(
                 width: 48,
                 height: 48,
@@ -71,6 +76,10 @@ Future<ConnectBankChoice?> showConnectBankSheet(
               ),
             ),
             const SizedBox(height: 20),
+            if (quota != null) ...[
+              LinkQuotaMeter(quota: quota),
+              const SizedBox(height: 16),
+            ],
             for (var i = 0; i < connections.length; i++) ...[
               if (i > 0) Divider(height: 1, color: sheetCtx.nc.borderLight),
               Material(
@@ -107,7 +116,30 @@ Future<ConnectBankChoice?> showConnectBankSheet(
                 ),
               ),
             ],
-            if (connections.isNotEmpty) ...[
+            if (quota != null && !quota.canLink) ...[
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.lock_clock_rounded,
+                    size: 18,
+                    color: sheetCtx.nc.textMuted,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      quota.fullMessage,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: sheetCtx.nc.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (connections.isNotEmpty) ...[
               const SizedBox(height: 16),
               Center(
                 child: TextButton.icon(

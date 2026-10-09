@@ -1,4 +1,5 @@
 import 'account_class.dart';
+import 'link_quota.dart';
 
 /// One APR tier on a card — Plaid reports these per *kind* of balance
 /// (`purchase_apr`, `cash_apr`, `balance_transfer_apr`, `special`), each with
@@ -241,6 +242,9 @@ class ConnectionsSummary {
   final bool incomplete;
   final List<BankConnection> connections;
 
+  /// Null from a server that predates the connection cap's visibility.
+  final LinkQuota? linkQuota;
+
   const ConnectionsSummary({
     required this.currency,
     required this.netWorth,
@@ -248,6 +252,7 @@ class ConnectionsSummary {
     required this.liabilities,
     required this.incomplete,
     required this.connections,
+    this.linkQuota,
   });
 
   factory ConnectionsSummary.fromJson(Map<String, dynamic> json) =>
@@ -260,6 +265,9 @@ class ConnectionsSummary {
         connections: (json['connections'] as List<dynamic>? ?? [])
             .map((e) => BankConnection.fromJson(e as Map<String, dynamic>))
             .toList(),
+        linkQuota: json['linkQuota'] == null
+            ? null
+            : LinkQuota.fromJson(json['linkQuota'] as Map<String, dynamic>),
       );
 
   static ConnectionsSummary empty() => const ConnectionsSummary(

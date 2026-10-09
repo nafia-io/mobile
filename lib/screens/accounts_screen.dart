@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/bank_connection.dart';
@@ -65,6 +67,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         );
         break;
       case PlaidLinkOutcome.limitReached:
+        // The refusal means the cached quota was out of date; the sheet reads it next time.
+        unawaited(ref.read(accountsProvider.notifier).fetch());
         showTopToast(
           context,
           message:
@@ -101,15 +105,21 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   /// reuse one (via update-mode Link, never a new billed Item) before
   /// falling back to a brand-new bank Link.
   Future<void> _connectBank() async {
-    final connections =
-        (ref.read(accountsProvider).connections?.connections ?? const [])
-            .where((c) => c.status != ConnectionStatus.disconnected)
-            .toList();
-    if (connections.isEmpty) {
+    final summary = ref.read(accountsProvider).connections;
+    final quota = summary?.linkQuota;
+    final connections = (summary?.connections ?? const [])
+        .where((c) => c.status != ConnectionStatus.disconnected)
+        .toList();
+    final blocked = quota != null && !quota.canLink;
+    if (connections.isEmpty && !blocked) {
       await _linkNewBank();
       return;
     }
-    final choice = await showConnectBankSheet(context, connections);
+    final choice = await showConnectBankSheet(
+      context,
+      connections,
+      quota: quota,
+    );
     if (!mounted || choice == null) return;
     switch (choice) {
       case ConnectBankChoiceExisting():
