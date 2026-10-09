@@ -1,13 +1,32 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/store_billing.dart';
 import '../services/subscription_ended_prompt.dart';
 
 import '../models/subscription.dart';
 import '../services/api_service.dart';
+import 'auth_provider.dart';
 import 'clock_provider.dart';
 
+/// `ios` / `android` — which store the server should offer; null elsewhere (tests, desktop).
+String? get currentStorePlatform => Platform.isIOS
+    ? 'ios'
+    : Platform.isAndroid
+    ? 'android'
+    : null;
+
 class SubscriptionNotifier extends Notifier<SubscriptionState> {
+  /// Test seams over [ApiService]; production goes to the server.
+  @visibleForTesting
+  Future<Offering> Function() offeringApi = () =>
+      ApiService.fetchOffering(platform: currentStorePlatform);
+  @visibleForTesting
+  Future<SubscriptionState> Function({String? provider, String? token})
+  purchaseApi = ApiService.purchaseSubscription;
+
   @override
   SubscriptionState build() => SubscriptionState.initial;
 
@@ -30,16 +49,55 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
     }
   }
 
+  /// Subscribes. Under the mock provider the server simply grants it; when the
+  /// offering names a store, the store sells it first and the server verifies
+  /// what the store returned. Throws [StorePurchaseCanceled] when the person
+  /// closes the store's sheet — callers say nothing for that.
   Future<void> purchase() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.purchaseSubscription()).copyWith(
-        isLoading: false,
-      );
+      final offering = await offeringApi();
+      final productId = offering.productId;
+      if (offering.mock || productId == null || productId.isEmpty) {
+        state = (await purchaseApi()).copyWith(isLoading: false);
+        return;
+      }
+      final userId = ref.read(authProvider).value?.userId ?? '';
+      final store = ref.read(storeBillingProvider);
+      final receipt = await store.buy(productId: productId, userId: userId);
+      state = (await purchaseApi(
+        provider: receipt.provider,
+        token: receipt.token,
+      )).copyWith(isLoading: false);
+      // Only once the server has it: an unfinished purchase is redelivered.
+      await store.finish(receipt);
+    } on StorePurchaseCanceled {
+      state = state.copyWith(isLoading: false);
+      rethrow;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e);
       rethrow;
     }
+  }
+
+  /// "Restore purchases": hands the server every subscription this Apple ID /
+  /// Google account already owns. Returns whether anything was restored.
+  Future<bool> restore() async {
+    final offering = await offeringApi();
+    final productId = offering.productId;
+    if (offering.mock || productId == null || productId.isEmpty) {
+      await refresh();
+      return false;
+    }
+    final userId = ref.read(authProvider).value?.userId ?? '';
+    final store = ref.read(storeBillingProvider);
+    final receipts = await store.restore(productId: productId, userId: userId);
+    for (final r in receipts) {
+      state = (await purchaseApi(provider: r.provider, token: r.token))
+          .copyWith(isLoading: false);
+      await store.finish(r);
+    }
+    return receipts.isNotEmpty;
   }
 
   Future<void> cancel() async {
@@ -83,7 +141,7 @@ final isReadOnlyProvider = Provider<bool>(
 
 /// Lazy — fetched only when a paywall is about to render.
 final offeringProvider = FutureProvider<Offering>(
-  (ref) => ApiService.fetchOffering(),
+  (ref) => ApiService.fetchOffering(platform: currentStorePlatform),
 );
 
 @visibleForTesting

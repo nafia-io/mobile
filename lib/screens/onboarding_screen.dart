@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/onboarding_flow.dart';
 import '../providers/subscription_provider.dart';
 import '../services/onboarding_service.dart';
+import '../services/store_billing.dart';
 import '../widgets/onboarding/onboarding_backdrop.dart';
 import '../widgets/onboarding/onboarding_primary_button.dart';
 import '../widgets/onboarding/onboarding_text_styles.dart';
@@ -138,6 +139,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         _celebrate = true;
         _step = OnboardingStep.accounts;
       });
+    } on StorePurchaseCanceled {
+      if (!mounted) return;
+      setState(() => _purchasing = false);
     } catch (e) {
       if (!mounted) return;
       setState(() {

@@ -3190,9 +3190,12 @@ class ApiService {
   // ── Subscription ───────────────────────────────────────────────────────────
 
   /// GET /api/subscriptions/offering — public config projection the paywall renders from.
-  static Future<Offering> fetchOffering() async {
+  /// [platform] (`ios` / `android`) lets the server answer with that platform's store.
+  static Future<Offering> fetchOffering({String? platform}) async {
     final res = await _get(
-      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/offering'),
+      Uri.parse('${AppConfig.baseUrl}/api/subscriptions/offering').replace(
+        queryParameters: platform == null ? null : {'platform': platform},
+      ),
     );
     if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchOffering'));
     return Offering.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
@@ -3210,11 +3213,19 @@ class ApiService {
     );
   }
 
-  /// POST /api/subscriptions/purchase — the mock "payment succeeded" path for now.
-  static Future<SubscriptionState> purchaseSubscription() async {
+  /// POST /api/subscriptions/purchase. With no [provider] it is the mock
+  /// "payment succeeded" path; with a store's [provider] (`APPLE` / `GOOGLE`) the
+  /// [token] is what the server verifies with that store.
+  static Future<SubscriptionState> purchaseSubscription({
+    String? provider,
+    String? token,
+  }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/subscriptions/purchase'),
-      headers: await _authHeaders(),
+      headers: await _authHeaders(json: provider != null),
+      body: provider == null
+          ? null
+          : jsonEncode({'provider': provider, 'token': token}),
     );
     if (res.statusCode != 200)
       throw Exception(_apiError(res, 'purchaseSubscription'));

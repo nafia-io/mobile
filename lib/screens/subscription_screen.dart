@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../models/subscription.dart';
 import '../providers/subscription_provider.dart';
+import '../services/store_billing.dart';
 import '../utils/currency_format.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/navigation/header_back_button.dart';
@@ -182,6 +183,13 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     });
     try {
       await ref.read(subscriptionProvider.notifier).purchase();
+    } on StorePurchaseCanceled {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _frozen = null;
+      });
+      return;
     } catch (_) {
       if (!mounted) return;
       setState(() {
