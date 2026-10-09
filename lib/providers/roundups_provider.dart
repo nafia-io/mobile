@@ -1,8 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/roundups.dart';
 import '../services/api_service.dart';
 import 'notifications_provider.dart';
+
+enum RoundUpRetryResult {
+  succeeded,
+  failed,
+  changeCard,
+  nothingToRetry;
+
+  static RoundUpRetryResult fromWire(String wire) => switch (wire) {
+    'SUCCEEDED' => succeeded,
+    'CHANGE_CARD' => changeCard,
+    'NOTHING_TO_RETRY' => nothingToRetry,
+    _ => failed,
+  };
+}
 
 class RoundUpsState {
   final bool isLoading;
@@ -10,12 +25,7 @@ class RoundUpsState {
   final RoundUpsOverview? overview;
   final List<RoundUpsConnectedAccount> connectedAccounts;
 
-  const RoundUpsState({
-    this.isLoading = false,
-    this.error,
-    this.overview,
-    this.connectedAccounts = const [],
-  });
+  const RoundUpsState({this.isLoading = false, this.error, this.overview, this.connectedAccounts = const []});
 
   bool get hasSetup => overview?.hasSetup ?? false;
 
@@ -41,11 +51,7 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
     try {
       final overview = await ApiService.fetchRoundUpsOverview();
       final accounts = await ApiService.fetchRoundUpsConnectedAccounts();
-      state = state.copyWith(
-        isLoading: false,
-        overview: overview,
-        connectedAccounts: accounts,
-      );
+      state = state.copyWith(isLoading: false, overview: overview, connectedAccounts: accounts);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
@@ -89,6 +95,23 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
     }
   }
 
+  /// Retries the last declined charge. Returns what happened, or null when the
+  /// request itself failed. Refetches either way: a retry moves the overview, the
+  /// retries left and the home cards.
+  Future<RoundUpRetryResult?> retry() async {
+    try {
+      final wire = await retryApi();
+      await fetchOverview();
+      await ref.read(notificationsProvider.notifier).fetch();
+      return RoundUpRetryResult.fromWire(wire);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  Future<String> Function() retryApi = ApiService.retryRoundUpCharge;
+
   /// Turns round-ups off entirely — no further reminders or charges until set up again.
   Future<bool> deactivate() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -104,6 +127,4 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
   }
 }
 
-final roundUpsProvider = NotifierProvider<RoundUpsNotifier, RoundUpsState>(
-  () => RoundUpsNotifier(),
-);
+final roundUpsProvider = NotifierProvider<RoundUpsNotifier, RoundUpsState>(() => RoundUpsNotifier());

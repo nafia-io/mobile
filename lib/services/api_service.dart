@@ -2458,6 +2458,18 @@ class ApiService {
       throw Exception('deactivateRoundUps: ${res.body}');
   }
 
+  /// Retries the last declined round-up charge now. Answers `SUCCEEDED`,
+  /// `FAILED`, `CHANGE_CARD` (this card has no retries left) or `NOTHING_TO_RETRY`.
+  static Future<String> retryRoundUpCharge() async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/roundups/retry'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200)
+      throw Exception('retryRoundUpCharge: ${res.body}');
+    return (jsonDecode(res.body) as Map<String, dynamic>)['result'] as String;
+  }
+
   // ── Charity Organizations ─────────────────────────────────────────────────
 
   static Future<List<CharityOrganization>> fetchCharityOrganizations({
@@ -2465,14 +2477,14 @@ class ApiService {
     double? lat,
     double? lng,
     int limit = 50,
-    bool zakatOnly = false,
+    int offset = 0,
   }) async {
     final params = <String, String>{
       'limit': '$limit',
+      if (offset > 0) 'offset': '$offset',
       if (search?.isNotEmpty == true) 'search': search!,
       if (lat != null) 'lat': '$lat',
       if (lng != null) 'lng': '$lng',
-      if (zakatOnly) 'zakatOnly': 'true',
     };
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/api/charity-organizations',

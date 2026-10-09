@@ -27,6 +27,7 @@ import '../widgets/goals/create/type_step.dart';
 import '../widgets/goals/create/when_step.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/top_toast.dart';
+import '../widgets/wizard_bottom_bar.dart';
 
 /// The full-screen flow for making a goal, one question to a screen.
 ///
@@ -269,7 +270,8 @@ class _GoalCreateScreenState extends ConsumerState<GoalCreateScreen> {
               alignment: Alignment.bottomCenter,
               child: bar == null
                   ? SizedBox(width: double.infinity, height: MediaQuery.paddingOf(context).bottom * 0.5)
-                  : _BottomBar(
+                  : WizardBottomBar(
+                      buttonKey: const Key('goal-create-next'),
                       label: bar.label,
                       helper: bar.helper,
                       enabled: enabled,
@@ -352,97 +354,4 @@ class _BarSpec {
   final String label;
   final String helper;
   const _BarSpec(this.label, this.helper);
-}
-
-/// The pinned footer: the primary button and one quiet line under it.
-///
-/// The button keeps its size and place whatever it says. A change of label, colour or helper line
-/// is a short cross-fade, never a swap, and the helper's line is always reserved so the button does
-/// not shift when it arrives. While [checking] the button is held, says so, and shows a spinner.
-/// It is always the solid brand button: a plan that is not affordable is explained by the callout
-/// above, not by recolouring the way forward.
-class _BottomBar extends StatelessWidget {
-  final String label;
-  final String helper;
-  final bool enabled;
-  final bool loading;
-  final bool checking;
-  final VoidCallback onPressed;
-
-  const _BottomBar({
-    required this.label,
-    required this.helper,
-    required this.enabled,
-    required this.loading,
-    required this.onPressed,
-    this.checking = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final nc = context.nc;
-    Widget fade(Widget child, Object key) => AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
-      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-      child: KeyedSubtree(key: ValueKey(key), child: child),
-    );
-    final Widget content = loading
-        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-        : fade(
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (checking) ...[
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                  const SizedBox(width: 10),
-                ],
-                Flexible(
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-            '$label|$checking',
-          );
-    return Container(
-      padding: EdgeInsets.fromLTRB(24, 12, 24, 12 + MediaQuery.paddingOf(context).bottom * 0.5),
-      decoration: BoxDecoration(color: nc.scaffold, border: Border(top: BorderSide(color: nc.border))),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              key: const Key('goal-create-next'),
-              onPressed: enabled ? onPressed : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: NafiaColors.brand,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: checking ? NafiaColors.brand.withValues(alpha: 0.6) : NafiaColors.brand.withValues(alpha: 0.35),
-                disabledForegroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: content,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 16,
-            child: fade(
-              Text(
-                helper,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: nc.textMuted),
-              ),
-              helper,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

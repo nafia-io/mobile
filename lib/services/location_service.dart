@@ -1,13 +1,17 @@
 import 'package:geolocator/geolocator.dart';
 
-enum LocationPermissionResult {
-  granted,
-  deniedCanRetry,
-  deniedForever,
-  serviceDisabled,
-}
+enum LocationPermissionResult { granted, deniedCanRetry, deniedForever, serviceDisabled }
 
 class LocationService {
+  /// Where things stand, without ever showing the system prompt: "not asked yet" reads as
+  /// [LocationPermissionResult.deniedCanRetry].
+  static Future<LocationPermissionResult> checkStatus() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return LocationPermissionResult.serviceDisabled;
+    }
+    return _map(await Geolocator.checkPermission());
+  }
+
   static Future<LocationPermissionResult> ensurePermission() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return LocationPermissionResult.serviceDisabled;
@@ -16,7 +20,10 @@ class LocationService {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
+    return _map(permission);
+  }
 
+  static LocationPermissionResult _map(LocationPermission permission) {
     switch (permission) {
       case LocationPermission.always:
       case LocationPermission.whileInUse:
@@ -32,9 +39,7 @@ class LocationService {
   static Future<Position?> getCurrentPosition() async {
     try {
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low,
-        ),
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
       );
     } catch (_) {
       return null;
@@ -43,6 +48,5 @@ class LocationService {
 
   static Future<void> openAppSettings() => Geolocator.openAppSettings();
 
-  static Future<void> openLocationSettings() =>
-      Geolocator.openLocationSettings();
+  static Future<void> openLocationSettings() => Geolocator.openLocationSettings();
 }

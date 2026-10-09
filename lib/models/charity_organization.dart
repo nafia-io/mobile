@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 
 enum CharityOrganizationType {
@@ -41,9 +43,11 @@ class CharityFund {
   );
 
   static const _icons = {
-    'zakat': Icons.auto_graph_rounded,
+    'zakat': Icons.balance_rounded,
     'masjid': Icons.mosque_rounded,
-    'community': Icons.people_rounded,
+    'community': Icons.groups_rounded,
+    'education': Icons.menu_book_rounded,
+    'food': Icons.soup_kitchen_rounded,
     'general': Icons.volunteer_activism_rounded,
   };
 
@@ -87,27 +91,24 @@ class CharityOrganization {
     this.funds = const [],
   });
 
-  factory CharityOrganization.fromJson(Map<String, dynamic> json) =>
-      CharityOrganization(
-        id: (json['id'] as num).toInt(),
-        name: json['name'] as String,
-        type: CharityOrganizationType.fromJson(json['type'] as String),
-        logoUrl: json['logoUrl'] as String?,
-        bannerUrl: json['bannerUrl'] as String?,
-        description: json['description'] as String?,
-        addressLine1: json['addressLine1'] as String,
-        addressLine2: json['addressLine2'] as String?,
-        city: json['city'] as String,
-        state: json['state'] as String?,
-        postalCode: json['postalCode'] as String,
-        country: json['country'] as String,
-        latitude: (json['latitude'] as num).toDouble(),
-        longitude: (json['longitude'] as num).toDouble(),
-        distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-        funds: (json['funds'] as List<dynamic>? ?? [])
-            .map((e) => CharityFund.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory CharityOrganization.fromJson(Map<String, dynamic> json) => CharityOrganization(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    type: CharityOrganizationType.fromJson(json['type'] as String),
+    logoUrl: json['logoUrl'] as String?,
+    bannerUrl: json['bannerUrl'] as String?,
+    description: json['description'] as String?,
+    addressLine1: json['addressLine1'] as String,
+    addressLine2: json['addressLine2'] as String?,
+    city: json['city'] as String,
+    state: json['state'] as String?,
+    postalCode: json['postalCode'] as String,
+    country: json['country'] as String,
+    latitude: (json['latitude'] as num).toDouble(),
+    longitude: (json['longitude'] as num).toDouble(),
+    distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+    funds: (json['funds'] as List<dynamic>? ?? []).map((e) => CharityFund.fromJson(e as Map<String, dynamic>)).toList(),
+  );
 
   /// e.g. "Plainfield, IN 46168"
   String get locationLabel {
@@ -115,7 +116,44 @@ class CharityOrganization {
     return '$parts $postalCode';
   }
 
-  /// e.g. "1.2 km" or null when distance hasn't been computed.
-  String? get distanceLabel =>
-      distanceKm != null ? '${distanceKm!.toStringAsFixed(1)} km' : null;
+  /// e.g. "Scarborough, ON": a list row has no room for the postal code.
+  String get placeLabel => [city, ?state].join(', ');
+
+  /// Up to two letters for a logo-less masjid, from the words that name it rather than the
+  /// ones every masjid shares ("Masjid An-Noor" → "AN", "Toronto East Islamic Centre" → "TE").
+  String get initials => initialsOf(name);
+
+  static String initialsOf(String name) {
+    const generic = {'masjid', 'mosque', 'islamic', 'centre', 'center', 'of', 'the', 'and', 'muslim', 'society'};
+    final words = name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final parts = [
+      for (final w in words)
+        if (!generic.contains(w.toLowerCase())) ...w.split('-').where((p) => p.isNotEmpty),
+    ];
+    final source = parts.isNotEmpty ? parts : words;
+    if (source.isEmpty) return '?';
+    if (source.length == 1) {
+      final w = source.first;
+      return w.substring(0, w.length < 2 ? w.length : 2).toUpperCase();
+    }
+    return (source[0][0] + source[1][0]).toUpperCase();
+  }
+
+  /// e.g. "1.2 km" or "0.7 mi", in the units of the phone's region, or null when no distance
+  /// was computed (no location). One list never mixes the two.
+  String? get distanceLabel => distanceLabelIn(miles: regionUsesMiles());
+
+  String? distanceLabelIn({required bool miles}) {
+    final km = distanceKm;
+    if (km == null) return null;
+    final value = miles ? km * 0.621371 : km;
+    final unit = miles ? 'mi' : 'km';
+    return value < 10 ? '${value.toStringAsFixed(1)} $unit' : '${value.round()} $unit';
+  }
+
+  /// The US (and the two other countries that never went metric) measure road distance in miles.
+  static bool regionUsesMiles([String? countryCode]) {
+    final code = countryCode ?? PlatformDispatcher.instance.locale.countryCode;
+    return const {'US', 'LR', 'MM'}.contains(code?.toUpperCase());
+  }
 }

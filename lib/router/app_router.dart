@@ -128,7 +128,9 @@ final goRouter = GoRouter(
                     GoRoute(
                       path: 'configure',
                       parentNavigatorKey: _rootNavigatorKey,
-                      builder: (context, state) => const RoundUpSetupScreen(),
+                      builder: (context, state) => RoundUpSetupScreen(
+                        initialStep: int.tryParse(state.uri.queryParameters['step'] ?? '') ?? 0,
+                      ),
                     ),
                   ],
                 ),

@@ -17,15 +17,14 @@ class RoundUpsConnectedAccount {
     required this.selected,
   });
 
-  factory RoundUpsConnectedAccount.fromJson(Map<String, dynamic> json) =>
-      RoundUpsConnectedAccount(
-        accountId: json['accountId'] as String,
-        name: json['name'] as String,
-        officialName: json['officialName'] as String?,
-        mask: json['mask'] as String?,
-        type: json['type'] as String,
-        selected: json['selected'] as bool? ?? false,
-      );
+  factory RoundUpsConnectedAccount.fromJson(Map<String, dynamic> json) => RoundUpsConnectedAccount(
+    accountId: json['accountId'] as String,
+    name: json['name'] as String,
+    officialName: json['officialName'] as String?,
+    mask: json['mask'] as String?,
+    type: json['type'] as String,
+    selected: json['selected'] as bool? ?? false,
+  );
 }
 
 class RoundUpsAllocation {
@@ -43,14 +42,13 @@ class RoundUpsAllocation {
     required this.percent,
   });
 
-  factory RoundUpsAllocation.fromJson(Map<String, dynamic> json) =>
-      RoundUpsAllocation(
-        fundId: (json['fundId'] as num).toInt(),
-        fundLabel: json['fundLabel'] as String,
-        organizationId: (json['organizationId'] as num).toInt(),
-        organizationName: json['organizationName'] as String,
-        percent: (json['percent'] as num).toDouble(),
-      );
+  factory RoundUpsAllocation.fromJson(Map<String, dynamic> json) => RoundUpsAllocation(
+    fundId: (json['fundId'] as num).toInt(),
+    fundLabel: json['fundLabel'] as String,
+    organizationId: (json['organizationId'] as num).toInt(),
+    organizationName: json['organizationName'] as String,
+    percent: (json['percent'] as num).toDouble(),
+  );
 }
 
 class RoundUpsHistoryEntry {
@@ -80,22 +78,20 @@ class RoundUpsHistoryEntry {
     this.currency = kDefaultCurrency,
   });
 
-  factory RoundUpsHistoryEntry.fromJson(Map<String, dynamic> json) =>
-      RoundUpsHistoryEntry(
-        transactionId: json['transactionId'] as String,
-        merchant: json['merchant'] as String,
-        accountId: json['accountId'] as String,
-        accountName: json['accountName'] as String,
-        spentAmountCents: (json['spentAmountCents'] as num).toInt(),
-        roundUpAmountCents: (json['roundUpAmountCents'] as num).toInt(),
-        occurredAt: (json['occurredAt'] as num).toInt(),
-        status: json['status'] as String? ?? 'PENDING',
-        categoryIconUrl: json['categoryIconUrl'] as String?,
-        currency: json['currency'] as String? ?? kDefaultCurrency,
-      );
+  factory RoundUpsHistoryEntry.fromJson(Map<String, dynamic> json) => RoundUpsHistoryEntry(
+    transactionId: json['transactionId'] as String,
+    merchant: json['merchant'] as String,
+    accountId: json['accountId'] as String,
+    accountName: json['accountName'] as String,
+    spentAmountCents: (json['spentAmountCents'] as num).toInt(),
+    roundUpAmountCents: (json['roundUpAmountCents'] as num).toInt(),
+    occurredAt: (json['occurredAt'] as num).toInt(),
+    status: json['status'] as String? ?? 'PENDING',
+    categoryIconUrl: json['categoryIconUrl'] as String?,
+    currency: json['currency'] as String? ?? kDefaultCurrency,
+  );
 
-  DateTime get occurredAtDate =>
-      DateTime.fromMillisecondsSinceEpoch(occurredAt);
+  DateTime get occurredAtDate => DateTime.fromMillisecondsSinceEpoch(occurredAt);
 
   String centsToCurrency(int cents) => formatMinorUnits(cents, currency);
 
@@ -125,15 +121,14 @@ class RoundUpsTransferHistoryEntry {
     this.currency = kDefaultCurrency,
   });
 
-  factory RoundUpsTransferHistoryEntry.fromJson(Map<String, dynamic> json) =>
-      RoundUpsTransferHistoryEntry(
-        id: json['id'] as String,
-        attemptedOn: json['attemptedOn'] as String,
-        totalCents: (json['totalCents'] as num).toInt(),
-        status: json['status'] as String,
-        failureReason: json['failureReason'] as String?,
-        currency: json['currency'] as String? ?? kDefaultCurrency,
-      );
+  factory RoundUpsTransferHistoryEntry.fromJson(Map<String, dynamic> json) => RoundUpsTransferHistoryEntry(
+    id: json['id'] as String,
+    attemptedOn: json['attemptedOn'] as String,
+    totalCents: (json['totalCents'] as num).toInt(),
+    status: json['status'] as String,
+    failureReason: json['failureReason'] as String?,
+    currency: json['currency'] as String? ?? kDefaultCurrency,
+  );
 
   String get totalLabel => formatMinorUnits(totalCents, currency);
 
@@ -168,18 +163,16 @@ class RoundUpAccountAccrual {
   bool get unconvertible => chargeMinorUnits == null;
 
   /// `Checking ·· 4021` — the mask only when we have one.
-  String get label =>
-      mask == null || mask!.isEmpty ? accountName : '$accountName ·· $mask';
+  String get label => mask == null || mask!.isEmpty ? accountName : '$accountName ·· $mask';
 
-  factory RoundUpAccountAccrual.fromJson(Map<String, dynamic> json) =>
-      RoundUpAccountAccrual(
-        accountId: json['accountId'] as String? ?? '',
-        accountName: json['accountName'] as String? ?? '',
-        mask: json['mask'] as String?,
-        currency: json['currency'] as String? ?? kDefaultCurrency,
-        minorUnits: (json['minorUnits'] as num?)?.toInt() ?? 0,
-        chargeMinorUnits: (json['chargeMinorUnits'] as num?)?.toInt(),
-      );
+  factory RoundUpAccountAccrual.fromJson(Map<String, dynamic> json) => RoundUpAccountAccrual(
+    accountId: json['accountId'] as String? ?? '',
+    accountName: json['accountName'] as String? ?? '',
+    mask: json['mask'] as String?,
+    currency: json['currency'] as String? ?? kDefaultCurrency,
+    minorUnits: (json['minorUnits'] as num?)?.toInt() ?? 0,
+    chargeMinorUnits: (json['chargeMinorUnits'] as num?)?.toInt(),
+  );
 }
 
 const _monthNames = [
@@ -277,8 +270,7 @@ class RoundUpsOverview {
   /// True when the charge currency differs from what the user reports in, i.e. the
   /// only case where an "≈" equivalent tells them anything.
   bool get showsReportingEquivalent =>
-      reportingCurrency != null &&
-      reportingCurrency!.toUpperCase() != currency.toUpperCase();
+      reportingCurrency != null && reportingCurrency!.toUpperCase() != currency.toUpperCase();
 
   /// `≈ ₹2,120`, or null when there is no rate to say it with.
   String? get accumulatedReportingLabel {
@@ -289,6 +281,21 @@ class RoundUpsOverview {
   }
 
   final bool skipNextCharge;
+
+  /// Round-ups were set up and then turned off. The setup is kept on the server,
+  /// so setting up again starts from it.
+  final bool turnedOff;
+
+  /// Retries left on the current card after a declined charge; null when the
+  /// last charge did not fail. Zero means only a new card can try again.
+  final int? retriesRemaining;
+  final int maxRetries;
+
+  /// The last charge was declined and there is still money waiting for it.
+  bool get chargeFailed => hasCarryOver && carriedOverReason == 'FAILED';
+
+  bool get canRetry => chargeFailed && (retriesRemaining ?? 0) > 0;
+
   final List<RoundUpsAllocation> allocations;
   final List<RoundUpsConnectedAccount> connectedAccounts;
   final List<RoundUpsConnectedAccount> selectedAccounts;
@@ -318,6 +325,9 @@ class RoundUpsOverview {
     this.reportingCurrency,
     this.accumulatedReportingCents,
     this.skipNextCharge = false,
+    this.turnedOff = false,
+    this.retriesRemaining,
+    this.maxRetries = 3,
     this.allocations = const [],
     this.connectedAccounts = const [],
     this.selectedAccounts = const [],
@@ -328,77 +338,59 @@ class RoundUpsOverview {
   factory RoundUpsOverview.fromJson(Map<String, dynamic> json) {
     return RoundUpsOverview(
       hasSetup: json['hasSetup'] as bool? ?? false,
-      accumulatedTotalCents:
-          (json['accumulatedTotalCents'] as num?)?.toInt() ?? 0,
+      accumulatedTotalCents: (json['accumulatedTotalCents'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? kDefaultCurrency,
       accumulatedByCurrency: _minorUnitMap(json['accumulatedByCurrency']),
       accrualPeriodStart: json['accrualPeriodStart'] as String?,
       // Falls back to the accumulated total for a server that doesn't send this
       // yet: before the split those were the same number by definition.
       nextChargeTotalCents:
-          (json['nextChargeTotalCents'] as num?)?.toInt() ??
-          (json['accumulatedTotalCents'] as num?)?.toInt() ??
-          0,
+          (json['nextChargeTotalCents'] as num?)?.toInt() ?? (json['accumulatedTotalCents'] as num?)?.toInt() ?? 0,
       nextChargeByCurrency: _minorUnitMap(json['nextChargeByCurrency']),
       // Absent means an older server, which never withheld the figure.
       nextChargeFinalized: json['nextChargeFinalized'] as bool? ?? true,
-      carriedOverTotalCents:
-          (json['carriedOverTotalCents'] as num?)?.toInt() ?? 0,
+      carriedOverTotalCents: (json['carriedOverTotalCents'] as num?)?.toInt() ?? 0,
       carriedOverByCurrency: _minorUnitMap(json['carriedOverByCurrency']),
       carriedOverReason: json['carriedOverReason'] as String?,
       carriedOverSince: json['carriedOverSince'] as String?,
       nextChargeUnconvertible: _minorUnitMap(json['nextChargeUnconvertible']),
       estimatedRates: _rateMap(json['estimatedRates']),
       unconvertible: _minorUnitMap(json['unconvertible']),
-      minimumTransferCents:
-          (json['minimumTransferCents'] as num?)?.toInt() ?? 500,
+      minimumTransferCents: (json['minimumTransferCents'] as num?)?.toInt() ?? 500,
       nextReminderAt: (json['nextReminderAt'] as num?)?.toInt(),
       nextChargeAt: (json['nextChargeAt'] as num?)?.toInt(),
-      accrualByAccount:
-          ((json['accrualByAccount'] as List<dynamic>?) ?? const [])
-              .map(
-                (e) =>
-                    RoundUpAccountAccrual.fromJson(e as Map<String, dynamic>),
-              )
-              .toList(),
+      accrualByAccount: ((json['accrualByAccount'] as List<dynamic>?) ?? const [])
+          .map((e) => RoundUpAccountAccrual.fromJson(e as Map<String, dynamic>))
+          .toList(),
       reportingCurrency: json['reportingCurrency'] as String?,
-      accumulatedReportingCents: (json['accumulatedReportingCents'] as num?)
-          ?.toInt(),
+      accumulatedReportingCents: (json['accumulatedReportingCents'] as num?)?.toInt(),
       skipNextCharge: json['skipNextCharge'] as bool? ?? false,
+      turnedOff: json['turnedOff'] as bool? ?? false,
+      retriesRemaining: (json['retriesRemaining'] as num?)?.toInt(),
+      maxRetries: (json['maxRetries'] as num?)?.toInt() ?? 3,
       allocations: ((json['allocations'] as List<dynamic>?) ?? [])
           .map((e) => RoundUpsAllocation.fromJson(e as Map<String, dynamic>))
           .toList(),
       connectedAccounts: ((json['connectedAccounts'] as List<dynamic>?) ?? [])
-          .map(
-            (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
-          )
+          .map((e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>))
           .toList(),
       selectedAccounts: ((json['selectedAccounts'] as List<dynamic>?) ?? [])
-          .map(
-            (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
-          )
+          .map((e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>))
           .toList(),
       history: ((json['history'] as List<dynamic>?) ?? [])
           .map((e) => RoundUpsHistoryEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
       transferHistory: ((json['transferHistory'] as List<dynamic>?) ?? [])
-          .map(
-            (e) => RoundUpsTransferHistoryEntry.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
+          .map((e) => RoundUpsTransferHistoryEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
 
-  String get accumulatedLabel =>
-      formatMinorUnits(accumulatedTotalCents, currency);
+  String get accumulatedLabel => formatMinorUnits(accumulatedTotalCents, currency);
 
-  String get nextChargeLabel =>
-      formatMinorUnits(nextChargeTotalCents, currency);
+  String get nextChargeLabel => formatMinorUnits(nextChargeTotalCents, currency);
 
-  String get minimumTransferLabel =>
-      formatMinorUnits(minimumTransferCents, currency);
+  String get minimumTransferLabel => formatMinorUnits(minimumTransferCents, currency);
 
   /// `Since Sep 1` — what the accumulated figure is scoped to. Null when the
   /// server didn't say, in which case the card falls back to a bare label.
@@ -412,19 +404,16 @@ class RoundUpsOverview {
   /// number from what is still accruing — i.e. the 1st through the 3rd, with
   /// last month unbilled. Everywhere else the two agree and repeating the
   /// figure twice on one card would just be noise.
-  bool get nextChargeDiffersFromAccrual =>
-      nextChargeTotalCents != accumulatedTotalCents;
+  bool get nextChargeDiffersFromAccrual => nextChargeTotalCents != accumulatedTotalCents;
 
   /// Whether to print the next charge's **amount** at all. The date always shows;
   /// the amount waits until the month it covers has closed, because until then
   /// every further purchase changes it.
-  bool get showsNextChargeAmount =>
-      nextChargeFinalized && nextChargeTotalCents > 0;
+  bool get showsNextChargeAmount => nextChargeFinalized && nextChargeTotalCents > 0;
 
   bool get hasCarryOver => carriedOverTotalCents > 0;
 
-  String get carriedOverLabel =>
-      formatMinorUnits(carriedOverTotalCents, currency);
+  String get carriedOverLabel => formatMinorUnits(carriedOverTotalCents, currency);
 
   /// The month the stalled charge was attempted in — `August`, or null when the
   /// server sent no date to name it by.
@@ -448,21 +437,18 @@ class RoundUpsOverview {
     if (!hasCarryOver) return null;
     return switch (carriedOverReason) {
       'FAILED' => "That charge didn't go through, so it joins the next one.",
-      'SKIPPED_BELOW_MINIMUM' =>
-        'It was under the minimum, so it rolls into the next charge.',
+      'SKIPPED_BELOW_MINIMUM' => 'It was under the minimum, so it rolls into the next charge.',
       _ => 'It hasn’t been collected yet, so it joins the next charge.',
     };
   }
 
   /// True when the accrual spans more than one currency, or holds money we can't yet
   /// convert — the only cases where a single total needs explaining.
-  bool get hasMixedCurrency =>
-      accumulatedByCurrency.length > 1 || unconvertible.isNotEmpty;
+  bool get hasMixedCurrency => accumulatedByCurrency.length > 1 || unconvertible.isNotEmpty;
 
   /// Each accrued bucket rendered in its own currency, e.g. `[$12.30, £4.10]`.
   List<String> get accruedByCurrencyLabels {
-    final entries = accumulatedByCurrency.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final entries = accumulatedByCurrency.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     return [for (final e in entries) formatMinorUnits(e.value, e.key)];
   }
 
@@ -470,20 +456,13 @@ class RoundUpsOverview {
   /// than a number the user has to take on trust. The charge currency is excluded —
   /// its rate is always 1.
   List<String> get rateLabels {
-    final entries =
-        estimatedRates.entries
-            .where((e) => e.key.toUpperCase() != currency.toUpperCase())
-            .toList()
-          ..sort((a, b) => a.key.compareTo(b.key));
-    return [
-      for (final e in entries)
-        '1 ${e.key.toUpperCase()} ≈ ${formatAmount(e.value, currency, decimalDigits: 4)}',
-    ];
+    final entries = estimatedRates.entries.where((e) => e.key.toUpperCase() != currency.toUpperCase()).toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return [for (final e in entries) '1 ${e.key.toUpperCase()} ≈ ${formatAmount(e.value, currency, decimalDigits: 4)}'];
   }
 
   List<String> get unconvertibleLabels {
-    final entries = unconvertible.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+    final entries = unconvertible.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     return [for (final e in entries) formatMinorUnits(e.value, e.key)];
   }
 
@@ -493,8 +472,7 @@ class RoundUpsOverview {
   /// Judged on the charge, never on what is still accruing — and only once that
   /// charge is settled. Warning about a shortfall in a figure that is still
   /// growing is a warning that may be wrong by the time it is read.
-  bool get isBelowMinimum =>
-      nextChargeFinalized && nextChargeTotalCents < minimumTransferCents;
+  bool get isBelowMinimum => nextChargeFinalized && nextChargeTotalCents < minimumTransferCents;
 
   /// The charge lands on the 4th **in the user's own timezone** — that is how
   /// `RoundUpTransferScheduler` picks who is due — and the server anchors
@@ -502,13 +480,10 @@ class RoundUpsOverview {
   /// *local* conversion: rendering the instant in UTC would put it back a day for
   /// anyone west of UTC, which is the bug that had the card reading "Sep 3" under a
   /// header saying "Charged on the 4th of each month".
-  DateTime? get nextChargeDate => nextChargeAt == null
-      ? null
-      : DateTime.fromMillisecondsSinceEpoch(nextChargeAt!);
+  DateTime? get nextChargeDate => nextChargeAt == null ? null : DateTime.fromMillisecondsSinceEpoch(nextChargeAt!);
 
-  DateTime? get nextReminderDate => nextReminderAt == null
-      ? null
-      : DateTime.fromMillisecondsSinceEpoch(nextReminderAt!);
+  DateTime? get nextReminderDate =>
+      nextReminderAt == null ? null : DateTime.fromMillisecondsSinceEpoch(nextReminderAt!);
 }
 
 Map<String, int> _minorUnitMap(dynamic raw) {
