@@ -66,6 +66,12 @@ class BudgetWithSpending {
   /// understated figure.
   final bool spentIncomplete;
 
+  /// Set for a subcategory budget, whose [categoryId] is then the category the
+  /// subcategory usually belongs to. Its spend is every transaction carrying the
+  /// subcategory, whichever category it is filed in.
+  final String? subcategoryId;
+  final String? subcategoryName;
+
   const BudgetWithSpending({
     required this.id,
     required this.categoryId,
@@ -74,7 +80,11 @@ class BudgetWithSpending {
     this.currency = 'USD',
     required this.spent,
     this.spentIncomplete = false,
+    this.subcategoryId,
+    this.subcategoryName,
   });
+
+  bool get isSubcategory => subcategoryId != null;
 
   factory BudgetWithSpending.fromJson(Map<String, dynamic> json) =>
       BudgetWithSpending(
@@ -85,6 +95,8 @@ class BudgetWithSpending {
         currency: json['currency'] as String? ?? 'USD',
         spent: (json['spent'] as num).toDouble(),
         spentIncomplete: json['spentIncomplete'] as bool? ?? false,
+        subcategoryId: json['subcategoryId'] as String?,
+        subcategoryName: json['subcategoryName'] as String?,
       );
 
   Budget toBudget() => Budget(
@@ -109,12 +121,17 @@ class BudgetOverview {
   /// understated, so the summary card shows "—" for them.
   final bool incomplete;
 
+  /// Subcategory budgets, each under the category it belongs to now. One
+  /// counts in the totals only when its category has no budget of its own.
+  final List<BudgetWithSpending> subcategoryBudgets;
+
   const BudgetOverview({
     required this.totalBudgeted,
     required this.totalSpent,
     required this.budgets,
     required this.totalCount,
     this.incomplete = false,
+    this.subcategoryBudgets = const [],
   });
 
   factory BudgetOverview.fromJson(Map<String, dynamic> json) => BudgetOverview(
@@ -125,7 +142,31 @@ class BudgetOverview {
         .toList(),
     totalCount: json['totalCount'] as int,
     incomplete: json['incomplete'] as bool? ?? false,
+    subcategoryBudgets: (json['subcategoryBudgets'] as List<dynamic>? ?? [])
+        .map((e) => BudgetWithSpending.fromJson(e as Map<String, dynamic>))
+        .toList(),
   );
+
+  /// Built from lists held locally: totals count category budgets plus the
+  /// subcategory budgets whose category has none (the rest are inside it).
+  factory BudgetOverview.of(
+    List<BudgetWithSpending> budgets, {
+    List<BudgetWithSpending> subcategoryBudgets = const [],
+  }) {
+    final budgeted = budgets.map((b) => b.categoryId).toSet();
+    final counted = [
+      ...budgets,
+      ...subcategoryBudgets.where((s) => !budgeted.contains(s.categoryId)),
+    ];
+    return BudgetOverview(
+      totalBudgeted: counted.fold(0.0, (s, b) => s + b.monthlyLimit),
+      totalSpent: counted.fold(0.0, (s, b) => s + b.spent),
+      budgets: budgets,
+      totalCount: counted.length,
+      incomplete: counted.any((b) => b.spentIncomplete),
+      subcategoryBudgets: subcategoryBudgets,
+    );
+  }
 
   static BudgetOverview empty() => const BudgetOverview(
     totalBudgeted: 0,

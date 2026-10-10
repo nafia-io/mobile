@@ -329,6 +329,19 @@ class CategorizationStatus {
   bool get isActive => state == 'running';
 }
 
+/// Where `PATCH /finances/transactions/{id}/category` filed a transaction.
+class FilingResult {
+  final String categoryId;
+  final String? subcategoryId;
+  final bool subcategoryManual;
+
+  const FilingResult({
+    required this.categoryId,
+    this.subcategoryId,
+    this.subcategoryManual = false,
+  });
+}
+
 // ── RecurringFetch ───────────────────────────────────────────────────────────
 
 /// Wraps any `/insights/recurring*` response: the backend may still be pulling
@@ -1225,22 +1238,35 @@ class ApiService {
       throw Exception('reorderRules: ${res.statusCode}');
   }
 
-  /// Manually sets one transaction's category ("applyTo: one"). Returns the new categoryId.
-  static Future<String> setTransactionCategory(
-    String externalId,
-    String categoryId,
-  ) async {
+  /// Manually files one transaction ("applyTo: one"). The category and the
+  /// subcategory are separate choices: each is sent only when given and neither
+  /// moves the other. [resetSubcategory] hands the subcategory back to what the
+  /// bank (or a rule) says. Returns where it now is.
+  static Future<FilingResult> setTransactionCategory(
+    String externalId, {
+    String? categoryId,
+    String? subcategoryId,
+    bool resetSubcategory = false,
+  }) async {
     final res = await _patch(
       Uri.parse(
         '${AppConfig.baseUrl}/api/finances/transactions/$externalId/category',
       ),
       headers: await _authHeaders(json: true),
-      body: jsonEncode({'categoryId': categoryId}),
+      body: jsonEncode({
+        if (categoryId != null) 'categoryId': categoryId,
+        if (subcategoryId != null) 'subcategoryId': subcategoryId,
+        if (resetSubcategory) 'resetSubcategory': true,
+      }),
     );
     if (res.statusCode != 200)
       throw Exception('setTransactionCategory: ${res.body}');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
-    return body['categoryId'] as String;
+    return FilingResult(
+      categoryId: body['categoryId'] as String,
+      subcategoryId: body['subcategoryId'] as String?,
+      subcategoryManual: body['subcategoryManual'] as bool? ?? false,
+    );
   }
 
   /// Polled by categorizationStatusProvider while a re-apply job may be running.
@@ -2069,13 +2095,15 @@ class ApiService {
     String categoryId,
     double monthlyLimit,
     int year,
-    int month,
-  ) async {
+    int month, {
+    String? subcategoryId,
+  }) async {
     final res = await _post(
       Uri.parse('${AppConfig.baseUrl}/api/budgets'),
       headers: await _authHeaders(json: true),
       body: jsonEncode({
         'categoryId': categoryId,
+        if (subcategoryId != null) 'subcategoryId': subcategoryId,
         'monthlyLimit': monthlyLimit,
         'year': year,
         'month': month,
@@ -2086,6 +2114,41 @@ class ApiService {
     return BudgetWithSpending.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
+  }
+
+  static Future<BudgetWithSpending> updateSubcategoryBudget(
+    String subcategoryId,
+    double monthlyLimit, {
+    required int year,
+    required int month,
+  }) async {
+    final res = await _patch(
+      Uri.parse('${AppConfig.baseUrl}/api/budgets/subcategories/$subcategoryId'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'monthlyLimit': monthlyLimit,
+        'year': year,
+        'month': month,
+      }),
+    );
+    if (res.statusCode != 200)
+      throw Exception(_apiError(res, 'Failed to update budget'));
+    return BudgetWithSpending.fromJson(
+      jsonDecode(res.body) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<void> deleteSubcategoryBudget(
+    String subcategoryId, {
+    required int year,
+    required int month,
+  }) async {
+    final uri = Uri.parse(
+      '${AppConfig.baseUrl}/api/budgets/subcategories/$subcategoryId',
+    ).replace(queryParameters: {'year': '$year', 'month': '$month'});
+    final res = await _delete(uri, headers: await _authHeaders());
+    if (res.statusCode != 204)
+      throw Exception(_apiError(res, 'Failed to delete budget'));
   }
 
   static Future<BudgetWithSpending> updateBudget(

@@ -3,7 +3,6 @@ import '../utils/currency_format.dart';
 import 'package:flutter/material.dart';
 import '../widgets/goals/set_aside_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
@@ -14,10 +13,12 @@ import '../providers/categories_provider.dart';
 import '../providers/insights_provider.dart';
 import '../screens/category_detail_screen.dart';
 import '../widgets/budgets/budget_amount_sheet.dart';
-import '../widgets/budgets/budget_month_header.dart';
+import '../widgets/budgets/budget_summary_card.dart';
+import '../providers/goal_plan_provider.dart';
 import '../widgets/budgets/budget_row.dart';
 import '../widgets/budgets/budget_screen_skeleton.dart';
-import '../widgets/categories/category_chip.dart';
+import '../widgets/categories/category_picker_sheet.dart';
+import '../utils/category_color.dart';
 import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
@@ -47,7 +48,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     super.initState();
     if (widget.autoOpenAddSheet) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showCategoryPicker(context, ref);
+        if (mounted) _showBudgetPicker(context, ref);
       });
     }
   }
@@ -127,11 +128,9 @@ class _BudgetBody extends ConsumerWidget {
     // reporting currency (spend is converted server-side; the limit is entered
     // in it) — format with that, not the USD default.
     final currencyCode = ref.watch(primaryCurrencyProvider);
-    final dailyAsync = ref.watch(dailySpendingProvider(selectedMonth));
-    final cumulativeSpend = dailyAsync.maybeWhen(
-      data: (d) => d.cumulativeByDay(board.pace.daysInMonth),
-      orElse: () => null,
-    );
+    final setAside = ref
+        .watch(setAsideProvider(SetAsideMonth.of(selectedMonth)))
+        .value;
 
     final isEmpty = board.attention.isEmpty && board.onTrack.isEmpty;
 
@@ -161,27 +160,31 @@ class _BudgetBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              // Once goals and debts have what they are due this month, what is left to spend.
-              SetAsideSection(
-                month: selectedMonth,
-                builder: (s) => s.planned <= 0
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: SafeToSpendCard(setAside: s),
-                      ),
-              ),
-              BudgetMonthHeader(
-                totalBudgeted: board.totalBudgeted,
-                totalSpent: board.totalSpent,
-                pace: board.pace,
-                cumulativeSpend: cumulativeSpend,
-                chartLoading: dailyAsync.isLoading,
-                currencyCode: currencyCode,
-                spentIncomplete: board.incomplete,
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              if (isEmpty)
+                // No budgets yet: still say what is safe to spend once goals and
+                // debts have what they are due this month.
+                SetAsideSection(
+                  month: selectedMonth,
+                  builder: (s) => s.planned <= 0
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: SafeToSpendCard(setAside: s),
+                        ),
+                )
+              else ...[
+                BudgetSummaryCard(
+                  month: selectedMonth,
+                  totalBudgeted: board.totalBudgeted,
+                  totalSpent: board.totalSpent,
+                  pace: board.pace,
+                  currencyCode: currencyCode,
+                  spentIncomplete: board.incomplete,
+                  setAside: setAside,
+                ),
+                const SizedBox(height: 20),
+              ],
               const DismissibleInfoBanner(
                 storageKey: 'budgets_recurring_explainer',
                 message:
@@ -200,18 +203,7 @@ class _BudgetBody extends ConsumerWidget {
                 _RowGroupCard(
                   children: [
                     for (final entry in board.attention)
-                      BudgetRow(
-                        category: entry.category,
-                        spent: entry.spent,
-                        limit: entry.limit,
-                        status: entry.status,
-                        pace: board.pace,
-                        series: entry.series,
-                        currencyCode: currencyCode,
-                        spentIncomplete: entry.spentIncomplete,
-                        onTap: () => _openDetail(context, entry),
-                        onLongPress: () => _openEditSheet(context, ref, entry),
-                      ),
+                      _entryRow(context, ref, entry, currencyCode),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -222,23 +214,12 @@ class _BudgetBody extends ConsumerWidget {
                 _RowGroupCard(
                   children: [
                     for (final entry in board.onTrack)
-                      BudgetRow(
-                        category: entry.category,
-                        spent: entry.spent,
-                        limit: entry.limit,
-                        status: entry.status,
-                        pace: board.pace,
-                        series: entry.series,
-                        currencyCode: currencyCode,
-                        spentIncomplete: entry.spentIncomplete,
-                        onTap: () => _openDetail(context, entry),
-                        onLongPress: () => _openEditSheet(context, ref, entry),
-                      ),
+                      _entryRow(context, ref, entry, currencyCode),
                   ],
                 ),
               ],
               if (isEmpty)
-                _EmptyState(onTap: () => _showCategoryPicker(context, ref)),
+                _EmptyState(onTap: () => _showBudgetPicker(context, ref)),
             ],
           ),
         ),
@@ -247,10 +228,103 @@ class _BudgetBody extends ConsumerWidget {
           right: 16,
           child: FloatingAddButton(
             enabled: !ref.watch(isReadOnlyProvider),
-            onTap: () => _showCategoryPicker(context, ref),
+            onTap: () => _showBudgetPicker(context, ref),
           ),
         ),
       ],
+    );
+  }
+
+  /// One budget row: a category with its subcategory budgets inside it, or a
+  /// subcategory budget standing on its own (its category has none).
+  Widget _entryRow(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetBoardEntry entry,
+    String currencyCode,
+  ) {
+    final readOnly = ref.watch(isReadOnlyProvider);
+    if (entry.isSubcategory) {
+      return BudgetRow(
+        key: ValueKey('budget-sub-${entry.subcategoryId}'),
+        category: entry.category,
+        title: entry.title,
+        subtitle: 'Subcategory · in ${entry.category.name}',
+        spent: entry.spent,
+        limit: entry.limit,
+        status: entry.status,
+        pace: board.pace,
+        currencyCode: currencyCode,
+        spentIncomplete: entry.spentIncomplete,
+        onTap: () => _openSubcategoryEditSheet(context, ref, entry),
+        onLongPress: () => _openSubcategoryEditSheet(context, ref, entry),
+      );
+    }
+    final color = parseCategoryColor(entry.category.color, NafiaColors.brand);
+    final budgetedSubs = entry.children.map((c) => c.subcategoryId).toSet();
+    final canAddSub =
+        !readOnly &&
+        ref
+            .watch(categoriesConfigProvider)
+            .subcategoriesIn(entry.category.id)
+            .any((s) => !budgetedSubs.contains(s.id));
+    return BudgetRow(
+      key: ValueKey('budget-${entry.category.id}'),
+      category: entry.category,
+      spent: entry.spent,
+      limit: entry.limit,
+      status: entry.status,
+      pace: board.pace,
+      series: entry.series,
+      currencyCode: currencyCode,
+      spentIncomplete: entry.spentIncomplete,
+      onTap: () => _openDetail(context, entry),
+      onLongPress: () => _openEditSheet(context, ref, entry),
+      onAddSubcategory: canAddSub
+          ? () => _showBudgetPicker(
+              context,
+              ref,
+              expandCategoryId: entry.category.id,
+            )
+          : null,
+      children: [
+        for (final child in entry.children)
+          BudgetSubRow(
+            key: ValueKey('budget-sub-${child.subcategoryId}'),
+            name: child.title,
+            color: color,
+            spent: child.spent,
+            limit: child.limit,
+            status: child.status,
+            currencyCode: currencyCode,
+            spentIncomplete: child.spentIncomplete,
+            onTap: () => _openSubcategoryEditSheet(context, ref, child),
+          ),
+      ],
+    );
+  }
+
+  void _openSubcategoryEditSheet(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetBoardEntry entry,
+  ) {
+    final subId = entry.subcategoryId!;
+    showBudgetAmountSheet(
+      context,
+      category: entry.category,
+      subcategoryName: entry.title,
+      existing: Budget(
+        id: entry.budgetId,
+        categoryId: entry.category.id,
+        categoryName: entry.category.name,
+        monthlyLimit: entry.limit,
+      ),
+      currencyCode: ref.read(primaryCurrencyProvider),
+      onSubmit: (amount) =>
+          ref.read(budgetsProvider.notifier).updateSubcategory(subId, amount),
+      onRemove: () =>
+          ref.read(budgetsProvider.notifier).deleteSubcategory(subId),
     );
   }
 
@@ -402,143 +476,97 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// ── Category picker (FAB / auto-open) ────────────────────────────────────────
+// ── Budget picker (FAB / auto-open / "Budget a subcategory") ─────────────────
 
-Future<void> _showCategoryPicker(BuildContext context, WidgetRef ref) async {
+/// "What do you want to budget?" — a whole category, or one subcategory
+/// inside it (open a category to see them). What already has a budget is
+/// greyed out; unbudgeted spend is shown, most spent first.
+Future<void> _showBudgetPicker(
+  BuildContext context,
+  WidgetRef ref, {
+  String? expandCategoryId,
+}) async {
   // Racing app startup: categoriesConfigProvider's initial load (cache read,
   // falling back to a network fetch when there's no cache yet) is still
   // async on the very first tap here, and an empty-because-not-loaded-yet
-  // list looks identical to a genuinely-empty one below — without this,
-  // that read the "every category already has a budget" message when
-  // really nothing has loaded at all. Awaiting is a no-op once the load has
-  // already settled, so this costs nothing on every subsequent open.
+  // list looks identical to a genuinely-empty one. Awaiting is a no-op once
+  // the load has already settled.
   if (ref.read(categoriesConfigProvider).isLoading) {
     await ref.read(categoriesConfigProvider.notifier).ensureLoaded();
     if (!context.mounted) return;
   }
 
-  final allCategories = ref.read(categoriesProvider);
-  final budgetedIds = ref
-      .read(budgetsProvider)
-      .overview
-      .budgets
-      .map((b) => b.categoryId)
-      .toSet();
+  final overview = ref.read(budgetsProvider).overview;
+  final budgetedCategories = {
+    for (final b in overview.budgets) b.categoryId: b.monthlyLimit,
+  };
+  final budgetedSubs = {
+    for (final s in overview.subcategoryBudgets)
+      if (s.subcategoryId != null) s.subcategoryId!: s.monthlyLimit,
+  };
   final board = ref.read(budgetBoardProvider);
-  // Spend for every category that has some but no budget yet — the same
-  // data an earlier "Unbudgeted spending" section on the screen itself
-  // used to show. Surfacing it here instead means the one place you'd act
-  // on it (setting a budget) is also the one place you see it.
+  // Spend for every category that has some but no budget yet — surfaced
+  // where you would act on it.
   final spentById = {for (final e in board.unbudgeted) e.category.id: e.spent};
   final currFmt = currencyFormatFor(
     ref.read(primaryCurrencyProvider),
     decimalDigits: 0,
   );
-  final available =
-      allCategories.where((c) => !budgetedIds.contains(c.id)).toList()..sort((
-        a,
-        b,
-      ) {
-        final bySpend = (spentById[b.id] ?? 0).compareTo(spentById[a.id] ?? 0);
-        return bySpend != 0 ? bySpend : a.name.compareTo(b.name);
-      });
+  final order = spentById.keys.toList()
+    ..sort((a, b) => spentById[b]!.compareTo(spentById[a]!));
 
-  if (available.isEmpty) {
-    if (!context.mounted) return;
+  final config = ref.read(categoriesConfigProvider);
+  final everythingBudgeted =
+      config.categories.every((c) => budgetedCategories.containsKey(c.id)) &&
+      config.subcategories.every((s) => budgetedSubs.containsKey(s.id));
+  if (everythingBudgeted) {
     showTopToast(context, message: 'All categories already have a budget.');
     return;
   }
 
-  if (!context.mounted) return;
-  showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetCtx) => DraggableScrollableSheet(
-      initialChildSize: 0.55,
-      minChildSize: 0.3,
-      maxChildSize: 0.85,
-      expand: false,
-      builder: (_, scrollController) => Column(
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: context.nc.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Choose a category',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: ListView.builder(
-              controller: scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: available.length,
-              itemBuilder: (_, index) {
-                final cat = available[index];
-                final spent = spentById[cat.id];
-                return ListTile(
-                  onTap: () {
-                    Navigator.pop(sheetCtx);
-                    showBudgetAmountSheet(
-                      context,
-                      category: cat,
-                      series: board.seriesByCategory[cat.id],
-                      currencyCode: ref.read(primaryCurrencyProvider),
-                      onSubmit: (amount) => ref
-                          .read(budgetsProvider.notifier)
-                          .create(cat.id, cat.name, amount),
-                    );
-                  },
-                  leading: CategoryIconAvatar(category: cat, size: 40),
-                  title: Text(
-                    cat.name,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: context.nc.textPrimary,
-                    ),
-                  ),
-                  trailing: spent == null
-                      ? null
-                      : Text(
-                          '${currFmt.format(spent)} spent',
-                          style: GoogleFonts.dmMono(
-                            fontSize: 12,
-                            color: context.nc.textSecondary,
-                          ),
-                        ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    ),
+  final choice = await showFilingPickerSheet(
+    context,
+    title: 'What do you want to budget?',
+    subtitle: 'A category, or open one to budget a subcategory.',
+    allowCreate: false,
+    categoryOrder: order,
+    initiallyExpanded: expandCategoryId,
+    isDisabled: (categoryId, subId) => subId == null
+        ? budgetedCategories.containsKey(categoryId)
+        : budgetedSubs.containsKey(subId),
+    noteFor: (categoryId, subId) {
+      if (subId != null) {
+        final limit = budgetedSubs[subId];
+        return limit == null ? null : 'Budgeted \u00b7 ${currFmt.format(limit)}';
+      }
+      final limit = budgetedCategories[categoryId];
+      if (limit != null) return 'Budgeted \u00b7 ${currFmt.format(limit)}';
+      final spent = spentById[categoryId];
+      return spent == null ? null : '${currFmt.format(spent)} spent this month';
+    },
   );
+  if (choice == null || !context.mounted) return;
+
+  final cat = choice.category;
+  final sub = choice.subcategory;
+  if (sub == null) {
+    showBudgetAmountSheet(
+      context,
+      category: cat,
+      series: board.seriesByCategory[cat.id],
+      currencyCode: ref.read(primaryCurrencyProvider),
+      onSubmit: (amount) =>
+          ref.read(budgetsProvider.notifier).create(cat.id, cat.name, amount),
+    );
+  } else {
+    showBudgetAmountSheet(
+      context,
+      category: cat,
+      subcategoryName: sub.name,
+      currencyCode: ref.read(primaryCurrencyProvider),
+      onSubmit: (amount) => ref
+          .read(budgetsProvider.notifier)
+          .createSubcategory(sub.id, amount),
+    );
+  }
 }

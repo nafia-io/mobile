@@ -17,7 +17,8 @@ class GoalNewDebtStep extends ConsumerWidget {
     final nc = context.nc;
     final notifier = ref.read(goalDraftProvider.notifier);
     final draft = ref.watch(goalDraftProvider);
-    final String currency = draft.debtCurrency ?? ref.watch(primaryCurrencyProvider);
+    final String currency =
+        draft.debtCurrency ?? ref.watch(primaryCurrencyProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -26,7 +27,14 @@ class GoalNewDebtStep extends ConsumerWidget {
           subtitle: 'We’ll add it to Amana and plan around it.',
         ),
         const SizedBox(height: 22),
-        Text('Name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: nc.textSecondary)),
+        Text(
+          'Name',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: nc.textSecondary,
+          ),
+        ),
         const SizedBox(height: 8),
         TextFormField(
           key: const Key('new-debt-counterparty'),
@@ -36,18 +44,38 @@ class GoalNewDebtStep extends ConsumerWidget {
           textInputAction: TextInputAction.next,
           onChanged: notifier.setCounterparty,
           cursorColor: nc.brandAccent,
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: nc.textPrimary),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: nc.textPrimary,
+          ),
           decoration: InputDecoration(
             hintText: 'e.g. Ahmed K.',
             filled: true,
             fillColor: nc.surface,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: nc.border)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: nc.brandAccent, width: 2)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: nc.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: nc.brandAccent, width: 2),
+            ),
           ),
         ),
         const SizedBox(height: 18),
-        Text('How much do you owe?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: nc.textSecondary)),
+        Text(
+          'How much do you owe?',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: nc.textSecondary,
+          ),
+        ),
         const SizedBox(height: 8),
         AmountInput(
           fieldKey: const Key('new-debt-amount'),
@@ -57,11 +85,13 @@ class GoalNewDebtStep extends ConsumerWidget {
           onCurrencyChanged: notifier.setDebtCurrency,
           supportedCurrencies: ref.watch(supportedCurrenciesProvider),
           currencyPickerTitle: 'Debt currency',
-          currencyPickerSubtitle: 'What you owe it in. We plan around it in your reporting currency.',
+          currencyPickerSubtitle:
+              'What you owe it in. We plan around it in your reporting currency.',
         ),
         const SizedBox(height: 18),
         const CreateNote(
-          text: 'A debt with a payback date is spread over the months until it is due. The next question is that date.',
+          text:
+              'A debt with a payback date is spread over the months until it is due. The next question is that date.',
           icon: Icons.link_rounded,
         ),
       ],

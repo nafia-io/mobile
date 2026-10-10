@@ -19,6 +19,7 @@ import '../widgets/grouped_card.dart';
 import '../widgets/nafia_app_bar.dart';
 import '../widgets/navigation/header_back_button.dart';
 import '../widgets/categories/category_picker_sheet.dart';
+import '../widgets/categories/subcategory_choice_sheet.dart';
 import '../widgets/confirmation_sheet.dart';
 import '../widgets/rules/apply_rule_scope_sheet.dart';
 import '../widgets/rules/condition_row.dart';
@@ -55,6 +56,10 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   final Set<Key> _animateInKeys = {};
   RuleMatchType _match = RuleMatchType.all;
   String? _categoryId;
+
+  /// Set instead of [_categoryId] when the rule files by subcategory — the
+  /// category then follows the subcategory.
+  String? _subcategoryId;
   bool? _setSadaqah;
   List<String> _addTags = const [];
   bool? _ignored;
@@ -105,6 +110,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     }
     _match = r.condition.match;
     _categoryId = r.actions.setCategory;
+    _subcategoryId = r.actions.setSubcategory;
     _setSadaqah = r.actions.setSadaqah;
     _addTags = r.actions.addTags;
     _ignored = r.actions.ignored;
@@ -129,6 +135,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     }
     // An explicit Always OR Never both count as "the rule does something".
     if (_categoryId == null &&
+        _subcategoryId == null &&
         _setSadaqah == null &&
         _addTags.isEmpty &&
         _ignored == null &&
@@ -145,6 +152,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     final e = _existing;
     if (e == null) return true;
     return e.actions.setCategory != _categoryId ||
+        e.actions.setSubcategory != _subcategoryId ||
         e.actions.setSadaqah != _setSadaqah ||
         !_listEquals(e.actions.addTags, _addTags) ||
         e.actions.ignored != _ignored ||
@@ -157,6 +165,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   /// part of [_actionsChanged].)
   bool get _reviewIsOnlyAction =>
       _categoryId == null &&
+      _subcategoryId == null &&
       _setSadaqah == null &&
       _addTags.isEmpty &&
       _ignored == null &&
@@ -319,12 +328,31 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
   }
 
   Future<void> _pickCategory() async {
-    final chosen = await showCategoryPickerSheet(
+    final chosen = await showCategoryChoiceSheet(
       context,
       selectedId: _categoryId,
-      title: 'Set category to',
+      title: 'Set the category to',
+      subtitle: 'Separate from the subcategory — set either, both or neither.',
+      noneLabel: 'None',
+      noneNote: 'Keep each transaction’s own category',
     );
-    if (chosen != null) setState(() => _categoryId = chosen.id);
+    if (chosen == null) return;
+    setState(() => _categoryId = chosen.category?.id);
+  }
+
+  Future<void> _pickSubcategory() async {
+    final chosen = await showSubcategoryChoiceSheet(
+      context,
+      selectedId: _subcategoryId,
+      categoryId: _categoryId,
+      title: 'Set the subcategory to',
+      subtitle: 'Any subcategory, whichever category it usually sits in.',
+      automaticLabel: 'None',
+      automaticNote: 'Keep each transaction’s own subcategory',
+      automaticSelected: _subcategoryId == null,
+    );
+    if (chosen == null) return;
+    setState(() => _subcategoryId = chosen.subcategory?.id);
   }
 
   Future<void> _save() async {
@@ -344,6 +372,7 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     final name = _nameController.text.trim();
     final actions = RuleActions(
       setCategory: _categoryId,
+      setSubcategory: _subcategoryId,
       setSadaqah: _setSadaqah,
       addTags: _addTags,
       ignored: _ignored,
@@ -399,15 +428,54 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
     if (mounted) context.pop();
   }
 
+  Widget _valueWithChevron(
+    BuildContext context,
+    String value, {
+    required bool set,
+  }) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: set ? context.nc.textPrimary : context.nc.textSecondary,
+          ),
+        ),
+      ),
+      const SizedBox(width: 4),
+      Icon(
+        Icons.chevron_right_rounded,
+        size: 18,
+        color: context.nc.textMuted,
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final existing = _existing;
     if (existing != null) _initializeFromExisting(existing);
     final categories = ref.watch(categoriesConfigProvider).categories;
     final accounts = ref.watch(accountsProvider).accounts;
+    final targetSubcategory = _subcategoryId == null
+        ? null
+        : ref
+              .watch(subcategoriesProvider)
+              .where((s) => s.id == _subcategoryId)
+              .firstOrNull;
     final targetCategory = _categoryId == null
         ? null
         : categories.where((c) => c.id == _categoryId).firstOrNull;
+    final subcategoryParent = targetSubcategory == null
+        ? null
+        : categories
+              .where((c) => c.id == targetSubcategory.categoryId)
+              .firstOrNull;
     final goalsState = ref.watch(goalsProvider);
     final targetGoal = _goalId == null
         ? null
@@ -601,26 +669,26 @@ class _RuleEditorScreenState extends ConsumerState<RuleEditorScreen> {
                             : context.nc.textMuted,
                         title: 'Category',
                         onTap: _pickCategory,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              targetCategory?.name ?? 'None',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: targetCategory != null
-                                    ? context.nc.textPrimary
-                                    : context.nc.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: context.nc.textMuted,
-                            ),
-                          ],
+                        trailing: _valueWithChevron(
+                          context,
+                          targetCategory?.name ?? 'None',
+                          set: targetCategory != null,
+                        ),
+                      ),
+                      GroupedActionRow(
+                        icon: Icons.label_outline_rounded,
+                        iconColor: subcategoryParent != null
+                            ? parseCategoryColor(
+                                subcategoryParent.color,
+                                NafiaColors.brand,
+                              )
+                            : context.nc.textMuted,
+                        title: 'Subcategory',
+                        onTap: _pickSubcategory,
+                        trailing: _valueWithChevron(
+                          context,
+                          targetSubcategory?.name ?? 'None',
+                          set: targetSubcategory != null,
                         ),
                       ),
                       _TagsGroupedRow(tagIds: _addTags, onTap: _pickTags),

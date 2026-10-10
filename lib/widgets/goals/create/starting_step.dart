@@ -24,7 +24,12 @@ class GoalStartingStep extends ConsumerWidget {
     final notifier = ref.read(goalDraftProvider.notifier);
     final earmarks = ref.watch(accountEarmarksProvider);
     final accounts = (earmarks.value ?? const <AccountEarmark>[])
-        .where((a) => !a.liability && (draft.accountScope == null || draft.accountScope!.contains(a.accountId)))
+        .where(
+          (a) =>
+              !a.liability &&
+              (draft.accountScope == null ||
+                  draft.accountScope!.contains(a.accountId)),
+        )
         .toList();
     final canStartWith = accounts.isNotEmpty;
     return Column(
@@ -55,7 +60,8 @@ class GoalStartingStep extends ConsumerWidget {
         else if (!canStartWith)
           const CreateNote(
             icon: Icons.account_balance_outlined,
-            text: 'Connect a bank account and you can count money you already have toward this goal.',
+            text:
+                'Connect a bank account and you can count money you already have toward this goal.',
           )
         else
           _Choice(
@@ -70,7 +76,11 @@ class GoalStartingStep extends ConsumerWidget {
                     children: [
                       const SizedBox(height: 14),
                       for (final a in accounts) ...[
-                        _StartLine(account: a, value: draft.funding[a.accountId], onChanged: (v) => notifier.setFunding(a.accountId, v)),
+                        _StartLine(
+                          account: a,
+                          value: draft.funding[a.accountId],
+                          onChanged: (v) => notifier.setFunding(a.accountId, v),
+                        ),
                         const SizedBox(height: 10),
                       ],
                       Divider(height: 1, color: nc.border),
@@ -78,11 +88,26 @@ class GoalStartingStep extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(child: Text('Starting with', style: TextStyle(fontSize: 13, color: nc.textSecondary))),
+                          Expanded(
+                            child: Text(
+                              'Starting with',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: nc.textSecondary,
+                              ),
+                            ),
+                          ),
                           Text(
-                            formatAmount(draft.startAmount, accounts.first.currency, decimalDigits: 0),
+                            formatAmount(
+                              draft.startAmount,
+                              accounts.first.currency,
+                              decimalDigits: 0,
+                            ),
                             key: const Key('goal-starting-total'),
-                            style: NafiaNumberText.style(fontSize: 22, color: nc.textPrimary),
+                            style: NafiaNumberText.style(
+                              fontSize: 22,
+                              color: nc.textPrimary,
+                            ),
                           ),
                         ],
                       ),
@@ -106,7 +131,14 @@ class _Choice extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final Widget? expanded;
-  const _Choice({super.key, required this.title, required this.body, required this.selected, required this.onTap, this.expanded});
+  const _Choice({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.selected,
+    required this.onTap,
+    this.expanded,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -133,13 +165,31 @@ class _Choice extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: nc.textPrimary)),
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: nc.textPrimary,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Text(body, style: TextStyle(fontSize: 12.5, color: nc.textSecondary)),
+                        Text(
+                          body,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: nc.textSecondary,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  Icon(expanded == null ? Icons.chevron_right_rounded : Icons.expand_less_rounded, color: nc.textMuted),
+                  Icon(
+                    expanded == null
+                        ? Icons.chevron_right_rounded
+                        : Icons.expand_less_rounded,
+                    color: nc.textMuted,
+                  ),
                 ],
               ),
               ?expanded,
@@ -155,7 +205,11 @@ class _StartLine extends StatefulWidget {
   final AccountEarmark account;
   final double? value;
   final ValueChanged<double?> onChanged;
-  const _StartLine({required this.account, required this.value, required this.onChanged});
+  const _StartLine({
+    required this.account,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
   State<_StartLine> createState() => _StartLineState();
@@ -168,7 +222,9 @@ class _StartLineState extends State<_StartLine> {
     final a = widget.account;
     final free = a.free;
     final over = free != null && (widget.value ?? 0) > free + 0.005;
-    final hold = a.earmarked > 0 ? ' · ${formatAmount(a.earmarked, a.currency, decimalDigits: 0)} held for other goals' : '';
+    final hold = a.earmarked > 0
+        ? ' · ${formatAmount(a.earmarked, a.currency, decimalDigits: 0)} held for other goals'
+        : '';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -178,11 +234,23 @@ class _StartLineState extends State<_StartLine> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: nc.textPrimary)),
+                Text(
+                  a.name,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: nc.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 1),
                 Text(
-                  free == null ? 'Balance unavailable' : 'Free ${formatAmount(free, a.currency, decimalDigits: 0)}$hold',
-                  style: TextStyle(fontSize: 11, color: over ? nc.negative : nc.textMuted),
+                  free == null
+                      ? 'Balance unavailable'
+                      : 'Free ${formatAmount(free, a.currency, decimalDigits: 0)}$hold',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: over ? nc.negative : nc.textMuted,
+                  ),
                 ),
               ],
             ),

@@ -50,19 +50,57 @@ void main() {
   );
 
   testWidgets(
-    'lists custom categories under "Your categories" and built-ins under "Built-in"',
+    'is one flat list with no group titles, the categories you made first',
     (tester) async {
       await tester.pumpWidget(wrap(opener((c) => showCategoryPickerSheet(c))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('YOUR CATEGORIES'), findsOneWidget);
-      expect(find.text('BUILT-IN'), findsOneWidget);
+      expect(find.text('YOUR CATEGORIES'), findsNothing);
+      expect(find.text('BUILT-IN'), findsNothing);
       expect(find.text('Halal Groceries'), findsOneWidget);
       expect(find.text('Groceries'), findsOneWidget);
       expect(find.text('Dining'), findsOneWidget);
+      expect(find.text('Yours'), findsOneWidget);
+      final custom = tester.getTopLeft(find.text('Halal Groceries')).dy;
+      final builtIn = tester.getTopLeft(find.text('Groceries')).dy;
+      expect(custom, lessThan(builtIn));
     },
   );
+
+  testWidgets('the current category is checked', (tester) async {
+    await tester.pumpWidget(
+      wrap(opener((c) => showCategoryPickerSheet(c, selectedId: 'dining'))),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+  });
+
+  testWidgets('a "none" row can be offered, and answers with no category', (
+    tester,
+  ) async {
+    CategoryChoice? result;
+    await tester.pumpWidget(
+      wrap(
+        opener((c) async {
+          result = await showCategoryChoiceSheet(
+            c,
+            noneLabel: 'None',
+            selectedId: 'dining',
+          );
+        }),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('category-option-none')));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.category, isNull);
+  });
 
   testWidgets('tapping a category pops the sheet with that category', (
     tester,

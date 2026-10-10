@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/budget.dart';
 import '../models/category.dart';
 import '../models/insights_query.dart';
 import '../models/spending_series.dart';
@@ -26,6 +27,14 @@ class BudgetBoardEntry {
   /// This category's multi-month trend, when the series fetch has resolved.
   final CategorySeries? series;
 
+  /// Set when this entry is a subcategory budget; [category] is then the
+  /// category the subcategory belongs to now.
+  final String? subcategoryId;
+  final String? subcategoryName;
+
+  /// For a category budget: the budgets on its subcategories, most used first.
+  final List<BudgetBoardEntry> children;
+
   const BudgetBoardEntry({
     required this.category,
     required this.budgetId,
@@ -34,8 +43,23 @@ class BudgetBoardEntry {
     required this.status,
     this.spentIncomplete = false,
     this.series,
+    this.subcategoryId,
+    this.subcategoryName,
+    this.children = const [],
   });
+
+  bool get isSubcategory => subcategoryId != null;
+
+  /// The name the row leads with.
+  String get title => subcategoryName ?? category.name;
+
+  /// This entry, or any subcategory budget under it, is over or at risk.
+  bool get needsAttention =>
+      _urgent(status) || children.any((c) => _urgent(c.status));
 }
+
+bool _urgent(BudgetStatus s) =>
+    s == BudgetStatus.over || s == BudgetStatus.atRisk;
 
 /// A category with spend but no budget set — surfaced in the "set a
 /// budget" category picker (each row shows its unbudgeted spend, sorted
@@ -125,47 +149,64 @@ final budgetBoardProvider = Provider<BudgetBoard>((ref) {
     orElse: () => const <String, CategorySeries>{},
   );
 
-  final entries = overview.budgets.map((b) {
-    final category = resolveBudgetCategory(
-      categories,
-      b.categoryId,
-      b.categoryName,
-    );
-    return BudgetBoardEntry(
-      category: category,
-      budgetId: b.id,
-      spent: b.spent,
-      limit: b.monthlyLimit,
+  BudgetStatus statusOf(BudgetWithSpending b) => b.spentIncomplete
       // An unconvertible spend gives no real status read — bucket it as on-track
       // rather than let a wrong (understated) `spent` classify it as over/at-risk.
-      status: b.spentIncomplete
-          ? BudgetStatus.onTrack
-          : budgetStatusFor(spent: b.spent, limit: b.monthlyLimit, pace: pace),
-      spentIncomplete: b.spentIncomplete,
-      series: seriesByCategory[b.categoryId],
-    );
-  }).toList();
+      ? BudgetStatus.onTrack
+      : budgetStatusFor(spent: b.spent, limit: b.monthlyLimit, pace: pace);
 
-  final attention =
-      entries
-          .where(
-            (e) =>
-                e.status == BudgetStatus.over ||
-                e.status == BudgetStatus.atRisk,
-          )
-          .toList()
-        ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
-  final onTrack =
-      entries
-          .where(
-            (e) =>
-                e.status == BudgetStatus.watch ||
-                e.status == BudgetStatus.onTrack,
-          )
-          .toList()
-        ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
+  BudgetBoardEntry subEntry(BudgetWithSpending s) => BudgetBoardEntry(
+    category: resolveBudgetCategory(categories, s.categoryId, s.categoryName),
+    budgetId: s.id,
+    spent: s.spent,
+    limit: s.monthlyLimit,
+    status: statusOf(s),
+    spentIncomplete: s.spentIncomplete,
+    subcategoryId: s.subcategoryId,
+    subcategoryName: s.subcategoryName ?? s.subcategoryId,
+  );
 
   final budgetedIds = overview.budgets.map((b) => b.categoryId).toSet();
+  final subsByCategory = <String, List<BudgetBoardEntry>>{};
+  final standalone = <BudgetBoardEntry>[];
+  for (final s in overview.subcategoryBudgets) {
+    final entry = subEntry(s);
+    if (budgetedIds.contains(s.categoryId)) {
+      subsByCategory.putIfAbsent(s.categoryId, () => []).add(entry);
+    } else {
+      standalone.add(entry);
+    }
+  }
+  for (final list in subsByCategory.values) {
+    list.sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
+  }
+
+  final entries = [
+    ...overview.budgets.map((b) {
+      final category = resolveBudgetCategory(
+        categories,
+        b.categoryId,
+        b.categoryName,
+      );
+      return BudgetBoardEntry(
+        category: category,
+        budgetId: b.id,
+        spent: b.spent,
+        limit: b.monthlyLimit,
+        status: statusOf(b),
+        spentIncomplete: b.spentIncomplete,
+        series: seriesByCategory[b.categoryId],
+        children: subsByCategory[b.categoryId] ?? const [],
+      );
+    }),
+    ...standalone,
+  ];
+
+  final attention = entries.where((e) => e.needsAttention).toList()
+    ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
+  final onTrack = entries.where((e) => !e.needsAttention).toList()
+    ..sort((a, b) => _pctUsed(b).compareTo(_pctUsed(a)));
+
   final unbudgeted = breakdownAsync.maybeWhen(
     data: (breakdown) {
       final list = breakdown.categories

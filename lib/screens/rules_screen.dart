@@ -51,6 +51,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
     final rulesState = ref.watch(rulesProvider);
     final categoriesConfig = ref.watch(categoriesConfigProvider);
     final categories = categoriesConfig.categories;
+    final subcategories = categoriesConfig.subcategories;
     final tags = ref.watch(tagsProvider);
     // Auto-fetches on first watch. Only needed to name the goal chip on a card.
     final goals = ref.watch(goalsProvider).goals;
@@ -148,6 +149,13 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                     },
                     itemBuilder: (context, i) {
                       final rule = rules[i];
+                      final targetSub = rule.actions.setSubcategory == null
+                          ? null
+                          : subcategories
+                                .where(
+                                  (s) => s.id == rule.actions.setSubcategory,
+                                )
+                                .firstOrNull;
                       final target = categories
                           .where((c) => c.id == rule.actions.setCategory)
                           .firstOrNull;
@@ -166,6 +174,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
                           child: RuleCard(
                             rule: rule,
                             targetCategory: target,
+                            targetSubcategoryName: targetSub?.name,
                             tags: tags.resolve(rule.actions.addTags),
                             targetGoal: goal,
                             labelFor: labelFor,

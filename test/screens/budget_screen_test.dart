@@ -67,13 +67,12 @@ Widget _wrap({
   required List<BudgetWithSpending> budgetedItems,
   required _ControllableCategoriesNotifier categoriesNotifier,
   List<CategoryBreakdown> breakdownCategories = const [],
+  List<BudgetWithSpending> subcategoryBudgets = const [],
 }) {
   final budgetsState = BudgetsState(
-    overview: BudgetOverview(
-      totalBudgeted: budgetedItems.fold(0.0, (s, b) => s + b.monthlyLimit),
-      totalSpent: budgetedItems.fold(0.0, (s, b) => s + b.spent),
-      budgets: budgetedItems,
-      totalCount: budgetedItems.length,
+    overview: BudgetOverview.of(
+      budgetedItems,
+      subcategoryBudgets: subcategoryBudgets,
     ),
     isLoading: false,
   );
@@ -132,7 +131,7 @@ void main() {
       // Still waiting on ensureLoaded() — must not have jumped to the
       // false-negative "nothing available" message yet.
       expect(find.text('All categories already have a budget.'), findsNothing);
-      expect(find.text('Choose a category'), findsNothing);
+      expect(find.text('What do you want to budget?'), findsNothing);
 
       categoriesNotifier.finishLoading([_dining, _groceries, _travel]);
       await tester.pumpAndSettle();
@@ -140,7 +139,7 @@ void main() {
       // Now resolves to the real picker, with every category available
       // (none are budgeted yet).
       expect(find.text('All categories already have a budget.'), findsNothing);
-      expect(find.text('Choose a category'), findsOneWidget);
+      expect(find.text('What do you want to budget?'), findsOneWidget);
       expect(find.text('Dining'), findsOneWidget);
       expect(find.text('Groceries'), findsOneWidget);
       expect(find.text('Travel'), findsOneWidget);
@@ -187,7 +186,7 @@ void main() {
         find.text('All categories already have a budget.'),
         findsOneWidget,
       );
-      expect(find.text('Choose a category'), findsNothing);
+      expect(find.text('What do you want to budget?'), findsNothing);
 
       // showTopToast schedules an auto-dismiss Timer — clear it explicitly
       // rather than waiting out its real 4s duration, or the test binding
@@ -220,7 +219,7 @@ void main() {
       await tester.tap(find.byType(FloatingAddButton));
       await tester.pumpAndSettle();
 
-      expect(find.text('Choose a category'), findsOneWidget);
+      expect(find.text('What do you want to budget?'), findsOneWidget);
     },
   );
 
@@ -337,12 +336,89 @@ void main() {
       // Travel (unbudgeted, $633 spent) gets a subtitle; Groceries (never
       // spent, never budgeted) does not.
       expect(find.text('Travel'), findsOneWidget);
-      expect(find.text('\$633 spent'), findsOneWidget);
+      expect(find.text('\$633 spent this month'), findsOneWidget);
       expect(find.text('Groceries'), findsOneWidget);
 
       final travelTop = tester.getTopLeft(find.text('Travel')).dy;
       final groceriesTop = tester.getTopLeft(find.text('Groceries')).dy;
       expect(travelTop, lessThan(groceriesTop));
+    },
+  );
+
+  testWidgets(
+    'subcategory budgets sit inside their category, or stand alone without one',
+    (tester) async {
+      final categoriesNotifier = _ControllableCategoriesNotifier(
+        const CategoriesState(categories: [_dining, _travel]),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          categoriesInitial: const CategoriesState(
+            categories: [_dining, _travel],
+          ),
+          budgetedItems: const [
+            BudgetWithSpending(
+              id: 'b1',
+              categoryId: 'dining',
+              categoryName: 'Dining',
+              monthlyLimit: 300,
+              spent: 100,
+            ),
+          ],
+          subcategoryBudgets: const [
+            BudgetWithSpending(
+              id: 's1',
+              categoryId: 'dining',
+              categoryName: 'Dining',
+              monthlyLimit: 80,
+              spent: 95,
+              subcategoryId: 'fast_food',
+              subcategoryName: 'Fast food',
+            ),
+            BudgetWithSpending(
+              id: 's2',
+              categoryId: 'dining',
+              categoryName: 'Dining',
+              monthlyLimit: 150,
+              spent: 20,
+              subcategoryId: 'restaurants',
+              subcategoryName: 'Restaurants',
+            ),
+            BudgetWithSpending(
+              id: 's3',
+              categoryId: 'travel',
+              categoryName: 'Travel',
+              monthlyLimit: 80,
+              spent: 58,
+              subcategoryId: 'fuel',
+              subcategoryName: 'Fuel',
+            ),
+          ],
+          categoriesNotifier: categoriesNotifier,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Fast food is over, so Dining (itself on track) needs attention.
+      expect(find.textContaining('NEEDS ATTENTION'), findsOneWidget);
+      final dining = find.byKey(const ValueKey('budget-dining'));
+      expect(
+        find.descendant(of: dining, matching: find.text('Fast food')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dining, matching: find.textContaining('Capped at')),
+        findsNothing,
+      );
+      // Fuel's category has no budget: it is a row of its own.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('budget-sub-fuel')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const ValueKey('budget-sub-fuel')), findsOneWidget);
+      expect(find.text('Subcategory · in Travel'), findsOneWidget);
     },
   );
 

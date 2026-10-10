@@ -7,6 +7,7 @@ import '../utils/currency_format.dart';
 import '../config/theme.dart';
 import 'animated_sliver_list.dart' show kListItemMotion;
 import '../models/account.dart';
+import '../models/category.dart';
 import '../models/goal.dart';
 import '../models/tag.dart';
 import '../providers/tags_provider.dart';
@@ -20,7 +21,6 @@ import '../providers/categories_provider.dart';
 import '../providers/data_refresh.dart';
 import '../providers/goal_history_provider.dart';
 import '../providers/goals_provider.dart';
-import '../providers/home_summary_provider.dart';
 import '../providers/review_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../providers/transactions_provider.dart';
@@ -31,12 +31,11 @@ import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../utils/transaction_display.dart';
 import 'categories/category_picker_sheet.dart';
+import 'categories/subcategory_choice_sheet.dart';
 import 'category_glyph.dart';
 import 'copyable_line.dart';
 import 'goal_icon.dart';
-import 'nafia_switch.dart';
 import 'top_toast.dart';
-import 'skeleton_text.dart';
 import 'transaction_kind_sheet.dart';
 import 'transaction_list_item.dart';
 
@@ -549,17 +548,17 @@ class TransactionDetailContent extends ConsumerWidget {
               : null,
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
 
-        // What it is and where it counts: category (where the money counted),
-        // tags (how you file it away) and type (normal, a transfer, a refund,
-        // sadaqah or ignored). What it is paired with is not a row here — it is
-        // the pill in the hero's corner — so a paired transaction's sheet is
-        // exactly as tall as any other. Nothing is folded away: with sadaqah a
-        // type and not a switch, what is left is few enough to just show.
+        // What it is and where it counts: category (where the money counted) and
+        // subcategory (a finer label, chosen on its own), tags (how you file it
+        // away) and type (normal, a transfer, a refund, sadaqah or ignored). What it
+        // is paired with is not a row here, so a paired transaction's sheet is
+        // exactly as tall as any other. No group titles: the rows say what they are.
         _RowCard(
           children: [
             CategoryRow(transaction: transaction, onEdit: onEdit),
+            SubcategoryRow(transaction: transaction, onEdit: onEdit),
             TagsRow(transaction: transaction, onEdit: onEdit),
             TransactionKindRow(transaction: transaction, onEdit: onEdit),
           ],
@@ -816,7 +815,7 @@ class _ChipControl extends StatelessWidget {
   }
 }
 
-// ── Category ─────────────────────────────────────────────────────────────────
+// ── Category and subcategory ─────────────────────────────────────────────────
 
 class CategoryRow extends ConsumerStatefulWidget {
   final Transaction transaction;
@@ -848,8 +847,12 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
     // elsewhere). Without this, `_categoryId` stays locked to whatever it was
     // seeded with at construction and never picks up the correction. Skipped while
     // a local edit is in flight or already committed, so it can't clobber the very
-    // change the user just made in this same sheet.
-    if (!_editedLocally &&
+    // change the user just made in this same sheet — unless the category itself
+    // moved since.
+    final moved =
+        oldWidget.transaction.categoryId != widget.transaction.categoryId;
+    if (!_busy &&
+        (!_editedLocally || moved) &&
         !identical(oldWidget.transaction, widget.transaction)) {
       _categoryId = widget.transaction.categoryId;
     }
@@ -857,55 +860,30 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
 
   Future<void> _pick() async {
     if (_busy) return;
-    final chosen = await showCategoryPickerSheet(
-      context,
-      selectedId: _categoryId,
-    );
-    if (chosen == null || chosen.id == _categoryId) return;
-
     final previous = _categoryId;
-    setState(() {
-      _categoryId = chosen.id;
-      _busy = true;
-      _editedLocally = true;
-    });
-    try {
-      await ApiService.setTransactionCategory(widget.transaction.id, chosen.id);
-      // Said to the whole app the moment the write lands, so the Wallet list
-      // patches this one row where it stands. Deliberately **not** followed by
-      // a list refetch: `TransactionsNotifier.fetch` resets to page 0, which
-      // drops every lazily-loaded page and the scroll position with it.
-      // `onEdit` (rather than `ref`) is safe after the sheet closed — it falls
-      // back to the app's container (see [transactionEditsFor]).
-      widget.onEdit((t) => t.withCategory(chosen.id));
-      // What a category change ripples into — budgets, Home, Insights — still
-      // refreshes. The server applies a single-row override inline (no
-      // background re-apply job), so there is nothing for `checkNow` to poll.
-      // rootContainer, not `ref` — see [applyTransactionKind]: a closed sheet
-      // must not swallow the refresh that follows a successful write.
-      rootContainer
-          .read(dataRefreshProvider.notifier)
-          .refresh(refetchTransactions: false)
-          .catchError((_) {});
-    } catch (_) {
-      // The sheet may have been closed while the request was in flight; the
-      // failure must still be said, and the list was never touched (it only
-      // changes on success), so there is nothing to revert there.
-      final toastContext = mounted
-          ? context
-          : goRouter.routerDelegate.navigatorKey.currentContext;
-      if (mounted) {
+    await pickCategoryFor(
+      context,
+      widget.transaction,
+      widget.onEdit,
+      categoryId: _categoryId,
+      onStart: (chosen) => setState(() {
+        _categoryId = chosen.id;
+        _busy = true;
+        _editedLocally = true;
+      }),
+      onSaved: (result) {
+        if (!mounted) return;
+        setState(() => _categoryId = result.categoryId);
+      },
+      onFailed: () {
+        if (!mounted) return;
         setState(() {
           _categoryId = previous;
           _editedLocally = false;
         });
-      }
-      if (toastContext != null && toastContext.mounted) {
-        showTopToast(toastContext, message: 'Could not update category.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      },
+    );
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -927,19 +905,6 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
         current?.name ??
         (raw != null ? codeNames[raw] : null) ??
         widget.transaction.categoryName;
-
-    // The resolved subcategory — the finer taxonomy atom under the category
-    // (e.g. "Money out" inside Transfers). Shown as the row's muted subtitle
-    // (the same slot Goal/Note use), never a second Details row, and only
-    // when it actually adds information: many subcategories carry their
-    // parent's own name ("Groceries" in Groceries), where a second line
-    // would just be visual noise. `subcategoryId` rides the single-
-    // transaction detail fetch only, so on a cold open it's null and the
-    // subtitle simply isn't there until the silent refresh lands.
-    final subName = _subcategoryName(ref);
-    final showSub =
-        subName != null &&
-        subName.trim().toLowerCase() != label.trim().toLowerCase();
 
     if (widget.compact) {
       return _ChipControl(
@@ -964,7 +929,6 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
           ? parseCategoryColor(current.color, NafiaColors.brand)
           : context.nc.textMuted,
       title: 'Category',
-      subtitle: showSub ? subName : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -995,19 +959,263 @@ class CategoryRowState extends ConsumerState<CategoryRow> {
       busy: _busy,
     );
   }
+}
 
-  /// The display name for [Transaction.subcategoryId], resolved live against
-  /// the versioned `categories` config (ids on the wire, names from config —
-  /// same discipline as the category name). Null when there's no id yet
-  /// (cold open, pre-refresh) or it no longer resolves.
-  String? _subcategoryName(WidgetRef ref) {
-    final id = widget.transaction.subcategoryId;
-    if (id == null) return null;
-    return ref
-        .watch(subcategoriesProvider)
-        .where((s) => s.id == id)
-        .firstOrNull
-        ?.name;
+/// The transaction's subcategory — chosen on its own, so it need not be one of
+/// the category's usual ones. When it is from another category the row says so
+/// ("Usually in Travel"); one a person chose says that too, and the picker can
+/// hand it back to the bank.
+class SubcategoryRow extends ConsumerStatefulWidget {
+  final Transaction transaction;
+  final TxEdit onEdit;
+
+  const SubcategoryRow({
+    super.key,
+    required this.transaction,
+    required this.onEdit,
+  });
+
+  @override
+  ConsumerState<SubcategoryRow> createState() => SubcategoryRowState();
+}
+
+class SubcategoryRowState extends ConsumerState<SubcategoryRow> {
+  late String? _subcategoryId = widget.transaction.subcategoryId;
+  late bool _manual = widget.transaction.subcategoryManual;
+  bool _busy = false;
+  bool _editedLocally = false;
+
+  @override
+  void didUpdateWidget(covariant SubcategoryRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Same reconciliation as [CategoryRowState]: take a corrected seed, but not
+    // over a change made here that is in flight or already committed.
+    final moved =
+        oldWidget.transaction.subcategoryId !=
+            widget.transaction.subcategoryId ||
+        oldWidget.transaction.subcategoryManual !=
+            widget.transaction.subcategoryManual;
+    if (!_busy &&
+        (!_editedLocally || moved) &&
+        !identical(oldWidget.transaction, widget.transaction)) {
+      _subcategoryId = widget.transaction.subcategoryId;
+      _manual = widget.transaction.subcategoryManual;
+    }
+  }
+
+  Future<void> _pick() async {
+    if (_busy) return;
+    final previous = (_subcategoryId, _manual);
+    await pickSubcategoryFor(
+      context,
+      widget.transaction,
+      widget.onEdit,
+      subcategoryId: _subcategoryId,
+      manual: _manual,
+      onStart: (choice) => setState(() {
+        if (choice.subcategory != null) {
+          _subcategoryId = choice.subcategory!.id;
+          _manual = true;
+        }
+        _busy = true;
+        _editedLocally = true;
+      }),
+      onSaved: (result) {
+        if (!mounted) return;
+        setState(() {
+          _subcategoryId = result.subcategoryId ?? _subcategoryId;
+          _manual = result.subcategoryManual;
+        });
+      },
+      onFailed: () {
+        if (!mounted) return;
+        setState(() {
+          _subcategoryId = previous.$1;
+          _manual = previous.$2;
+          _editedLocally = false;
+        });
+      },
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(categoriesConfigProvider);
+    final sub = _subcategoryId == null
+        ? null
+        : state.subcategories.where((s) => s.id == _subcategoryId).firstOrNull;
+    final parent = sub == null
+        ? null
+        : state.categories.where((c) => c.id == sub.categoryId).firstOrNull;
+    final elsewhere =
+        parent != null &&
+        widget.transaction.categoryId != null &&
+        parent.id != widget.transaction.categoryId;
+    final subtitle = [
+      if (elsewhere) 'Usually in ${parent.name}',
+      if (_manual) 'Chosen by you',
+    ].join(' · ');
+    return _ActionRow(
+      icon: Icons.label_outline_rounded,
+      iconColor: parent != null
+          ? parseCategoryColor(parent.color, NafiaColors.brand)
+          : context.nc.textMuted,
+      title: 'Subcategory',
+      subtitle: subtitle.isEmpty ? null : subtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              sub?.name ?? 'Automatic',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.nc.textSecondary,
+                height: 1.2,
+              ),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 4),
+          const _RowChevron(),
+        ],
+      ),
+      onTap: _pick,
+      busy: _busy,
+    );
+  }
+}
+
+/// Opens the category picker for [transaction] and files it under the category
+/// the user picks. Only the category changes: its subcategory is a separate
+/// choice (see [pickSubcategoryFor]). The server's answer is published on the
+/// shared channel, so every copy of the transaction moves together;
+/// [onStart]/[onSaved]/[onFailed] let a row show the choice at once and take it
+/// back if the write fails. [categoryId] is what the caller shows now (default:
+/// the transaction's own).
+Future<void> pickCategoryFor(
+  BuildContext context,
+  Transaction transaction,
+  TxEdit onEdit, {
+  String? categoryId,
+  void Function(Category chosen)? onStart,
+  void Function(FilingResult result)? onSaved,
+  VoidCallback? onFailed,
+}) async {
+  final current = categoryId ?? transaction.categoryId;
+  final chosen = await showCategoryPickerSheet(
+    context,
+    selectedId: current,
+    title: 'Category',
+    subtitle: 'Where this money counts in your budgets and reports.',
+  );
+  if (chosen == null || chosen.id == current) return;
+  onStart?.call(chosen);
+  if (!context.mounted) return;
+  await _saveFiling(
+    context,
+    transaction,
+    onEdit,
+    categoryId: chosen.id,
+    failure: 'Could not update category.',
+    onSaved: onSaved,
+    onFailed: onFailed,
+  );
+}
+
+/// Opens the subcategory picker for [transaction] — any subcategory, whichever
+/// category it is usually filed under — and files it under the one picked,
+/// leaving its category alone. A subcategory a person chose ([manual]) can be
+/// handed back to the bank from the picker. Callbacks as for [pickCategoryFor].
+Future<void> pickSubcategoryFor(
+  BuildContext context,
+  Transaction transaction,
+  TxEdit onEdit, {
+  String? subcategoryId,
+  bool? manual,
+  void Function(SubcategoryChoice choice)? onStart,
+  void Function(FilingResult result)? onSaved,
+  VoidCallback? onFailed,
+}) async {
+  final current = subcategoryId ?? transaction.subcategoryId;
+  final isManual = manual ?? transaction.subcategoryManual;
+  final choice = await showSubcategoryChoiceSheet(
+    context,
+    selectedId: current,
+    selectedNote: isManual ? 'Chosen by you' : null,
+    categoryId: transaction.categoryId,
+    automaticLabel: isManual ? 'Automatic' : null,
+    automaticNote: 'What your bank says',
+  );
+  if (choice == null) return;
+  if (choice.subcategory == null
+      ? !isManual
+      : choice.subcategory!.id == current) {
+    return;
+  }
+  onStart?.call(choice);
+  if (!context.mounted) return;
+  await _saveFiling(
+    context,
+    transaction,
+    onEdit,
+    subcategoryId: choice.subcategory?.id,
+    resetSubcategory: choice.subcategory == null,
+    failure: 'Could not update subcategory.',
+    onSaved: onSaved,
+    onFailed: onFailed,
+  );
+}
+
+Future<void> _saveFiling(
+  BuildContext context,
+  Transaction transaction,
+  TxEdit onEdit, {
+  String? categoryId,
+  String? subcategoryId,
+  bool resetSubcategory = false,
+  required String failure,
+  void Function(FilingResult result)? onSaved,
+  VoidCallback? onFailed,
+}) async {
+  try {
+    final result = await ApiService.setTransactionCategory(
+      transaction.id,
+      categoryId: categoryId,
+      subcategoryId: subcategoryId,
+      resetSubcategory: resetSubcategory,
+    );
+    // Said to the whole app the moment the write lands, so the Wallet list
+    // patches this one row where it stands — no refetch, which would reset it
+    // to page 0. `onEdit` falls back to the app's container once a sheet is
+    // closed (see [transactionEditsFor]).
+    onEdit(
+      (t) => t.withFiling(
+        categoryId: result.categoryId,
+        subcategoryId: result.subcategoryId,
+        subcategoryManual: result.subcategoryManual,
+      ),
+    );
+    onSaved?.call(result);
+    // Budgets, Home and Insights follow; rootContainer so a closed sheet can't
+    // swallow it (see [applyTransactionKind]).
+    rootContainer
+        .read(dataRefreshProvider.notifier)
+        .refresh(refetchTransactions: false)
+        .catchError((_) {});
+  } catch (_) {
+    onFailed?.call();
+    final toastContext = context.mounted
+        ? context
+        : goRouter.routerDelegate.navigatorKey.currentContext;
+    if (toastContext != null && toastContext.mounted) {
+      showTopToast(toastContext, message: failure);
+    }
   }
 }
 
@@ -1098,7 +1306,9 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       icon: Icons.flag_outlined,
       iconColor: linkedGoal != null ? NafiaColors.brand : context.nc.textMuted,
       title: 'Link to a Goal',
-      leading: linkedGoal == null ? null : GoalIconBadge.forGoal(linkedGoal, size: 34),
+      leading: linkedGoal == null
+          ? null
+          : GoalIconBadge.forGoal(linkedGoal, size: 34),
       subtitle: linkedGoal?.name ?? 'Not linked',
       trailing: const _RowChevron(),
       onTap: _openPicker,

@@ -35,28 +35,44 @@ class DonateFundStep extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(charityOrganizationProfileProvider(org.id));
     final reporting = ref.watch(primaryCurrencyProvider).toUpperCase();
-    final funds = [...org.funds]..sort((a, b) => (b.chargesEnabled ? 1 : 0) - (a.chargesEnabled ? 1 : 0));
+    final funds = [...org.funds]
+      ..sort((a, b) => (b.chargesEnabled ? 1 : 0) - (a.chargesEnabled ? 1 : 0));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CreateHeading(title: 'Which fund?', subtitle: subtitle),
         const SizedBox(height: 18),
-        MasjidHero(org: org, profile: profile.value, profileLoading: profile.isLoading && !profile.hasValue),
+        MasjidHero(
+          org: org,
+          profile: profile.value,
+          profileLoading: profile.isLoading && !profile.hasValue,
+        ),
         const SizedBox(height: 22),
-        DonateSectionLabel(funds.length == 1 ? 'Fund' : 'Funds · ${funds.length}'),
+        DonateSectionLabel(
+          funds.length == 1 ? 'Fund' : 'Funds · ${funds.length}',
+        ),
         const SizedBox(height: 10),
         if (funds.isEmpty)
-          const CreateNote(text: 'This masjid hasn’t added any funds yet. Pick another, or check back soon.')
+          const CreateNote(
+            text:
+                'This masjid hasn’t added any funds yet. Pick another, or check back soon.',
+          )
         else
           for (final fund in funds) ...[
             FundCard(
               key: ValueKey('fund-${fund.id}'),
               fund: fund,
               selected: fund.id == selectedFundId,
-              currencyNote: fund.currency.toUpperCase() == reporting ? null : 'In ${fund.currency.toUpperCase()}',
-              unavailableNote: excludedFundIds.contains(fund.id) ? 'Already added' : null,
+              currencyNote: fund.currency.toUpperCase() == reporting
+                  ? null
+                  : 'In ${fund.currency.toUpperCase()}',
+              unavailableNote: excludedFundIds.contains(fund.id)
+                  ? 'Already added'
+                  : null,
               onTap: () =>
-                  fund.chargesEnabled && !excludedFundIds.contains(fund.id) ? onPicked(fund) : onUnavailable(fund),
+                  fund.chargesEnabled && !excludedFundIds.contains(fund.id)
+                  ? onPicked(fund)
+                  : onUnavailable(fund),
             ),
             const SizedBox(height: 10),
           ],

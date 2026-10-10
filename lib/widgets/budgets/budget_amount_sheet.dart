@@ -27,6 +27,7 @@ Future<void> showBudgetAmountSheet(
   required ValueChanged<double> onSubmit,
   VoidCallback? onRemove,
   String? currencyCode,
+  String? subcategoryName,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -43,6 +44,7 @@ Future<void> showBudgetAmountSheet(
       onSubmit: onSubmit,
       onRemove: onRemove,
       currencyCode: currencyCode,
+      subcategoryName: subcategoryName,
     ),
   );
 }
@@ -55,6 +57,11 @@ class _BudgetAmountSheetContent extends StatefulWidget {
   final VoidCallback? onRemove;
   final String? currencyCode;
 
+  /// Set when budgeting one subcategory (usually filed in [category]). Its limit
+  /// is its own: it counts every transaction with that subcategory, whichever
+  /// category it is in, and is not bounded by the category's budget.
+  final String? subcategoryName;
+
   const _BudgetAmountSheetContent({
     required this.category,
     this.existing,
@@ -62,6 +69,7 @@ class _BudgetAmountSheetContent extends StatefulWidget {
     required this.onSubmit,
     this.onRemove,
     this.currencyCode,
+    this.subcategoryName,
   });
 
   @override
@@ -98,6 +106,41 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
 
   void _setAmount(double value) {
     _controller.text = value.toStringAsFixed(0);
+  }
+
+  /// What a subcategory budget counts — its own limit, independent of any category's.
+  Widget? _scopeNote(BuildContext context) {
+    final name = widget.subcategoryName;
+    if (name == null) return null;
+    const color = NafiaColors.brand;
+    return Container(
+      key: const ValueKey('budget-scope-note'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Counts every transaction filed under $name, whichever '
+              'category it is in.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Up to three suggestion chips so the field is never a blank box: last
@@ -187,7 +230,7 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        widget.category.name,
+                        widget.subcategoryName ?? widget.category.name,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -195,6 +238,15 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                           letterSpacing: -0.5,
                         ),
                       ),
+                      if (widget.subcategoryName != null)
+                        Text(
+                          'usually in ${widget.category.name}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.nc.textMuted,
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -215,6 +267,10 @@ class _BudgetAmountSheetContentState extends State<_BudgetAmountSheetContent> {
                 autofocus: true,
                 accent: color,
               ),
+              if (_scopeNote(context) case final note?) ...[
+                const SizedBox(height: 10),
+                note,
+              ],
               if (suggestions.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(

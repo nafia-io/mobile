@@ -46,6 +46,18 @@ class BudgetRow extends StatelessWidget {
   /// row shows "—" for spent / remaining and a neutral (unfilled) progress bar.
   final bool spentIncomplete;
 
+  /// Leads the row instead of the category's name (a subcategory budget).
+  final String? title;
+
+  /// A muted line under the title ("Subcategory · in Transportation").
+  final String? subtitle;
+
+  /// The subcategory budgets inside this category's, as [BudgetSubRow]s.
+  final List<Widget> children;
+
+  /// Offers to budget one of this category's subcategories.
+  final VoidCallback? onAddSubcategory;
+
   const BudgetRow({
     super.key,
     required this.category,
@@ -58,6 +70,10 @@ class BudgetRow extends StatelessWidget {
     this.onLongPress,
     this.currencyCode,
     this.spentIncomplete = false,
+    this.title,
+    this.subtitle,
+    this.children = const [],
+    this.onAddSubcategory,
   });
 
   @override
@@ -87,14 +103,29 @@ class BudgetRow extends StatelessWidget {
                   CategoryIconAvatar(category: category, size: 40),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      category.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: context.nc.textPrimary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title ?? category.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: context.nc.textPrimary,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Text(
+                            subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.nc.textMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -175,6 +206,159 @@ class BudgetRow extends StatelessWidget {
                   ),
                 ),
               ],
+              if (children.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(left: avatarIndent),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < children.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 4),
+                        children[i],
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (onAddSubcategory != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: avatarIndent - 8),
+                  child: TextButton.icon(
+                    key: ValueKey('budget-add-subcategory-${category.id}'),
+                    onPressed: onAddSubcategory,
+                    style: TextButton.styleFrom(
+                      foregroundColor: NafiaColors.brand,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      textStyle: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Budget a subcategory'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One subcategory budget inside its category's row: a thin accent rule in the
+/// category's colour, the name, what is left and a slim bar. Tapping edits it.
+class BudgetSubRow extends StatelessWidget {
+  final String name;
+  final Color color;
+  final double spent;
+  final double limit;
+  final BudgetStatus status;
+  final String? currencyCode;
+  final bool spentIncomplete;
+  final VoidCallback onTap;
+
+  const BudgetSubRow({
+    super.key,
+    required this.name,
+    required this.color,
+    required this.spent,
+    required this.limit,
+    required this.status,
+    required this.onTap,
+    this.currencyCode,
+    this.spentIncomplete = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = limit - spent;
+    final statusColor = spentIncomplete
+        ? context.nc.textSecondary
+        : colorForBudgetStatus(context, status);
+    final fmt = currencyFormatFor(currencyCode, decimalDigits: 0);
+    final sym = currencySymbolFor(currencyCode);
+    final fraction = limit > 0 ? (spent / limit).clamp(0.0, 1.0) : 0.0;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 2,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: context.nc.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    spentIncomplete
+                        ? '$sym— left'
+                        : remaining < 0
+                        ? '${fmt.format(-remaining)} over'
+                        : '${fmt.format(remaining)} left',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    spentIncomplete
+                        ? '$sym— / ${fmt.format(limit)}'
+                        : '${fmt.format(spent)} / ${fmt.format(limit)}',
+                    style: GoogleFonts.dmMono(
+                      fontSize: 11,
+                      color: context.nc.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: SizedBox(
+                    height: 4,
+                    width: double.infinity,
+                    child: Stack(
+                      children: [
+                        Container(color: context.nc.muted),
+                        if (!spentIncomplete)
+                          FractionallySizedBox(
+                            widthFactor: fraction,
+                            child: Container(color: statusColor),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

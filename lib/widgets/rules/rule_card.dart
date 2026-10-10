@@ -23,6 +23,10 @@ import '../tags/tag_chip.dart';
 class RuleCard extends StatelessWidget {
   final Rule rule;
   final Category? targetCategory;
+
+  /// The subcategory the rule sets, when it sets one — its own chip beside the
+  /// category's, since the two are separate actions.
+  final String? targetSubcategoryName;
   final List<Tag> tags;
 
   /// The goal this rule counts matching spending toward, resolved from
@@ -45,6 +49,7 @@ class RuleCard extends StatelessWidget {
     super.key,
     required this.rule,
     required this.targetCategory,
+    this.targetSubcategoryName,
     this.tags = const [],
     this.targetGoal,
     required this.onToggle,
@@ -106,7 +111,10 @@ class RuleCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (targetCategory != null || tags.isNotEmpty || hasGoal) ...[
+                if (targetCategory != null ||
+                    targetSubcategoryName != null ||
+                    tags.isNotEmpty ||
+                    hasGoal) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -116,7 +124,8 @@ class RuleCard extends StatelessWidget {
                       // The arrow rides with the destination chip specifically
                       // — "leads to" — so it never gets confused with a tag,
                       // which merely "also applies".
-                      if (targetCategory != null)
+                      if (targetCategory != null ||
+                          targetSubcategoryName != null)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -126,7 +135,13 @@ class RuleCard extends StatelessWidget {
                               color: context.nc.textMuted,
                             ),
                             const SizedBox(width: 5),
-                            _DestinationChip(category: targetCategory!),
+                            if (targetCategory != null)
+                              _DestinationChip(category: targetCategory!),
+                            if (targetCategory != null &&
+                                targetSubcategoryName != null)
+                              const SizedBox(width: 6),
+                            if (targetSubcategoryName != null)
+                              _SubcategoryChip(name: targetSubcategoryName!),
                           ],
                         ),
                       for (final t in tags) TagChip(tag: t),
@@ -167,6 +182,43 @@ class _DestinationChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             category.name,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.nc.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The subcategory a matching transaction gets — a quiet outlined pill, since it
+/// is a finer label beside the category rather than where the money is counted.
+class _SubcategoryChip extends StatelessWidget {
+  final String name;
+  const _SubcategoryChip({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: context.nc.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.label_outline_rounded,
+            size: 12,
+            color: context.nc.textMuted,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            name,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,

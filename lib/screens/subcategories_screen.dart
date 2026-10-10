@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
 import '../providers/categories_provider.dart';
+import '../providers/budgets_provider.dart';
 import '../utils/category_color.dart';
 import '../utils/category_icons.dart';
 import '../widgets/categories/category_picker_sheet.dart';
@@ -82,12 +83,17 @@ class _SubcategoriesScreenState extends ConsumerState<SubcategoriesScreen> {
       if (!mounted) return;
       HapticFeedback.lightImpact();
       setState(_selected.clear);
-      showTopToast(
-        context,
-        message: categoryId == null
-            ? 'Reset $moved ${moved == 1 ? 'subcategory' : 'subcategories'} to default'
-            : 'Moved $moved ${moved == 1 ? 'subcategory' : 'subcategories'}',
-      );
+      final movedText = categoryId == null
+          ? 'Reset $moved ${moved == 1 ? 'subcategory' : 'subcategories'} to default'
+          : 'Moved $moved ${moved == 1 ? 'subcategory' : 'subcategories'}';
+      showTopToast(context, message: movedText);
+      // A subcategory budget is listed under the category its subcategory sits in.
+      if (ref.exists(budgetsProvider)) {
+        final month = ref.read(selectedBudgetMonthProvider);
+        ref
+            .read(budgetsProvider.notifier)
+            .fetch(year: month.year, month: month.month);
+      }
     } catch (e) {
       // Fired from the screen, but a picker sheet may still be closing over it —
       // showTopToast paints above whatever is on screen, a SnackBar would not.

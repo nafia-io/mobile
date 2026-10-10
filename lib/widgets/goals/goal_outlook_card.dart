@@ -49,10 +49,16 @@ class GoalOutlookCard extends ConsumerWidget {
         ),
         child: async.when(
           loading: () => const _OutlookSkeleton(key: ValueKey('loading')),
-          error: (_, _) => _OutlookError(key: const ValueKey('error'), onRetry: () => ref.invalidate(goalOutlookProvider(goal.id))),
+          error: (_, _) => _OutlookError(
+            key: const ValueKey('error'),
+            onRetry: () => ref.invalidate(goalOutlookProvider(goal.id)),
+          ),
           data: (o) => o.verdict == GoalOutlookVerdict.done
               ? const SizedBox(key: ValueKey('done'), width: double.infinity)
-              : KeyedSubtree(key: const ValueKey('outlook'), child: _Outlook(goal: goal, o: o, onEdit: onEdit)),
+              : KeyedSubtree(
+                  key: const ValueKey('outlook'),
+                  child: _Outlook(goal: goal, o: o, onEdit: onEdit),
+                ),
         ),
       ),
     );
@@ -93,7 +99,8 @@ class _Outlook extends StatelessWidget {
   }
 }
 
-String _money(double v, String currency) => formatAmount(v, currency, decimalDigits: 0);
+String _money(double v, String currency) =>
+    formatAmount(v, currency, decimalDigits: 0);
 
 // ── this month ───────────────────────────────────────────────────────────────────────────────
 
@@ -118,11 +125,14 @@ class _ThisMonth extends StatelessWidget {
       headline = '${_money(m.soFar, c)} so far';
       sub = 'No date, so it takes a share of what is left each month.';
     } else if (status == GoalPortionStatus.met || (m.toGo ?? 0) <= 0.5) {
-      headline = payDown ? '${_money(planned, c)} covered' : '${_money(planned, c)} set aside';
+      headline = payDown
+          ? '${_money(planned, c)} covered'
+          : '${_money(planned, c)} set aside';
       sub = 'Done for $monthName.';
     } else {
       headline = '${_money(m.toGo!, c)} to go';
-      sub = '${_money(m.soFar, c)} of ${_money(planned, c)} ${payDown ? 'paid or set aside' : 'set aside'}'
+      sub =
+          '${_money(m.soFar, c)} of ${_money(planned, c)} ${payDown ? 'paid or set aside' : 'set aside'}'
           '${m.daysLeft > 0 ? ' · ${m.daysLeft} ${m.daysLeft == 1 ? 'day' : 'days'} left' : ''}';
     }
 
@@ -134,19 +144,37 @@ class _ThisMonth extends StatelessWidget {
             Expanded(
               child: Text(
                 'THIS MONTH · ${monthName.toUpperCase()}',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: nc.textSecondary),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                  color: nc.textSecondary,
+                ),
               ),
             ),
             if (status != null) PortionChip(status: status),
           ],
         ),
         const SizedBox(height: 6),
-        Text(headline, key: const Key('outlook-headline'), style: NafiaNumberText.style(fontSize: 30, color: nc.textPrimary, height: 1.15)),
+        Text(
+          headline,
+          key: const Key('outlook-headline'),
+          style: NafiaNumberText.style(
+            fontSize: 30,
+            color: nc.textPrimary,
+            height: 1.15,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(sub, style: TextStyle(fontSize: 12.5, color: nc.textSecondary)),
         if (planned != null && planned > 0) ...[
           const SizedBox(height: 12),
-          PortionBar(soFar: m.soFar, projected: m.projected, planned: planned, warn: warn),
+          PortionBar(
+            soFar: m.soFar,
+            projected: m.projected,
+            planned: planned,
+            warn: warn,
+          ),
         ],
         const SizedBox(height: 12),
         _Advice(o: o),
@@ -172,7 +200,8 @@ class _Advice extends StatelessWidget {
     Color fg = nc.brandAccent;
 
     if (o.verdict == GoalOutlookVerdict.noHistory || m.projected == null) {
-      text = 'Once there are two full months of history we’ll project how this month and the next ones go.';
+      text =
+          'Once there are two full months of history we’ll project how this month and the next ones go.';
       icon = Icons.hourglass_empty_rounded;
       tint = nc.muted;
       fg = nc.textSecondary;
@@ -180,7 +209,8 @@ class _Advice extends StatelessWidget {
       final short = (planned - m.projected!).clamp(0.0, double.infinity);
       final next = o.upcoming.isEmpty ? null : o.upcoming.first.planned;
       final rise = next == null ? 0.0 : next - planned;
-      text = 'At your usual spending this month sets aside about ${_money(m.projected!, c)}, '
+      text =
+          'At your usual spending this month sets aside about ${_money(m.projected!, c)}, '
           '${_money(short, c)} short. Spend ${_money(short, c)} less to make it'
           '${rise > 0.5 ? ', or the next months rise by about ${_money(rise, c)} each.' : '.'}';
       icon = Icons.error_outline_rounded;
@@ -188,7 +218,8 @@ class _Advice extends StatelessWidget {
       fg = nc.warning;
     } else if (m.daysLeft > 0) {
       final perDay = m.spendingRoom / m.daysLeft;
-      text = 'Keep spending under ${_money(m.spendingRoom, c)} for the rest of the month '
+      text =
+          'Keep spending under ${_money(m.spendingRoom, c)} for the rest of the month '
           '(${_money(perDay, c)} a day) and every goal gets its share.';
     } else {
       text = 'This month is closed.';
@@ -196,13 +227,25 @@ class _Advice extends StatelessWidget {
     return Container(
       key: const Key('outlook-advice'),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 18, color: fg),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.45, color: nc.textPrimary))),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.45,
+                color: nc.textPrimary,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -217,7 +260,14 @@ class PortionBar extends StatelessWidget {
   final double planned;
   final bool warn;
   final double height;
-  const PortionBar({super.key, required this.soFar, this.projected, required this.planned, this.warn = false, this.height = 8});
+  const PortionBar({
+    super.key,
+    required this.soFar,
+    this.projected,
+    required this.planned,
+    this.warn = false,
+    this.height = 8,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +279,8 @@ class PortionBar extends StatelessWidget {
     // Both fills grow to their value (and on to a new one when it changes): what is set aside, and where
     // the month is headed.
     return Semantics(
-      label: '${(now * 100).round()} percent so far${projected == null ? '' : ', projected ${(ahead * 100).round()} percent'}',
+      label:
+          '${(now * 100).round()} percent so far${projected == null ? '' : ', projected ${(ahead * 100).round()} percent'}',
       excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
@@ -238,7 +289,9 @@ class PortionBar extends StatelessWidget {
           height: height,
           child: Stack(
             children: [
-              Positioned.fill(child: ColoredBox(color: color.withValues(alpha: 0.14))),
+              Positioned.fill(
+                child: ColoredBox(color: color.withValues(alpha: 0.14)),
+              ),
               if (ahead > now)
                 GrowingFraction(
                   fraction: ahead,
@@ -275,20 +328,50 @@ class PortionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final nc = context.nc;
     final (label, bg, fg, icon) = switch (status) {
-      GoalPortionStatus.met => ('Met', nc.positiveSurface, nc.positive, Icons.check_rounded),
-      GoalPortionStatus.onPace => ('On pace', nc.brandLight, nc.brandAccent, Icons.trending_up_rounded),
-      GoalPortionStatus.atRisk => ('At risk', nc.warningSurface, nc.warning, Icons.priority_high_rounded),
-      GoalPortionStatus.short => ('Short', nc.warningSurface, nc.warning, Icons.south_rounded),
+      GoalPortionStatus.met => (
+        'Met',
+        nc.positiveSurface,
+        nc.positive,
+        Icons.check_rounded,
+      ),
+      GoalPortionStatus.onPace => (
+        'On pace',
+        nc.brandLight,
+        nc.brandAccent,
+        Icons.trending_up_rounded,
+      ),
+      GoalPortionStatus.atRisk => (
+        'At risk',
+        nc.warningSurface,
+        nc.warning,
+        Icons.priority_high_rounded,
+      ),
+      GoalPortionStatus.short => (
+        'Short',
+        nc.warningSurface,
+        nc.warning,
+        Icons.south_rounded,
+      ),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 12, color: fg),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
         ],
       ),
     );
@@ -325,7 +408,8 @@ class _ComingUpState extends ConsumerState<_ComingUp> {
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       // Near the end of what is loaded, and there is more: ask for the next page.
-      if (_scroll.position.extentAfter < _itemWidth * 3 && ref.read(goalUpcomingProvider(widget.o.goalId)).hasMore) {
+      if (_scroll.position.extentAfter < _itemWidth * 3 &&
+          ref.read(goalUpcomingProvider(widget.o.goalId)).hasMore) {
         ref.read(goalUpcomingProvider(widget.o.goalId).notifier).loadMore();
       }
     });
@@ -345,24 +429,46 @@ class _ComingUpState extends ConsumerState<_ComingUp> {
     final months = state.items;
     // What the bars are measured against: the tallest month loaded so far. A later page with a taller one
     // rescales the rest smoothly (each bar grows to its new height).
-    final top = months.map((u) => [u.planned ?? 0, u.projected].reduce((a, b) => a > b ? a : b)).fold<double>(0, (a, b) => a > b ? a : b);
+    final top = months
+        .map(
+          (u) => [u.planned ?? 0, u.projected].reduce((a, b) => a > b ? a : b),
+        )
+        .fold<double>(0, (a, b) => a > b ? a : b);
     final more = state.hasMore;
     // A pulse means "loading": the months still to come sit still until you swipe and they are asked for.
     final pulsing = state.isLoading || state.isLoadingMore;
-    final retry = state.error != null && !state.isLoading && !state.isLoadingMore && months.isNotEmpty;
+    final retry =
+        state.error != null &&
+        !state.isLoading &&
+        !state.isLoadingMore &&
+        months.isNotEmpty;
     // Skeletons: the whole first page while it loads, and the months still to come after what is loaded
     // (but where a page failed, the way to try it again takes their place).
-    final skeletons = state.isLoading ? kUpcomingPageSize : (more && !retry ? 2 : 0);
+    final skeletons = state.isLoading
+        ? kUpcomingPageSize
+        : (more && !retry ? 2 : 0);
     return Column(
       key: const Key('outlook-coming-up'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text('COMING UP', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: nc.textSecondary)),
+            Text(
+              'COMING UP',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                color: nc.textSecondary,
+              ),
+            ),
             const Spacer(),
             if (o.upcomingTotal > kUpcomingPageSize)
-              Text('${o.upcomingTotal} months', key: const Key('coming-up-count'), style: TextStyle(fontSize: 10.5, color: nc.textMuted)),
+              Text(
+                '${o.upcomingTotal} months',
+                key: const Key('coming-up-count'),
+                style: TextStyle(fontSize: 10.5, color: nc.textMuted),
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -370,25 +476,43 @@ class _ComingUpState extends ConsumerState<_ComingUp> {
           height: _stripHeight,
           child: LayoutBuilder(
             builder: (context, c) {
-              final across = more || months.length > kUpcomingPageSize ? _acrossWhenMore : kUpcomingPageSize.toDouble();
+              final across = more || months.length > kUpcomingPageSize
+                  ? _acrossWhenMore
+                  : kUpcomingPageSize.toDouble();
               _itemWidth = (c.maxWidth - _gap * (across.ceil() - 1)) / across;
               final count = months.length + skeletons + (retry ? 1 : 0);
               final strip = ListView.builder(
                 key: const Key('coming-up-strip'),
                 controller: _scroll,
                 scrollDirection: Axis.horizontal,
-                physics: state.isLoading ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
+                physics: state.isLoading
+                    ? const NeverScrollableScrollPhysics()
+                    : const BouncingScrollPhysics(),
                 itemCount: count,
                 itemBuilder: (context, i) {
                   final Widget child;
                   if (i < months.length) {
-                    child = _MonthBar(key: ValueKey(months[i].month), u: months[i], top: top, currency: o.currency, index: i % kUpcomingPageSize, first: i == 0);
+                    child = _MonthBar(
+                      key: ValueKey(months[i].month),
+                      u: months[i],
+                      top: top,
+                      currency: o.currency,
+                      index: i % kUpcomingPageSize,
+                      first: i == 0,
+                    );
                   } else if (retry && i == months.length) {
-                    child = _RetryBar(onTap: () => ref.read(goalUpcomingProvider(o.goalId).notifier).loadMore());
+                    child = _RetryBar(
+                      onTap: () => ref
+                          .read(goalUpcomingProvider(o.goalId).notifier)
+                          .loadMore(),
+                    );
                   } else {
                     child = _MonthBarSkeleton(index: i, pulsing: pulsing);
                   }
-                  return Padding(padding: EdgeInsets.only(right: i == count - 1 ? 0 : _gap), child: SizedBox(width: _itemWidth, child: child));
+                  return Padding(
+                    padding: EdgeInsets.only(right: i == count - 1 ? 0 : _gap),
+                    child: SizedBox(width: _itemWidth, child: child),
+                  );
                 },
               );
               // The strip fades out at its right edge when there is more to swipe to.
@@ -396,7 +520,11 @@ class _ComingUpState extends ConsumerState<_ComingUp> {
               return ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (r) => LinearGradient(
-                  colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                  colors: const [
+                    Color(0xFF000000),
+                    Color(0xFF000000),
+                    Color(0x00000000),
+                  ],
                   stops: [0, 1 - 28 / r.width, 1],
                 ).createShader(r),
                 child: strip,
@@ -419,13 +547,21 @@ class _MonthBar extends StatefulWidget {
 
   /// The first of the strip carries the year; so does every January.
   final bool first;
-  const _MonthBar({super.key, required this.u, required this.top, required this.currency, required this.index, this.first = false});
+  const _MonthBar({
+    super.key,
+    required this.u,
+    required this.top,
+    required this.currency,
+    required this.index,
+    this.first = false,
+  });
 
   @override
   State<_MonthBar> createState() => _MonthBarState();
 }
 
-class _MonthBarState extends State<_MonthBar> with AutomaticKeepAliveClientMixin {
+class _MonthBarState extends State<_MonthBar>
+    with AutomaticKeepAliveClientMixin {
   /// Kept alive when swiped out of view, so coming back does not make it grow in all over again.
   @override
   bool get wantKeepAlive => true;
@@ -438,21 +574,37 @@ class _MonthBarState extends State<_MonthBar> with AutomaticKeepAliveClientMixin
     final nc = context.nc;
     final u = widget.u;
     final planned = u.planned;
-    final short = planned != null && planned - u.projected > (planned * 0.02).clamp(1.0, double.infinity);
+    final short =
+        planned != null &&
+        planned - u.projected > (planned * 0.02).clamp(1.0, double.infinity);
     final shown = planned ?? u.projected;
     // As a fraction of the strip's height, so a change of scale (a taller month loaded) moves it smoothly.
-    final heightFraction = widget.top <= 0 ? 0.0 : (shown / widget.top).clamp(3 / _maxH, 1.0);
-    final fillTo = planned == null || planned <= 0 ? 1.0 : (u.projected / planned).clamp(0.0, 1.0);
+    final heightFraction = widget.top <= 0
+        ? 0.0
+        : (shown / widget.top).clamp(3 / _maxH, 1.0);
+    final fillTo = planned == null || planned <= 0
+        ? 1.0
+        : (u.projected / planned).clamp(0.0, 1.0);
     final color = short ? nc.warning : nc.brandAccent;
-    final label = widget.first || u.month.month == 1 ? DateFormat("MMM ''yy").format(u.month) : DateFormat('MMM').format(u.month);
+    final label = widget.first || u.month.month == 1
+        ? DateFormat("MMM ''yy").format(u.month)
+        : DateFormat('MMM').format(u.month);
     return Semantics(
-      label: '${DateFormat('MMMM yyyy').format(u.month)}: ${_money(shown, widget.currency)}${short ? ', projected ${_money(u.projected, widget.currency)}' : ''}',
+      label:
+          '${DateFormat('MMMM yyyy').format(u.month)}: ${_money(shown, widget.currency)}${short ? ', projected ${_money(u.projected, widget.currency)}' : ''}',
       excludeSemantics: true,
       child: Column(
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(formatCompactAmount(shown, widget.currency), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: short ? nc.warning : nc.textPrimary)),
+            child: Text(
+              formatCompactAmount(shown, widget.currency),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: short ? nc.warning : nc.textPrimary,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           SizedBox(
@@ -470,10 +622,18 @@ class _MonthBarState extends State<_MonthBar> with AutomaticKeepAliveClientMixin
                     width: double.infinity,
                     child: Stack(
                       children: [
-                        Positioned.fill(child: ColoredBox(color: color.withValues(alpha: 0.18))),
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: color.withValues(alpha: 0.18),
+                          ),
+                        ),
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: FractionallySizedBox(heightFactor: fillTo, widthFactor: 1, child: ColoredBox(color: color)),
+                          child: FractionallySizedBox(
+                            heightFactor: fillTo,
+                            widthFactor: 1,
+                            child: ColoredBox(color: color),
+                          ),
                         ),
                       ],
                     ),
@@ -483,7 +643,12 @@ class _MonthBarState extends State<_MonthBar> with AutomaticKeepAliveClientMixin
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 10.5, color: nc.textMuted)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: TextStyle(fontSize: 10.5, color: nc.textMuted),
+          ),
         ],
       ),
     );
@@ -508,7 +673,12 @@ class _MonthBarSkeleton extends StatelessWidget {
       height: h,
       child: pulsing
           ? SkeletonPulse(borderRadius: radius)
-          : DecoratedBox(decoration: BoxDecoration(color: context.nc.borderLight.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(radius))),
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.nc.borderLight.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(radius),
+              ),
+            ),
     );
     return Semantics(
       label: 'Loading a month',
@@ -520,7 +690,10 @@ class _MonthBarSkeleton extends StatelessWidget {
           const SizedBox(height: 4),
           SizedBox(
             height: 48,
-            child: Align(alignment: Alignment.bottomCenter, child: block(null, heights[index % heights.length], 6)),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: block(null, heights[index % heights.length], 6),
+            ),
           ),
           const SizedBox(height: 4),
           block(22, 10, 4),
@@ -546,13 +719,19 @@ class _RetryBar extends StatelessWidget {
         onTap: onTap,
         child: Container(
           key: const Key('coming-up-retry'),
-          decoration: BoxDecoration(color: nc.muted, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(
+            color: nc.muted,
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.refresh_rounded, size: 18, color: nc.textSecondary),
               const SizedBox(height: 2),
-              Text('Retry', style: TextStyle(fontSize: 10.5, color: nc.textSecondary)),
+              Text(
+                'Retry',
+                style: TextStyle(fontSize: 10.5, color: nc.textSecondary),
+              ),
             ],
           ),
         ),
@@ -577,12 +756,19 @@ class _Landing extends ConsumerWidget {
     final fmt = DateFormat('MMM yyyy');
     final target = _money(o.target, c);
 
-    final (IconData icon, Color fg, String title, String? body) = switch (o.verdict) {
+    final (
+      IconData icon,
+      Color fg,
+      String title,
+      String? body,
+    ) = switch (o.verdict) {
       GoalOutlookVerdict.onTrack => (
         Icons.check_circle_rounded,
         nc.positive,
         'On track for ${o.targetDate == null ? fmt.format(finish!) : fmt.format(o.targetDate!)}',
-        finish == null ? null : 'At your usual pace you’ll have $target by ${fmt.format(finish)}.',
+        finish == null
+            ? null
+            : 'At your usual pace you’ll have $target by ${fmt.format(finish)}.',
       ),
       GoalOutlookVerdict.behind => (
         Icons.schedule_rounded,
@@ -606,7 +792,12 @@ class _Landing extends ConsumerWidget {
         'Not enough history yet',
         'We’ll say when it lands once there are two full months to go on.',
       ),
-      GoalOutlookVerdict.done => (Icons.check_circle_rounded, nc.positive, 'Done', null),
+      GoalOutlookVerdict.done => (
+        Icons.check_circle_rounded,
+        nc.positive,
+        'Done',
+        null,
+      ),
     };
 
     final s = o.suggestion;
@@ -615,15 +806,20 @@ class _Landing extends ConsumerWidget {
         _FixButton(
           key: const Key('outlook-fix-date'),
           title: 'Move to ${fmt.format(s!.date!)}',
-          sub: s.monthlyAtDate == null ? null : '${_money(s.monthlyAtDate!, c)}/mo',
+          sub: s.monthlyAtDate == null
+              ? null
+              : '${_money(s.monthlyAtDate!, c)}/mo',
           onTap: () => _confirmAndApply(
             context,
             ref,
-            title: 'Move the date to ${DateFormat('MMM d, yyyy').format(s.date!)}?',
+            title:
+                'Move the date to ${DateFormat('MMM d, yyyy').format(s.date!)}?',
             body: o.isPayDown
                 ? 'The debt’s payback date in Amana moves with it.'
                 : 'The monthly amount is worked out again from there.',
-            apply: () => ref.read(goalsProvider.notifier).update(goal.id, targetDate: s.date),
+            apply: () => ref
+                .read(goalsProvider.notifier)
+                .update(goal.id, targetDate: s.date),
             done: 'Date moved.',
           ),
         ),
@@ -636,8 +832,11 @@ class _Landing extends ConsumerWidget {
             context,
             ref,
             title: 'Lower the target to ${_money(s.affordableTarget!, c)}?',
-            body: 'What you have already set aside stays. You can raise it again any time.',
-            apply: () => ref.read(goalsProvider.notifier).update(goal.id, targetAmount: s.affordableTarget),
+            body:
+                'What you have already set aside stays. You can raise it again any time.',
+            apply: () => ref
+                .read(goalsProvider.notifier)
+                .update(goal.id, targetAmount: s.affordableTarget),
             done: 'Target lowered.',
           ),
         ),
@@ -656,10 +855,24 @@ class _Landing extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: nc.textPrimary)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: nc.textPrimary,
+                    ),
+                  ),
                   if (body != null) ...[
                     const SizedBox(height: 2),
-                    Text(body, style: TextStyle(fontSize: 12, height: 1.4, color: nc.textSecondary)),
+                    Text(
+                      body,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: nc.textSecondary,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -687,7 +900,11 @@ class _Landing extends ConsumerWidget {
         ],
         if (o.verdict == GoalOutlookVerdict.noDate && onEdit != null) ...[
           const SizedBox(height: 10),
-          _FixButton(key: const Key('outlook-add-date'), title: 'Add a date', onTap: onEdit!),
+          _FixButton(
+            key: const Key('outlook-add-date'),
+            title: 'Add a date',
+            onTap: onEdit!,
+          ),
         ],
       ],
     );
@@ -701,7 +918,12 @@ class _Landing extends ConsumerWidget {
     required Future<void> Function() apply,
     required String done,
   }) async {
-    final ok = await showConfirmationSheet(context, title: title, body: body, confirmLabel: 'Change');
+    final ok = await showConfirmationSheet(
+      context,
+      title: title,
+      body: body,
+      confirmLabel: 'Change',
+    );
     if (ok != true || !context.mounted) return;
     await apply();
     ref.invalidate(goalHistoryProvider(goal.id));
@@ -713,7 +935,12 @@ class _FixButton extends StatelessWidget {
   final String title;
   final String? sub;
   final VoidCallback onTap;
-  const _FixButton({super.key, required this.title, this.sub, required this.onTap});
+  const _FixButton({
+    super.key,
+    required this.title,
+    this.sub,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -727,13 +954,27 @@ class _FixButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 46),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: nc.brandLight, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: nc.brandLight,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: nc.brandAccent)),
-              if (sub != null) Text(sub!, style: TextStyle(fontSize: 11, color: nc.textSecondary)),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: nc.brandAccent,
+                ),
+              ),
+              if (sub != null)
+                Text(
+                  sub!,
+                  style: TextStyle(fontSize: 11, color: nc.textSecondary),
+                ),
             ],
           ),
         ),
@@ -778,11 +1019,22 @@ class _DetailsState extends State<_Details> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  Text('Chart & details', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: nc.brandAccent)),
+                  Text(
+                    'Chart & details',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: nc.brandAccent,
+                    ),
+                  ),
                   AnimatedRotation(
                     turns: _open ? 0.5 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: nc.brandAccent),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: nc.brandAccent,
+                    ),
                   ),
                 ],
               ),
@@ -810,7 +1062,9 @@ class _DetailsState extends State<_Details> {
                         gap: nc.warning,
                         grid: nc.border,
                         targetLine: nc.textMuted,
-                        planLabel: o.thisMonth.planned == null ? 'Saved' : (o.isPayDown ? 'Plan' : 'Your plan'),
+                        planLabel: o.thisMonth.planned == null
+                            ? 'Saved'
+                            : (o.isPayDown ? 'Plan' : 'Your plan'),
                         coveredLabel: o.isPayDown ? 'Paid' : 'Saved',
                         currency: c,
                       ),
@@ -820,11 +1074,26 @@ class _DetailsState extends State<_Details> {
                         children: [
                           Text(
                             o.past.isEmpty
-                                ? DateFormat('MMM').format(parseYearMonth(o.series.first.month)!)
-                                : DateFormat("MMM ''yy").format(o.past.first.month),
-                            style: TextStyle(fontSize: 10.5, color: nc.textMuted),
+                                ? DateFormat('MMM').format(
+                                    parseYearMonth(o.series.first.month)!,
+                                  )
+                                : DateFormat(
+                                    "MMM ''yy",
+                                  ).format(o.past.first.month),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: nc.textMuted,
+                            ),
                           ),
-                          Text(DateFormat("MMM ''yy").format(parseYearMonth(o.series.last.month)!), style: TextStyle(fontSize: 10.5, color: nc.textMuted)),
+                          Text(
+                            DateFormat(
+                              "MMM ''yy",
+                            ).format(parseYearMonth(o.series.last.month)!),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: nc.textMuted,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -832,21 +1101,49 @@ class _DetailsState extends State<_Details> {
                         spacing: 14,
                         runSpacing: 6,
                         children: [
-                          if (o.past.isNotEmpty) _legend(context, nc.positive, o.isPayDown ? 'Paid so far' : 'Saved so far'),
-                          _legend(context, nc.brandAccent, o.thisMonth.planned == null ? 'Saved' : 'Your plan'),
-                          _legend(context, NafiaColors.gold, 'At your usual pace'),
-                          if (o.series.any((p) => p.original != null)) _legend(context, nc.textMuted, 'First plan'),
+                          if (o.past.isNotEmpty)
+                            _legend(
+                              context,
+                              nc.positive,
+                              o.isPayDown ? 'Paid so far' : 'Saved so far',
+                            ),
+                          _legend(
+                            context,
+                            nc.brandAccent,
+                            o.thisMonth.planned == null ? 'Saved' : 'Your plan',
+                          ),
+                          _legend(
+                            context,
+                            NafiaColors.gold,
+                            'At your usual pace',
+                          ),
+                          if (o.series.any((p) => p.original != null))
+                            _legend(context, nc.textMuted, 'First plan'),
                         ],
                       ),
                       const SizedBox(height: 12),
                     ],
-                    _Fact(label: 'Months usually leave over', value: o.typicalSurplus == null ? '—' : '${_money(o.typicalSurplus!, c)}/mo'),
-                    if (o.typicalMonthly != null) _Fact(label: 'This goal usually gets', value: '${_money(o.typicalMonthly!, c)}/mo'),
-                    _Fact(label: 'Expected in this month', value: _money(m.expectedIncome, c)),
+                    _Fact(
+                      label: 'Months usually leave over',
+                      value: o.typicalSurplus == null
+                          ? '—'
+                          : '${_money(o.typicalSurplus!, c)}/mo',
+                    ),
+                    if (o.typicalMonthly != null)
+                      _Fact(
+                        label: 'This goal usually gets',
+                        value: '${_money(o.typicalMonthly!, c)}/mo',
+                      ),
+                    _Fact(
+                      label: 'Expected in this month',
+                      value: _money(m.expectedIncome, c),
+                    ),
                     _Fact(
                       label: 'Expected out this month',
                       value: _money(m.projectedSpent, c),
-                      note: m.usualSpent == null ? null : 'You usually spend ${_money(m.usualSpent!, c)}',
+                      note: m.usualSpent == null
+                          ? null
+                          : 'You usually spend ${_money(m.usualSpent!, c)}',
                     ),
                     const SizedBox(height: 4),
                   ],
@@ -859,9 +1156,20 @@ class _DetailsState extends State<_Details> {
   Widget _legend(BuildContext context, Color c, String t) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+      ),
       const SizedBox(width: 6),
-      Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.nc.textSecondary)),
+      Text(
+        t,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: context.nc.textSecondary,
+        ),
+      ),
     ],
   );
 }
@@ -884,12 +1192,26 @@ class _Fact extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 12.5, color: nc.textSecondary)),
-                if (note != null) Text(note!, style: TextStyle(fontSize: 11, color: nc.textMuted)),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12.5, color: nc.textSecondary),
+                ),
+                if (note != null)
+                  Text(
+                    note!,
+                    style: TextStyle(fontSize: 11, color: nc.textMuted),
+                  ),
               ],
             ),
           ),
-          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: nc.textPrimary)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: nc.textPrimary,
+            ),
+          ),
         ],
       ),
     );
@@ -910,17 +1232,41 @@ class _OutlookSkeleton extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SkeletonText(style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700), sample: 'THIS MONTH · OCTOBER', widthFactor: 0.8),
+        SkeletonText(
+          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+          sample: 'THIS MONTH · OCTOBER',
+          widthFactor: 0.8,
+        ),
         const SizedBox(height: 6),
-        SkeletonText(style: NafiaNumberText.style(fontSize: 30, height: 1.15), sample: r'$000 to go', widthFactor: 0.9),
+        SkeletonText(
+          style: NafiaNumberText.style(fontSize: 30, height: 1.15),
+          sample: r'$000 to go',
+          widthFactor: 0.9,
+        ),
         const SizedBox(height: 2),
-        const SkeletonText(style: TextStyle(fontSize: 12.5), sample: r'$000 of $000 set aside · 24 days left', widthFactor: 0.8),
+        const SkeletonText(
+          style: TextStyle(fontSize: 12.5),
+          sample: r'$000 of $000 set aside · 24 days left',
+          widthFactor: 0.8,
+        ),
         const SizedBox(height: 12),
-        const SizedBox(height: 8, width: double.infinity, child: SkeletonPulse(borderRadius: 4)),
+        const SizedBox(
+          height: 8,
+          width: double.infinity,
+          child: SkeletonPulse(borderRadius: 4),
+        ),
         const SizedBox(height: 12),
-        const SizedBox(height: 58, width: double.infinity, child: SkeletonPulse(borderRadius: 14)),
+        const SizedBox(
+          height: 58,
+          width: double.infinity,
+          child: SkeletonPulse(borderRadius: 14),
+        ),
         const SizedBox(height: 18),
-        const SkeletonText(style: TextStyle(fontSize: 10.5), sample: 'COMING UP', widthFactor: 0.9),
+        const SkeletonText(
+          style: TextStyle(fontSize: 10.5),
+          sample: 'COMING UP',
+          widthFactor: 0.9,
+        ),
         const SizedBox(height: 10),
         SizedBox(
           height: 96,
@@ -954,7 +1300,12 @@ class _OutlookError extends StatelessWidget {
         children: [
           Icon(Icons.cloud_off_rounded, size: 18, color: nc.textMuted),
           const SizedBox(width: 10),
-          Expanded(child: Text('Couldn’t work out this month’s plan.', style: TextStyle(fontSize: 12.5, color: nc.textSecondary))),
+          Expanded(
+            child: Text(
+              'Couldn’t work out this month’s plan.',
+              style: TextStyle(fontSize: 12.5, color: nc.textSecondary),
+            ),
+          ),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),

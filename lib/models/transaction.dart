@@ -95,10 +95,16 @@ class Transaction {
   /// the versioned `categories` config — same discipline as [categoryId]), and a
   /// row with no merchant logo draws that subcategory's own icon (`CategoryGlyph`).
   /// Null only for a row from a server that predates it, which draws the
-  /// category's Material glyph instead. No `with*` copy path touches it: it is a
-  /// pure function of the raw provider code, so a manual category override never
-  /// changes it.
+  /// category's Material glyph instead. Derived from the raw provider code
+  /// unless a rule or the user chose another ([subcategoryManual]); a choice
+  /// of subcategory decides the category too (its current parent), which
+  /// [withFiling] applies locally once the server has answered.
   final String? subcategoryId;
+
+  /// Whether the user picked [subcategoryId] themselves
+  /// (`subcategorySource == MANUAL`). Detail response only.
+  @JsonKey(name: 'subcategorySource', fromJson: _isManualKind)
+  final bool subcategoryManual;
 
   final bool pending;
 
@@ -257,6 +263,7 @@ class Transaction {
     this.categoryIconUrl,
     this.categoryId,
     this.subcategoryId,
+    this.subcategoryManual = false,
     this.pending = false,
     this.isoCurrencyCode,
     this.goalId,
@@ -337,6 +344,8 @@ class Transaction {
 
   Transaction _copyWith({
     Object? categoryId = _keep,
+    Object? subcategoryId = _keep,
+    Object? subcategoryManual = _keep,
     Object? goalId = _keep,
     Object? notes = _keep,
     Object? account = _keep,
@@ -361,10 +370,12 @@ class Transaction {
     category: category,
     categoryIconUrl: categoryIconUrl,
     categoryId: categoryId == _keep ? this.categoryId : categoryId as String?,
-    // Not an independent _copyWith param — a pure function of the raw
-    // provider code, so no client-side edit (category override included)
-    // ever changes it; carried straight through every copy.
-    subcategoryId: subcategoryId,
+    subcategoryId: subcategoryId == _keep
+        ? this.subcategoryId
+        : subcategoryId as String?,
+    subcategoryManual: subcategoryManual == _keep
+        ? this.subcategoryManual
+        : subcategoryManual as bool,
     pending: pending,
     isoCurrencyCode: isoCurrencyCode,
     goalId: goalId == _keep ? this.goalId : goalId as String?,
@@ -420,6 +431,18 @@ class Transaction {
   /// manual-override request has succeeded.
   Transaction withCategory(String newCategoryId) =>
       _copyWith(categoryId: newCategoryId);
+
+  /// Returns a copy filed where the server says it now is — the answer to
+  /// `PATCH .../category`, which can move the subcategory too.
+  Transaction withFiling({
+    required String categoryId,
+    String? subcategoryId,
+    required bool subcategoryManual,
+  }) => _copyWith(
+    categoryId: categoryId,
+    subcategoryId: subcategoryId ?? this.subcategoryId,
+    subcategoryManual: subcategoryManual,
+  );
 
   /// Returns a copy carrying how much of it was refunded — the list's sibling
   /// `refunded` map, attached after parsing like [withTags].

@@ -17,6 +17,9 @@ Transaction _$TransactionFromJson(Map<String, dynamic> json) => Transaction(
   categoryIconUrl: json['categoryIconUrl'] as String?,
   categoryId: json['categoryId'] as String?,
   subcategoryId: json['subcategoryId'] as String?,
+  subcategoryManual: json['subcategorySource'] == null
+      ? false
+      : _isManualKind(json['subcategorySource']),
   pending: json['pending'] as bool? ?? false,
   isoCurrencyCode: json['isoCurrencyCode'] as String?,
   goalId: json['goalId'] as String?,

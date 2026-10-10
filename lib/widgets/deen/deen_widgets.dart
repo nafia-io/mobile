@@ -242,35 +242,44 @@ void showAmanahRecordSheet(
         type: type,
         existing: record,
         currency: record?.currency ?? ref.watch(primaryCurrencyProvider),
-        onSave: (desc, amount, counterparty, dueDate, notes, currency, createGoal) async {
-          if (record != null) {
-            // Currency is set once at creation — the server ignores it on
-            // update, so it isn't forwarded here.
-            await ref
-                .read(amanahProvider.notifier)
-                .update(
-                  record.id,
-                  description: desc,
-                  amount: amount,
-                  counterparty: counterparty,
-                  dueDate: dueDate,
-                  notes: notes,
-                );
-          } else {
-            await ref
-                .read(amanahProvider.notifier)
-                .create(
-                  type: type.name,
-                  description: desc,
-                  amount: amount,
-                  counterparty: counterparty,
-                  dueDate: dueDate,
-                  notes: notes,
-                  currency: currency,
-                  createGoal: createGoal,
-                );
-          }
-        },
+        onSave:
+            (
+              desc,
+              amount,
+              counterparty,
+              dueDate,
+              notes,
+              currency,
+              createGoal,
+            ) async {
+              if (record != null) {
+                // Currency is set once at creation — the server ignores it on
+                // update, so it isn't forwarded here.
+                await ref
+                    .read(amanahProvider.notifier)
+                    .update(
+                      record.id,
+                      description: desc,
+                      amount: amount,
+                      counterparty: counterparty,
+                      dueDate: dueDate,
+                      notes: notes,
+                    );
+              } else {
+                await ref
+                    .read(amanahProvider.notifier)
+                    .create(
+                      type: type.name,
+                      description: desc,
+                      amount: amount,
+                      counterparty: counterparty,
+                      dueDate: dueDate,
+                      notes: notes,
+                      currency: currency,
+                      createGoal: createGoal,
+                    );
+              }
+            },
       ),
     ),
   );
@@ -816,8 +825,8 @@ class _DebtGoalChip extends ConsumerWidget {
                   goal == null
                       ? 'Pay-down goal'
                       : plan != null && plan.monthlyTarget > 0
-                          ? 'Goal · ${goal.name} · ${_fmtAmount(plan.monthlyTarget, goal.currency)} a month'
-                          : 'Goal · ${goal.name}',
+                      ? 'Goal · ${goal.name} · ${_fmtAmount(plan.monthlyTarget, goal.currency)} a month'
+                      : 'Goal · ${goal.name}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -858,12 +867,20 @@ class _CreateDebtGoal extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline_rounded, size: 16, color: NafiaColors.gold),
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: NafiaColors.gold,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'No date, so the whole balance is set aside from every month until it\u2019s paid. A date spreads it out.',
-                    style: TextStyle(fontSize: 11.5, height: 1.4, color: nc.textPrimary),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: nc.textPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -881,8 +898,13 @@ class _CreateDebtGoal extends StatelessWidget {
               minimumSize: const Size(64, 44),
               foregroundColor: nc.brandAccent,
               side: BorderSide(color: nc.brandAccent, width: 1.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -1201,9 +1223,13 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
               if (isDebt && !record.isPaid) ...[
                 ActionSheetMenuRow(
                   icon: Icons.flag_outlined,
-                  iconBackground: GoalTone.teal.color(modalCtx).withValues(alpha: 0.12),
+                  iconBackground: GoalTone.teal
+                      .color(modalCtx)
+                      .withValues(alpha: 0.12),
                   iconColor: GoalTone.teal.color(modalCtx),
-                  title: record.goalId == null ? 'Pay down with a goal' : 'View goal',
+                  title: record.goalId == null
+                      ? 'Pay down with a goal'
+                      : 'View goal',
                   subtitle: record.goalId == null
                       ? 'Spread it over the months to its due date'
                       : 'See the plan and what has been paid',
@@ -1296,7 +1322,8 @@ void _showContributionSheet(
   showContributionSheet(
     context,
     title: record.description,
-    paidLine: '${_fmtAmount(record.paidAmount, record.currency)} paid of ${_fmtAmount(record.amount, record.currency)}',
+    paidLine:
+        '${_fmtAmount(record.paidAmount, record.currency)} paid of ${_fmtAmount(record.amount, record.currency)}',
     currency: record.currency,
     remaining: record.amount - record.paidAmount,
     accent: switch (record.type) {
@@ -1304,7 +1331,8 @@ void _showContributionSheet(
       AmanahType.LOAN_GIVEN => NafiaColors.brand,
       AmanahType.PLEDGE => NafiaColors.gold,
     },
-    onSave: (amount, paidOn) => notifier.contribute(record.id, amount, paidOn: paidOn),
+    onSave: (amount, paidOn) =>
+        notifier.contribute(record.id, amount, paidOn: paidOn),
   );
 }
 
@@ -1513,7 +1541,8 @@ class _RecordSheetState extends State<_RecordSheet> {
                 controller: _amountCtrl,
                 currencyCode: _currency,
                 hint: '0.00',
-                validator: (d) => d == null || d <= 0 ? 'Enter a valid amount > 0' : null,
+                validator: (d) =>
+                    d == null || d <= 0 ? 'Enter a valid amount > 0' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, counterpartyLabel),
@@ -1606,7 +1635,9 @@ class _RecordSheetState extends State<_RecordSheet> {
         dueDateStr,
         _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         _currency,
-        _createGoal && widget.type == AmanahType.DEBT_OWED && widget.existing == null,
+        _createGoal &&
+            widget.type == AmanahType.DEBT_OWED &&
+            widget.existing == null,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -2700,7 +2731,6 @@ class ZakatTabContent extends StatelessWidget {
   }
 }
 
-
 /// "Create a pay-down goal" under the date, with the monthly amount it would mean, worked out here
 /// (the debt's own amount over the months to its date) so the figure appears as the user types. The
 /// server makes the goal and its real plan when the debt is saved.
@@ -2727,8 +2757,13 @@ class _PayDownGoalToggle extends StatelessWidget {
     final now = DateTime.now();
     final months = due == null
         ? null
-        : ((due.year - now.year) * 12 + due.month - now.month + 1).clamp(1, 1200);
-    final monthly = (amount != null && amount! > 0 && months != null) ? amount! / months : null;
+        : ((due.year - now.year) * 12 + due.month - now.month + 1).clamp(
+            1,
+            1200,
+          );
+    final monthly = (amount != null && amount! > 0 && months != null)
+        ? amount! / months
+        : null;
     return Container(
       key: const Key('amanah-paydown-toggle'),
       padding: const EdgeInsets.all(14),
@@ -2748,8 +2783,18 @@ class _PayDownGoalToggle extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Create a pay-down goal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: nc.textPrimary)),
-                    Text('Track it with a monthly plan', style: TextStyle(fontSize: 11.5, color: nc.textSecondary)),
+                    Text(
+                      'Create a pay-down goal',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: nc.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Track it with a monthly plan',
+                      style: TextStyle(fontSize: 11.5, color: nc.textSecondary),
+                    ),
                   ],
                 ),
               ),
@@ -2762,7 +2807,11 @@ class _PayDownGoalToggle extends StatelessWidget {
               Text(
                 '${_fmtAmount(monthly, currency)} a month for $months ${months == 1 ? 'month' : 'months'}',
                 key: const Key('amanah-paydown-monthly'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: nc.textPrimary),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: nc.textPrimary,
+                ),
               )
             else
               Text(

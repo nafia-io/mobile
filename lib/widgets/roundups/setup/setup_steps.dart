@@ -59,11 +59,15 @@ class RoundUpAccountsStep extends StatelessWidget {
         const DonateSectionLabel('Round up purchases on'),
         const SizedBox(height: 10),
         if (accounts.isEmpty && loading)
-          for (var i = 0; i < 3; i++) ...[const _AccountRowSkeleton(), const SizedBox(height: 10)]
+          for (var i = 0; i < 3; i++) ...[
+            const _AccountRowSkeleton(),
+            const SizedBox(height: 10),
+          ]
         else if (accounts.isEmpty)
           const CreateNote(
             icon: Icons.account_balance_outlined,
-            text: 'No bank is connected yet. Connect one from Wallet, then come back to choose it here.',
+            text:
+                'No bank is connected yet. Connect one from Wallet, then come back to choose it here.',
           )
         else
           for (final a in accounts) ...[
@@ -91,15 +95,25 @@ class RoundUpsHowItWorks extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: nc.textMuted),
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: nc.textMuted,
+          ),
         ),
         const SizedBox(height: 3),
         Text(value, style: NafiaNumberText.style(fontSize: 22, color: color)),
       ],
     );
-    final arrow = Icon(Icons.chevron_right_rounded, size: 18, color: nc.textMuted);
+    final arrow = Icon(
+      Icons.chevron_right_rounded,
+      size: 18,
+      color: nc.textMuted,
+    );
     return Semantics(
-      label: 'For example, a 4 dollar 35 coffee is rounded up to 5 dollars, and 65 cents is given.',
+      label:
+          'For example, a 4 dollar 35 coffee is rounded up to 5 dollars, and 65 cents is given.',
       excludeSemantics: true,
       child: CreateCard(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -125,7 +139,11 @@ class RoundUpsHowItWorks extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Added up each month and charged on the 4th, once it reaches \$5.',
-                    style: TextStyle(fontSize: 12, height: 1.4, color: nc.textSecondary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: nc.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -141,13 +159,21 @@ class _AccountRow extends StatelessWidget {
   final RoundUpsConnectedAccount account;
   final bool selected;
   final VoidCallback onTap;
-  const _AccountRow({super.key, required this.account, required this.selected, required this.onTap});
+  const _AccountRow({
+    super.key,
+    required this.account,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final nc = context.nc;
     final mask = account.mask;
-    final detail = [if (mask != null && mask.isNotEmpty) '•••• $mask', roundUpAccountKind(account.type)].join(' · ');
+    final detail = [
+      if (mask != null && mask.isNotEmpty) '•••• $mask',
+      roundUpAccountKind(account.type),
+    ].join(' · ');
     return Semantics(
       container: true,
       button: true,
@@ -170,8 +196,14 @@ class _AccountRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                account.name.isEmpty ? '?' : account.name.characters.first.toUpperCase(),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: nc.brandAccent),
+                account.name.isEmpty
+                    ? '?'
+                    : account.name.characters.first.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: nc.brandAccent,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -183,9 +215,16 @@ class _AccountRow extends StatelessWidget {
                     account.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: nc.textPrimary),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: nc.textPrimary,
+                    ),
                   ),
-                  Text(detail, style: TextStyle(fontSize: 11.5, color: nc.textSecondary)),
+                  Text(
+                    detail,
+                    style: TextStyle(fontSize: 11.5, color: nc.textSecondary),
+                  ),
                 ],
               ),
             ),
@@ -209,7 +248,11 @@ class _AccountRowSkeleton extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
       child: Row(
         children: [
-          const SizedBox(width: 40, height: 40, child: SkeletonPulse(borderRadius: 12)),
+          const SizedBox(
+            width: 40,
+            height: 40,
+            child: SkeletonPulse(borderRadius: 12),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -217,7 +260,11 @@ class _AccountRowSkeleton extends StatelessWidget {
               children: [
                 SkeletonText(
                   sample: 'Chase Checking',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: nc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: nc.textPrimary,
+                  ),
                 ),
                 SkeletonText(
                   sample: '•••• 4821 · Bank account',
@@ -261,7 +308,8 @@ class RoundUpFundsStep extends StatelessWidget {
       children: [
         const CreateHeading(
           title: 'Where should it go?',
-          subtitle: 'Choose up to 3 funds. Each month’s change is split between them.',
+          subtitle:
+              'Choose up to 3 funds. Each month’s change is split between them.',
         ),
         const SizedBox(height: 18),
         if (shares.isEmpty) ...[
@@ -274,10 +322,15 @@ class RoundUpFundsStep extends StatelessWidget {
           const SizedBox(height: 14),
           const CreateNote(
             icon: Icons.savings_outlined,
-            text: 'You can change funds and the split any time. Nothing is charged until the 4th of each month.',
+            text:
+                'You can change funds and the split any time. Nothing is charged until the 4th of each month.',
           ),
         ] else ...[
-          _SplitSummary(shares: shares, left: left, onSplitEvenly: onSplitEvenly),
+          _SplitSummary(
+            shares: shares,
+            left: left,
+            onSplitEvenly: onSplitEvenly,
+          ),
           const SizedBox(height: 14),
           for (final s in shares) ...[
             Dismissible(
@@ -287,10 +340,17 @@ class RoundUpFundsStep extends StatelessWidget {
               background: Container(
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 20),
-                decoration: BoxDecoration(color: nc.negativeSurface, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  color: nc.negativeSurface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Text(
                   'Remove',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: nc.negative),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: nc.negative,
+                  ),
                 ),
               ),
               child: FundShareRow(
@@ -329,7 +389,11 @@ class _SplitSummary extends StatelessWidget {
   final List<AllocationEntry> shares;
   final double left;
   final VoidCallback onSplitEvenly;
-  const _SplitSummary({required this.shares, required this.left, required this.onSplitEvenly});
+  const _SplitSummary({
+    required this.shares,
+    required this.left,
+    required this.onSplitEvenly,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -358,12 +422,20 @@ class _SplitSummary extends StatelessWidget {
                     Text(
                       done ? '100% given' : '${left.round()}% left to give',
                       key: const Key('roundup-split-status'),
-                      style: NafiaNumberText.style(fontSize: 20, color: done ? nc.positive : nc.warning),
+                      style: NafiaNumberText.style(
+                        fontSize: 20,
+                        color: done ? nc.positive : nc.warning,
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (shares.length > 1) ChoicePill(label: 'Split evenly', selected: false, onTap: onSplitEvenly),
+              if (shares.length > 1)
+                ChoicePill(
+                  label: 'Split evenly',
+                  selected: false,
+                  onTap: onSplitEvenly,
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -393,7 +465,10 @@ class AllocationBar extends StatelessWidget {
               if (s.percent > 0)
                 Expanded(
                   flex: (s.percent * 100).round(),
-                  child: AnimatedContainer(duration: const Duration(milliseconds: 220), color: s.color),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    color: s.color,
+                  ),
                 ),
             if (left > 0.01)
               Expanded(
@@ -447,7 +522,10 @@ class FundShareRow extends StatelessWidget {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(color: share.color, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: share.color,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -455,7 +533,11 @@ class FundShareRow extends StatelessWidget {
                         share.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: nc.textPrimary),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: nc.textPrimary,
+                        ),
                       ),
                     ),
                   ],
@@ -484,7 +566,11 @@ class FundShareRow extends StatelessWidget {
               '$pct%',
               key: ValueKey('roundup-pct-${share.fundId}'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: nc.textPrimary),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: nc.textPrimary,
+              ),
             ),
           ),
           _StepButton(
@@ -538,8 +624,15 @@ class _StepButton extends StatelessWidget {
               child: Container(
                 width: 32,
                 height: 32,
-                decoration: BoxDecoration(color: filled ? nc.brandLight : nc.muted, shape: BoxShape.circle),
-                child: Icon(icon, size: 18, color: filled ? nc.brandAccent : nc.textPrimary),
+                decoration: BoxDecoration(
+                  color: filled ? nc.brandLight : nc.muted,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: filled ? nc.brandAccent : nc.textPrimary,
+                ),
               ),
             ),
           ),
@@ -556,7 +649,13 @@ class _AddFundCard extends StatelessWidget {
 
   /// The second and third funds are optional: a dashed outline rather than a card.
   final bool quiet;
-  const _AddFundCard({super.key, required this.title, required this.subtitle, required this.onTap, this.quiet = false});
+  const _AddFundCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.quiet = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -566,7 +665,10 @@ class _AddFundCard extends StatelessWidget {
         Container(
           width: quiet ? 40 : 44,
           height: quiet ? 40 : 44,
-          decoration: BoxDecoration(color: nc.brandLight, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: nc.brandLight,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Icon(Icons.add_rounded, size: 20, color: nc.brandAccent),
         ),
         const SizedBox(width: 12),
@@ -582,7 +684,10 @@ class _AddFundCard extends StatelessWidget {
                   color: quiet ? nc.brandAccent : nc.textPrimary,
                 ),
               ),
-              Text(subtitle, style: TextStyle(fontSize: 12, color: nc.textSecondary)),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: nc.textSecondary),
+              ),
             ],
           ),
         ),
@@ -697,7 +802,8 @@ class RoundUpReviewStep extends StatelessWidget {
               divider,
               const ReviewSummaryLine(
                 caption: 'When',
-                value: 'Charged on the 4th of each month, with a reminder on the 1st',
+                value:
+                    'Charged on the 4th of each month, with a reminder on the 1st',
               ),
             ],
           ),
@@ -728,4 +834,5 @@ class RoundUpReviewStep extends StatelessWidget {
 }
 
 /// Round-ups that start today are first charged on the 4th of next month.
-DateTime roundUpFirstCharge(DateTime today) => DateTime(today.year, today.month + 1, 4);
+DateTime roundUpFirstCharge(DateTime today) =>
+    DateTime(today.year, today.month + 1, 4);

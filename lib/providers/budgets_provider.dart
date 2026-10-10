@@ -103,6 +103,11 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
           state.overview.budgets.where((b) => b.id != provisionalId).toList()
             ..add(confirmed);
       _setOverview(replaced);
+      if (state.overview.subcategoryBudgets.any(
+        (s) => s.categoryId == categoryId && s.monthlyLimit > monthlyLimit,
+      )) {
+        await fetch(year: year, month: month);
+      }
     } catch (e) {
       // Roll back the optimistic entry on failure.
       _setOverview(
@@ -116,13 +121,74 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
 
   void _setOverview(List<BudgetWithSpending> budgets) {
     state = state.copyWith(
-      overview: BudgetOverview(
-        totalBudgeted: budgets.fold(0.0, (s, b) => s + b.monthlyLimit),
-        totalSpent: budgets.fold(0.0, (s, b) => s + b.spent),
-        budgets: budgets,
-        totalCount: budgets.length,
+      overview: BudgetOverview.of(
+        budgets,
+        subcategoryBudgets: state.overview.subcategoryBudgets,
       ),
     );
+  }
+
+  /// A budget on one subcategory. Not optimistic: where it sits (and whether
+  /// it is capped) is the server's answer, so the month is fetched again.
+  Future<void> createSubcategory(String subcategoryId, double monthlyLimit) =>
+      _subcategoryWrite(
+        (y, m) => ApiService.createBudget(
+          '',
+          monthlyLimit,
+          y,
+          m,
+          subcategoryId: subcategoryId,
+        ),
+      );
+
+  Future<void> updateSubcategory(String subcategoryId, double monthlyLimit) =>
+      _subcategoryWrite(
+        (y, m) => ApiService.updateSubcategoryBudget(
+          subcategoryId,
+          monthlyLimit,
+          year: y,
+          month: m,
+        ),
+      );
+
+  Future<void> deleteSubcategory(String subcategoryId) async {
+    _mutated = true;
+    final selected = ref.read(selectedBudgetMonthProvider);
+    state = state.copyWith(
+      overview: BudgetOverview.of(
+        state.overview.budgets,
+        subcategoryBudgets: state.overview.subcategoryBudgets
+            .where((s) => s.subcategoryId != subcategoryId)
+            .toList(),
+      ),
+    );
+    try {
+      await ApiService.deleteSubcategoryBudget(
+        subcategoryId,
+        year: selected.year,
+        month: selected.month,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
+      await fetch(year: selected.year, month: selected.month);
+    }
+  }
+
+  Future<void> _subcategoryWrite(
+    Future<Object?> Function(int year, int month) write,
+  ) async {
+    _mutated = true;
+    final selected = ref.read(selectedBudgetMonthProvider);
+    try {
+      await write(selected.year, selected.month);
+    } catch (e) {
+      state = state.copyWith(
+        error: e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+    await fetch(year: selected.year, month: selected.month);
   }
 
   Future<void> update(String categoryId, double monthlyLimit) async {
@@ -156,6 +222,13 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
             .map((b) => b.categoryId == categoryId ? confirmed : b)
             .toList(),
       );
+      // Lowering a category's budget lowers the subcategory budgets above it
+      // server-side; fetch them back rather than guess.
+      if (state.overview.subcategoryBudgets.any(
+        (s) => s.categoryId == categoryId && s.monthlyLimit > monthlyLimit,
+      )) {
+        await fetch(year: selected.year, month: selected.month);
+      }
     } catch (e) {
       state = state.copyWith(
         error: e.toString().replaceFirst('Exception: ', ''),

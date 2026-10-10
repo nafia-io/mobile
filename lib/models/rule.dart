@@ -320,6 +320,11 @@ class RuleCondition {
 /// stored in a strict-decoded document.) At least one action must be set — [isEmpty] is what the editor gates Save on.
 class RuleActions {
   final String? setCategory;
+
+  /// Files a matching transaction under this subcategory — and so under the
+  /// category it belongs to (it follows a later move). Takes the place of
+  /// [setCategory]; a rule sets one or the other.
+  final String? setSubcategory;
   final bool? setSadaqah;
 
   /// Tags this rule applies. Unlike the scalar actions, **every** matching rule
@@ -341,6 +346,7 @@ class RuleActions {
 
   const RuleActions({
     this.setCategory,
+    this.setSubcategory,
     this.setSadaqah,
     this.addTags = const [],
     this.ignored,
@@ -350,6 +356,7 @@ class RuleActions {
 
   bool get isEmpty =>
       setCategory == null &&
+      setSubcategory == null &&
       setSadaqah == null &&
       addTags.isEmpty &&
       ignored == null &&
@@ -358,6 +365,7 @@ class RuleActions {
 
   factory RuleActions.fromJson(Map<String, dynamic> json) => RuleActions(
     setCategory: json['setCategory'] as String?,
+    setSubcategory: json['setSubcategory'] as String?,
     setSadaqah: json['setSadaqah'] as bool?,
     addTags: (json['addTags'] as List?)?.cast<String>() ?? const [],
     ignored: json['excludeFromSpending'] as bool?,
@@ -367,6 +375,7 @@ class RuleActions {
 
   Map<String, dynamic> toJson() => {
     if (setCategory != null) 'setCategory': setCategory,
+    if (setSubcategory != null) 'setSubcategory': setSubcategory,
     if (setSadaqah != null) 'setSadaqah': setSadaqah,
     if (addTags.isNotEmpty) 'addTags': addTags,
     if (ignored != null) 'excludeFromSpending': ignored,
@@ -376,18 +385,23 @@ class RuleActions {
 
   RuleActions copyWith({
     String? setCategory,
+    String? setSubcategory,
     bool? setSadaqah,
     List<String>? addTags,
     bool? ignored,
     String? linkGoal,
     bool? flagForReview,
     bool clearCategory = false,
+    bool clearSubcategory = false,
     bool clearSadaqah = false,
     bool clearIgnored = false,
     bool clearGoal = false,
     bool clearFlagForReview = false,
   }) => RuleActions(
     setCategory: clearCategory ? null : (setCategory ?? this.setCategory),
+    setSubcategory: clearSubcategory
+        ? null
+        : (setSubcategory ?? this.setSubcategory),
     setSadaqah: clearSadaqah ? null : (setSadaqah ?? this.setSadaqah),
     addTags: addTags ?? this.addTags,
     ignored: clearIgnored ? null : (ignored ?? this.ignored),
