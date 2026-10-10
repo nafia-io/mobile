@@ -202,6 +202,36 @@ void main() {
     expect(spy.appliedFilter?.sadaqah, 'sadaqah');
   });
 
+  testWidgets('a NOTE section offers With note and Without note', (
+    tester,
+  ) async {
+    await _openSheet(tester, accounts: [_acct('acc-1', 'Checking', '1111')]);
+    await tester.ensureVisible(find.text('NOTE'));
+
+    expect(find.text('NOTE'), findsOneWidget);
+    expect(find.text('With note'), findsOneWidget);
+    expect(find.text('Without note'), findsOneWidget);
+  });
+
+  testWidgets('selecting With note and applying passes note to applyFilter', (
+    tester,
+  ) async {
+    final spy = await _openSheet(
+      tester,
+      accounts: [_acct('acc-1', 'Checking', '1111')],
+    );
+
+    await tester.ensureVisible(find.text('With note'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('With note'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect(spy.applyCalls, 1);
+    expect(spy.appliedFilter?.note, 'with_note');
+  });
+
   testWidgets(
     'selecting Ignored and applying passes it as the type to applyFilter',
     (tester) async {

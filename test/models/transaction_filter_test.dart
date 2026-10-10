@@ -147,4 +147,37 @@ void main() {
       );
     });
   });
+
+  group('TransactionFilter.note', () {
+    test('copyWith sets and clears note independently', () {
+      const base = TransactionFilter();
+      final withNote = base.copyWith(note: 'with_note');
+      expect(withNote.note, 'with_note');
+
+      expect(withNote.copyWith(type: 'expense').note, 'with_note');
+      expect(withNote.copyWith(clearNote: true).note, isNull);
+    });
+
+    test('participates in equality and hashCode', () {
+      const a = TransactionFilter(note: 'with_note');
+      const b = TransactionFilter(note: 'with_note');
+      const c = TransactionFilter(note: 'without_note');
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(const TransactionFilter())));
+    });
+
+    test('counts toward activeCount', () {
+      expect(const TransactionFilter(note: 'with_note').activeCount, 1);
+      expect(
+        const TransactionFilter(
+          note: 'with_note',
+          accountId: 'acc-1',
+        ).activeCount,
+        2,
+      );
+    });
+  });
 }

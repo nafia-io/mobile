@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/models/transaction.dart';
+import 'package:nafia/models/transaction_filter.dart';
 import 'package:nafia/providers/transaction_edits.dart';
 import 'package:nafia/providers/transactions_provider.dart';
 
@@ -135,5 +136,120 @@ void main() {
       container.read(transactionsProvider).transactions.single.notes,
       'New note',
     );
+  });
+
+  group('under an active note filter', () {
+    Transaction listRow(String id, {required bool hasNote}) => Transaction(
+      id: id,
+      accountExternalId: 'acc-1',
+      title: 'Publix',
+      amount: 43.14,
+      date: DateTime(2026, 9, 7),
+      hasNote: hasNote,
+    );
+
+    ProviderContainer withFilter(String note, List<Transaction> rows) {
+      final container = buildContainer();
+      final notifier = container.read(transactionsProvider.notifier);
+      notifier.state = notifier.state.copyWith(
+        filter: TransactionFilter.empty.copyWith(note: note),
+        transactions: rows,
+      );
+      return container;
+    }
+
+    List<String> ids(ProviderContainer c) =>
+        c.read(transactionsProvider).transactions.map((t) => t.id).toList();
+
+    test('clearing a note drops the row from a With note list only', () {
+      final container = withFilter('with_note', [
+        listRow('t1', hasNote: true),
+        listRow('t2', hasNote: true),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withNotes(null));
+
+      expect(ids(container), ['t2']);
+    });
+
+    test('adding a note drops the row from a Without note list', () {
+      final container = withFilter('without_note', [
+        listRow('t1', hasNote: false),
+        listRow('t2', hasNote: false),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withNotes('split with Sara'));
+
+      expect(ids(container), ['t2']);
+    });
+
+    test('editing a note that stays a note keeps the row', () {
+      final container = withFilter('with_note', [
+        listRow('t1', hasNote: true),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withNotes('a different note'));
+
+      expect(ids(container), ['t1']);
+    });
+
+    test('adding a note keeps the row in a With note list', () {
+      final container = withFilter('with_note', [
+        listRow('t1', hasNote: true),
+        listRow('t2', hasNote: true),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t2', (t) => t.withNotes('x'));
+
+      expect(ids(container), ['t1', 't2']);
+    });
+
+    test('an unrelated edit never drops a row on its own', () {
+      final container = withFilter('without_note', [
+        listRow('t1', hasNote: false),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withTags(const ['ut_a']));
+
+      expect(ids(container), ['t1']);
+    });
+
+    test('with no note filter a note edit never removes anything', () {
+      final container = buildContainer();
+      final notifier = container.read(transactionsProvider.notifier);
+      notifier.state = notifier.state.copyWith(
+        transactions: [listRow('t1', hasNote: false)],
+      );
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withNotes('x'));
+
+      expect(ids(container), ['t1']);
+    });
+
+    test('the filter is untouched and nothing is refetched', () {
+      final container = withFilter('with_note', [
+        listRow('t1', hasNote: true),
+      ]);
+
+      container
+          .read(transactionEditsProvider)
+          .publish('t1', (t) => t.withNotes(null));
+
+      final s = container.read(transactionsProvider);
+      expect(s.filter.note, 'with_note');
+      expect(s.isLoading, isFalse);
+    });
   });
 }

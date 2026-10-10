@@ -653,6 +653,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late String? _status;
   late String? _seen;
   late String? _sadaqah;
+  late String? _note;
 
   static const _months = [
     'Jan',
@@ -710,6 +711,12 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     ('not_sadaqah', 'Not sadaqah'),
   ];
 
+  static const _noteOptions = [
+    (null, 'All'),
+    ('with_note', 'With note'),
+    ('without_note', 'Without note'),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -719,6 +726,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     _status = widget.initial.status;
     _seen = widget.initial.seen;
     _sadaqah = widget.initial.sadaqah;
+    _note = widget.initial.note;
     _category = widget.initial.category;
     // Drop a stale account selection (e.g. the account was unlinked) so it
     // can't linger invisibly in the applied filter.
@@ -1041,6 +1049,13 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     _sadaqah,
                     (v) => setState(() => _sadaqah = v),
                   ),
+                  const SizedBox(height: 20),
+                  _sectionTitle('NOTE'),
+                  _segmentedRow(
+                    _noteOptions,
+                    _note,
+                    (v) => setState(() => _note = v),
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -1087,6 +1102,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         status: _status,
                         seen: ref.read(reviewModeProvider).isOn ? _seen : null,
                         sadaqah: _sadaqah,
+                        note: _note,
                         category: _category,
                         accountId: _account,
                         tagIds: _tagIds.toList(),

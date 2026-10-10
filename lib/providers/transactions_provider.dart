@@ -99,17 +99,21 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
   ///  * the active filter narrows by tag (`TransactionFilter.tagIds`, ALL
   ///    semantics) and the edit drops a tag the filter requires;
   ///  * the active filter narrows by category (`TransactionFilter.category`,
-  ///    matched directly on `category_id`) and the edit moves the row to another.
+  ///    matched directly on `category_id`) and the edit moves the row to another;
+  ///  * the active filter narrows by note (`TransactionFilter.note`) and the edit
+  ///    adds or clears the row's note, so it is on the other side of it now.
   void _applyEdit(String id, TransactionEdit edit) {
     final patched = applyTransactionEdit(state.transactions, id, edit);
     if (identical(patched, state.transactions)) return;
     final requiredTags = state.filter.tagIds;
     final category = state.filter.category;
+    final note = state.filter.note;
     bool stillBelongs(Transaction t) =>
         requiredTags.every(t.tagIds.contains) &&
-        (category == null || t.categoryId == category);
+        (category == null || t.categoryId == category) &&
+        (note == null || t.hasNote == (note == 'with_note'));
     state = state.copyWith(
-      transactions: requiredTags.isEmpty && category == null
+      transactions: requiredTags.isEmpty && category == null && note == null
           ? patched
           : patched.where((t) => t.id != id || stillBelongs(t)).toList(),
     );

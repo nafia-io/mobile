@@ -36,6 +36,9 @@ class TransactionFilter {
   /// refunds / ignored).
   final String? sadaqah;
 
+  /// 'with_note' | 'without_note'; null = both.
+  final String? note;
+
   const TransactionFilter({
     this.search,
     this.category,
@@ -50,6 +53,7 @@ class TransactionFilter {
     this.status,
     this.seen,
     this.sadaqah,
+    this.note,
   });
 
   int get activeCount => [
@@ -62,6 +66,7 @@ class TransactionFilter {
     status != null,
     seen != null,
     sadaqah != null,
+    note != null,
   ].where((b) => b).length;
 
   TransactionFilter copyWith({
@@ -78,6 +83,7 @@ class TransactionFilter {
     String? status,
     String? seen,
     String? sadaqah,
+    String? note,
     bool clearSearch = false,
     bool clearCategory = false,
     bool clearType = false,
@@ -87,6 +93,7 @@ class TransactionFilter {
     bool clearStatus = false,
     bool clearSeen = false,
     bool clearSadaqah = false,
+    bool clearNote = false,
   }) => TransactionFilter(
     search: clearSearch ? null : (search ?? this.search),
     category: clearCategory ? null : (category ?? this.category),
@@ -101,6 +108,7 @@ class TransactionFilter {
     status: clearStatus ? null : (status ?? this.status),
     seen: clearSeen ? null : (seen ?? this.seen),
     sadaqah: clearSadaqah ? null : (sadaqah ?? this.sadaqah),
+    note: clearNote ? null : (note ?? this.note),
   );
 
   static const empty = TransactionFilter();
@@ -122,6 +130,7 @@ class TransactionFilter {
       status == other.status &&
       seen == other.seen &&
       sadaqah == other.sadaqah &&
+      note == other.note &&
       _sameTags(other.tagIds);
 
   bool _sameTags(List<String> other) =>
@@ -141,6 +150,7 @@ class TransactionFilter {
     status,
     seen,
     sadaqah,
+    note,
     Object.hashAllUnordered(tagIds),
   );
 }

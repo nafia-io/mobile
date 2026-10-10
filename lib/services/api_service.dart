@@ -1580,6 +1580,7 @@ class ApiService {
       if (f.status != null) 'status': f.status!,
       if (f.seen != null) 'seen': f.seen!,
       if (f.sadaqah != null) 'sadaqah': f.sadaqah!,
+      if (f.note != null) 'note': f.note!,
       if (includeTags) 'includeTags': 'true',
     };
     final uri = Uri.parse(
