@@ -113,6 +113,38 @@ void main() {
     expect(tester.widget<ElevatedButton>(_button('Save')).onPressed, isNotNull);
   });
 
+  testWidgets('a rename can be saved blank to put the default back', (
+    tester,
+  ) async {
+    String? sent;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NafiaTheme.light,
+        home: Scaffold(
+          body: NameSheet(
+            title: 'Rename account',
+            initialName: 'Everyday',
+            allowEmpty: true,
+            onSave: (n) async {
+              sent = n;
+              return 'Plaid Checking';
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Rename account'), findsOneWidget);
+    await tester.enterText(_field, '');
+    await tester.pump();
+    final save = find.widgetWithText(ElevatedButton, 'Save');
+    expect(tester.widget<ElevatedButton>(save).onPressed, isNotNull);
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(sent, '');
+  });
+
   testWidgets('saves the trimmed text and resolves to what the server stored', (
     tester,
   ) async {

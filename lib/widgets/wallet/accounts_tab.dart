@@ -29,6 +29,7 @@ import '../dismissible_info_banner.dart';
 import '../empty_state_placeholder.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../pressable_scale.dart';
+import '../profile/name_sheet.dart';
 import '../top_toast.dart';
 
 import '../glass_card.dart';
@@ -270,12 +271,60 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       }
     }
 
+    Future<void> handleRenameAccount(ConnectionAccount account) async {
+      await showNameSheet(
+        context,
+        initialName: account.name,
+        title: 'Rename account',
+        description:
+            'Only you see this name. Leave it blank to use the name your bank gives it.',
+        hintText: 'Account name',
+        failureMessage: "Couldn't rename the account. Please try again.",
+        icon: Icons.edit_outlined,
+        allowEmpty: true,
+        onSave: (name) => ref
+            .read(accountsProvider.notifier)
+            .renameAccount(account.externalId, name),
+      );
+    }
+
     Future<void> openActions(_Row row) => _openAccountActionsSheet(
       context,
       row,
       onFix: handleFixConnection,
       onDelete: handleDelete,
+      onRename: handleRenameAccount,
     );
+
+    Future<void> handleRenameAsset(UserAsset asset) async {
+      await showNameSheet(
+        context,
+        initialName: asset.displayName,
+        title: 'Rename asset',
+        description:
+            'Only you see this name. Leave it blank to call it "${asset.assetType.label}".',
+        hintText: 'Asset name',
+        failureMessage: "Couldn't rename the asset. Please try again.",
+        icon: Icons.edit_outlined,
+        allowEmpty: true,
+        onSave: (name) async {
+          final ok = await ref
+              .read(userAssetsProvider.notifier)
+              .update(
+                asset.id,
+                assetType: asset.assetType,
+                label: name.isEmpty ? null : name,
+                value: asset.value,
+                purchaseDate: asset.purchaseDate,
+              );
+          if (!ok) throw Exception('renameAsset failed');
+          unawaited(
+            ref.read(dataRefreshProvider.notifier).refreshForAssetChanged(),
+          );
+          return name;
+        },
+      );
+    }
 
     Future<void> handleEditAsset(UserAsset asset) async {
       await showAssetEditorSheet(context, type: asset.assetType, asset: asset);
@@ -339,6 +388,7 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       asset,
       typeCatalog: assetTypeCatalog,
       onEdit: handleEditAsset,
+      onRename: handleRenameAsset,
       onMarkSold: handleMarkAssetSold,
       onDelete: handleDeleteAsset,
     );
@@ -1467,13 +1517,14 @@ class _SyncStatusSkeletonState extends State<_SyncStatusSkeleton>
 // list's own hero/row info behind an extra tap. Tapping a row now opens this
 // sheet directly instead of navigating anywhere.
 
-enum _AccountAction { fix, delete }
+enum _AccountAction { rename, fix, delete }
 
 Future<void> _openAccountActionsSheet(
   BuildContext context,
   _Row row, {
   required Future<void> Function(BankConnection) onFix,
   required Future<void> Function(ConnectionAccount) onDelete,
+  required Future<void> Function(ConnectionAccount) onRename,
 }) async {
   final account = row.account;
   final connection = row.connection;
@@ -1567,6 +1618,11 @@ Future<void> _openAccountActionsSheet(
             const SizedBox(height: 16),
             Divider(height: 1, color: sheetCtx.nc.border),
             const SizedBox(height: 6),
+            _ActionRow(
+              icon: Icons.edit_outlined,
+              label: 'Rename',
+              onTap: () => Navigator.pop(sheetCtx, _AccountAction.rename),
+            ),
             if (connection.status == ConnectionStatus.needsAttention)
               _ActionRow(
                 icon: Icons.warning_amber_rounded,
@@ -1588,6 +1644,8 @@ Future<void> _openAccountActionsSheet(
 
   if (!context.mounted || action == null) return;
   switch (action) {
+    case _AccountAction.rename:
+      await onRename(account);
     case _AccountAction.fix:
       await onFix(connection);
     case _AccountAction.delete:
@@ -1635,13 +1693,14 @@ class _ActionRow extends StatelessWidget {
 
 // ── Asset actions sheet ──────────────────────────────────────────────────────
 
-enum _AssetAction { edit, markSold, delete }
+enum _AssetAction { edit, rename, markSold, delete }
 
 Future<void> _openAssetActionsSheet(
   BuildContext context,
   UserAsset asset, {
   List<AssetTypeOption>? typeCatalog,
   required Future<void> Function(UserAsset) onEdit,
+  required Future<void> Function(UserAsset) onRename,
   required Future<void> Function(UserAsset) onMarkSold,
   required Future<void> Function(UserAsset) onDelete,
 }) async {
@@ -1710,6 +1769,11 @@ Future<void> _openAssetActionsSheet(
             label: 'Edit',
             onTap: () => Navigator.pop(sheetCtx, _AssetAction.edit),
           ),
+          _ActionRow(
+            icon: Icons.drive_file_rename_outline_rounded,
+            label: 'Rename',
+            onTap: () => Navigator.pop(sheetCtx, _AssetAction.rename),
+          ),
           if (asset.sellable)
             _ActionRow(
               icon: Icons.sell_outlined,
@@ -1732,6 +1796,8 @@ Future<void> _openAssetActionsSheet(
   switch (action) {
     case _AssetAction.edit:
       await onEdit(asset);
+    case _AssetAction.rename:
+      await onRename(asset);
     case _AssetAction.markSold:
       await onMarkSold(asset);
     case _AssetAction.delete:

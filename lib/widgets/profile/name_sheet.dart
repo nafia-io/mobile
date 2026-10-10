@@ -25,6 +25,12 @@ Future<String?> showNameSheet(
   required Future<String> Function(String name) onSave,
   String? initialName,
   bool playful = false,
+  String? title,
+  String? description,
+  String? hintText,
+  String? failureMessage,
+  IconData? icon,
+  bool allowEmpty = false,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -34,8 +40,17 @@ Future<String?> showNameSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) =>
-        NameSheet(onSave: onSave, initialName: initialName, playful: playful),
+    builder: (_) => NameSheet(
+      onSave: onSave,
+      initialName: initialName,
+      playful: playful,
+      title: title,
+      description: description,
+      hintText: hintText,
+      failureMessage: failureMessage,
+      icon: icon,
+      allowEmpty: allowEmpty,
+    ),
   );
 }
 
@@ -45,11 +60,28 @@ class NameSheet extends StatefulWidget {
     required this.onSave,
     this.initialName,
     this.playful = false,
+    this.title,
+    this.description,
+    this.hintText,
+    this.failureMessage,
+    this.icon,
+    this.allowEmpty = false,
   });
 
   final Future<String> Function(String name) onSave;
   final String? initialName;
   final bool playful;
+
+  /// Overrides for naming something other than the user (an account, an asset);
+  /// all null means the person's own name, with its autofill hint.
+  final String? title;
+  final String? description;
+  final String? hintText;
+  final String? failureMessage;
+  final IconData? icon;
+
+  /// A blank save is allowed; the caller reads it as "put the default back".
+  final bool allowEmpty;
 
   @override
   State<NameSheet> createState() => _NameSheetState();
@@ -75,7 +107,9 @@ class _NameSheetState extends State<NameSheet> {
 
   /// Saving an unchanged name is just closing — nothing to send.
   bool get _canSave =>
-      !_saving && _typed.isNotEmpty && _typed != (widget.initialName ?? '');
+      !_saving &&
+      (widget.allowEmpty || _typed.isNotEmpty) &&
+      _typed != (widget.initialName ?? '');
 
   Future<void> _save() async {
     if (!_canSave) return;
@@ -88,7 +122,9 @@ class _NameSheetState extends State<NameSheet> {
       setState(() => _saving = false);
       showTopToast(
         context,
-        message: "Couldn't save your name. Please try again.",
+        message:
+            widget.failureMessage ??
+            "Couldn't save your name. Please try again.",
       );
     }
   }
@@ -130,7 +166,8 @@ class _NameSheetState extends State<NameSheet> {
                 const SizedBox(height: 4),
               ],
               Text(
-                playful ? 'Salaam… and you are?' : 'Your name',
+                widget.title ??
+                    (playful ? 'Salaam… and you are?' : 'Your name'),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -140,11 +177,12 @@ class _NameSheetState extends State<NameSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                playful
-                    ? "We've been calling you “habibi” behind your back, but "
-                          'even we know that won\'t last. What should we call '
-                          'you, inshaAllah?'
-                    : 'This is how Nafia greets you.',
+                widget.description ??
+                    (playful
+                        ? "We've been calling you “habibi” behind your back, but "
+                              'even we know that won\'t last. What should we call '
+                              'you, inshaAllah?'
+                        : 'This is how Nafia greets you.'),
                 style: TextStyle(
                   fontSize: 14,
                   color: context.nc.textSecondary,
@@ -159,7 +197,9 @@ class _NameSheetState extends State<NameSheet> {
                 maxLength: kMaxNameLength,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.name],
+                autofillHints: widget.title == null
+                    ? const [AutofillHints.name]
+                    : null,
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _save(),
                 style: TextStyle(
@@ -168,14 +208,14 @@ class _NameSheetState extends State<NameSheet> {
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Your full name',
+                  hintText: widget.hintText ?? 'Your full name',
                   hintStyle: TextStyle(
                     color: context.nc.textMuted,
                     fontSize: 16,
                   ),
                   counterText: '',
                   prefixIcon: Icon(
-                    Icons.person_outline_rounded,
+                    widget.icon ?? Icons.person_outline_rounded,
                     size: 20,
                     color: context.nc.textMuted,
                   ),

@@ -167,6 +167,14 @@ class AccountsNotifier extends Notifier<AccountsState> {
     await fetch();
     return purgeQueued;
   }
+
+  /// Gives an account the user's own name (blank = the bank's) and refetches so
+  /// every list that shows it agrees. Returns the name now shown.
+  Future<String> renameAccount(String accountExternalId, String name) async {
+    final shown = await ApiService.renameAccount(accountExternalId, name);
+    await fetch();
+    return shown;
+  }
 }
 
 final accountsProvider = NotifierProvider<AccountsNotifier, AccountsState>(

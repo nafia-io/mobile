@@ -1534,6 +1534,23 @@ class ApiService {
         false;
   }
 
+  /// Gives an account the user's own name; a blank [name] puts the bank's back.
+  /// Returns the name now shown.
+  static Future<String> renameAccount(
+    String accountExternalId,
+    String name,
+  ) async {
+    final res = await _patch(
+      Uri.parse(
+        '${AppConfig.baseUrl}/api/finances/accounts/${Uri.encodeComponent(accountExternalId)}',
+      ),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({'name': name.trim().isEmpty ? null : name.trim()}),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'renameAccount'));
+    return (jsonDecode(res.body) as Map<String, dynamic>)['name'] as String;
+  }
+
   static Future<TransactionsDto?> fetchTransactions({
     int page = 0,
     int pageSize = kTransactionPageSize,
