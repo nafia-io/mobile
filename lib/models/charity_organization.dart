@@ -1,6 +1,9 @@
+import '../utils/asset_url.dart';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
+
+import 'tax_receipt.dart';
 
 enum CharityOrganizationType {
   masjid,
@@ -72,6 +75,10 @@ class CharityOrganization {
   final double? distanceKm;
   final List<CharityFund> funds;
 
+  /// Whether a gift to this charity earns a tax receipt, and under which country's rules. Null from
+  /// a server that predates tax receipts, which the UI reads as "nothing to say".
+  final TaxReceiptInfo? taxReceipts;
+
   const CharityOrganization({
     required this.id,
     required this.name,
@@ -89,14 +96,15 @@ class CharityOrganization {
     required this.longitude,
     this.distanceKm,
     this.funds = const [],
+    this.taxReceipts,
   });
 
   factory CharityOrganization.fromJson(Map<String, dynamic> json) => CharityOrganization(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
     type: CharityOrganizationType.fromJson(json['type'] as String),
-    logoUrl: json['logoUrl'] as String?,
-    bannerUrl: json['bannerUrl'] as String?,
+    logoUrl: resolveAssetUrl(json['logoUrl'] as String?),
+    bannerUrl: resolveAssetUrl(json['bannerUrl'] as String?),
     description: json['description'] as String?,
     addressLine1: json['addressLine1'] as String,
     addressLine2: json['addressLine2'] as String?,
@@ -108,6 +116,9 @@ class CharityOrganization {
     longitude: (json['longitude'] as num).toDouble(),
     distanceKm: (json['distanceKm'] as num?)?.toDouble(),
     funds: (json['funds'] as List<dynamic>? ?? []).map((e) => CharityFund.fromJson(e as Map<String, dynamic>)).toList(),
+    taxReceipts: json['taxReceipts'] == null
+        ? null
+        : TaxReceiptInfo.fromJson(json['taxReceipts'] as Map<String, dynamic>),
   );
 
   /// e.g. "Plainfield, IN 46168"

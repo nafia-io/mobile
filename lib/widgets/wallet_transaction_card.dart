@@ -85,6 +85,17 @@ class WalletTransactionCard extends ConsumerWidget {
   /// of the same list but is plainly not one of the bank's.
   final IconData? iconOverride;
 
+  /// Replaces the icon plate (merchant logo / category glyph) with this widget, which is laid out
+  /// in the plate's own 44×44 box. For a row whose picture is not a category at all — a gift's
+  /// masjid, drawn with its own logo — so it still sits in the same list, in the same format.
+  final Widget? leading;
+
+  /// More facts about this row, drawn after the opt-in ones at the tail of the subtitle line.
+  final List<({String label, IconData icon, Color color})> extraGlyphs;
+
+  /// The size of the plate, so a [leading] widget can be drawn to fit it exactly.
+  static const double plateSize = _plate;
+
   const WalletTransactionCard({
     super.key,
     required this.tx,
@@ -99,6 +110,8 @@ class WalletTransactionCard extends ConsumerWidget {
     this.showSeenState = false,
     this.onLongPress,
     this.iconOverride,
+    this.leading,
+    this.extraGlyphs = const [],
   });
 
   bool get _unseen => showSeenState && !tx.seen;
@@ -339,6 +352,7 @@ class WalletTransactionCard extends ConsumerWidget {
           icon: Icons.visibility_off_outlined,
           color: context.nc.textMuted,
         ),
+      ...extraGlyphs,
     ];
 
     final unseen = _unseen;
@@ -359,26 +373,28 @@ class WalletTransactionCard extends ConsumerWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    width: _plate,
-                    height: _plate,
-                    decoration: BoxDecoration(
-                      color: plateTint ?? color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: iconUrl != null
-                        ? ClipRRect(
+                  leading != null
+                      ? SizedBox(width: _plate, height: _plate, child: leading)
+                      : Container(
+                          width: _plate,
+                          height: _plate,
+                          decoration: BoxDecoration(
+                            color: plateTint ?? color.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(14),
-                            child: CachedNetworkImage(
-                              imageUrl: iconUrl,
-                              width: _plate,
-                              height: _plate,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => fallbackGlyph,
-                            ),
-                          )
-                        : fallbackGlyph,
-                  ),
+                          ),
+                          child: iconUrl != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: CachedNetworkImage(
+                                    imageUrl: iconUrl,
+                                    width: _plate,
+                                    height: _plate,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, __, ___) => fallbackGlyph,
+                                  ),
+                                )
+                              : fallbackGlyph,
+                        ),
                   // The unread signal, full stop: a small dot tucked into
                   // the icon's own top-left corner — closer to a
                   // notification dot on an app icon than a flag stuck on

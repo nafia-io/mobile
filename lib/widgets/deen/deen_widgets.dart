@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/currencies.dart';
@@ -16,6 +15,9 @@ import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/amanah.dart';
 import '../../models/sadaqah_feed_item.dart';
+import '../../services/receipt_file_service.dart';
+import '../donations/donate/donate_parts.dart' show MasjidLogo;
+import '../tax_receipts/country_flag.dart';
 import '../../providers/amanah_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/goals_provider.dart';
@@ -63,11 +65,7 @@ class AmanaChrome extends StatelessWidget {
   final AmanaSubTab subTab;
   final ValueChanged<AmanaSubTab> onSubTabChanged;
 
-  const AmanaChrome({
-    super.key,
-    required this.subTab,
-    required this.onSubTabChanged,
-  });
+  const AmanaChrome({super.key, required this.subTab, required this.onSubTabChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -112,19 +110,12 @@ class AmanaSubTabBody extends ConsumerWidget {
     final fallbackCurrency = ref.watch(primaryCurrencyProvider);
 
     final showSkeleton = state.isLoading && state.records.isEmpty;
-    final showError =
-        !showSkeleton && state.error != null && state.records.isEmpty;
+    final showError = !showSkeleton && state.error != null && state.records.isEmpty;
 
     // A load failure gets the standard full-bleed retry state, nothing else.
     if (showError) {
       return CustomScrollView(
-        slivers: [
-          NavAwareEmptyState(
-            child: FetchErrorState(
-              onRetry: () => ref.read(amanahProvider.notifier).fetch(),
-            ),
-          ),
-        ],
+        slivers: [NavAwareEmptyState(child: FetchErrorState(onRetry: () => ref.read(amanahProvider.notifier).fetch()))],
       );
     }
 
@@ -143,9 +134,7 @@ class AmanaSubTabBody extends ConsumerWidget {
               active: active,
               settledCount: settledCount,
               fallbackCurrency: fallbackCurrency,
-              onViewSettled: settledCount == 0
-                  ? null
-                  : () => _showCompletedSheet(context, subTab, type),
+              onViewSettled: settledCount == 0 ? null : () => _showCompletedSheet(context, subTab, type),
             ),
           ),
         ),
@@ -159,9 +148,7 @@ class AmanaSubTabBody extends ConsumerWidget {
       slivers.add(
         NavAwareEmptyState(
           child: AppEmptyState(
-            icon: isDebt
-                ? Icons.receipt_long_rounded
-                : Icons.volunteer_activism_rounded,
+            icon: isDebt ? Icons.receipt_long_rounded : Icons.volunteer_activism_rounded,
             accentColor: isDebt ? context.nc.negative : context.nc.positive,
             title: isDebt ? 'No debts to track' : 'No loans to track',
             message: isDebt
@@ -176,10 +163,7 @@ class AmanaSubTabBody extends ConsumerWidget {
     if (!showSkeleton && active.isNotEmpty) {
       slivers.add(
         const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(22, 24, 22, 10),
-            child: _SectionLabel('OUTSTANDING'),
-          ),
+          child: Padding(padding: EdgeInsets.fromLTRB(22, 24, 22, 10), child: _SectionLabel('OUTSTANDING')),
         ),
       );
     }
@@ -217,21 +201,14 @@ class AmanaSubTabBody extends ConsumerWidget {
     // keeps the last row clipped. As the fill child (not a separate sliver) it
     // never stacks into an oversized empty gap.
     slivers.add(
-      SliverFillRemaining(
-        hasScrollBody: false,
-        child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 96),
-      ),
+      SliverFillRemaining(hasScrollBody: false, child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 96)),
     );
 
     return CustomScrollView(slivers: slivers);
   }
 }
 
-void showAmanahRecordSheet(
-  BuildContext context, {
-  AmanahRecord? record,
-  required AmanahType type,
-}) {
+void showAmanahRecordSheet(BuildContext context, {AmanahRecord? record, required AmanahType type}) {
   showModalBottomSheet(
     context: context,
     useRootNavigator: true,
@@ -242,44 +219,35 @@ void showAmanahRecordSheet(
         type: type,
         existing: record,
         currency: record?.currency ?? ref.watch(primaryCurrencyProvider),
-        onSave:
-            (
-              desc,
-              amount,
-              counterparty,
-              dueDate,
-              notes,
-              currency,
-              createGoal,
-            ) async {
-              if (record != null) {
-                // Currency is set once at creation — the server ignores it on
-                // update, so it isn't forwarded here.
-                await ref
-                    .read(amanahProvider.notifier)
-                    .update(
-                      record.id,
-                      description: desc,
-                      amount: amount,
-                      counterparty: counterparty,
-                      dueDate: dueDate,
-                      notes: notes,
-                    );
-              } else {
-                await ref
-                    .read(amanahProvider.notifier)
-                    .create(
-                      type: type.name,
-                      description: desc,
-                      amount: amount,
-                      counterparty: counterparty,
-                      dueDate: dueDate,
-                      notes: notes,
-                      currency: currency,
-                      createGoal: createGoal,
-                    );
-              }
-            },
+        onSave: (desc, amount, counterparty, dueDate, notes, currency, createGoal) async {
+          if (record != null) {
+            // Currency is set once at creation — the server ignores it on
+            // update, so it isn't forwarded here.
+            await ref
+                .read(amanahProvider.notifier)
+                .update(
+                  record.id,
+                  description: desc,
+                  amount: amount,
+                  counterparty: counterparty,
+                  dueDate: dueDate,
+                  notes: notes,
+                );
+          } else {
+            await ref
+                .read(amanahProvider.notifier)
+                .create(
+                  type: type.name,
+                  description: desc,
+                  amount: amount,
+                  counterparty: counterparty,
+                  dueDate: dueDate,
+                  notes: notes,
+                  currency: currency,
+                  createGoal: createGoal,
+                );
+          }
+        },
       ),
     ),
   );
@@ -289,14 +257,8 @@ void showAmanahRecordSheet(
 // Completed items sheet
 // ─────────────────────────────────────────────────────────────────────────────
 
-void _showCompletedSheet(
-  BuildContext context,
-  AmanaSubTab subTab,
-  AmanahType type,
-) {
-  final title = subTab == AmanaSubTab.debtsOwed
-      ? 'Settled Debts'
-      : 'Settled Loans';
+void _showCompletedSheet(BuildContext context, AmanaSubTab subTab, AmanahType type) {
+  final title = subTab == AmanaSubTab.debtsOwed ? 'Settled Debts' : 'Settled Loans';
   showModalBottomSheet(
     context: context,
     useRootNavigator: true,
@@ -336,10 +298,7 @@ class _CompletedSheet extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: context.nc.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 16),
@@ -363,15 +322,8 @@ class _CompletedSheet extends StatelessWidget {
                     child: Container(
                       width: 32,
                       height: 32,
-                      decoration: BoxDecoration(
-                        color: context.nc.muted,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: context.nc.textMuted,
-                      ),
+                      decoration: BoxDecoration(color: context.nc.muted, shape: BoxShape.circle),
+                      child: Icon(Icons.close_rounded, size: 18, color: context.nc.textMuted),
                     ),
                   ),
                 ],
@@ -383,20 +335,12 @@ class _CompletedSheet extends StatelessWidget {
                   ? Center(
                       child: Text(
                         'No completed items yet',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.nc.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 14, color: context.nc.textMuted),
                       ),
                     )
                   : ListView.builder(
                       controller: scrollController,
-                      padding: EdgeInsets.fromLTRB(
-                        20,
-                        0,
-                        20,
-                        MediaQuery.paddingOf(context).bottom + 24,
-                      ),
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.paddingOf(context).bottom + 24),
                       itemCount: records.length,
                       itemBuilder: (_, i) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -440,9 +384,7 @@ class _AmanaOverview extends StatelessWidget {
     // understate, so the headline blanks to "—" — the rule budgets and goals
     // follow.
     final incomplete = active.any((r) => r.incomplete);
-    final reportingCurrency = active.isNotEmpty
-        ? active.first.reportingCurrency
-        : fallbackCurrency;
+    final reportingCurrency = active.isNotEmpty ? active.first.reportingCurrency : fallbackCurrency;
 
     var outstanding = 0.0;
     var original = 0.0;
@@ -454,13 +396,9 @@ class _AmanaOverview extends StatelessWidget {
       outstanding += (amt - paid).clamp(0.0, double.maxFinite);
       settledAmt += paid.clamp(0.0, amt);
     }
-    final cleared = original > 0
-        ? (settledAmt / original).clamp(0.0, 1.0)
-        : 0.0;
+    final cleared = original > 0 ? (settledAmt / original).clamp(0.0, 1.0) : 0.0;
 
-    final headline = incomplete
-        ? '—'
-        : formatAmount(outstanding, reportingCurrency);
+    final headline = incomplete ? '—' : formatAmount(outstanding, reportingCurrency);
     final label = isDebt ? 'You still owe' : 'Still owed to you';
     final paidWord = isDebt ? 'repaid' : 'received';
 
@@ -474,18 +412,13 @@ class _AmanaOverview extends StatelessWidget {
             children: [
               _Tag(text: isDebt ? 'DEBTS' : 'LOANS', color: accent),
               const Spacer(),
-              if (onViewSettled != null)
-                _SettledButton(count: settledCount, onTap: onViewSettled!),
+              if (onViewSettled != null) _SettledButton(count: settledCount, onTap: onViewSettled!),
             ],
           ),
           const SizedBox(height: 14),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.nc.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -505,13 +438,7 @@ class _AmanaOverview extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            _caption(
-              incomplete,
-              reportingCurrency,
-              original,
-              settledAmt,
-              paidWord,
-            ),
+            _caption(incomplete, reportingCurrency, original, settledAmt, paidWord),
             style: TextStyle(fontSize: 12, color: context.nc.textMuted),
           ),
         ],
@@ -519,13 +446,7 @@ class _AmanaOverview extends StatelessWidget {
     );
   }
 
-  String _caption(
-    bool incomplete,
-    String currency,
-    double original,
-    double settledAmt,
-    String paidWord,
-  ) {
+  String _caption(bool incomplete, String currency, double original, double settledAmt, String paidWord) {
     final count = active.length;
     if (count == 0) return 'Nothing outstanding';
     if (incomplete) {
@@ -545,18 +466,10 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.6,
-          color: color,
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: color),
       ),
     );
   }
@@ -574,32 +487,17 @@ class _SettledButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: context.nc.muted,
-          borderRadius: BorderRadius.circular(999),
-        ),
+        decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(999)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.check_circle_rounded,
-              size: 14,
-              color: context.nc.positive,
-            ),
+            Icon(Icons.check_circle_rounded, size: 14, color: context.nc.positive),
             const SizedBox(width: 5),
             Text(
               '$count settled',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textSecondary,
-              ),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.nc.textSecondary),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 16,
-              color: context.nc.textMuted,
-            ),
+            Icon(Icons.chevron_right_rounded, size: 16, color: context.nc.textMuted),
           ],
         ),
       ),
@@ -615,12 +513,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.8,
-        color: context.nc.textMuted,
-      ),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: context.nc.textMuted),
     );
   }
 }
@@ -640,10 +533,7 @@ class _AmanaCard extends ConsumerWidget {
     final isDebt = record.type == AmanahType.DEBT_OWED;
     final accent = _cardAccentColor(context, record.type);
     final partly = record.paidAmount > 0;
-    final remaining = (record.amount - record.paidAmount).clamp(
-      0.0,
-      record.amount,
-    );
+    final remaining = (record.amount - record.paidAmount).clamp(0.0, record.amount);
     final due = _dueStatus(record.dueDate);
     final notes = record.notes?.trim();
 
@@ -665,13 +555,7 @@ class _AmanaCard extends ConsumerWidget {
                     color: accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(
-                    isDebt
-                        ? Icons.south_west_rounded
-                        : Icons.north_east_rounded,
-                    size: 18,
-                    color: accent,
-                  ),
+                  child: Icon(isDebt ? Icons.south_west_rounded : Icons.north_east_rounded, size: 18, color: accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -682,21 +566,14 @@ class _AmanaCard extends ConsumerWidget {
                         record.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: context.nc.textPrimary,
-                        ),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.nc.textPrimary),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${_counterpartyLabel(record.type)}${record.counterparty}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: context.nc.textSecondary,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary),
                       ),
                     ],
                   ),
@@ -718,10 +595,7 @@ class _AmanaCard extends ConsumerWidget {
                     if (partly)
                       Text(
                         'of ${_fmtAmount(record.amount, record.currency)}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.nc.textMuted,
-                        ),
+                        style: TextStyle(fontSize: 11, color: context.nc.textMuted),
                       ),
                     // A debt is owed in the currency it was incurred in —
                     // switching reporting currency doesn't change that you owe
@@ -735,10 +609,7 @@ class _AmanaCard extends ConsumerWidget {
                           record.reportingAmount == null
                               ? 'rate unavailable'
                               : '≈ ${_fmtAmount(_reportingRemaining(record), record.reportingCurrency)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.nc.textMuted,
-                          ),
+                          style: TextStyle(fontSize: 11, color: context.nc.textMuted),
                         ),
                       ),
                   ],
@@ -753,11 +624,7 @@ class _AmanaCard extends ConsumerWidget {
                   if (due != null) const SizedBox(width: 8),
                   if (partly)
                     Expanded(
-                      child: _AmanaProgressTrack(
-                        value: record.progress,
-                        color: accent,
-                        showPercent: true,
-                      ),
+                      child: _AmanaProgressTrack(value: record.progress, color: accent, showPercent: true),
                     )
                   else
                     const Spacer(),
@@ -770,18 +637,12 @@ class _AmanaCard extends ConsumerWidget {
                 '“$notes”',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: context.nc.textMuted,
-                ),
+                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: context.nc.textMuted),
               ),
             ],
             if (isDebt && !record.isPaid) ...[
               const SizedBox(height: 12),
-              record.goalId != null
-                  ? _DebtGoalChip(record: record)
-                  : _CreateDebtGoal(record: record),
+              record.goalId != null ? _DebtGoalChip(record: record) : _CreateDebtGoal(record: record),
             ],
           ],
         ),
@@ -797,11 +658,7 @@ class _DebtGoalChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final goal = ref.watch(
-      goalsProvider.select(
-        (s) => s.goals.where((g) => g.id == record.goalId).firstOrNull,
-      ),
-    );
+    final goal = ref.watch(goalsProvider.select((s) => s.goals.where((g) => g.id == record.goalId).firstOrNull));
     final teal = GoalTone.teal.color(context);
     final plan = goal?.plan;
     return Semantics(
@@ -812,10 +669,7 @@ class _DebtGoalChip extends ConsumerWidget {
         onTap: () => context.push('/goals/${record.goalId}'),
         child: Container(
           padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
-          decoration: BoxDecoration(
-            color: teal.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
-          ),
+          decoration: BoxDecoration(color: teal.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
           child: Row(
             children: [
               GoalIconBadge(icon: GoalIcon.debtFree, size: 30),
@@ -829,11 +683,7 @@ class _DebtGoalChip extends ConsumerWidget {
                       : 'Goal · ${goal.name}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: teal,
-                  ),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: teal),
                 ),
               ),
               Icon(Icons.chevron_right_rounded, size: 18, color: teal),
@@ -860,27 +710,16 @@ class _CreateDebtGoal extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: nc.goldLight,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            decoration: BoxDecoration(color: nc.goldLight, borderRadius: BorderRadius.circular(12)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: NafiaColors.gold,
-                ),
+                const Icon(Icons.info_outline_rounded, size: 16, color: NafiaColors.gold),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'No date, so the whole balance is set aside from every month until it\u2019s paid. A date spreads it out.',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.4,
-                      color: nc.textPrimary,
-                    ),
+                    style: TextStyle(fontSize: 11.5, height: 1.4, color: nc.textPrimary),
                   ),
                 ),
               ],
@@ -898,13 +737,8 @@ class _CreateDebtGoal extends StatelessWidget {
               minimumSize: const Size(64, 44),
               foregroundColor: nc.brandAccent,
               side: BorderSide(color: nc.brandAccent, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -914,10 +748,7 @@ class _CreateDebtGoal extends StatelessWidget {
 }
 
 double _reportingRemaining(AmanahRecord r) =>
-    ((r.reportingAmount ?? 0) - (r.reportingPaidAmount ?? 0)).clamp(
-      0.0,
-      double.maxFinite,
-    );
+    ((r.reportingAmount ?? 0) - (r.reportingPaidAmount ?? 0)).clamp(0.0, double.maxFinite);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Due-date chip
@@ -959,10 +790,7 @@ class _DueChip extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -970,11 +798,7 @@ class _DueChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             info.label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: fg,
-            ),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
           ),
         ],
       ),
@@ -991,11 +815,7 @@ class _AmanaProgressTrack extends StatelessWidget {
   final Color color;
   final bool showPercent;
 
-  const _AmanaProgressTrack({
-    required this.value,
-    required this.color,
-    this.showPercent = false,
-  });
+  const _AmanaProgressTrack({required this.value, required this.color, this.showPercent = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1008,20 +828,14 @@ class _AmanaProgressTrack extends StatelessWidget {
             child: Stack(
               children: [
                 DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.nc.borderLight,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                  decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(999)),
                   child: const SizedBox.expand(),
                 ),
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: v,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)),
                   ),
                 ),
               ],
@@ -1032,11 +846,7 @@ class _AmanaProgressTrack extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             '${(v * 100).round()}%',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ],
@@ -1071,15 +881,8 @@ class _CompletedAmanahTile extends StatelessWidget {
             Container(
               width: 30,
               height: 30,
-              decoration: BoxDecoration(
-                color: context.nc.positiveSurface,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.check_rounded,
-                size: 16,
-                color: context.nc.positive,
-              ),
+              decoration: BoxDecoration(color: context.nc.positiveSurface, shape: BoxShape.circle),
+              child: Icon(Icons.check_rounded, size: 16, color: context.nc.positive),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1090,11 +893,7 @@ class _CompletedAmanahTile extends StatelessWidget {
                     record.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: context.nc.textPrimary,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1107,10 +906,7 @@ class _CompletedAmanahTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Completed ${DateFormat('MMM d, yyyy').format(DateTime.fromMillisecondsSinceEpoch(record.paidAt!))}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.nc.textMuted,
-                      ),
+                      style: TextStyle(fontSize: 11, color: context.nc.textMuted),
                     ),
                   ],
                 ],
@@ -1119,11 +915,7 @@ class _CompletedAmanahTile extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               _fmtAmount(record.amount, record.currency),
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textSecondary,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.nc.textSecondary),
             ),
           ],
         ),
@@ -1154,9 +946,7 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
     useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (modalCtx) => Consumer(
       builder: (_, ref, __) {
         final bottom = MediaQuery.paddingOf(modalCtx).bottom;
@@ -1171,10 +961,7 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ActionSheetMenuHeader(
-                title: _amanahOptionsTitle(record.type),
-                subtitle: record.description,
-              ),
+              ActionSheetMenuHeader(title: _amanahOptionsTitle(record.type), subtitle: record.description),
               const SizedBox(height: 16),
               if (!record.isPaid) ...[
                 ActionSheetMenuRow(
@@ -1182,9 +969,7 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
                   iconBackground: NafiaColors.gold.withValues(alpha: 0.12),
                   iconColor: NafiaColors.gold,
                   title: 'Add Contribution',
-                  subtitle: isDebt
-                      ? 'Record a repayment toward this debt'
-                      : 'Record money received toward this loan',
+                  subtitle: isDebt ? 'Record a repayment toward this debt' : 'Record money received toward this loan',
                   onTap: () {
                     final n = notifier();
                     Navigator.of(modalCtx).pop();
@@ -1223,22 +1008,16 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
               if (isDebt && !record.isPaid) ...[
                 ActionSheetMenuRow(
                   icon: Icons.flag_outlined,
-                  iconBackground: GoalTone.teal
-                      .color(modalCtx)
-                      .withValues(alpha: 0.12),
+                  iconBackground: GoalTone.teal.color(modalCtx).withValues(alpha: 0.12),
                   iconColor: GoalTone.teal.color(modalCtx),
-                  title: record.goalId == null
-                      ? 'Pay down with a goal'
-                      : 'View goal',
+                  title: record.goalId == null ? 'Pay down with a goal' : 'View goal',
                   subtitle: record.goalId == null
                       ? 'Spread it over the months to its due date'
                       : 'See the plan and what has been paid',
                   onTap: () {
                     Navigator.of(modalCtx).pop();
                     context.push(
-                      record.goalId == null
-                          ? '/goals/new?amanahId=${record.id}'
-                          : '/goals/${record.goalId}',
+                      record.goalId == null ? '/goals/new?amanahId=${record.id}' : '/goals/${record.goalId}',
                     );
                   },
                 ),
@@ -1252,11 +1031,7 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
                 subtitle: 'Change the amount, name, or due date',
                 onTap: () {
                   Navigator.of(modalCtx).pop();
-                  showAmanahRecordSheet(
-                    context,
-                    record: record,
-                    type: record.type,
-                  );
+                  showAmanahRecordSheet(context, record: record, type: record.type);
                 },
               ),
               divider,
@@ -1272,8 +1047,7 @@ void _showAmanahActions(BuildContext context, AmanahRecord record) {
                   final confirmed = await showConfirmationSheet(
                     context,
                     title: 'Delete Record',
-                    body:
-                        'Are you sure you want to delete "${record.description}"?',
+                    body: 'Are you sure you want to delete "${record.description}"?',
                     confirmLabel: 'Delete',
                     destructive: true,
                   );
@@ -1314,16 +1088,11 @@ String _counterpartyLabel(AmanahType type) {
 /// convention. Never the reporting currency: this row wasn't converted.
 String _fmtAmount(double v, String currency) => formatAmount(v, currency);
 
-void _showContributionSheet(
-  BuildContext context,
-  AmanahRecord record,
-  AmanahNotifier notifier,
-) {
+void _showContributionSheet(BuildContext context, AmanahRecord record, AmanahNotifier notifier) {
   showContributionSheet(
     context,
     title: record.description,
-    paidLine:
-        '${_fmtAmount(record.paidAmount, record.currency)} paid of ${_fmtAmount(record.amount, record.currency)}',
+    paidLine: '${_fmtAmount(record.paidAmount, record.currency)} paid of ${_fmtAmount(record.amount, record.currency)}',
     currency: record.currency,
     remaining: record.amount - record.paidAmount,
     accent: switch (record.type) {
@@ -1331,8 +1100,7 @@ void _showContributionSheet(
       AmanahType.LOAN_GIVEN => NafiaColors.brand,
       AmanahType.PLEDGE => NafiaColors.gold,
     },
-    onSave: (amount, paidOn) =>
-        notifier.contribute(record.id, amount, paidOn: paidOn),
+    onSave: (amount, paidOn) => notifier.contribute(record.id, amount, paidOn: paidOn),
   );
 }
 
@@ -1359,12 +1127,7 @@ class _RecordSheet extends StatefulWidget {
   /// currency when creating — where the user can change it via the picker.
   final String currency;
 
-  const _RecordSheet({
-    required this.type,
-    this.existing,
-    required this.currency,
-    required this.onSave,
-  });
+  const _RecordSheet({required this.type, this.existing, required this.currency, required this.onSave});
 
   @override
   State<_RecordSheet> createState() => _RecordSheetState();
@@ -1424,12 +1187,7 @@ class _RecordSheetState extends State<_RecordSheet> {
     final isEdit = widget.existing != null;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
-    final (
-      title,
-      subtitle,
-      counterpartyLabel,
-      descHint,
-    ) = switch (widget.type) {
+    final (title, subtitle, counterpartyLabel, descHint) = switch (widget.type) {
       AmanahType.DEBT_OWED => (
         'Record a Debt Owed',
         'Something you owe to someone',
@@ -1468,10 +1226,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: context.nc.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -1492,13 +1247,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                             letterSpacing: -0.3,
                           ),
                         ),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.nc.textSecondary,
-                          ),
-                        ),
+                        Text(subtitle, style: TextStyle(fontSize: 13, color: context.nc.textSecondary)),
                       ],
                     ),
                   ),
@@ -1510,8 +1259,7 @@ class _RecordSheetState extends State<_RecordSheet> {
               _buildTextField(
                 controller: _descCtrl,
                 hint: descHint,
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 16),
               if (!isEdit) ...[
@@ -1541,8 +1289,7 @@ class _RecordSheetState extends State<_RecordSheet> {
                 controller: _amountCtrl,
                 currencyCode: _currency,
                 hint: '0.00',
-                validator: (d) =>
-                    d == null || d <= 0 ? 'Enter a valid amount > 0' : null,
+                validator: (d) => d == null || d <= 0 ? 'Enter a valid amount > 0' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, counterpartyLabel),
@@ -1550,16 +1297,12 @@ class _RecordSheetState extends State<_RecordSheet> {
               _buildTextField(
                 controller: _counterpartyCtrl,
                 hint: 'Name of the person',
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 16),
               _fieldLabel(context, 'AGREED PAYBACK DATE'),
               const SizedBox(height: 6),
-              DatePickerField(
-                date: _dueDate,
-                onChanged: (d) => setState(() => _dueDate = d),
-              ),
+              DatePickerField(date: _dueDate, onChanged: (d) => setState(() => _dueDate = d)),
               if (!isEdit && widget.type == AmanahType.DEBT_OWED) ...[
                 const SizedBox(height: 16),
                 _PayDownGoalToggle(
@@ -1573,11 +1316,7 @@ class _RecordSheetState extends State<_RecordSheet> {
               const SizedBox(height: 16),
               _fieldLabel(context, 'NOTES (OPTIONAL)'),
               const SizedBox(height: 6),
-              _buildTextField(
-                controller: _notesCtrl,
-                hint: 'Any additional details',
-                maxLines: 2,
-              ),
+              _buildTextField(controller: _notesCtrl, hint: 'Any additional details', maxLines: 2),
               const SizedBox(height: 28),
               SizedBox(
                 width: double.infinity,
@@ -1587,32 +1326,20 @@ class _RecordSheetState extends State<_RecordSheet> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _typeColor(widget.type),
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: _typeColor(
-                      widget.type,
-                    ).withValues(alpha: 0.35),
-                    disabledForegroundColor: Colors.white.withValues(
-                      alpha: 0.7,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                    disabledBackgroundColor: _typeColor(widget.type).withValues(alpha: 0.35),
+                    disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     elevation: 0,
                   ),
                   child: _saving
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
                           isEdit ? 'Save Changes' : 'Save Record',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                 ),
               ),
@@ -1635,9 +1362,7 @@ class _RecordSheetState extends State<_RecordSheet> {
         dueDateStr,
         _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         _currency,
-        _createGoal &&
-            widget.type == AmanahType.DEBT_OWED &&
-            widget.existing == null,
+        _createGoal && widget.type == AmanahType.DEBT_OWED && widget.existing == null,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -1665,14 +1390,8 @@ class _RecordSheetState extends State<_RecordSheet> {
         hintStyle: TextStyle(color: context.nc.textMuted, fontSize: 15),
         filled: true,
         fillColor: context.nc.muted,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: context.nc.negative, width: 1),
@@ -1694,10 +1413,7 @@ class _RecordSheetState extends State<_RecordSheet> {
     return Container(
       width: 48,
       height: 48,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
       child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
     );
   }
@@ -1716,12 +1432,7 @@ class _RecordSheetState extends State<_RecordSheet> {
 
 Widget _fieldLabel(BuildContext context, String label) => Text(
   label,
-  style: TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    color: context.nc.textMuted,
-    letterSpacing: 0.8,
-  ),
+  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.nc.textMuted, letterSpacing: 0.8),
 );
 
 /// A read-only, field-styled row that opens the currency picker on tap — used in
@@ -1735,19 +1446,14 @@ class _CurrencyField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final up = code.toUpperCase();
-    final name = kCommonCurrencies
-        .firstWhere((c) => c.$1 == up, orElse: () => (up, up))
-        .$2;
+    final name = kCommonCurrencies.firstWhere((c) => c.$1 == up, orElse: () => (up, up)).$2;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: context.nc.muted,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
             Text(
@@ -1768,11 +1474,7 @@ class _CurrencyField extends StatelessWidget {
                 style: TextStyle(fontSize: 14, color: context.nc.textSecondary),
               ),
             ),
-            Icon(
-              Icons.unfold_more_rounded,
-              size: 18,
-              color: context.nc.textMuted,
-            ),
+            Icon(Icons.unfold_more_rounded, size: 18, color: context.nc.textMuted),
           ],
         ),
       ),
@@ -1795,22 +1497,15 @@ class _AmanahCardSkeleton extends StatefulWidget {
   State<_AmanahCardSkeleton> createState() => _AmanahCardSkeletonState();
 }
 
-class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
-    with SingleTickerProviderStateMixin {
+class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton> with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _opacity = Tween<double>(
-      begin: 0.35,
-      end: 0.75,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.35, end: 0.75).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -1835,10 +1530,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(
-                    color: context.nc.borderLight,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
+                  decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(11)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1866,10 +1558,7 @@ class _AmanahCardSkeletonState extends State<_AmanahCardSkeleton>
   Widget _bar({required double height, required double width}) => Container(
     height: height,
     width: width,
-    decoration: BoxDecoration(
-      color: context.nc.borderLight,
-      borderRadius: BorderRadius.circular(6),
-    ),
+    decoration: BoxDecoration(color: context.nc.borderLight, borderRadius: BorderRadius.circular(6)),
   );
 }
 
@@ -1882,20 +1571,13 @@ class _SubTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onTap;
 
-  const _SubTabBar({
-    required this.tabs,
-    required this.selectedIndex,
-    required this.onTap,
-  });
+  const _SubTabBar({required this.tabs, required this.selectedIndex, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 40,
-      decoration: BoxDecoration(
-        color: context.nc.muted,
-        borderRadius: BorderRadius.circular(50),
-      ),
+      decoration: BoxDecoration(color: context.nc.muted, borderRadius: BorderRadius.circular(50)),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final pillWidth = (constraints.maxWidth - 8) / tabs.length;
@@ -1913,13 +1595,7 @@ class _SubTabBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: context.nc.surface,
                     borderRadius: const BorderRadius.all(Radius.circular(50)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x14000000),
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
+                    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
                   ),
                 ),
               ),
@@ -1938,9 +1614,7 @@ class _SubTabBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isActive
-                                  ? context.nc.textPrimary
-                                  : context.nc.textSecondary,
+                              color: isActive ? context.nc.textPrimary : context.nc.textSecondary,
                             ),
                             child: Text(tabs[i]),
                           ),
@@ -2017,12 +1691,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: MonthPill(
                     month: selectedMonth,
-                    onTap: () => showMonthPicker(
-                      context,
-                      ref,
-                      selectedMonth,
-                      provider: selectedSadaqahMonthProvider,
-                    ),
+                    onTap: () => showMonthPicker(context, ref, selectedMonth, provider: selectedSadaqahMonthProvider),
                   ),
                 ),
               ),
@@ -2050,10 +1719,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, __) => const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
-                      child: TransactionSkeleton(),
-                    ),
+                    (_, __) => const Padding(padding: EdgeInsets.only(bottom: 10), child: TransactionSkeleton()),
                     childCount: 5,
                   ),
                 ),
@@ -2061,11 +1727,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
               const SliverToBoxAdapter(child: SizedBox(height: 120)),
             ] else if (state.error != null && state.items.isEmpty) ...[
               // SliverFillRemaining must be the last sliver — no spacer after it.
-              NavAwareEmptyState(
-                child: FetchErrorState(
-                  onRetry: () => ref.read(sadaqahProvider.notifier).fetch(),
-                ),
-              ),
+              NavAwareEmptyState(child: FetchErrorState(onRetry: () => ref.read(sadaqahProvider.notifier).fetch())),
             ] else if (state.items.isEmpty) ...[
               // SliverFillRemaining must be the last sliver — no spacer after it.
               const NavAwareEmptyState(child: _SadaqahEmptyList()),
@@ -2090,10 +1752,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
                       child: _SadaqahFeedItemCard(
                         item: item,
                         onTap: () => item.source == SadaqahSource.flagged
-                            ? showTransactionDetail(
-                                context,
-                                item.toTransactionSeed(),
-                              )
+                            ? showTransactionDetail(context, item.toTransactionSeed())
                             : showSadaqahDonationDetail(context, item),
                       ),
                     );
@@ -2105,11 +1764,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                     ),
                   ),
                 ),
@@ -2132,120 +1787,58 @@ class _SadaqahSourceMeta {
 }
 
 const Map<SadaqahSource, _SadaqahSourceMeta> _sadaqahSourceMeta = {
-  SadaqahSource.manual: _SadaqahSourceMeta(
-    Icons.volunteer_activism_outlined,
-    NafiaColors.brand,
-    'Donation',
-  ),
+  SadaqahSource.manual: _SadaqahSourceMeta(Icons.volunteer_activism_outlined, NafiaColors.brand, 'Donation'),
   SadaqahSource.recurring: _SadaqahSourceMeta(
     Icons.volunteer_activism_outlined,
     NafiaColors.brand,
     'Recurring donation',
   ),
-  SadaqahSource.roundUp: _SadaqahSourceMeta(
-    Icons.currency_exchange_rounded,
-    NafiaColors.gold,
-    'Round-up',
-  ),
+  SadaqahSource.roundUp: _SadaqahSourceMeta(Icons.currency_exchange_rounded, NafiaColors.gold, 'Round-up'),
 };
 
-class _SadaqahFeedItemCard extends ConsumerWidget {
+/// One row of the feed. Every kind — a gift, a recurring gift, a round-up, a flagged bank
+/// transaction — is drawn by [WalletTransactionCard], so the tab reads as one list in the Wallet's own
+/// format; what differs is the picture (a gift wears its masjid's logo) and the sheet a tap opens.
+class _SadaqahFeedItemCard extends StatelessWidget {
   final SadaqahFeedItem item;
   final VoidCallback onTap;
 
   const _SadaqahFeedItemCard({required this.item, required this.onTap});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final dateLabel = DateFormat('MMM d, yyyy').format(item.date);
+    final isDonation = item.isDonation;
+    // A gift names its masjid first, the date next, and how it was given only when that is not the
+    // plain case; a flagged transaction is just its date, as in the Wallet.
+    final subtitle = isDonation
+        ? [
+            if (item.charityName != null) item.charityName!,
+            dateLabel,
+            if (item.source != SadaqahSource.manual) _sadaqahSourceMeta[item.source]!.label,
+          ].join(' · ')
+        : dateLabel;
+    final receipt = item.taxReceipt;
 
-    final IconData icon;
-    final Color color;
-    final String subtitle;
-    final String? iconUrl;
-
-    if (item.source == SadaqahSource.flagged) {
-      final names = ref.watch(categoryNamesProvider);
-      final category = names[item.category ?? ''] ?? (item.category ?? '');
-      icon = WalletTransactionCard.categoryIcon(category);
-      color = WalletTransactionCard.categoryColor(category);
-      subtitle = dateLabel;
-      iconUrl = item.categoryIconUrl;
-    } else {
-      final meta = _sadaqahSourceMeta[item.source]!;
-      icon = meta.icon;
-      color = meta.color;
-      subtitle = '$dateLabel · ${meta.label}';
-      iconUrl = null;
-    }
-
-    // No leading "-" here, unlike WalletTransactionCard's expense rows — a
-    // sadaqah entry is framed as good given (khair), not money lost.
-    final amountDisplay = formatAmount(item.amount, item.currency);
-
-    return GestureDetector(
+    return WalletTransactionCard(
+      tx: item.toTransactionSeed(),
+      subtitleOverride: subtitle,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: glassSurfaceDecoration(context, radius: 16),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: iconUrl != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: CachedNetworkImage(
-                        imageUrl: iconUrl,
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) =>
-                            Icon(icon, color: color, size: 18),
-                      ),
-                    )
-                  : Icon(icon, color: color, size: 18),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: context.nc.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 11, color: context.nc.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              amountDisplay,
-              style: GoogleFonts.dmMono(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.nc.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      // The masjid's own icon (its monogram until one is uploaded) — never the generic glyph.
+      leading: isDonation
+          ? MasjidLogo.named(
+              id: item.charityOrganizationId ?? 0,
+              name: item.charityName ?? item.title,
+              logoUrl: item.logoUrl,
+              size: WalletTransactionCard.plateSize,
+              radius: 14,
+            )
+          : null,
+      // A receipt is waiting behind this row: the sheet downloads it.
+      extraGlyphs: [
+        if (receipt != null && !receipt.cancelled)
+          (label: 'Tax receipt issued', icon: Icons.receipt_long_outlined, color: context.nc.textMuted),
+      ],
     );
   }
 }
@@ -2253,75 +1846,204 @@ class _SadaqahFeedItemCard extends ConsumerWidget {
 // ── Donation detail sheet (read-only — manual/recurring/round-up entries) ─────
 
 void showSadaqahDonationDetail(BuildContext context, SadaqahFeedItem item) {
-  final meta = _sadaqahSourceMeta[item.source]!;
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: true,
     backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetCtx) => SafeArea(
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => _SadaqahDonationSheet(item: item),
+  );
+}
+
+/// One gift: whose it went to (their own icon), what and when, and — when the charity issued one — the
+/// tax receipt, downloadable right here without opening the receipts screen.
+class _SadaqahDonationSheet extends ConsumerStatefulWidget {
+  final SadaqahFeedItem item;
+  const _SadaqahDonationSheet({required this.item});
+
+  @override
+  ConsumerState<_SadaqahDonationSheet> createState() => _SadaqahDonationSheetState();
+}
+
+class _SadaqahDonationSheetState extends ConsumerState<_SadaqahDonationSheet> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _download(FeedTaxReceipt receipt) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(receiptFileServiceProvider).downloadById(receipt.id, serial: receipt.serial);
+      if (mounted) setState(() => _busy = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    final item = widget.item;
+    final meta = _sadaqahSourceMeta[item.source]!;
+    final receipt = item.taxReceipt;
+    final charity = item.charityName ?? item.title;
+    return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: nc.border, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 22),
+              Center(
+                child: MasjidLogo.named(
+                  id: item.charityOrganizationId ?? 0,
+                  name: charity,
+                  logoUrl: item.logoUrl,
+                  size: 60,
+                  radius: 18,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: Text(
+                  formatAmount(item.amount, item.currency),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: nc.textPrimary,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  charity,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: nc.textSecondary),
+                ),
+              ),
+              const SizedBox(height: 22),
+              if (item.charityName != null) _SadaqahDetailRow(label: 'Fund', value: item.title),
+              _SadaqahDetailRow(label: 'Type', value: meta.label),
+              _SadaqahDetailRow(label: 'Date', value: DateFormat('MMM d, yyyy').format(item.date)),
+              if (receipt != null) ...[const SizedBox(height: 14), _receiptBlock(context, receipt)],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _receiptBlock(BuildContext context, FeedTaxReceipt receipt) {
+    final nc = context.nc;
+    if (receipt.cancelled) {
+      return Container(
+        key: const Key('sadaqah-sheet-receipt-cancelled'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: nc.negativeSurface, borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.nc.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Center(
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: meta.color.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(meta.icon, color: meta.color, size: 26),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Center(
+            Icon(Icons.block_rounded, size: 18, color: nc.negative),
+            const SizedBox(width: 10),
+            Expanded(
               child: Text(
-                formatAmount(item.amount, item.currency),
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: context.nc.textPrimary,
-                  letterSpacing: -0.5,
-                ),
+                receipt.cancelledExplanation,
+                style: TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w600, color: nc.textPrimary),
               ),
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: Text(
-                item.title,
-                style: TextStyle(fontSize: 15, color: context.nc.textSecondary),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 24),
-            _SadaqahDetailRow(label: 'Type', value: meta.label),
-            _SadaqahDetailRow(
-              label: 'Date',
-              value: DateFormat('MMM d, yyyy').format(item.date),
             ),
           ],
         ),
+      );
+    }
+    return Container(
+      key: const Key('sadaqah-sheet-receipt'),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(color: nc.scaffold, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CountryFlag(country: receipt.country, width: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      receipt.label,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: nc.textPrimary),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(receipt.serial, style: TextStyle(fontSize: 12, color: nc.textMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              key: const Key('sadaqah-sheet-receipt-error'),
+              style: TextStyle(fontSize: 12.5, color: nc.negative),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 50,
+            child: ElevatedButton.icon(
+              key: const Key('sadaqah-sheet-download'),
+              onPressed: (_busy || !receipt.ready) ? null : () => _download(receipt),
+              icon: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.download_rounded, size: 20),
+              label: Text(
+                !receipt.ready
+                    ? 'Preparing your receipt…'
+                    : _busy
+                    ? 'Getting your receipt…'
+                    : 'Download receipt (PDF)',
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: NafiaColors.brand,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: NafiaColors.brand.withValues(alpha: 0.5),
+                disabledForegroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SadaqahDetailRow extends StatelessWidget {
@@ -2337,17 +2059,10 @@ class _SadaqahDetailRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 13, color: context.nc.textMuted),
-          ),
+          Text(label, style: TextStyle(fontSize: 13, color: context.nc.textMuted)),
           Text(
             value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: context.nc.textPrimary,
-            ),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
           ),
         ],
       ),
@@ -2357,7 +2072,7 @@ class _SadaqahDetailRow extends StatelessWidget {
 
 // ── Sadaqah menu sheet (opened from the Deen screen's "+" button) ─────────────
 
-enum _SadaqahMenuChoice { donate, roundUps }
+enum _SadaqahMenuChoice { donate, roundUps, taxReceipts }
 
 void showSadaqahMenuSheet(BuildContext context) async {
   final choice = await showActionSheetMenu<_SadaqahMenuChoice>(
@@ -2367,10 +2082,7 @@ void showSadaqahMenuSheet(BuildContext context) async {
     headerLeading: Container(
       width: 48,
       height: 48,
-      decoration: BoxDecoration(
-        color: context.nc.brandLight,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: BoxDecoration(color: context.nc.brandLight, borderRadius: BorderRadius.circular(14)),
       child: const Center(child: Text('🕌', style: TextStyle(fontSize: 24))),
     ),
     items: [
@@ -2390,6 +2102,14 @@ void showSadaqahMenuSheet(BuildContext context) async {
         subtitle: 'Donate spare change automatically',
         value: _SadaqahMenuChoice.roundUps,
       ),
+      ActionSheetMenuItem(
+        icon: Icons.receipt_long_rounded,
+        iconBackground: context.nc.positiveSurface,
+        iconColor: context.nc.positive,
+        title: 'Tax Receipts',
+        subtitle: 'View and download your receipts',
+        value: _SadaqahMenuChoice.taxReceipts,
+      ),
     ],
   );
   if (!context.mounted) return;
@@ -2398,6 +2118,8 @@ void showSadaqahMenuSheet(BuildContext context) async {
       context.push('/donate/masjid');
     case _SadaqahMenuChoice.roundUps:
       context.push('/insights/round-ups');
+    case _SadaqahMenuChoice.taxReceipts:
+      context.push('/tax-receipts');
     case null:
       break;
   }
@@ -2420,8 +2142,7 @@ class _SadaqahTotalCard extends StatelessWidget {
     required this.isLoading,
   });
 
-  static const _hadith =
-      '"The best charity is that given when you are in need." — Prophet ﷺ';
+  static const _hadith = '"The best charity is that given when you are in need." — Prophet ﷺ';
 
   static final TextStyle _amountStyle = GoogleFonts.fraunces(
     fontSize: 36,
@@ -2430,33 +2151,17 @@ class _SadaqahTotalCard extends StatelessWidget {
     letterSpacing: -0.5,
   );
 
-  static const TextStyle _pillTextStyle = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    color: Colors.white,
-  );
+  static const TextStyle _pillTextStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white);
 
   static Widget _breakdownPill() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(50),
-    ),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(50)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.pie_chart_outline_rounded,
-          size: 12,
-          color: Colors.white.withValues(alpha: 0.9),
-        ),
+        Icon(Icons.pie_chart_outline_rounded, size: 12, color: Colors.white.withValues(alpha: 0.9)),
         const SizedBox(width: 4),
-        Text(
-          'Breakdown',
-          style: _pillTextStyle.copyWith(
-            color: Colors.white.withValues(alpha: 0.9),
-          ),
-        ),
+        Text('Breakdown', style: _pillTextStyle.copyWith(color: Colors.white.withValues(alpha: 0.9))),
       ],
     ),
   );
@@ -2473,10 +2178,7 @@ class _SadaqahTotalCard extends StatelessWidget {
     final card = Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: NafiaColors.brand,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: NafiaColors.brand, borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2488,11 +2190,7 @@ class _SadaqahTotalCard extends StatelessWidget {
             children: [
               Text(
                 'Your Sadaqah',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white.withValues(alpha: 0.8),
-                ),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.8)),
               ),
               const Spacer(),
               if (isMultiCurrency && !isLoading)
@@ -2502,12 +2200,7 @@ class _SadaqahTotalCard extends StatelessWidget {
                   children: [
                     Opacity(opacity: 0, child: _breakdownPill()),
                     const Positioned.fill(
-                      child: SkeletonPulse(
-                        borderRadius: 50,
-                        color: Colors.white,
-                        minOpacity: 0.18,
-                        maxOpacity: 0.4,
-                      ),
+                      child: SkeletonPulse(borderRadius: 50, color: Colors.white, minOpacity: 0.18, maxOpacity: 0.4),
                     ),
                   ],
                 )
@@ -2530,14 +2223,7 @@ class _SadaqahTotalCard extends StatelessWidget {
           else
             Text(formatted, style: _amountStyle),
           const SizedBox(height: 12),
-          Text(
-            _hadith,
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.75),
-              height: 1.4,
-            ),
-          ),
+          Text(_hadith, style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.75), height: 1.4)),
         ],
       ),
     );
@@ -2569,19 +2255,15 @@ void showSadaqahCurrencyBreakdownSheet(
   required Map<String, double> byCurrency,
   required Map<String, double> unconvertible,
 }) {
-  final buckets = byCurrency.entries.toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
-  final stuck = unconvertible.entries.toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
+  final buckets = byCurrency.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  final stuck = unconvertible.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: context.nc.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (sheetCtx) => SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -2595,10 +2277,7 @@ void showSadaqahCurrencyBreakdownSheet(
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: context.nc.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: context.nc.border, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -2616,49 +2295,28 @@ void showSadaqahCurrencyBreakdownSheet(
                 'Donations are counted in the currency they were made in, then '
                 'converted to ${currency.toUpperCase()} at today\'s exchange '
                 'rates — not necessarily the rate when each donation was made.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.nc.textSecondary,
-                  height: 1.4,
-                ),
+                style: TextStyle(fontSize: 13, color: context.nc.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 20),
-              _SadaqahDetailRow(
-                label: 'Total in ${currency.toUpperCase()}',
-                value: formatAmount(total, currency),
-              ),
+              _SadaqahDetailRow(label: 'Total in ${currency.toUpperCase()}', value: formatAmount(total, currency)),
               const Divider(height: 20),
               for (final e in buckets)
-                _SadaqahDetailRow(
-                  label: e.key.toUpperCase(),
-                  value: formatAmount(e.value, e.key),
-                ),
+                _SadaqahDetailRow(label: e.key.toUpperCase(), value: formatAmount(e.value, e.key)),
               if (stuck.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
                   'Waiting on an exchange rate',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: context.nc.textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.nc.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Not in the total above — it stays counted and will convert '
                   'once a rate is available.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: context.nc.textSecondary,
-                    height: 1.4,
-                  ),
+                  style: TextStyle(fontSize: 12.5, color: context.nc.textSecondary, height: 1.4),
                 ),
                 const SizedBox(height: 8),
                 for (final e in stuck)
-                  _SadaqahDetailRow(
-                    label: e.key.toUpperCase(),
-                    value: formatAmount(e.value, e.key),
-                  ),
+                  _SadaqahDetailRow(label: e.key.toUpperCase(), value: formatAmount(e.value, e.key)),
               ],
             ],
           ),
@@ -2684,21 +2342,13 @@ class _SadaqahEmptyList extends StatelessWidget {
             Text(
               'No sadaqah yet.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: context.nc.textPrimary,
-              ),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: context.nc.textPrimary),
             ),
             const SizedBox(height: 6),
             Text(
               'Give a little. The akhira returns are unmatched.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: context.nc.textMuted,
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 13, color: context.nc.textMuted, height: 1.4),
             ),
           ],
         ),
@@ -2755,15 +2405,8 @@ class _PayDownGoalToggle extends StatelessWidget {
     final teal = GoalTone.teal.color(context);
     final due = dueDate;
     final now = DateTime.now();
-    final months = due == null
-        ? null
-        : ((due.year - now.year) * 12 + due.month - now.month + 1).clamp(
-            1,
-            1200,
-          );
-    final monthly = (amount != null && amount! > 0 && months != null)
-        ? amount! / months
-        : null;
+    final months = due == null ? null : ((due.year - now.year) * 12 + due.month - now.month + 1).clamp(1, 1200);
+    final monthly = (amount != null && amount! > 0 && months != null) ? amount! / months : null;
     return Container(
       key: const Key('amanah-paydown-toggle'),
       padding: const EdgeInsets.all(14),
@@ -2785,16 +2428,9 @@ class _PayDownGoalToggle extends StatelessWidget {
                   children: [
                     Text(
                       'Create a pay-down goal',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: nc.textPrimary,
-                      ),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: nc.textPrimary),
                     ),
-                    Text(
-                      'Track it with a monthly plan',
-                      style: TextStyle(fontSize: 11.5, color: nc.textSecondary),
-                    ),
+                    Text('Track it with a monthly plan', style: TextStyle(fontSize: 11.5, color: nc.textSecondary)),
                   ],
                 ),
               ),
@@ -2807,11 +2443,7 @@ class _PayDownGoalToggle extends StatelessWidget {
               Text(
                 '${_fmtAmount(monthly, currency)} a month for $months ${months == 1 ? 'month' : 'months'}',
                 key: const Key('amanah-paydown-monthly'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: nc.textPrimary,
-                ),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: nc.textPrimary),
               )
             else
               Text(

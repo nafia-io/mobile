@@ -1,3 +1,4 @@
+import '../utils/asset_url.dart';
 import 'transaction.dart';
 
 enum SadaqahSource {
@@ -22,6 +23,47 @@ enum SadaqahSource {
   }
 }
 
+/// The tax receipt a donation was issued, as the feed names it: enough to show its state and to
+/// download it by id without opening the receipts screen.
+class FeedTaxReceipt {
+  final String id;
+  final String serial;
+  final bool cancelled;
+  final bool ready;
+  final String country;
+
+  /// `CRA` or `IRS`.
+  final String authority;
+  final String? cancelReason;
+
+  const FeedTaxReceipt({
+    required this.id,
+    required this.serial,
+    required this.cancelled,
+    required this.ready,
+    required this.country,
+    required this.authority,
+    this.cancelReason,
+  });
+
+  factory FeedTaxReceipt.fromJson(Map<String, dynamic> j) => FeedTaxReceipt(
+    id: j['id'] as String,
+    serial: j['serial'] as String,
+    cancelled: j['status'] == 'CANCELLED',
+    ready: j['ready'] as bool? ?? true,
+    country: (j['country'] as String? ?? 'US').toUpperCase(),
+    authority: j['authority'] as String? ?? 'IRS',
+    cancelReason: j['cancelReason'] as String?,
+  );
+
+  /// "Official CRA tax receipt" / "IRS tax receipt".
+  String get label => country == 'CA' ? 'Official CRA tax receipt' : 'IRS tax receipt';
+
+  String get cancelledExplanation => cancelReason == 'DISPUTE_LOST'
+      ? 'The payment was reversed by your card issuer, so this receipt is cancelled and can’t be used for taxes.'
+      : 'This gift was refunded, so this receipt is cancelled and can’t be used for taxes.';
+}
+
 /// One row in the unified Sadaqah tab feed — either a Stripe donation
 /// (manual, recurring, or round-up) or a Plaid transaction flagged
 /// `is_sadaqah` that the backend hasn't linked to a donation. See
@@ -40,6 +82,14 @@ class SadaqahFeedItem {
   final String? categoryIconUrl;
   final bool? pending;
 
+  /// A donation's charity: its icon replaces the placeholder on the row and in the sheet.
+  final int? charityOrganizationId;
+  final String? charityName;
+  final String? logoUrl;
+
+  /// The receipt issued for this donation, when there is one.
+  final FeedTaxReceipt? taxReceipt;
+
   const SadaqahFeedItem({
     required this.id,
     required this.source,
@@ -53,14 +103,19 @@ class SadaqahFeedItem {
     this.category,
     this.categoryIconUrl,
     this.pending,
+    this.charityOrganizationId,
+    this.charityName,
+    this.logoUrl,
+    this.taxReceipt,
   });
 
   bool get isDonation => source != SadaqahSource.flagged;
 
-  /// A minimal placeholder `Transaction` for [showTransactionDetail], which
-  /// only needs `id` to fetch the real record — the sheet shows a skeleton
-  /// until that resolves. Only meaningful for [SadaqahSource.flagged] items
-  /// (donation-sourced items open a different, read-only detail sheet).
+  /// This row as a `Transaction`, so every row on the Sadaqah tab is drawn by the one card the Wallet
+  /// uses: a gift, a recurring gift, a round-up and a flagged bank transaction all look alike, and
+  /// only the sheet a tap opens differs. For a flagged item it is also the placeholder
+  /// [showTransactionDetail] needs (it only uses `id` to fetch the real record, showing the seed
+  /// until that resolves); a gift opens its own read-only sheet instead.
   Transaction toTransactionSeed() => Transaction(
     id: transactionExternalId ?? id,
     accountExternalId: '',
@@ -69,13 +124,12 @@ class SadaqahFeedItem {
     date: date,
     category: category,
     categoryIconUrl: categoryIconUrl,
+    isoCurrencyCode: currency,
     pending: pending ?? false,
     kind: TransactionKind.sadaqah,
   );
 
-  factory SadaqahFeedItem.fromJson(
-    Map<String, dynamic> json,
-  ) => SadaqahFeedItem(
+  factory SadaqahFeedItem.fromJson(Map<String, dynamic> json) => SadaqahFeedItem(
     id: json['id'] as String,
     source: SadaqahSource.fromJson(json['source'] as String),
     title: json['title'] as String,
@@ -90,6 +144,10 @@ class SadaqahFeedItem {
     category: json['category'] as String?,
     categoryIconUrl: json['categoryIconUrl'] as String?,
     pending: json['pending'] as bool?,
+    charityOrganizationId: (json['charityOrganizationId'] as num?)?.toInt(),
+    charityName: json['charityName'] as String?,
+    logoUrl: resolveAssetUrl(json['logoUrl'] as String?),
+    taxReceipt: json['taxReceipt'] == null ? null : FeedTaxReceipt.fromJson(json['taxReceipt'] as Map<String, dynamic>),
   );
 }
 
@@ -99,11 +157,8 @@ class SadaqahFeedPage {
 
   const SadaqahFeedPage({required this.items, required this.hasMore});
 
-  factory SadaqahFeedPage.fromJson(Map<String, dynamic> json) =>
-      SadaqahFeedPage(
-        items: (json['items'] as List<dynamic>)
-            .map((e) => SadaqahFeedItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        hasMore: json['hasMore'] as bool,
-      );
+  factory SadaqahFeedPage.fromJson(Map<String, dynamic> json) => SadaqahFeedPage(
+    items: (json['items'] as List<dynamic>).map((e) => SadaqahFeedItem.fromJson(e as Map<String, dynamic>)).toList(),
+    hasMore: json['hasMore'] as bool,
+  );
 }

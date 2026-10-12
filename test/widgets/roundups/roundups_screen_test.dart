@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/roundups.dart';
+import 'package:nafia/models/tax_receipt.dart';
+import 'package:nafia/providers/donor_profile_provider.dart';
 import 'package:nafia/providers/roundups_provider.dart';
 import 'package:nafia/screens/roundups_screen.dart';
 import 'package:nafia/widgets/roundups/allocation_slider.dart';
@@ -89,6 +91,20 @@ class _FakeRoundUps extends RoundUpsNotifier {
   }
 }
 
+/// Setup asks for a donor's legal name and address before it goes on; these donors have them.
+class _CompleteDonorApi extends DonorProfileApi {
+  const _CompleteDonorApi();
+
+  @override
+  Future<DonorProfileResponse> fetch() async => const DonorProfileResponse(
+    complete: true,
+    profile: DonorProfile(
+      firstName: 'Aisha', lastName: 'Rahman', addressLine1: '20 Bay Street', city: 'Toronto', region: 'ON',
+      postalCode: 'M5J 2N8', country: 'CA',
+    ),
+  );
+}
+
 Widget _app(Widget child) => MaterialApp(theme: NafiaTheme.light, home: child);
 
 void main() {
@@ -152,7 +168,13 @@ void main() {
     testWidgets('not set up goes straight into setup, with no placeholder', (tester) async {
       final fake = _FakeRoundUps(RoundUpsState(overview: _overview(hasSetup: false)));
       await tester.pumpWidget(
-        ProviderScope(overrides: [roundUpsProvider.overrideWith(() => fake)], child: _app(const RoundUpsScreen())),
+        ProviderScope(
+          overrides: [
+            roundUpsProvider.overrideWith(() => fake),
+            donorProfileApiProvider.overrideWithValue(const _CompleteDonorApi()),
+          ],
+          child: _app(const RoundUpsScreen()),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Round up your spare change'), findsOneWidget);
@@ -186,7 +208,13 @@ void main() {
     testWidgets('turned off, setup starts from what was kept', (tester) async {
       final fake = _FakeRoundUps(RoundUpsState(overview: _overview(hasSetup: false, turnedOff: true)));
       await tester.pumpWidget(
-        ProviderScope(overrides: [roundUpsProvider.overrideWith(() => fake)], child: _app(const RoundUpsScreen())),
+        ProviderScope(
+          overrides: [
+            roundUpsProvider.overrideWith(() => fake),
+            donorProfileApiProvider.overrideWithValue(const _CompleteDonorApi()),
+          ],
+          child: _app(const RoundUpsScreen()),
+        ),
       );
       await tester.pumpAndSettle();
       // Chase is already chosen, so Continue goes straight on, to the funds that were kept.

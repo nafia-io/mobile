@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../screens/delete_account_screen.dart';
+import '../screens/donor_details_screen.dart';
+import '../screens/tax_receipts_screen.dart';
 import '../screens/accounts_screen.dart';
 import '../screens/budget_screen.dart';
 import '../screens/categories_screen.dart';
@@ -178,6 +180,21 @@ final goRouter = GoRouter(
         fullscreenDialog: true,
         child: DeleteAccountScreen(),
       ),
+    ),
+    GoRoute(
+      path: '/donor-details',
+      parentNavigatorKey: _rootNavigatorKey,
+      // The legal name and address a tax receipt carries: a question of its own that gives pop
+      // back to (true once saved), so it slides up like the delete flow rather than pushing sideways.
+      pageBuilder: (context, state) => const MaterialPage(
+        fullscreenDialog: true,
+        child: DonorDetailsScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/tax-receipts',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const TaxReceiptsScreen(),
     ),
     GoRoute(
       path: '/settings/payment-methods',

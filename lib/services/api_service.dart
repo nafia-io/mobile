@@ -1,4 +1,5 @@
 import '../models/account_deletion.dart';
+import '../models/tax_receipt.dart';
 import '../models/currency_change_preview.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -566,6 +567,23 @@ class LinkLimitReachedException implements Exception {
   String toString() => 'LinkLimitReachedException: $message';
 }
 
+/// A donation or round-up setup answered 428: the donor has not given the legal name and mailing
+/// address a tax receipt carries. The app answers it by opening the donor-details screen.
+class DonorProfileRequiredException implements Exception {
+  final String message;
+  const DonorProfileRequiredException([this.message = 'Add your legal name and mailing address to give.']);
+  @override
+  String toString() => message;
+}
+
+/// Receipts, address lookups or storage are not available right now (503). Retryable; says so.
+class ReceiptsUnavailableException implements Exception {
+  final String message;
+  const ReceiptsUnavailableException(this.message);
+  @override
+  String toString() => message;
+}
+
 /// `POST /finances/link-precheck`'s response — see [ApiService.linkPrecheck].
 /// [status] is one of `NEW` / `PARTIAL_OVERLAP` / `FULL_DUPLICATE`, mirroring
 /// `FinanceService.LinkPrecheckStatus` server-side.
@@ -599,6 +617,22 @@ void _watchForSubscriptionRequired(http.Response res) {
   if (code != 'subscription_required') return;
   unawaited(SubscriptionExpiryService.handlePaymentRequired());
   throw const SubscriptionRequiredException();
+}
+
+/// 428 with `code: donor_profile_required` — see [DonorProfileRequiredException]. Called from the
+/// write helpers, so every way of giving (a saved card, a new card, a standing order, round-up
+/// setup) gets the same typed answer without each call site knowing about it.
+void _throwIfDonorProfileRequired(http.Response res) {
+  if (res.statusCode != 428) return;
+  String? code;
+  String? message;
+  try {
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    code = body['code'] as String?;
+    message = body['error'] as String?;
+  } catch (_) {}
+  if (code != 'donor_profile_required') return;
+  throw DonorProfileRequiredException(message ?? 'Add your legal name and mailing address to give.');
 }
 
 /// `createLinkToken`/`exchangePublicToken` both 409 with `code: LINK_LIMIT_REACHED`
@@ -663,6 +697,7 @@ Future<http.Response> _post(
   );
   _watchForSessionExpiry(res, headers);
   _watchForSubscriptionRequired(res);
+  _throwIfDonorProfileRequired(res);
   return res;
 }
 
@@ -680,6 +715,7 @@ Future<http.Response> _put(
   );
   _watchForSessionExpiry(res, headers);
   _watchForSubscriptionRequired(res);
+  _throwIfDonorProfileRequired(res);
   return res;
 }
 
@@ -2442,6 +2478,120 @@ class ApiService {
     );
     if (res.statusCode != 204)
       throw Exception('cancelRecurringDonation: ${res.body}');
+  }
+
+  // ── Tax receipts and the donor's legal details ─────────────────────────────
+
+  /// `GET /tax-receipts[?year=]` — the caller's receipts for [year] (default: the latest with any).
+  static Future<TaxReceiptsPage> fetchTaxReceipts({int? year}) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/tax-receipts${year == null ? '' : '?year=$year'}'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchTaxReceipts'));
+    return TaxReceiptsPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// `GET /tax-receipts/{id}/download` — a short-lived link to the PDF.
+  static Future<TaxReceiptDownload> fetchTaxReceiptDownload(String id) async {
+    final res = await _get(
+      Uri.parse('${AppConfig.baseUrl}/api/tax-receipts/$id/download'),
+      headers: await _authHeaders(),
+    );
+    if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Receipts are not available right now.'));
+    if (res.statusCode == 409) throw Exception(_apiError(res, 'Your receipt is still being prepared. Try again in a moment.'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchTaxReceiptDownload'));
+    return TaxReceiptDownload.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// Fetches the file behind a download link. Sends **no** Nafia credentials: the link is the
+  /// credential, and a presigned URL must not be handed an `Authorization` header it did not sign.
+  static Future<List<int>> fetchSignedFile(String url) async {
+    final res = await http.get(Uri.parse(url));
+    if (res.statusCode != 200) throw Exception('Could not download the receipt (${res.statusCode}).');
+    return res.bodyBytes;
+  }
+
+  static Future<DonorProfileResponse> fetchDonorProfile() async {
+    final res = await _get(Uri.parse('${AppConfig.baseUrl}/api/donor-profile'), headers: await _authHeaders());
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchDonorProfile'));
+    return DonorProfileResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<DonorProfile> saveDonorProfile({
+    required String firstName,
+    String? middleInitial,
+    required String lastName,
+    required PostalAddress address,
+    bool confirmNoUnit = false,
+    bool confirmAsEntered = false,
+  }) async {
+    final res = await _put(
+      Uri.parse('${AppConfig.baseUrl}/api/donor-profile'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'firstName': firstName,
+        if (middleInitial != null && middleInitial.trim().isNotEmpty) 'middleInitial': middleInitial.trim(),
+        'lastName': lastName,
+        'addressLine1': address.addressLine1,
+        if (address.addressLine2 != null && address.addressLine2!.trim().isNotEmpty) 'addressLine2': address.addressLine2,
+        'city': address.city,
+        'region': address.region,
+        'postalCode': address.postalCode,
+        'country': address.country,
+        if (address.placeId != null) 'placeId': address.placeId,
+        'confirmNoUnit': confirmNoUnit,
+        if (confirmAsEntered) 'confirmAsEntered': true,
+      }),
+    );
+    if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'We can\'t verify addresses right now.'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'saveDonorProfile'));
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return DonorProfile.fromJson(body['profile'] as Map<String, dynamic>);
+  }
+
+  static Future<List<AddressSuggestion>> suggestAddresses({
+    required String query,
+    required String session,
+    String? country,
+  }) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/address/suggest').replace(
+      queryParameters: {'q': query, 'session': session, if (country != null) 'country': country},
+    );
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address search is unavailable right now.'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'suggestAddresses'));
+    return ((jsonDecode(res.body) as Map<String, dynamic>)['suggestions'] as List<dynamic>)
+        .map((e) => AddressSuggestion.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<PostalAddress> addressDetails({required String id, required String session}) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/api/address/details/${Uri.encodeComponent(id)}')
+        .replace(queryParameters: {'session': session});
+    final res = await _get(uri, headers: await _authHeaders());
+    if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address search is unavailable right now.'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'addressDetails'));
+    return PostalAddress.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  static Future<AddressCheck> validateAddress(PostalAddress address) async {
+    final res = await _post(
+      Uri.parse('${AppConfig.baseUrl}/api/address/validate'),
+      headers: await _authHeaders(json: true),
+      body: jsonEncode({
+        'addressLine1': address.addressLine1,
+        if (address.addressLine2 != null && address.addressLine2!.trim().isNotEmpty) 'addressLine2': address.addressLine2,
+        'city': address.city,
+        'region': address.region,
+        'postalCode': address.postalCode,
+        'country': address.country,
+        if (address.placeId != null) 'placeId': address.placeId,
+      }),
+    );
+    if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address checking is unavailable right now.'));
+    if (res.statusCode != 200) throw Exception(_apiError(res, 'validateAddress'));
+    return AddressCheck.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   // ── Round Ups ──────────────────────────────────────────────────────────────

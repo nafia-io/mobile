@@ -1,3 +1,4 @@
+import '../../models/tax_receipt.dart';
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
@@ -21,6 +22,9 @@ class AllocationEntry {
   final double percent;
   final Color color;
 
+  /// Whether this fund's charity gives tax receipts, and for which country.
+  final TaxReceiptInfo? taxReceipts;
+
   const AllocationEntry({
     required this.fundId,
     required this.label,
@@ -29,6 +33,7 @@ class AllocationEntry {
     this.logoUrl,
     required this.percent,
     required this.color,
+    this.taxReceipts,
   });
 
   AllocationEntry copyWith({double? percent, Color? color}) => AllocationEntry(
@@ -39,6 +44,7 @@ class AllocationEntry {
     logoUrl: logoUrl,
     percent: percent ?? this.percent,
     color: color ?? this.color,
+    taxReceipts: taxReceipts,
   );
 }
 

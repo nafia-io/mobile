@@ -5,6 +5,7 @@ import '../../../config/theme.dart';
 import '../../../models/charity_organization.dart';
 import '../../skeleton_text.dart';
 import '../../tap_scale_button.dart';
+import '../../tax_receipts/tax_receipt_badge.dart';
 
 const _teal = Color(0xFF0D9488);
 
@@ -156,6 +157,10 @@ class MasjidRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: nc.textSecondary),
                     ),
+                    if (org.taxReceipts != null) ...[
+                      const SizedBox(height: 6),
+                      Align(alignment: Alignment.centerLeft, child: TaxReceiptBadge.compact(info: org.taxReceipts)),
+                    ],
                   ],
                 ),
               ),

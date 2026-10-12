@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:go_router/go_router.dart';
 
 import '../config/theme.dart';
 import '../models/charity_organization.dart';
 import '../models/donation_quote.dart';
 import '../providers/charity_organizations_provider.dart';
 import '../providers/donation_provider.dart';
+import '../providers/donor_profile_provider.dart';
 import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
@@ -20,6 +22,7 @@ import '../widgets/donations/donate/masjid_step.dart';
 import '../widgets/donations/donate/review_step.dart';
 import '../widgets/goals/create/create_widgets.dart';
 import '../widgets/nafia_app_bar.dart';
+import '../widgets/navigation/header_back_button.dart' show popOrGoHome;
 import '../widgets/nafia_switch.dart';
 import '../widgets/top_toast.dart';
 import '../widgets/wizard_bottom_bar.dart';
@@ -72,6 +75,16 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   void initState() {
     super.initState();
     _amount.addListener(_onAmountChanged);
+    // A tax receipt carries the donor's legal name and address, so giving starts by having them.
+    // Asked before anything else on this screen, never half way through a gift.
+    Future.microtask(() async {
+      if (!mounted) return;
+      final ok = await ensureDonorDetails(context, ref);
+      if (!mounted) return;
+      if (!ok) {
+        popOrGoHome(context);
+      }
+    });
     // Checks location without prompting, then loads: nearest first if already allowed, A–Z if not.
     Future.microtask(() {
       if (!mounted) return;
@@ -588,10 +601,20 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
             currency: _currency,
             isRecurring: _recurring,
             recurringSummary: _recurring ? _schedule : null,
+            charityId: _org?.id,
+            logoUrl: _org?.logoUrl,
+            taxReceipt: _org?.taxReceipts,
             onDone: () {
               final nav = Navigator.of(context, rootNavigator: true);
               nav.pop(); // success screen
               nav.pop(); // the donation flow, back to where it was opened
+            },
+            onViewReceipts: () {
+              final router = GoRouter.of(context);
+              final nav = Navigator.of(context, rootNavigator: true);
+              nav.pop(); // success screen
+              nav.pop(); // the donation flow
+              router.push('/tax-receipts');
             },
           ),
         ),

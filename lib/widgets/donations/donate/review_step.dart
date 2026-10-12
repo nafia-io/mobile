@@ -8,9 +8,11 @@ import '../../../utils/currency_format.dart';
 import '../../animated_banner.dart';
 import '../../fetch_error.dart';
 import '../../goals/create/create_widgets.dart';
+import '../../info_sheet.dart';
 import '../../nafia_switch.dart';
 import '../../skeleton_text.dart';
 import '../../tap_scale_button.dart';
+import '../../tax_receipts/tax_receipt_badge.dart';
 import 'donate_parts.dart';
 
 /// Question 4: review and give. What will happen, in words, each line tappable to change; the
@@ -70,6 +72,7 @@ class DonateReviewStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final nc = context.nc;
     final divider = Divider(height: 1, thickness: 1, color: nc.border);
+    final noPlatformFee = quote != null && quote!.platformFeeAmount == 0 && quote!.coveredFeeAmount == 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -108,6 +111,10 @@ class DonateReviewStep extends StatelessWidget {
             ],
           ),
         ),
+        if (org.taxReceipts != null) ...[
+          const SizedBox(height: 12),
+          TaxReceiptBadge.full(info: org.taxReceipts, charityName: org.name),
+        ],
         const SizedBox(height: 22),
         const DonateSectionLabel('Pay with'),
         const SizedBox(height: 10),
@@ -125,15 +132,24 @@ class DonateReviewStep extends StatelessWidget {
           ],
         AddCardRow(onTap: onAddCard, first: paymentMethods.isEmpty && !paymentMethodsLoading),
         const SizedBox(height: 22),
-        _CoverFeeRow(
-          on: coverFee,
-          onTap: onToggleCoverFee,
-          feeCents: feeCents,
-          donationCents: donationCents,
-          currency: currency,
-          loading: quoteLoading,
+        // A fund with no platform fee has nothing to cover: no switch that does nothing.
+        AnimatedBanner(
+          visible: !noPlatformFee,
+          child: noPlatformFee
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _CoverFeeRow(
+                    on: coverFee,
+                    onTap: onToggleCoverFee,
+                    feeCents: feeCents,
+                    platformFeeCents: quote?.platformFeeAmount ?? 0,
+                    donationCents: donationCents,
+                    currency: currency,
+                    loading: quoteLoading,
+                  ),
+                ),
         ),
-        const SizedBox(height: 12),
         _DonationBreakdown(
           quote: quote,
           loading: quoteLoading,
@@ -379,7 +395,12 @@ class AddCardRow extends StatelessWidget {
 class _CoverFeeRow extends StatelessWidget {
   final bool on;
   final VoidCallback onTap;
+
+  /// What the donor adds on top while covering (zero while it is off).
   final int feeCents;
+
+  /// The platform fee the quote worked out: what comes off the masjid's share while it is off.
+  final int platformFeeCents;
   final int donationCents;
   final String currency;
   final bool loading;
@@ -388,6 +409,7 @@ class _CoverFeeRow extends StatelessWidget {
     required this.on,
     required this.onTap,
     required this.feeCents,
+    required this.platformFeeCents,
     required this.donationCents,
     required this.currency,
     required this.loading,
@@ -397,12 +419,16 @@ class _CoverFeeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final nc = context.nc;
     final full = formatMinorUnits(donationCents, currency);
+    // The fee covers Nafia and card processing. Either it comes out of the masjid's share, or the
+    // donor pays it on top; there is no third option, so say both plainly.
     final sub = on && feeCents > 0 && !loading
-        ? 'Adds ${formatMinorUnits(feeCents, currency)} so the masjid gets the full $full.'
-        : 'So the masjid gets the full $full.';
+        ? 'You add ${formatMinorUnits(feeCents, currency)} so the masjid receives the full $full.'
+        : platformFeeCents > 0
+        ? 'Otherwise the ${formatMinorUnits(platformFeeCents, currency)} comes out of the masjid’s share.'
+        : 'Otherwise it comes out of the masjid’s share.';
     return Semantics(
       toggled: on,
-      label: 'Cover the processing fee. $sub',
+      label: 'Cover the platform fee. $sub',
       excludeSemantics: true,
       child: TapScaleButton(
         onTap: onTap,
@@ -421,7 +447,7 @@ class _CoverFeeRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cover the processing fee',
+                      'Cover the platform fee',
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: nc.textPrimary),
                     ),
                     const SizedBox(height: 2),
@@ -481,6 +507,7 @@ class _DonationBreakdown extends StatelessWidget {
     // The fund's currency, which is what the amount step collected in.
     final entered = q?.enteredCurrency ?? fallbackCurrency;
     final total = donationCents + feeCents;
+    final platformFee = q?.platformFeeAmount ?? 0;
     final note = TextStyle(fontSize: 11.5, height: 1.45, color: nc.textMuted);
     final strong = TextStyle(fontWeight: FontWeight.w700, color: nc.textPrimary);
     return Container(
@@ -491,10 +518,30 @@ class _DonationBreakdown extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Line(label: 'Your gift', value: formatMinorUnits(donationCents, entered)),
-          // Mounted unconditionally so its exit can play when the donor turns covering off.
+          // The platform fee is one thing — Nafia's share and the card processing — and goes one of
+          // two ways: on top of the charge (the donor covers it) or off the masjid's share. The sign
+          // and the switch above say which; the (i) says what the fee is.
+          // Mounted unconditionally so each line's exit can play when the switch is flipped.
           AnimatedBanner(
             visible: feeCents > 0,
-            child: feeCents > 0 ? _Line(label: 'Processing fee', value: formatMinorUnits(feeCents, entered)) : null,
+            child: feeCents > 0
+                ? _Line(
+                    label: 'Platform fee',
+                    value: '+${formatMinorUnits(feeCents, entered)}',
+                    info: _kPlatformFeeInfo,
+                  )
+                : null,
+          ),
+          AnimatedBanner(
+            visible: feeCents == 0 && platformFee > 0,
+            child: feeCents == 0 && platformFee > 0
+                ? _Line(
+                    label: 'Platform fee',
+                    value: '−${formatMinorUnits(platformFee, entered)}',
+                    muted: true,
+                    info: _kPlatformFeeInfo,
+                  )
+                : null,
           ),
           Divider(height: 12, thickness: 1, color: nc.border),
           _Line(label: totalLabel, value: '${formatMinorUnits(total, entered)} ${entered.toUpperCase()}', strong: true),
@@ -521,16 +568,7 @@ class _DonationBreakdown extends StatelessWidget {
               TextSpan(
                 style: note,
                 children: [
-                  TextSpan(
-                    text: q.processingFeeCoveredByPlatform
-                        ? 'Card processing is about ${q.processingFeeLabel}, and Nafia covers it. '
-                        : 'Card processing is about ${q.processingFeeLabel}, taken from your gift. ',
-                  ),
-                  TextSpan(
-                    text: q.platformFeeAmount > 0
-                        ? 'Nafia keeps ${q.platformFeeLabel} to build and run the app. '
-                        : 'Nafia keeps nothing from your gift. ',
-                  ),
+                  if (q.platformFeeAmount == 0) const TextSpan(text: 'There’s no platform fee on this fund. '),
                   TextSpan(text: q.fundReceivesLabel, style: strong),
                   const TextSpan(text: ' reaches '),
                   TextSpan(text: organizationName, style: strong),
@@ -545,27 +583,67 @@ class _DonationBreakdown extends StatelessWidget {
   }
 }
 
+/// What the platform fee is, in the sheet the (i) beside it opens: one sentence, so the breakdown itself stays
+/// a list of figures.
+const String _kPlatformFeeInfo = 'The platform fee covers Nafia and card processing by Stripe.';
+
 class _Line extends StatelessWidget {
   final String label;
   final String value;
   final bool strong;
-  const _Line({required this.label, required this.value, this.strong = false});
+
+  /// A deduction that is shown but is not part of what the donor is charged.
+  final bool muted;
+
+  /// When set, an (i) beside the label opens an explanation sheet with this as its message.
+  final String? info;
+  const _Line({required this.label, required this.value, this.strong = false, this.muted = false, this.info});
 
   @override
   Widget build(BuildContext context) {
     final nc = context.nc;
+    final info = this.info;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      // The (i) brings its own 36dp touch target, so the row doesn't pad above and below it as well.
+      padding: EdgeInsets.symmetric(vertical: info == null ? 8 : 0),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-                color: strong ? nc.textPrimary : nc.textSecondary,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+                      color: strong ? nc.textPrimary : nc.textSecondary,
+                    ),
+                  ),
+                ),
+                if (info != null)
+                  Semantics(
+                    button: true,
+                    label: 'About the $label',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const Key('donate-platform-fee-info'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => showInfoSheet(context, title: label, message: info),
+                      child: SizedBox(
+                        width: 40,
+                        height: 36,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Icon(Icons.info_outline_rounded, size: 16, color: nc.textMuted),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Text(
@@ -573,7 +651,7 @@ class _Line extends StatelessWidget {
             style: NafiaNumberText.style(
               fontSize: strong ? 16 : 14,
               fontWeight: FontWeight.w600,
-              color: nc.textPrimary,
+              color: muted ? nc.textSecondary : nc.textPrimary,
             ),
           ),
         ],

@@ -1,3 +1,4 @@
+import '../../tax_receipts/tax_receipt_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -549,6 +550,10 @@ class FundShareRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: nc.textSecondary),
                   ),
+                if (share.taxReceipts != null) ...[
+                  const SizedBox(height: 6),
+                  TaxReceiptBadge.compact(info: share.taxReceipts),
+                ],
               ],
             ),
           ),

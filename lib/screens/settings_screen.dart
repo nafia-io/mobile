@@ -164,6 +164,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onTap: () =>
                               context.push('/settings/payment-methods'),
                         ),
+                        _ProfileItemData(
+                          icon: Icons.receipt_long_rounded,
+                          label: 'Tax receipts',
+                          subtitle: 'Download receipts for your tax return',
+                          onTap: () => context.push('/tax-receipts'),
+                        ),
+                        _ProfileItemData(
+                          icon: Icons.assignment_ind_outlined,
+                          label: 'Receipt details',
+                          subtitle: 'Your legal name & mailing address',
+                          onTap: () => context.push('/donor-details'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),

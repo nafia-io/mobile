@@ -1,3 +1,4 @@
+import '../tax_receipts/tax_receipt_badge.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -627,6 +628,7 @@ class _FundsCard extends StatelessWidget {
           sublabel: a.organizationName,
           organizationId: a.organizationId,
           percent: a.percent,
+          taxReceipts: a.taxReceipts,
           color: kAllocationColors[i % kAllocationColors.length],
         ),
     ];
@@ -687,6 +689,10 @@ class _FundsCard extends StatelessWidget {
                             color: nc.textSecondary,
                           ),
                         ),
+                        if (s.taxReceipts != null) ...[
+                          const SizedBox(height: 6),
+                          TaxReceiptBadge.compact(info: s.taxReceipts),
+                        ],
                       ],
                     ),
                   ),

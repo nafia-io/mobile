@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'categories_provider.dart';
 import 'goal_emails_provider.dart';
+import 'donor_profile_provider.dart';
+import 'tax_receipts_provider.dart';
 import 'category_icon_provider.dart';
 import '../models/category.dart';
 import '../models/subcategory.dart';
@@ -425,6 +427,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     ref.invalidate(reviewModeProvider);
     ref.invalidate(reviewQueueProvider);
     ref.invalidate(goalEmailsProvider);
+    // Legal name, home address and receipts are one person's: a second account must start empty.
+    ref.invalidate(donorProfileProvider);
+    ref.invalidate(taxReceiptsProvider);
     // Same class of bug: a second account on this device must not inherit the first's
     // entitlement while /auth/me is still in flight.
     ref.invalidate(subscriptionProvider);

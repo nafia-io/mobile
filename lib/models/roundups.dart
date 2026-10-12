@@ -1,3 +1,4 @@
+import 'tax_receipt.dart';
 import '../utils/currency_format.dart';
 
 class RoundUpsConnectedAccount {
@@ -34,12 +35,17 @@ class RoundUpsAllocation {
   final String organizationName;
   final double percent;
 
+  /// Whether this fund's charity gives tax receipts, and for which country. Null from a server
+  /// that predates them.
+  final TaxReceiptInfo? taxReceipts;
+
   const RoundUpsAllocation({
     required this.fundId,
     required this.fundLabel,
     required this.organizationId,
     required this.organizationName,
     required this.percent,
+    this.taxReceipts,
   });
 
   factory RoundUpsAllocation.fromJson(Map<String, dynamic> json) => RoundUpsAllocation(
@@ -48,6 +54,9 @@ class RoundUpsAllocation {
     organizationId: (json['organizationId'] as num).toInt(),
     organizationName: json['organizationName'] as String,
     percent: (json['percent'] as num).toDouble(),
+    taxReceipts: json['taxReceipts'] == null
+        ? null
+        : TaxReceiptInfo.fromJson(json['taxReceipts'] as Map<String, dynamic>),
   );
 }
 

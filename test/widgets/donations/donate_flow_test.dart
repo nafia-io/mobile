@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/charity_organization.dart';
 import 'package:nafia/models/donation.dart';
+import 'package:nafia/models/donation_quote.dart';
 import 'package:nafia/providers/auth_provider.dart';
 import 'package:nafia/providers/charity_organizations_provider.dart';
 import 'package:nafia/screens/masjid_selection_screen.dart';
@@ -658,6 +659,84 @@ void main() {
       expect(find.textContaining('25.00 CAD'), findsWidgets);
       expect(find.text('Charged each time'), findsOneWidget);
       expect(find.text('Add a card to give'), findsOneWidget, reason: 'no saved card: adding one is the way forward');
+    });
+
+    /// The review step with a server quote: [platformFee] is what the fund's platform fee comes to on this
+    /// gift, [covered] what the donor adds when they cover it.
+    Widget reviewWithQuote({required int platformFee, int covered = 0, bool cover = false}) => SingleChildScrollView(
+      child: DonateReviewStep(
+        org: _org(1, 'Masjid An-Noor'),
+        fund: _org(1, 'x').funds.first,
+        scheduleLabel: 'One time',
+        donationCents: 5000,
+        feeCents: covered,
+        currency: 'cad',
+        recurring: false,
+        paymentMethods: const [],
+        paymentMethodsLoading: false,
+        selectedPaymentMethodId: null,
+        onSelectPaymentMethod: (_) {},
+        onAddCard: () {},
+        coverFee: cover,
+        onToggleCoverFee: () {},
+        quote: DonationQuote(
+          enteredAmount: 5000,
+          enteredCurrency: 'cad',
+          chargeAmount: 5000 + covered,
+          chargeCurrency: 'cad',
+          processingFeeAmount: 175,
+          platformFeeAmount: platformFee,
+          fundReceivesAmount: cover ? 5000 : 5000 - platformFee,
+          processingFeeCoveredByPlatform: true,
+          coveredFeeAmount: covered,
+        ),
+        quoteLoading: false,
+        quoteFailed: false,
+        onRetryQuote: () {},
+        onChangeFund: () {},
+        onChangeAmount: () {},
+      ),
+    );
+
+    testWidgets('the platform fee comes off the masjid’s share unless the donor covers it', (tester) async {
+      await tester.pumpWidget(_host(reviewWithQuote(platformFee: 175), _FakeApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cover the platform fee'), findsOneWidget);
+      expect(find.textContaining('comes out of the masjid’s share'), findsOneWidget);
+      expect(find.text('Platform fee'), findsOneWidget);
+      expect(find.textContaining('from the masjid’s share'), findsNothing);
+      expect(find.text('−\$1.75'), findsOneWidget);
+      // What the fee is lives behind the (i), not in a paragraph under the figures.
+      expect(find.textContaining('covers Nafia and card processing'), findsNothing);
+      await tester.tap(find.byKey(const Key('donate-platform-fee-info')));
+      await tester.pumpAndSettle();
+      expect(find.text('The platform fee covers Nafia and card processing by Stripe.'), findsOneWidget);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(find.text('The platform fee covers Nafia and card processing by Stripe.'), findsNothing);
+      // The old, wrong story: that Nafia covers the card fee or keeps nothing.
+      expect(find.textContaining('Nafia covers it'), findsNothing);
+      expect(find.textContaining('keeps nothing'), findsNothing);
+    });
+
+    testWidgets('covering it puts the fee on top of the charge and keeps the masjid whole', (tester) async {
+      await tester.pumpWidget(_host(reviewWithQuote(platformFee: 180, covered: 180, cover: true), _FakeApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Platform fee'), findsOneWidget);
+      expect(find.text('+\$1.80'), findsOneWidget);
+      expect(find.text('−\$1.75'), findsNothing);
+      expect(find.textContaining('You add \$1.80 so the masjid receives the full \$50.00'), findsOneWidget);
+      expect(find.textContaining('\$51.80'), findsWidgets);
+    });
+
+    testWidgets('a fund with no platform fee has nothing to cover and says so', (tester) async {
+      await tester.pumpWidget(_host(reviewWithQuote(platformFee: 0), _FakeApi()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('donate-cover-fee')), findsNothing);
+      expect(find.textContaining('no platform fee on this fund'), findsOneWidget);
     });
 
     testWidgets('lists saved cards with the chosen one marked', (tester) async {

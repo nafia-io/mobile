@@ -5,6 +5,7 @@ import '../../../models/charity_organization.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/charity_organizations_provider.dart';
 import '../../goals/create/create_widgets.dart';
+import '../../tax_receipts/tax_receipt_badge.dart';
 import 'donate_parts.dart';
 
 /// Question 2: which fund. The chosen masjid sits on top (banner, logo, a "Change" back to the
@@ -47,6 +48,10 @@ class DonateFundStep extends ConsumerWidget {
           profile: profile.value,
           profileLoading: profile.isLoading && !profile.hasValue,
         ),
+        if (org.taxReceipts != null) ...[
+          const SizedBox(height: 12),
+          TaxReceiptBadge.full(info: org.taxReceipts, charityName: org.name),
+        ],
         const SizedBox(height: 22),
         DonateSectionLabel(
           funds.length == 1 ? 'Fund' : 'Funds · ${funds.length}',

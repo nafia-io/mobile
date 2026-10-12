@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../config/theme.dart';
 import '../models/roundups.dart';
 import '../providers/donation_provider.dart';
+import '../providers/donor_profile_provider.dart';
 import '../providers/roundups_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/goals/create/create_widgets.dart';
@@ -83,6 +84,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
           sublabel: a.organizationName,
           organizationId: a.organizationId,
           percent: a.percent,
+          taxReceipts: a.taxReceipts,
           color: kAllocationColors[i % kAllocationColors.length],
         ),
     ];
@@ -128,6 +130,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
             organizationId: org.id,
             logoUrl: org.logoUrl,
             percent: 0,
+            taxReceipts: org.taxReceipts,
             color: kAllocationColors.first,
           ),
         ),
@@ -251,7 +254,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
               : '$n ${n == 1 ? 'account' : 'accounts'} · Next: where it goes',
           enabled: n > 0,
           loading: false,
-          onPressed: () => _goTo(1),
+          onPressed: _continueFromAccounts,
         );
       case 1:
         final left = AllocationMath.unallocated(_shares);
@@ -284,6 +287,14 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
           onPressed: noCard ? _addNewCard : _submit,
         );
     }
+  }
+
+  /// Round-ups give on the donor's behalf every month, so a tax receipt's legal name and address
+  /// are asked for before the first question about where it goes — never after the card.
+  Future<void> _continueFromAccounts() async {
+    final ok = await ensureDonorDetails(context, ref);
+    if (!mounted || !ok) return;
+    _goTo(1);
   }
 
   // ── Saving ────────────────────────────────────────────────────────────────
