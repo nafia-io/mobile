@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
@@ -191,10 +192,16 @@ class _ToastStackState extends State<_ToastStack> {
     // most) child here -- the position closest to where it enters from,
     // pushing earlier toasts up above it rather than appearing on top of
     // them or replacing them.
+    // The root Overlay sits above every route's Scaffold, so none of them
+    // has consumed the keyboard's `viewInsets` by here. `padding.bottom`
+    // already drops to 0 while the keyboard is up (it's the home-indicator
+    // inset the keyboard covers), so the larger of the two is whichever one
+    // is actually on screen.
+    final media = MediaQuery.of(context);
     return Positioned(
       left: 16,
       right: 16,
-      bottom: MediaQuery.paddingOf(context).bottom + 16,
+      bottom: math.max(media.viewInsets.bottom, media.padding.bottom) + 16,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

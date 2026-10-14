@@ -60,6 +60,34 @@ void main() {
     await tester.pump(_settleExit);
   });
 
+  testWidgets('sits above the on-screen keyboard rather than behind it', (
+    tester,
+  ) async {
+    const keyboardHeight = 300.0;
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: keyboardHeight * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+
+    await tester.pumpWidget(_appWith((context) => const SizedBox()));
+    final context = tester.element(find.byType(SizedBox));
+
+    showTopToast(context, message: 'Could not create account');
+    await tester.pump();
+    await tester.pump(kTopToastEnterDuration);
+
+    final keyboardTop =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio -
+        keyboardHeight;
+    final toastBottom = tester
+        .getBottomLeft(find.text('Could not create account'))
+        .dy;
+    expect(toastBottom, lessThanOrEqualTo(keyboardTop));
+
+    dismissTopToast();
+    await tester.pump(_settleExit);
+  });
+
   testWidgets('a second, different toast stacks above the first', (
     tester,
   ) async {
