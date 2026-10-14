@@ -8,6 +8,14 @@ Long-form design notes live in `docs/design-notes/`, one file per area. The inde
 
 **Never run `flutter run`, build the app, or launch/interact with the iOS/Android simulator to test or verify changes.** Verify with `dart analyze` / `flutter analyze` and `flutter test` only. The user runs and checks the app themselves.
 
+**Exception: the user's long-lived dev simulator.** The user keeps the iPhone simulator booted and `flutter run` going in their own terminal (started with `mobile/scripts/dev-run.sh`), and the backend runs externally. When the user asks you to look at, test, or reproduce something in the app, you may attach to that already-running simulator:
+
+- First call the iOS Simulator `control` tool with `action: "attach"` on the booted device (no `device` arg), then `screenshot` / `tap` / `swipe` / `text` to drive it.
+- Never start, stop, restart or boot `flutter run`, the simulator, or the API/MySQL. Never run `nafia-verify` (`up`/`app`/`down`) or `xcrun simctl shutdown/erase/uninstall`. Never `flutter build` or `flutter install`.
+- You do not hot reload or restart. After editing code, tell the user to press `r` (reload) or `R` (restart) in their terminal, then continue once they confirm.
+- If no simulator is booted or the app isn't on screen, say so and ask the user to start it; do not start it yourself.
+- The simulator drive tools are the only sanctioned way in; do not build or launch anything else. Analyze/test rules above still apply to everything else.
+
 ## Commands
 
 ```bash
