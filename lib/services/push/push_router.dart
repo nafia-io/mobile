@@ -64,7 +64,7 @@ class PushRouter {
   /// a real network call.
   @visibleForTesting
   static Future<void> Function(String id) markRead =
-      ApiService.markNotificationRead;
+      NotificationsApi.markNotificationRead;
 
   /// Test/override seam over `AuthService.getToken` — real secure storage in
   /// production, reads independently of whether the widget tree has been

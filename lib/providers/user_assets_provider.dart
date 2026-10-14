@@ -41,7 +41,7 @@ class UserAssetsNotifier extends Notifier<UserAssetsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final assets = await ApiService.fetchUserAssets(includeDisposed: true);
+      final assets = await AssetsApi.fetchUserAssets(includeDisposed: true);
       state = state.copyWith(assets: assets, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -56,7 +56,7 @@ class UserAssetsNotifier extends Notifier<UserAssetsState> {
     String? currency,
   }) async {
     try {
-      final asset = await ApiService.createUserAsset(
+      final asset = await AssetsApi.createUserAsset(
         assetType: assetType,
         label: label,
         value: value,
@@ -86,7 +86,7 @@ class UserAssetsNotifier extends Notifier<UserAssetsState> {
     DateTime? purchaseDate,
   }) async {
     try {
-      final updated = await ApiService.updateUserAsset(
+      final updated = await AssetsApi.updateUserAsset(
         id,
         assetType: assetType,
         label: label,
@@ -113,7 +113,7 @@ class UserAssetsNotifier extends Notifier<UserAssetsState> {
     String? soldCurrency,
   }) async {
     try {
-      final updated = await ApiService.disposeUserAsset(
+      final updated = await AssetsApi.disposeUserAsset(
         id,
         disposedOn: disposedOn,
         soldValue: soldValue,
@@ -136,7 +136,7 @@ class UserAssetsNotifier extends Notifier<UserAssetsState> {
       assets: state.assets.where((a) => a.id != id).toList(),
     );
     try {
-      await ApiService.deleteUserAsset(id);
+      await AssetsApi.deleteUserAsset(id);
       return true;
     } catch (e) {
       state = state.copyWith(assets: previous, error: e.toString());

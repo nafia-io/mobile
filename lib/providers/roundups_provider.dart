@@ -49,8 +49,8 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
   Future<void> fetchOverview() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final overview = await ApiService.fetchRoundUpsOverview();
-      final accounts = await ApiService.fetchRoundUpsConnectedAccounts();
+      final overview = await RoundUpsApi.fetchRoundUpsOverview();
+      final accounts = await RoundUpsApi.fetchRoundUpsConnectedAccounts();
       state = state.copyWith(isLoading: false, overview: overview, connectedAccounts: accounts);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -64,7 +64,7 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await ApiService.configureRoundUps(
+      await RoundUpsApi.configureRoundUps(
         accountIds: accountIds,
         allocations: allocations,
         paymentMethodId: paymentMethodId,
@@ -82,7 +82,7 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
   Future<bool> skipNextCharge({bool skip = true}) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await ApiService.skipNextRoundUpCharge(skip: skip);
+      await RoundUpsApi.skipNextRoundUpCharge(skip: skip);
       await fetchOverview();
       // The server retires the "sadaqah scheduled" card when a charge is skipped
       // or round-ups are turned off; without this refetch the home screen keeps
@@ -110,13 +110,13 @@ class RoundUpsNotifier extends Notifier<RoundUpsState> {
   }
 
   @visibleForTesting
-  Future<String> Function() retryApi = ApiService.retryRoundUpCharge;
+  Future<String> Function() retryApi = RoundUpsApi.retryRoundUpCharge;
 
   /// Turns round-ups off entirely — no further reminders or charges until set up again.
   Future<bool> deactivate() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await ApiService.deactivateRoundUps();
+      await RoundUpsApi.deactivateRoundUps();
       await fetchOverview();
       await ref.read(notificationsProvider.notifier).fetch();
       return true;

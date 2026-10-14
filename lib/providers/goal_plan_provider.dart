@@ -12,13 +12,13 @@ import 'paged_notifier.dart';
 /// never asks twice, and dropped as soon as nothing watches it — a preview is only ever true now.
 final goalPreviewProvider = FutureProvider.autoDispose
     .family<GoalPreview, GoalPreviewRequest>(
-      (ref, request) => ApiService.previewGoal(request),
+      (ref, request) => GoalsApi.previewGoal(request),
     );
 
 /// Where one goal stands and is headed (its Outlook card). Dropped when the goal screen closes; a
 /// sync or a change to any goal invalidates it, since every goal competes for the same money.
 final goalOutlookProvider = FutureProvider.autoDispose.family<GoalOutlook, String>(
-  (ref, goalId) => ApiService.fetchGoalOutlook(goalId),
+  (ref, goalId) => GoalsApi.fetchGoalOutlook(goalId),
 );
 
 /// The months coming up on a goal's Outlook, a page at a time as the strip is swiped. The first page is
@@ -43,7 +43,7 @@ class GoalUpcomingNotifier extends PagedNotifier<OutlookUpcoming> {
       final o = await ref.read(goalOutlookProvider(goalId).future);
       return (items: o.upcoming, hasMore: o.upcomingTotal > o.upcoming.length);
     }
-    final loaded = await ApiService.fetchGoalUpcoming(goalId, page: page);
+    final loaded = await GoalsApi.fetchGoalUpcoming(goalId, page: page);
     return (items: loaded.items, hasMore: upcomingHasMore(page, loaded.total));
   }
 }
@@ -60,7 +60,7 @@ final goalUpcomingProvider = NotifierProvider.autoDispose
 /// Each account's balance, what live goals have already claimed from it, and what is free.
 final accountEarmarksProvider =
     FutureProvider.autoDispose<List<AccountEarmark>>(
-      (ref) => ApiService.fetchAccountEarmarks(),
+      (ref) => GoalsApi.fetchAccountEarmarks(),
     );
 
 /// A calendar month, as the key of [setAsideProvider].
@@ -84,16 +84,16 @@ class SetAsideMonth {
 /// `FutureProvider` family: it fetches when first watched and is **invalidated** by the refresh
 /// sweeps (`refreshAfterDataChange`) rather than refetched, like the Insights month providers.
 final setAsideProvider = FutureProvider.family<SetAside, SetAsideMonth>(
-  (ref, m) => ApiService.fetchSetAside(year: m.year, month: m.month),
+  (ref, m) => GoalsApi.fetchSetAside(year: m.year, month: m.month),
 );
 
 /// [setAsideProvider] for the month in progress, in the user's own calendar.
 final currentSetAsideProvider = FutureProvider<SetAside>(
-  (ref) => ApiService.fetchSetAside(),
+  (ref) => GoalsApi.fetchSetAside(),
 );
 
 /// What has been paid toward a debt, oldest first — the ledger behind a pay-down goal.
 final amanahPaymentsProvider = FutureProvider.autoDispose
     .family<List<AmanahPayment>, String>(
-      (ref, amanahId) => ApiService.fetchAmanahPayments(amanahId),
+      (ref, amanahId) => AmanahApi.fetchAmanahPayments(amanahId),
     );

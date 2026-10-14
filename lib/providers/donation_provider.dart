@@ -70,7 +70,7 @@ class DonationNotifier extends Notifier<DonationState> {
     if (state.paymentStatusChecked && !force) return;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final methods = await ApiService.fetchPaymentMethods();
+      final methods = await SadaqahApi.fetchPaymentMethods();
       final defaultId = methods.isNotEmpty
           ? methods.first.paymentMethodId
           : null;
@@ -93,9 +93,9 @@ class DonationNotifier extends Notifier<DonationState> {
   Future<bool> confirmSetup(String setupIntentId) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await ApiService.confirmStripeSetup(setupIntentId);
+      await SadaqahApi.confirmStripeSetup(setupIntentId);
       // Re-fetch the full payment methods list now that a new one was added
-      final methods = await ApiService.fetchPaymentMethods();
+      final methods = await SadaqahApi.fetchPaymentMethods();
       final defaultId = methods.isNotEmpty
           ? methods.first.paymentMethodId
           : null;
@@ -122,7 +122,7 @@ class DonationNotifier extends Notifier<DonationState> {
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final result = await ApiService.createDonation(
+      final result = await SadaqahApi.createDonation(
         amount: amountCents,
         currency: currency,
         paymentMethodId: state.selectedPaymentMethodId,
@@ -151,7 +151,7 @@ class DonationNotifier extends Notifier<DonationState> {
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final session = await ApiService.createPaymentIntent(
+      final session = await SadaqahApi.createPaymentIntent(
         amount: amountCents,
         currency: currency,
         charityOrganizationId: charityOrganizationId,
@@ -176,9 +176,9 @@ class DonationNotifier extends Notifier<DonationState> {
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final result = await ApiService.confirmPaymentIntent(paymentIntentId);
+      final result = await SadaqahApi.confirmPaymentIntent(paymentIntentId);
       if (cardWasSaved) {
-        final methods = await ApiService.fetchPaymentMethods();
+        final methods = await SadaqahApi.fetchPaymentMethods();
         final defaultId = methods.isNotEmpty
             ? methods.first.paymentMethodId
             : null;
@@ -204,14 +204,14 @@ class DonationNotifier extends Notifier<DonationState> {
 
   Future<void> fetchRecurring() async {
     try {
-      final list = await ApiService.fetchRecurringDonations();
+      final list = await SadaqahApi.fetchRecurringDonations();
       state = state.copyWith(recurringDonations: list);
     } catch (_) {}
   }
 
   Future<void> fetchRecentDonations() async {
     try {
-      final donations = await ApiService.fetchDonations();
+      final donations = await SadaqahApi.fetchDonations();
       state = state.copyWith(recentDonations: donations);
     } catch (_) {}
   }
@@ -239,7 +239,7 @@ class DonationNotifier extends Notifier<DonationState> {
         );
         return false;
       }
-      final created = await ApiService.createRecurringDonation(
+      final created = await SadaqahApi.createRecurringDonation(
         amount: amountCents,
         interval: interval,
         weeklyDay: weeklyDay,
@@ -268,7 +268,7 @@ class DonationNotifier extends Notifier<DonationState> {
     String? paymentMethodId,
   }) async {
     try {
-      final updated = await ApiService.updateRecurringDonation(
+      final updated = await SadaqahApi.updateRecurringDonation(
         id,
         amount: amount,
         paymentMethodId: paymentMethodId,
@@ -287,7 +287,7 @@ class DonationNotifier extends Notifier<DonationState> {
 
   Future<bool> cancelRecurring(String id) async {
     try {
-      await ApiService.cancelRecurringDonation(id);
+      await SadaqahApi.cancelRecurringDonation(id);
       state = state.copyWith(
         recurringDonations: state.recurringDonations
             .where((r) => r.id != id)

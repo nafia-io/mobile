@@ -15,7 +15,7 @@ import '../services/api_service.dart';
 /// is a const) with the budgets screen, which passes no tags.
 final spendingBreakdownProvider =
     FutureProvider.family<SpendingBreakdown, InsightsQuery>(
-      (ref, query) => ApiService.fetchSpendingBreakdown(
+      (ref, query) => SpendingApi.fetchSpendingBreakdown(
         year: query.year,
         month: query.monthNumber,
         tagIds: query.tags.tagIds,
@@ -27,7 +27,7 @@ final spendingBreakdownProvider =
 /// server-side, so the delta always compares like with like.
 final monthlySnapshotProvider =
     FutureProvider.family<MonthlySnapshot, InsightsQuery>(
-      (ref, query) => ApiService.fetchMonthlySnapshot(
+      (ref, query) => SummaryApi.fetchMonthlySnapshot(
         year: query.year,
         month: query.monthNumber,
         tagIds: query.tags.tagIds,
@@ -37,7 +37,7 @@ final monthlySnapshotProvider =
 /// A dense 6-month per-category spend series ending at [month] — backs the
 /// budgets screen's row trend sparklines and amount-suggestion chips.
 final spendingSeriesProvider = FutureProvider.family<SpendingSeries, DateTime>(
-  (ref, month) => ApiService.fetchSpendingSeries(
+  (ref, month) => SpendingApi.fetchSpendingSeries(
     year: month.year,
     month: month.month,
     months: 6,
@@ -50,7 +50,7 @@ final spendingSeriesProvider = FutureProvider.family<SpendingSeries, DateTime>(
 /// rendering, only drop the chart itself.
 final dailySpendingProvider = FutureProvider.family<DailySpending, DateTime>(
   (ref, month) =>
-      ApiService.fetchDailySpending(year: month.year, month: month.month),
+      SpendingApi.fetchDailySpending(year: month.year, month: month.month),
 );
 
 /// This month's outstanding debt — the same figure as Home's Debt chip
@@ -61,6 +61,6 @@ final dailySpendingProvider = FutureProvider.family<DailySpending, DateTime>(
 /// its month picker is sitting on that same month.
 final currentMonthDebtProvider = FutureProvider.autoDispose<DebtSummary>(
   (ref) async =>
-      (await ApiService.fetchHomeSummary(period: HomePeriod.month)).debtMonth ??
+      (await SummaryApi.fetchHomeSummary(period: HomePeriod.month)).debtMonth ??
       DebtSummary.zero,
 );

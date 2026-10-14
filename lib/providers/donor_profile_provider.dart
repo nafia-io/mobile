@@ -10,7 +10,7 @@ import '../services/api_service.dart';
 class DonorProfileApi {
   const DonorProfileApi();
 
-  Future<DonorProfileResponse> fetch() => ApiService.fetchDonorProfile();
+  Future<DonorProfileResponse> fetch() => ReceiptsApi.fetchDonorProfile();
 
   Future<DonorProfile> save({
     required String firstName,
@@ -19,7 +19,7 @@ class DonorProfileApi {
     required PostalAddress address,
     bool confirmNoUnit = false,
     bool confirmAsEntered = false,
-  }) => ApiService.saveDonorProfile(
+  }) => ReceiptsApi.saveDonorProfile(
     firstName: firstName,
     middleInitial: middleInitial,
     lastName: lastName,
@@ -29,12 +29,12 @@ class DonorProfileApi {
   );
 
   Future<List<AddressSuggestion>> suggest({required String query, required String session, String? country}) =>
-      ApiService.suggestAddresses(query: query, session: session, country: country);
+      ReceiptsApi.suggestAddresses(query: query, session: session, country: country);
 
   Future<PostalAddress> details({required String id, required String session}) =>
-      ApiService.addressDetails(id: id, session: session);
+      ReceiptsApi.addressDetails(id: id, session: session);
 
-  Future<AddressCheck> validate(PostalAddress address) => ApiService.validateAddress(address);
+  Future<AddressCheck> validate(PostalAddress address) => ReceiptsApi.validateAddress(address);
 }
 
 final donorProfileApiProvider = Provider<DonorProfileApi>((_) => const DonorProfileApi());

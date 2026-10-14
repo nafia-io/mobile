@@ -11,5 +11,5 @@ import '../services/api_service.dart';
 /// icon/colour/name — not eagerly on launch. The backend caches its own
 /// response for a day, so repeat app opens rarely cost a real DB read either.
 final assetTypesProvider = FutureProvider<List<AssetTypeOption>>((ref) {
-  return ApiService.fetchAssetTypes();
+  return AssetsApi.fetchAssetTypes();
 });

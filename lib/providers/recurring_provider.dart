@@ -7,7 +7,7 @@ import 'transaction_edits.dart';
 
 final recurringStreamsProvider =
     FutureProvider<RecurringFetch<RecurringStreamsDto>>(
-      (ref) => ApiService.fetchRecurringStreams(),
+      (ref) => RecurringApi.fetchRecurringStreams(),
     );
 
 /// Charges per request for a stream's transaction list.
@@ -106,7 +106,7 @@ class RecurringTransactionsNotifier
 
   Future<void> _load({required int page}) async {
     try {
-      final fetch = await ApiService.fetchRecurringStreamTransactions(
+      final fetch = await RecurringApi.fetchRecurringStreamTransactions(
         _streamId,
         page: page,
         pageSize: kRecurringChargesPageSize,

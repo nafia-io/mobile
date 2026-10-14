@@ -80,7 +80,7 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final permission = await PushService.currentStatus();
-      final preferences = await ApiService.fetchNotificationPreferences();
+      final preferences = await NotificationsApi.fetchNotificationPreferences();
       state = state.copyWith(
         serverPreferences: preferences,
         permission: permission,
@@ -133,7 +133,7 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
     );
     try {
       await PushService.unregisterCurrentDevice();
-      await ApiService.updateNotificationPreferences(optimistic);
+      await NotificationsApi.updateNotificationPreferences(optimistic);
       state = state.copyWith(isSaving: false);
     } catch (e) {
       state = state.copyWith(
@@ -188,7 +188,7 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
         return;
       }
       final updated = previous.copyWith(notificationsEnabled: true);
-      await ApiService.updateNotificationPreferences(updated);
+      await NotificationsApi.updateNotificationPreferences(updated);
       await PushService.registerIfAlreadyPermitted();
       state = state.copyWith(
         serverPreferences: updated,
@@ -214,7 +214,7 @@ class PushSettingsNotifier extends Notifier<PushSettingsState> {
       error: null,
     );
     try {
-      await ApiService.updateNotificationPreferences(updated);
+      await NotificationsApi.updateNotificationPreferences(updated);
       state = state.copyWith(isSaving: false);
     } catch (e) {
       // Roll back the optimistic update so the switch doesn't lie about

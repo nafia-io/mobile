@@ -201,7 +201,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
       _quoteFailed = false;
     });
     try {
-      final quote = await ApiService.quoteDonation(
+      final quote = await SadaqahApi.quoteDonation(
         fundId: fund.id,
         amountMinorUnits: amount,
         currency: fund.currency,
@@ -513,7 +513,7 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   Future<void> _addNewCard() async {
     setState(() => _submitting = true);
     try {
-      final session = await ApiService.setupStripePayment();
+      final session = await SadaqahApi.setupStripePayment();
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           setupIntentClientSecret: session.setupIntentClientSecret,

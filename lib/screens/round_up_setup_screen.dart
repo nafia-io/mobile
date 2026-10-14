@@ -338,7 +338,7 @@ class _RoundUpSetupScreenState extends ConsumerState<RoundUpSetupScreen> {
   Future<void> _addNewCard() async {
     setState(() => _submitting = true);
     try {
-      final session = await ApiService.setupStripePayment();
+      final session = await SadaqahApi.setupStripePayment();
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           setupIntentClientSecret: session.setupIntentClientSecret,

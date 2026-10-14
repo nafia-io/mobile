@@ -71,9 +71,9 @@ List<Rule> reorderedWithPriorities(List<Rule> rules, List<String> orderedIds) {
 class RulesNotifier extends Notifier<RulesState> {
   /// Network seams — overridable in tests (there is no `ApiService` mock).
   @visibleForTesting
-  Future<List<Rule>> Function() fetchApi = ApiService.fetchRules;
+  Future<List<Rule>> Function() fetchApi = RulesApi.fetchRules;
   @visibleForTesting
-  Future<void> Function(List<String>) reorderApi = ApiService.reorderRules;
+  Future<void> Function(List<String>) reorderApi = RulesApi.reorderRules;
 
   int _reorderSeq = 0;
   Future<void> _reorderTail = Future.value();
@@ -103,7 +103,7 @@ class RulesNotifier extends Notifier<RulesState> {
     bool reapplyAll = false,
   }) async {
     try {
-      final rule = await ApiService.createRule(
+      final rule = await RulesApi.createRule(
         name: name,
         condition: condition,
         actions: actions,
@@ -128,7 +128,7 @@ class RulesNotifier extends Notifier<RulesState> {
     bool reapplyAll = false,
   }) async {
     try {
-      await ApiService.updateRule(
+      await RulesApi.updateRule(
         id,
         name: name,
         condition: condition,
@@ -156,7 +156,7 @@ class RulesNotifier extends Notifier<RulesState> {
       ],
     );
     try {
-      await ApiService.updateRule(id, enabled: enabled);
+      await RulesApi.updateRule(id, enabled: enabled);
       ref.read(categorizationStatusProvider.notifier).checkNow();
     } catch (e) {
       state = state.copyWith(rules: previous, error: e.toString());
@@ -169,7 +169,7 @@ class RulesNotifier extends Notifier<RulesState> {
       rules: state.rules.where((r) => r.id != id).toList(),
     );
     try {
-      await ApiService.deleteRule(id);
+      await RulesApi.deleteRule(id);
       ref.read(categorizationStatusProvider.notifier).checkNow();
     } catch (e) {
       state = state.copyWith(rules: previous, error: e.toString());

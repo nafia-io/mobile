@@ -20,7 +20,7 @@ class CategorizationStatusNotifier extends Notifier<CategorizationStatus?> {
 
   Future<void> checkNow() async {
     try {
-      final status = await ApiService.fetchCategorizationStatus();
+      final status = await CategoriesApi.fetchCategorizationStatus();
       state = status;
       if (status.isActive) {
         _schedulePoll();

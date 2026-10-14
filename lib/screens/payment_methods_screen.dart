@@ -42,7 +42,7 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final m = await ApiService.fetchPaymentMethods();
+      final m = await SadaqahApi.fetchPaymentMethods();
       if (mounted) setState(() => _methods = m);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -52,7 +52,7 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
   Future<void> _addCard() async {
     setState(() => _busy = true);
     try {
-      final session = await ApiService.setupStripePayment();
+      final session = await SadaqahApi.setupStripePayment();
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           setupIntentClientSecret: session.setupIntentClientSecret,
@@ -62,7 +62,7 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
         ),
       );
       await Stripe.instance.presentPaymentSheet();
-      await ApiService.confirmStripeSetup(session.setupIntentId);
+      await SadaqahApi.confirmStripeSetup(session.setupIntentId);
       await _load();
     } on StripeException catch (e) {
       if (e.error.code != FailureCode.Canceled && mounted) {
@@ -90,7 +90,7 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> {
     if (ok != true) return;
     setState(() => _busy = true);
     try {
-      await ApiService.deletePaymentMethod(pm.paymentMethodId);
+      await SadaqahApi.deletePaymentMethod(pm.paymentMethodId);
       await _load();
     } catch (e) {
       if (mounted) showTopToast(context, message: 'Could not remove card: $e');

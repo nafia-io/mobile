@@ -27,7 +27,7 @@ class AmanahSummaryNotifier extends Notifier<AmanahSummaryState> {
   Future<void> fetch() async {
     state = AmanahSummaryState(summary: state.summary, isLoading: true);
     try {
-      final summary = await ApiService.fetchAmanahSummary();
+      final summary = await AmanahApi.fetchAmanahSummary();
       state = AmanahSummaryState(summary: summary);
     } catch (e) {
       state = AmanahSummaryState(summary: state.summary, error: e.toString());

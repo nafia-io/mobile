@@ -47,7 +47,7 @@ void main() {
       );
       await http.runWithClient(() async {
         await expectLater(
-          ApiService.createDonation(amount: 500, paymentMethodId: 'pm_1'),
+          SadaqahApi.createDonation(amount: 500, paymentMethodId: 'pm_1'),
           throwsA(isA<DonorProfileRequiredException>()),
         );
       }, () => client);
@@ -57,7 +57,7 @@ void main() {
       final client = MockClient((_) async => http.Response('{"error":"nope"}', 428));
       await http.runWithClient(() async {
         await expectLater(
-          ApiService.createDonation(amount: 500, paymentMethodId: 'pm_1'),
+          SadaqahApi.createDonation(amount: 500, paymentMethodId: 'pm_1'),
           throwsA(isNot(isA<DonorProfileRequiredException>())),
         );
       }, () => client);
@@ -67,7 +67,7 @@ void main() {
       final client = MockClient((_) async => http.Response('{"error":"x","code":"donor_profile_required"}', 428));
       await http.runWithClient(() async {
         await expectLater(
-          ApiService.configureRoundUps(
+          RoundUpsApi.configureRoundUps(
             accountIds: ['a1'],
             allocations: [(fundId: 1, percent: 100.0)],
             paymentMethodId: 'pm_1',

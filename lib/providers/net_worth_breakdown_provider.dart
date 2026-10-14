@@ -7,5 +7,5 @@ import '../services/api_service.dart';
 /// the sheet fetches on open and there's exactly one of it, unlike the
 /// history chart's per-range family.
 final netWorthBreakdownProvider = FutureProvider<NetWorthBreakdown>(
-  (ref) => ApiService.fetchNetWorthBreakdown(),
+  (ref) => AssetsApi.fetchNetWorthBreakdown(),
 );

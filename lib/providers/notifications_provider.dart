@@ -76,7 +76,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final feed = await ApiService.fetchNotificationFeed();
+      final feed = await NotificationsApi.fetchNotificationFeed();
       state = state.copyWith(
         isLoading: false,
         notifications: feed.items,
@@ -116,7 +116,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
           : previousUnread,
     );
     try {
-      await ApiService.dismissNotification(id);
+      await NotificationsApi.dismissNotification(id);
     } catch (_) {
       state = state.copyWith(
         notifications: previous,
@@ -293,7 +293,7 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final page = await ApiService.fetchNotificationHistory(page: 0);
+      final page = await NotificationsApi.fetchNotificationHistory(page: 0);
       state = state.copyWith(
         items: page.items,
         page: 0,
@@ -325,7 +325,7 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
     final next = state.page + 1;
     state = state.copyWith(isLoadingMore: true, error: null);
     try {
-      final page = await ApiService.fetchNotificationHistory(page: next);
+      final page = await NotificationsApi.fetchNotificationHistory(page: next);
       state = state.copyWith(
         items: [...state.items, ...page.items],
         page: next,
@@ -379,7 +379,7 @@ class NotificationHistoryNotifier extends Notifier<NotificationHistoryState> {
   Future<void> markAllRead() async {
     ref.read(notificationsProvider.notifier).onAllRead();
     try {
-      await ApiService.markNotificationsRead();
+      await NotificationsApi.markNotificationsRead();
     } catch (_) {
       // Deliberately silent. There is nothing for the user to do about it and
       // nothing to retry *for* — the next visit marks them again.

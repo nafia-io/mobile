@@ -8,12 +8,12 @@ import '../services/api_service.dart';
 class AccountDeletionApi {
   const AccountDeletionApi();
 
-  Future<DeletionPreview> preview() => ApiService.fetchDeletionPreview();
+  Future<DeletionPreview> preview() => AuthApi.fetchDeletionPreview();
 
   Future<void> delete({
     required Set<DeletionReason> reasons,
     String? comment,
-  }) => ApiService.deleteAccount(reasons: reasons, comment: comment);
+  }) => AuthApi.deleteAccount(reasons: reasons, comment: comment);
 }
 
 final accountDeletionApiProvider = Provider<AccountDeletionApi>(

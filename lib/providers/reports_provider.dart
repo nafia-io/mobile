@@ -15,7 +15,7 @@ import 'transaction_edits.dart';
 /// `GET /api/reports/breakdown` — backs the Pie/Donut chart.
 final reportBreakdownProvider =
     FutureProvider.family<ReportBreakdown, ReportQuery>(
-      (ref, query) => ApiService.fetchReportBreakdown(
+      (ref, query) => ReportsApi.fetchReportBreakdown(
         range: query.range,
         flow: query.flow,
         groupBy: query.groupBy,
@@ -39,7 +39,7 @@ typedef ReportSummaryKey = ({
 /// served from cache.
 final reportSummaryProvider =
     FutureProvider.family<ReportSummary, ReportSummaryKey>(
-      (ref, key) => ApiService.fetchReportSummary(
+      (ref, key) => ReportsApi.fetchReportSummary(
         range: key.query.range,
         flow: key.query.flow,
         groupBy: key.query.groupBy,
@@ -96,7 +96,7 @@ class ReportTransactionsState {
 /// mock): a test overrides this with the pages it wants the notifier to see.
 final reportTransactionsFetcherProvider = Provider<ReportTransactionsFetcher>(
   (ref) =>
-      (key, page) => ApiService.fetchReportTransactions(
+      (key, page) => ReportsApi.fetchReportTransactions(
         range: key.query.range,
         flow: key.query.flow,
         groupBy: key.query.groupBy,
@@ -220,7 +220,7 @@ typedef ReportSliceKey = ({ReportQuery query, String bucketId});
 /// no subcategory.
 final reportSubcategoriesProvider =
     FutureProvider.family<ReportBreakdown, ReportSliceKey>(
-      (ref, key) => ApiService.fetchReportSubcategories(
+      (ref, key) => ReportsApi.fetchReportSubcategories(
         range: key.query.range,
         flow: key.query.flow,
         tagIds: key.query.tags.tagIds,
@@ -242,7 +242,7 @@ final reportSubcategoriesProvider =
 /// the full diagram isn't still truncated to a handful of categories plus
 /// an "Other" bucket.
 final reportFlowProvider = FutureProvider.family<ReportFlowResult, ReportQuery>(
-  (ref, query) => ApiService.fetchReportFlow(
+  (ref, query) => ReportsApi.fetchReportFlow(
     range: query.range,
     tagIds: query.tags.tagIds,
     limit: query.limit,

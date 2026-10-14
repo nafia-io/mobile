@@ -15,9 +15,9 @@ import 'api_service.dart';
 class ReceiptFileService {
   const ReceiptFileService();
 
-  Future<TaxReceiptDownload> link(String receiptId) => ApiService.fetchTaxReceiptDownload(receiptId);
+  Future<TaxReceiptDownload> link(String receiptId) => ReceiptsApi.fetchTaxReceiptDownload(receiptId);
 
-  Future<List<int>> fetch(String url) => ApiService.fetchSignedFile(url);
+  Future<List<int>> fetch(String url) => ReceiptsApi.fetchSignedFile(url);
 
   Future<Directory> tempDirectory() => getTemporaryDirectory();
 

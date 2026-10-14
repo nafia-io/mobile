@@ -39,7 +39,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final goals = await ApiService.fetchGoals();
+      final goals = await GoalsApi.fetchGoals();
       state = state.copyWith(goals: goals, isLoading: false);
       // Every goal competes for the same month's money: a change to one (its target, its date,
       // completing or deleting it) moves every outlook and what the month sets aside.
@@ -68,7 +68,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
     String? currency,
   }) async {
     try {
-      final goal = await ApiService.createGoal(
+      final goal = await GoalsApi.createGoal(
         name: name,
         emoji: emoji,
         targetAmount: targetAmount,
@@ -107,7 +107,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
     String? icon,
   }) async {
     try {
-      await ApiService.updateGoal(
+      await GoalsApi.updateGoal(
         id,
         name: name,
         emoji: emoji,
@@ -134,7 +134,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
   /// caller can surface it.
   Future<bool> setCompleted(String id, bool completed) async {
     try {
-      await ApiService.updateGoal(id, completed: completed);
+      await GoalsApi.updateGoal(id, completed: completed);
       // Completing ends every rule's goal action server-side (a rule that did
       // nothing else is deleted), so the cached rules are stale. Reopening
       // changes no rule. Invalidate rather than refetch: rulesProvider's build()
@@ -155,7 +155,7 @@ class GoalsNotifier extends Notifier<GoalsState> {
       goals: state.goals.where((g) => g.id != id).toList(),
     );
     try {
-      await ApiService.deleteGoal(id);
+      await GoalsApi.deleteGoal(id);
       // Same as completing: the server strips this goal from every rule.
       ref.invalidate(rulesProvider);
       // Re-fetch so remaining goals' currentAmount/allocationPercent reflect

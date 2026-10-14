@@ -45,7 +45,7 @@ class CategoryIconCache {
     CategoryIconFetcher? fetcher,
     Future<Directory> Function()? directory,
     DateTime Function()? now,
-  }) : _fetch = fetcher ?? ApiService.fetchCategoryIcon,
+  }) : _fetch = fetcher ?? TransactionsApi.fetchCategoryIcon,
        _directory = directory ?? _defaultDirectory,
        _now = now ?? DateTime.now;
 

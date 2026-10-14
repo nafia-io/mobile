@@ -81,7 +81,7 @@ class AccountsNotifier extends Notifier<AccountsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true);
     try {
-      final items = await ApiService.fetchLinkedItems();
+      final items = await BankConnectionsApi.fetchLinkedItems();
       final accounts = <Account>[];
       final syncingIds = <String>{};
       var colorIdx = 0;
@@ -121,7 +121,7 @@ class AccountsNotifier extends Notifier<AccountsState> {
       // this one call fails.
       ConnectionsSummary? connections;
       try {
-        connections = await ApiService.fetchConnections();
+        connections = await BankConnectionsApi.fetchConnections();
       } catch (_) {
         connections = null;
       }
@@ -138,14 +138,14 @@ class AccountsNotifier extends Notifier<AccountsState> {
     }
   }
 
-  /// Disconnects a bank connection — see [ApiService.disconnectConnection].
+  /// Disconnects a bank connection — see [BankConnectionsApi.disconnectConnection].
   /// Refetches on success so the Accounts screen reflects the new state
   /// (or a queued purge) immediately; the caller shows its own confirmation.
   Future<bool> disconnect(
     String externalId, {
     bool purgeHistory = false,
   }) async {
-    final purgeQueued = await ApiService.disconnectConnection(
+    final purgeQueued = await BankConnectionsApi.disconnectConnection(
       externalId,
       purgeHistory: purgeHistory,
     );
@@ -154,13 +154,13 @@ class AccountsNotifier extends Notifier<AccountsState> {
   }
 
   /// Hides a single account within a still-connected institution (Phase 4) —
-  /// see [ApiService.hideAccount]. Refetches on success, same reasoning as
+  /// see [BankConnectionsApi.hideAccount]. Refetches on success, same reasoning as
   /// [disconnect].
   Future<bool> hideAccount(
     String accountExternalId, {
     bool purgeHistory = false,
   }) async {
-    final purgeQueued = await ApiService.hideAccount(
+    final purgeQueued = await BankConnectionsApi.hideAccount(
       accountExternalId,
       purgeHistory: purgeHistory,
     );
@@ -171,7 +171,7 @@ class AccountsNotifier extends Notifier<AccountsState> {
   /// Gives an account the user's own name (blank = the bank's) and refetches so
   /// every list that shows it agrees. Returns the name now shown.
   Future<String> renameAccount(String accountExternalId, String name) async {
-    final shown = await ApiService.renameAccount(accountExternalId, name);
+    final shown = await BankConnectionsApi.renameAccount(accountExternalId, name);
     await fetch();
     return shown;
   }
@@ -189,7 +189,7 @@ final accountsProvider = NotifierProvider<AccountsNotifier, AccountsState>(
 /// since it's only needed while that sheet is open.
 final connectionSyncStatusProvider = FutureProvider.autoDispose
     .family<BankConnection?, String>((ref, externalId) async {
-      final summary = await ApiService.fetchConnections();
+      final summary = await BankConnectionsApi.fetchConnections();
       for (final conn in summary.connections) {
         if (conn.externalId == externalId) return conn;
       }

@@ -110,9 +110,9 @@ class CharitySearchApi {
     double? lng,
     int limit = kCharityPageSize,
     int offset = 0,
-  }) => ApiService.fetchCharityOrganizations(search: search, lat: lat, lng: lng, limit: limit, offset: offset);
+  }) => CharitiesApi.fetchCharityOrganizations(search: search, lat: lat, lng: lng, limit: limit, offset: offset);
 
-  Future<CharityOrganization> profile(int id) => ApiService.fetchCharityOrganization(id);
+  Future<CharityOrganization> profile(int id) => CharitiesApi.fetchCharityOrganization(id);
 
   Future<void> openSettingsFor(LocationPermissionResult status) => status == LocationPermissionResult.serviceDisabled
       ? LocationService.openLocationSettings()

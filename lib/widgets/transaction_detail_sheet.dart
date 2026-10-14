@@ -190,7 +190,7 @@ class _TransactionDetailSheetState
   /// complain about something that was never required.
   Future<void> _refresh() async {
     try {
-      final fresh = await ApiService.fetchTransaction(
+      final fresh = await TransactionsApi.fetchTransaction(
         widget.seed.id,
         markSeen: widget.markSeenOnOpen,
       );
@@ -1184,7 +1184,7 @@ Future<void> _saveFiling(
   VoidCallback? onFailed,
 }) async {
   try {
-    final result = await ApiService.setTransactionCategory(
+    final result = await CategoriesApi.setTransactionCategory(
       transaction.id,
       categoryId: categoryId,
       subcategoryId: subcategoryId,
@@ -1259,7 +1259,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       _editedLocally = true;
     });
     try {
-      await ApiService.setTransactionGoalLink(widget.transaction.id, goalId);
+      await TransactionsApi.setTransactionGoalLink(widget.transaction.id, goalId);
       // Goal totals are recomputed server-side from linked transactions on
       // next read, so just invalidate rather than patching cached progress —
       // both the old and new goal's numbers may have changed. rootContainer,
@@ -1480,7 +1480,7 @@ class _NoteRowState extends ConsumerState<_NoteRow> {
       _editedLocally = true;
     });
     try {
-      await ApiService.setTransactionNote(widget.transaction.id, value);
+      await TransactionsApi.setTransactionNote(widget.transaction.id, value);
       widget.onEdit((t) => t.withNotes(value));
     } catch (_) {
       if (mounted) {
@@ -1972,7 +1972,7 @@ Future<bool> applyTransactionKind(
   KindChoice choice,
 ) async {
   try {
-    final change = await ApiService.setTransactionKind(
+    final change = await TransactionsApi.setTransactionKind(
       transaction.id,
       choice.kind,
       counterpartExternalId: choice.counterpart?.id,
@@ -2616,7 +2616,7 @@ class TagsRowState extends ConsumerState<TagsRow> {
   /// and tell the user, right where they're looking; this row is behind the
   /// still-open sheet either way; nothing here needs its own busy indicator.
   Future<void> _saveTags(Set<String> tagIds) async {
-    final saved = await ApiService.setTransactionTags(
+    final saved = await TagsApi.setTransactionTags(
       widget.transaction.id,
       tagIds.toList(),
     );

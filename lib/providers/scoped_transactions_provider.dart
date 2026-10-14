@@ -45,7 +45,7 @@ class ScopedTransactionsNotifier extends PagedNotifier<Transaction> {
     // `includeTags` deliberately left at its default (off) — these screens render
     // WalletTransactionCard with `showTags: false`, so there's nothing here to spend the
     // backend's extra tag query on.
-    final dto = await ApiService.fetchTransactions(page: page, filter: _filter);
+    final dto = await TransactionsApi.fetchTransactions(page: page, filter: _filter);
     if (dto == null) return (items: <Transaction>[], hasMore: false);
     final rows = dto.transactions.map((tx) => withAccountNames(ref, tx)).toList();
     return (items: rows, hasMore: dto.transactions.length >= kTransactionPageSize);

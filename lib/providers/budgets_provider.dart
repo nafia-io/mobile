@@ -59,7 +59,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   Future<void> fetch({int? year, int? month}) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final overview = await ApiService.fetchBudgets(year: year, month: month);
+      final overview = await BudgetsApi.fetchBudgets(year: year, month: month);
       state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
       state = state.copyWith(
@@ -93,7 +93,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     _setOverview([...state.overview.budgets, provisional]);
 
     try {
-      final confirmed = await ApiService.createBudget(
+      final confirmed = await BudgetsApi.createBudget(
         categoryId,
         monthlyLimit,
         year,
@@ -132,7 +132,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   /// it is capped) is the server's answer, so the month is fetched again.
   Future<void> createSubcategory(String subcategoryId, double monthlyLimit) =>
       _subcategoryWrite(
-        (y, m) => ApiService.createBudget(
+        (y, m) => BudgetsApi.createBudget(
           '',
           monthlyLimit,
           y,
@@ -143,7 +143,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
 
   Future<void> updateSubcategory(String subcategoryId, double monthlyLimit) =>
       _subcategoryWrite(
-        (y, m) => ApiService.updateSubcategoryBudget(
+        (y, m) => BudgetsApi.updateSubcategoryBudget(
           subcategoryId,
           monthlyLimit,
           year: y,
@@ -163,7 +163,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
       ),
     );
     try {
-      await ApiService.deleteSubcategoryBudget(
+      await BudgetsApi.deleteSubcategoryBudget(
         subcategoryId,
         year: selected.year,
         month: selected.month,
@@ -211,7 +211,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
           .toList(),
     );
     try {
-      final confirmed = await ApiService.updateBudget(
+      final confirmed = await BudgetsApi.updateBudget(
         categoryId,
         monthlyLimit,
         year: selected.year,
@@ -244,7 +244,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
       state.overview.budgets.where((b) => b.categoryId != categoryId).toList(),
     );
     try {
-      await ApiService.deleteBudget(
+      await BudgetsApi.deleteBudget(
         categoryId,
         year: selected.year,
         month: selected.month,
@@ -296,7 +296,7 @@ class TopBudgetsNotifier extends Notifier<TopBudgetsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final overview = await ApiService.fetchTopBudgets(limit: 5);
+      final overview = await BudgetsApi.fetchTopBudgets(limit: 5);
       state = state.copyWith(overview: overview, isLoading: false);
     } catch (e) {
       state = state.copyWith(

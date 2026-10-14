@@ -47,7 +47,7 @@ const _kPushableRootRoutes = {'/review'};
 /// of this exact same action.
 @visibleForTesting
 Future<void> Function(String id) markNotificationRead =
-    ApiService.markNotificationRead;
+    NotificationsApi.markNotificationRead;
 
 /// Navigates to [route] if the app actually has it, and reports whether it did.
 ///

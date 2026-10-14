@@ -265,7 +265,7 @@ class PushService {
     }
 
     try {
-      await ApiService.registerDevice(
+      await NotificationsApi.registerDevice(
         token: token,
         platform: platform,
         deviceId: deviceId,
@@ -304,7 +304,7 @@ class PushService {
   static Future<void> unregisterCurrentDevice() async {
     try {
       final deviceId = await DeviceId.get();
-      await ApiService.unregisterDevice(deviceId);
+      await NotificationsApi.unregisterDevice(deviceId);
     } catch (_) {
       // Best-effort — a stale row is cleaned up by the backend's staleness
       // prune if this call can't reach the server (e.g. offline sign-out).

@@ -92,7 +92,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final records = await ApiService.fetchAmanah();
+      final records = await AmanahApi.fetchAmanah();
       state = state.copyWith(records: records, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -111,7 +111,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     String? goalIcon,
   }) async {
     try {
-      final record = await ApiService.createAmanah(
+      final record = await AmanahApi.createAmanah(
         type: type,
         description: description,
         amount: amount,
@@ -135,7 +135,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
   /// debt then reports [AmanahRecord.goalId] (refetched, so the card shows the link at once).
   Future<Goal?> createGoalFor(String id, {String? icon, DateTime? targetDate}) async {
     try {
-      final goal = await ApiService.createGoalForDebt(id, icon: icon, targetDate: targetDate);
+      final goal = await AmanahApi.createGoalForDebt(id, icon: icon, targetDate: targetDate);
       await fetch();
       _goalsMayHaveMoved();
       return goal;
@@ -154,7 +154,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
     String? notes,
   }) async {
     try {
-      final updated = await ApiService.updateAmanah(
+      final updated = await AmanahApi.updateAmanah(
         id,
         description: description,
         amount: amount,
@@ -178,7 +178,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
           .toList(),
     );
     try {
-      final updated = await ApiService.markAmanahPaid(id);
+      final updated = await AmanahApi.markAmanahPaid(id);
       state = state.copyWith(
         records: state.records.map((r) => r.id == id ? updated : r).toList(),
       );
@@ -198,7 +198,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
           .toList(),
     );
     try {
-      final updated = await ApiService.markAmanahUnpaid(id);
+      final updated = await AmanahApi.markAmanahUnpaid(id);
       state = state.copyWith(
         records: state.records.map((r) => r.id == id ? updated : r).toList(),
       );
@@ -218,7 +218,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
       }).toList(),
     );
     try {
-      final updated = await ApiService.contributeAmanah(id, amount, paidOn: paidOn);
+      final updated = await AmanahApi.contributeAmanah(id, amount, paidOn: paidOn);
       state = state.copyWith(records: _sortedReplace(state.records, updated));
       _goalsMayHaveMoved();
     } catch (e) {
@@ -231,7 +231,7 @@ class AmanahNotifier extends Notifier<AmanahState> {
       records: state.records.where((r) => r.id != id).toList(),
     );
     try {
-      await ApiService.deleteAmanah(id);
+      await AmanahApi.deleteAmanah(id);
       _goalsMayHaveMoved();
     } catch (e) {
       await fetch();

@@ -202,7 +202,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
     required bool replace,
   }) async {
     try {
-      final dto = await ApiService.fetchTransactions(
+      final dto = await TransactionsApi.fetchTransactions(
         page: page,
         pageSize: pageSize,
         filter: filter,

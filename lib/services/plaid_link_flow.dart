@@ -62,7 +62,7 @@ Future<({PlaidLinkOutcome outcome, String? errorMessage})> startPlaidLink(
       final institutionId = event.metadata.institution?.id;
       LinkPrecheckResult? precheck;
       try {
-        precheck = await ApiService.linkPrecheck(
+        precheck = await BankConnectionsApi.linkPrecheck(
           institutionId: institutionId,
           accounts: event.metadata.accounts
               .map(
@@ -119,7 +119,7 @@ Future<({PlaidLinkOutcome outcome, String? errorMessage})> startPlaidLink(
         return;
       }
 
-      await ApiService.exchangePublicToken(event.publicToken);
+      await BankConnectionsApi.exchangePublicToken(event.publicToken);
       await ref.read(accountsProvider.notifier).fetch();
       ref.read(syncStatusProvider.notifier).expectSync();
       // Net worth (and, for a card, the Home Debt figure) just changed —
@@ -148,7 +148,7 @@ Future<({PlaidLinkOutcome outcome, String? errorMessage})> startPlaidLink(
   });
 
   try {
-    final linkToken = await ApiService.createLinkToken();
+    final linkToken = await BankConnectionsApi.createLinkToken();
     await PlaidLink.create(
       configuration: LinkTokenConfiguration(token: linkToken),
     );
@@ -173,7 +173,7 @@ enum UpdateModeLinkOutcome { fixed, cancelled, error }
 /// brand-new Item and lose the old one's sync cursor and account ids.
 ///
 /// The access token never changes in update mode, so unlike [startPlaidLink] there is no
-/// public token to exchange on success — [ApiService.confirmUpdateLink] just clears the
+/// public token to exchange on success — [BankConnectionsApi.confirmUpdateLink] just clears the
 /// connection's error status and kicks off a sync.
 Future<({UpdateModeLinkOutcome outcome, String? errorMessage})>
 startUpdateModeLink(WidgetRef ref, String connectionExternalId) async {
@@ -193,7 +193,7 @@ startUpdateModeLink(WidgetRef ref, String connectionExternalId) async {
 
   onSuccess = PlaidLink.onSuccess.listen((event) async {
     try {
-      await ApiService.confirmUpdateLink(connectionExternalId);
+      await BankConnectionsApi.confirmUpdateLink(connectionExternalId);
       await ref.read(accountsProvider.notifier).fetch();
       ref.read(syncStatusProvider.notifier).expectSync();
       unawaited(ref.read(homeSummaryProvider.notifier).fetch());
@@ -213,7 +213,7 @@ startUpdateModeLink(WidgetRef ref, String connectionExternalId) async {
   });
 
   try {
-    final linkToken = await ApiService.createUpdateLinkToken(
+    final linkToken = await BankConnectionsApi.createUpdateLinkToken(
       connectionExternalId,
     );
     await PlaidLink.create(
@@ -238,7 +238,7 @@ enum AddAccountLinkOutcome { added, cancelled, error }
 /// access token is reused, so a new account never mints a second, separately-billed Item.
 ///
 /// Like [startUpdateModeLink], there is no public token to exchange on success —
-/// [ApiService.confirmAddAccountLink] just refetches the connection's accounts and kicks
+/// [BankConnectionsApi.confirmAddAccountLink] just refetches the connection's accounts and kicks
 /// off a sync for whatever the user just added.
 Future<({AddAccountLinkOutcome outcome, String? errorMessage})>
 startAddAccountLink(WidgetRef ref, String connectionExternalId) async {
@@ -258,7 +258,7 @@ startAddAccountLink(WidgetRef ref, String connectionExternalId) async {
 
   onSuccess = PlaidLink.onSuccess.listen((event) async {
     try {
-      await ApiService.confirmAddAccountLink(connectionExternalId);
+      await BankConnectionsApi.confirmAddAccountLink(connectionExternalId);
       await ref.read(accountsProvider.notifier).fetch();
       ref.read(syncStatusProvider.notifier).expectSync();
       unawaited(ref.read(homeSummaryProvider.notifier).fetch());
@@ -278,7 +278,7 @@ startAddAccountLink(WidgetRef ref, String connectionExternalId) async {
   });
 
   try {
-    final linkToken = await ApiService.createAddAccountLinkToken(
+    final linkToken = await BankConnectionsApi.createAddAccountLinkToken(
       connectionExternalId,
     );
     await PlaidLink.create(

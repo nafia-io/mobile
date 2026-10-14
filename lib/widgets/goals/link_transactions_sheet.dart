@@ -84,7 +84,7 @@ class _LinkTransactionsSheetState extends ConsumerState<LinkTransactionsSheet> {
     String? firstError;
     for (final id in _picked) {
       try {
-        await ApiService.setTransactionGoalLink(id, widget.goal.id);
+        await TransactionsApi.setTransactionGoalLink(id, widget.goal.id);
         linked++;
       } catch (e) {
         firstError ??= e.toString().replaceFirst('Exception: ', '');

@@ -20,7 +20,7 @@ import 'transactions_provider.dart';
 /// feature is invisible.
 class ReviewModeNotifier extends Notifier<ReviewMode> {
   @visibleForTesting
-  Future<ReviewMode> Function(ReviewMode) setApi = ApiService.setReviewMode;
+  Future<ReviewMode> Function(ReviewMode) setApi = ReviewApi.setReviewMode;
 
   @override
   ReviewMode build() => ReviewMode.off;
@@ -162,12 +162,12 @@ class ReviewQueueState {
 class ReviewQueueNotifier extends Notifier<ReviewQueueState> {
   @visibleForTesting
   Future<ReviewQueuePage> Function({int? cursor}) fetchApi = ({int? cursor}) =>
-      ApiService.fetchReviewQueue(cursor: cursor);
+      ReviewApi.fetchReviewQueue(cursor: cursor);
   @visibleForTesting
   Future<int> Function(List<String>, {required bool seen}) seenApi =
-      ApiService.setTransactionsSeen;
+      ReviewApi.setTransactionsSeen;
   @visibleForTesting
-  Future<int> Function() acknowledgeAllApi = ApiService.acknowledgeAllReview;
+  Future<int> Function() acknowledgeAllApi = ReviewApi.acknowledgeAllReview;
   @visibleForTesting
   Duration batchDelay = const Duration(milliseconds: 600);
 

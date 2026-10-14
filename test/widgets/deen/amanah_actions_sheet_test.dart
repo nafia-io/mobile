@@ -16,7 +16,7 @@ void main() {
   final provider = File(
     'lib/providers/amanah_provider.dart',
   ).readAsStringSync();
-  final api = File('lib/services/api_service.dart').readAsStringSync();
+  final api = File('lib/services/api/amanah_api.dart').readAsStringSync();
 
   group('actions sheet UI standard', () {
     test('rows use the shared ActionSheetMenuRow, not bare ListTile', () {
@@ -66,11 +66,11 @@ void main() {
           isTrue,
         );
         expect(provider.contains('r.copyWith(isPaid: false)'), isTrue);
-        expect(provider.contains('ApiService.markAmanahUnpaid(id)'), isTrue);
+        expect(provider.contains('AmanahApi.markAmanahUnpaid(id)'), isTrue);
       },
     );
 
-    test('ApiService.markAmanahUnpaid posts to the mark-unpaid endpoint', () {
+    test('AmanahApi.markAmanahUnpaid posts to the mark-unpaid endpoint', () {
       expect(
         api.contains('static Future<AmanahRecord> markAmanahUnpaid(String id)'),
         isTrue,

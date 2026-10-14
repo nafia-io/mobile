@@ -166,10 +166,10 @@ Future<KindChoice?> showTransactionKindSheet(
       transaction: transaction,
       loadCandidates:
           loadCandidates ??
-          (kind) => ApiService.fetchKindCandidates(transaction.id, kind),
+          (kind) => TransactionsApi.fetchKindCandidates(transaction.id, kind),
       loadSplitCandidates:
           loadSplitCandidates ??
-          ({query, widen = false}) => ApiService.fetchKindCandidates(
+          ({query, widen = false}) => TransactionsApi.fetchKindCandidates(
             transaction.id,
             TransactionKind.split,
             query: query,

@@ -6,7 +6,7 @@ import '../services/api_service.dart';
 /// The one outside reach of the tax receipts list, so tests can stand in for it.
 class TaxReceiptsApi {
   const TaxReceiptsApi();
-  Future<TaxReceiptsPage> fetch({int? year}) => ApiService.fetchTaxReceipts(year: year);
+  Future<TaxReceiptsPage> fetch({int? year}) => ReceiptsApi.fetchTaxReceipts(year: year);
 }
 
 final taxReceiptsApiProvider = Provider<TaxReceiptsApi>((_) => const TaxReceiptsApi());

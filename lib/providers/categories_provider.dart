@@ -171,9 +171,9 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     // each other. They share one version — whichever the category fetch
     // reports — because one server-side counter versions all three.
     final results = await Future.wait([
-      ApiService.fetchCategories(),
-      ApiService.fetchSubcategories(),
-      ApiService.fetchTags(),
+      CategoriesApi.fetchCategories(),
+      CategoriesApi.fetchSubcategories(),
+      TagsApi.fetchTags(),
     ]);
     final (version, categories) = results[0] as (int, List<Category>);
     final (_, subcategories) = results[1] as (int, List<Subcategory>);
@@ -198,7 +198,7 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   /// default. The response already carries the new list, so this writes the
   /// cache from it rather than refetching.
   Future<void> assignSubcategories(Map<String, String?> assignments) async {
-    final (version, subcategories) = await ApiService.putSubcategoryAssignments(
+    final (version, subcategories) = await CategoriesApi.putSubcategoryAssignments(
       assignments,
     );
     await ConfigStore.write(
@@ -252,7 +252,7 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     String? color,
     List<String> subcategoryIds = const [],
   }) async {
-    final created = await ApiService.createCategory(
+    final created = await CategoriesApi.createCategory(
       name: name,
       color: color,
       subcategoryIds: subcategoryIds,
@@ -273,7 +273,7 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
     String? name,
     String? color,
   }) async {
-    final updated = await ApiService.updateCategory(
+    final updated = await CategoriesApi.updateCategory(
       id,
       name: name,
       color: color,
@@ -283,13 +283,13 @@ class CategoriesNotifier extends Notifier<CategoriesState> {
   }
 
   Future<void> deleteCategory(String id) async {
-    await ApiService.deleteCategory(id);
+    await CategoriesApi.deleteCategory(id);
     await refreshFromServer();
     ref.read(categorizationStatusProvider.notifier).checkNow();
   }
 
   Future<void> reorderCategories(List<String> orderedIds) async {
-    await ApiService.reorderCategories(orderedIds);
+    await CategoriesApi.reorderCategories(orderedIds);
     await refreshFromServer();
   }
 

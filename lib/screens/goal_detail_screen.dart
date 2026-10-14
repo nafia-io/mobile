@@ -395,7 +395,7 @@ class GoalDetailScreen extends ConsumerWidget {
   }
 
   static Future<void> _addMoney(String goalId, double amount, DateTime date) =>
-      ApiService.addGoalContribution(goalId, amount, date: date);
+      GoalsApi.addGoalContribution(goalId, amount, date: date);
 
   /// A payment typed in, or money the person added to a savings goal, is taken back here; a linked
   /// transaction is unlinked from the transaction itself, so the goal and the transaction stay in step,
@@ -421,10 +421,10 @@ class GoalDetailScreen extends ConsumerWidget {
     list.beginRemoval(c.id);
     try {
       if (c.isManualAdd) {
-        await (onRemoveContribution ?? ApiService.deleteGoalContribution)(goal.id, c.id);
+        await (onRemoveContribution ?? GoalsApi.deleteGoalContribution)(goal.id, c.id);
         ref.invalidate(goalHistoryProvider(goal.id));
       } else {
-        await (onRemovePayment ?? ApiService.deleteAmanahPayment)(debtId!, c.id);
+        await (onRemovePayment ?? AmanahApi.deleteAmanahPayment)(debtId!, c.id);
         ref.invalidate(amanahProvider);
         ref.invalidate(amanahSummaryProvider);
       }
@@ -452,7 +452,7 @@ class GoalDetailScreen extends ConsumerWidget {
       builder: (_) => GoalSpendSheet(
         goal: goal,
         currency: ref.read(primaryCurrencyProvider),
-        onSubmit: (name, amount, date) => ApiService.createGoalSpend(
+        onSubmit: (name, amount, date) => GoalsApi.createGoalSpend(
           goal.id,
           name: name,
           amount: amount,
@@ -490,7 +490,7 @@ class GoalDetailScreen extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
     try {
-      await ApiService.deleteGoalSpend(goal.id, tx.externalId);
+      await GoalsApi.deleteGoalSpend(goal.id, tx.externalId);
       ref.invalidate(goalHistoryProvider(goal.id));
       await ref.read(goalsProvider.notifier).fetch();
     } catch (_) {
@@ -506,7 +506,7 @@ class GoalDetailScreen extends ConsumerWidget {
   /// failure just means the warning is left out — it must never block the action.
   Future<bool> _hasRulesCountingToward(String goalId) async {
     try {
-      final rules = await ApiService.fetchRules().timeout(
+      final rules = await RulesApi.fetchRules().timeout(
         const Duration(seconds: 2),
       );
       return rules.any((r) => r.actions.linkGoal == goalId);

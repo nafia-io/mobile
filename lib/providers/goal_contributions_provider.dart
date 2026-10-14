@@ -45,7 +45,7 @@ class GoalContributionsNotifier extends PagedNotifier<GoalContribution> {
 
   @override
   Future<PageOf<GoalContribution>> loadPage(int page) async {
-    final loaded = await ApiService.fetchGoalContributions(goalId, page: page);
+    final loaded = await GoalsApi.fetchGoalContributions(goalId, page: page);
     return (
       items: [for (final c in loaded.items) c.transaction == null ? c : c.withTransaction(withAccountNames(ref, c.transaction!))],
       hasMore: loaded.items.length >= kTransactionPageSize,

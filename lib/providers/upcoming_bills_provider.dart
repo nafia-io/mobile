@@ -88,7 +88,7 @@ class UpcomingBillsNotifier extends Notifier<UpcomingBillsState> {
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true);
     try {
-      final fetch = await ApiService.fetchUpcomingBills();
+      final fetch = await SummaryApi.fetchUpcomingBills();
       switch (fetch) {
         case RecurringReady(data: final dto):
           // Rebuilt (not copyWith) so a server that stops sending the converted

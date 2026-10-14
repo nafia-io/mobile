@@ -8,5 +8,5 @@ import '../services/api_service.dart';
 /// each family member independently).
 final netWorthHistoryProvider =
     FutureProvider.family<NetWorthHistory, NetWorthRange>(
-      (ref, range) => ApiService.fetchNetWorthHistory(range),
+      (ref, range) => AssetsApi.fetchNetWorthHistory(range),
     );

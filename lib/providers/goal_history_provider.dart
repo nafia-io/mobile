@@ -75,7 +75,7 @@ class GoalHistoryNotifier extends Notifier<GoalHistoryState> {
 
   Future<void> _loadPage(int page, {required bool replace}) async {
     try {
-      final newEntries = await ApiService.fetchGoalHistory(goalId, page: page);
+      final newEntries = await GoalsApi.fetchGoalHistory(goalId, page: page);
       final combined = replace ? newEntries : [...state.entries, ...newEntries];
       state = state.copyWith(
         entries: combined,

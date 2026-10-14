@@ -6,9 +6,9 @@ import '../services/api_service.dart';
 /// Whether the optional goal emails (the monthly summary) are on; on until the user says otherwise.
 class GoalEmailsNotifier extends AsyncNotifier<bool> {
   @visibleForTesting
-  static Future<bool> Function() fetchApi = ApiService.fetchGoalEmailsEnabled;
+  static Future<bool> Function() fetchApi = GoalsApi.fetchGoalEmailsEnabled;
   @visibleForTesting
-  static Future<bool> Function(bool) setApi = ApiService.setGoalEmailsEnabled;
+  static Future<bool> Function(bool) setApi = GoalsApi.setGoalEmailsEnabled;
 
   @override
   Future<bool> build() => fetchApi();

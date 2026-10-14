@@ -125,9 +125,9 @@ class AuthState {
 Future<({int version, Map<String, dynamic> data})>
 _fetchCategoriesForSync() async {
   final results = await Future.wait([
-    ApiService.fetchCategories(),
-    ApiService.fetchSubcategories(),
-    ApiService.fetchTags(),
+    CategoriesApi.fetchCategories(),
+    CategoriesApi.fetchSubcategories(),
+    TagsApi.fetchTags(),
   ]);
   final (version, categories) = results[0] as (int, List<Category>);
   final (_, subcategories) = results[1] as (int, List<Subcategory>);
@@ -166,7 +166,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       // a reinstall or a first sign-in here — and the server then inlines the
       // account's own config rather than leaving us on the shipped defaults.
       final cachedConfig = await ConfigStore.read(categoriesConfigNamespace);
-      final session = await ApiService.validateSession(
+      final session = await AuthApi.validateSession(
         knownCategoriesVersion: cachedConfig?.version,
       );
       if (session != null) {
@@ -333,7 +333,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     bool convert = false,
     String? expectedCurrentCurrency,
   }) async {
-    final normalised = await ApiService.setPrimaryCurrency(
+    final normalised = await AuthApi.setPrimaryCurrency(
       code,
       convert: convert,
       expectedCurrentCurrency: expectedCurrentCurrency,
@@ -357,7 +357,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   /// without a full session re-check. Throws on failure; the caller decides how to
   /// say so. Returns the name as stored (trimmed, whitespace collapsed).
   Future<String> setDisplayName(String name) async {
-    final saved = await ApiService.updateDisplayName(name);
+    final saved = await AuthApi.updateDisplayName(name);
     await AuthService.saveToken(saved.token);
     final current = state.value;
     if (current != null) {

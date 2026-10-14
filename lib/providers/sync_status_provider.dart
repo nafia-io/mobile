@@ -10,10 +10,10 @@ import 'data_refresh.dart';
 /// Test seams. The notifier reaches the network and the app-wide refresh only through these,
 /// so a test scripts what the server says and counts refreshes without either one running.
 final syncStatusFetcherProvider = Provider<Future<SyncStatus> Function()>(
-  (ref) => ApiService.fetchSyncStatus,
+  (ref) => BankConnectionsApi.fetchSyncStatus,
 );
 final syncRetryRequesterProvider = Provider<Future<void> Function()>(
-  (ref) => ApiService.requestSync,
+  (ref) => BankConnectionsApi.requestSync,
 );
 final syncDataRefresherProvider = Provider<Future<void> Function()>(
   (ref) =>

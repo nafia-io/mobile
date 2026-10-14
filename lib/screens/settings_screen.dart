@@ -224,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               // typed, so switching currency has to ask what they
                               // should become rather than silently re-labelling them.
                               final preview =
-                                  await ApiService.previewPrimaryCurrency(
+                                  await AuthApi.previewPrimaryCurrency(
                                     picked,
                                   );
 

@@ -161,7 +161,7 @@ final currentMonthlySummaryProvider = Provider<MonthlySummary>((ref) {
 /// when a sync cycle completes so the home card stays fresh.
 final monthlySummaryApiProvider = FutureProvider.autoDispose
     .family<MonthlySummary, DateTime>((ref, month) async {
-      return ApiService.fetchMonthlySummary(month.year, month.month);
+      return SummaryApi.fetchMonthlySummary(month.year, month.month);
     });
 
 /// Convenience BE provider for the currently selected month.

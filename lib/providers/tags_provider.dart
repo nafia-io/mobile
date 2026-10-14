@@ -78,13 +78,13 @@ class TagsNotifier extends Notifier<TagsState> {
       ref.read(categoriesConfigProvider.notifier).retryLoad();
 
   Future<Tag> create({required String name, String? color}) async {
-    final created = await ApiService.createTag(name: name, color: color);
+    final created = await TagsApi.createTag(name: name, color: color);
     await ref.read(categoriesConfigProvider.notifier).refreshFromServer();
     return created;
   }
 
   Future<void> update(String id, {String? name, String? color}) async {
-    await ApiService.updateTag(id, name: name, color: color);
+    await TagsApi.updateTag(id, name: name, color: color);
     await ref.read(categoriesConfigProvider.notifier).refreshFromServer();
   }
 
@@ -93,7 +93,7 @@ class TagsNotifier extends Notifier<TagsState> {
   /// patched — and the transaction list stops carrying the id on its next
   /// fetch, so nothing is left pointing at a tag that no longer exists.
   Future<void> delete(String id) async {
-    await ApiService.deleteTag(id);
+    await TagsApi.deleteTag(id);
     await ref.read(categoriesConfigProvider.notifier).refreshFromServer();
   }
 }

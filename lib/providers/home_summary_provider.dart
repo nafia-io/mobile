@@ -86,7 +86,7 @@ class HomeSummaryNotifier extends Notifier<HomeSummaryState> {
   Future<void> _load(HomePeriod period, {required bool markInitial}) async {
     final now = DateTime.now();
     try {
-      final fresh = await ApiService.fetchHomeSummary(period: period);
+      final fresh = await SummaryApi.fetchHomeSummary(period: period);
       state = state.copyWith(
         summary: state.summary.mergedWith(fresh),
         isLoading: false,

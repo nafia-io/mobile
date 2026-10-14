@@ -111,7 +111,7 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
 
   Future<void> _fetchTotal(DateTime month) async {
     try {
-      final res = await ApiService.fetchSadaqahTotal(month);
+      final res = await SadaqahApi.fetchSadaqahTotal(month);
       state = state.copyWith(
         total: res.total,
         currency: res.currency,
@@ -126,7 +126,7 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
 
   Future<void> _fetchFeedPage(int page, DateTime month) async {
     try {
-      final result = await ApiService.fetchSadaqahFeed(
+      final result = await SadaqahApi.fetchSadaqahFeed(
         month: month,
         page: page,
       );

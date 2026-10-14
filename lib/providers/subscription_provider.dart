@@ -22,10 +22,10 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   /// Test seams over [ApiService]; production goes to the server.
   @visibleForTesting
   Future<Offering> Function() offeringApi = () =>
-      ApiService.fetchOffering(platform: currentStorePlatform);
+      SubscriptionApi.fetchOffering(platform: currentStorePlatform);
   @visibleForTesting
   Future<SubscriptionState> Function({String? provider, String? token})
-  purchaseApi = ApiService.purchaseSubscription;
+  purchaseApi = SubscriptionApi.purchaseSubscription;
 
   @override
   SubscriptionState build() => SubscriptionState.initial;
@@ -41,7 +41,7 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> refresh() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.fetchSubscriptionStatus()).copyWith(
+      state = (await SubscriptionApi.fetchSubscriptionStatus()).copyWith(
         isLoading: false,
       );
     } catch (e) {
@@ -103,7 +103,7 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> cancel() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      state = (await ApiService.cancelSubscription()).copyWith(
+      state = (await SubscriptionApi.cancelSubscription()).copyWith(
         isLoading: false,
       );
     } catch (e) {
@@ -113,7 +113,7 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   }
 
   Future<void> retryPayment() async {
-    await ApiService.retrySubscriptionPayment();
+    await SubscriptionApi.retrySubscriptionPayment();
     await refresh();
   }
 }
@@ -141,7 +141,7 @@ final isReadOnlyProvider = Provider<bool>(
 
 /// Lazy — fetched only when a paywall is about to render.
 final offeringProvider = FutureProvider<Offering>(
-  (ref) => ApiService.fetchOffering(platform: currentStorePlatform),
+  (ref) => SubscriptionApi.fetchOffering(platform: currentStorePlatform),
 );
 
 @visibleForTesting
