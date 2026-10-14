@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/report_breakdown.dart';
 import '../../models/report_query.dart';
 import '../../providers/reports_provider.dart';
+import '../../utils/settled.dart';
 import '../fetch_error.dart';
 import '../empty_state_placeholder.dart';
 import '../transaction_detail_sheet.dart';
@@ -116,21 +117,37 @@ class BreakdownTab extends ConsumerWidget {
             subcategories!.buckets.length,
           )[pieceIndex];
 
-    Future<void> onRefresh() async {
-      ref.invalidate(reportBreakdownProvider(query));
-      ref.invalidate(
-        reportSummaryProvider((
-          query: query,
-          bucketId: selected?.id,
-          subcategoryId: selectedPiece?.id,
-        )),
-      );
+    // Everything on the page is reloaded in place and awaited: the figures already shown stay
+    // (a refresh never goes back to skeletons) and the pull indicator stays down until the last
+    // of them has come back.
+    Future<void> onRefresh() => Future.wait([
+      settled(ref.refresh(reportBreakdownProvider(query).future)),
+      settled(
+        ref.refresh(
+          reportSummaryProvider((
+            query: query,
+            bucketId: selected?.id,
+            subcategoryId: selectedPiece?.id,
+          )).future,
+        ),
+      ),
       if (subcategoryKey != null)
-        ref.invalidate(reportSubcategoriesProvider(subcategoryKey));
-      // The list under the Summary needs no line here: refreshing the breakdown swaps this tab's
-      // lower half for its skeletons, which unmounts the list, and it is autoDispose — so it loads
-      // again from its first page when the figures return. (`reports_screen_test` pins that.)
-    }
+        settled(
+          ref.refresh(reportSubcategoriesProvider(subcategoryKey).future),
+        ),
+      if (selected != null)
+        settled(
+          ref
+              .read(
+                reportTransactionsProvider((
+                  query: query,
+                  bucketId: selected.id,
+                  subcategoryId: selectedPiece?.id,
+                )).notifier,
+              )
+              .refresh(),
+        ),
+    ]);
 
     // A month with nothing in it: no chart, legend or Summary — one centred placeholder.
     if (breakdown != null && !breakdown.hasData) {
@@ -159,6 +176,8 @@ class BreakdownTab extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: breakdownAsync.when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
             loading: () =>
                 withGroupByToggle(const ReportBreakdownChartSkeleton()),
             error: (e, st) => SizedBox(
@@ -183,7 +202,7 @@ class BreakdownTab extends ConsumerWidget {
         ),
         // Nothing to legend or summarize when the breakdown failed (the chart area offers the
         // retry). While it loads, both load beside it rather than popping in after.
-        if (breakdownAsync.isLoading) ...[
+        if (breakdownAsync.isLoading && !breakdownAsync.hasValue) ...[
           const ReportLegendSkeleton(),
           const SizedBox(height: 12),
           ReportSummarySection(

@@ -103,7 +103,11 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
             .toList() ??
         const <NetWorthBreakdownItem>[];
 
-    if (accountsState.isLoading && accounts.isEmpty) {
+    // First load only: a refresh keeps the screen (and its pull indicator) up
+    // even when there are no accounts yet.
+    if (accountsState.isLoading &&
+        accounts.isEmpty &&
+        accountsState.lastFetchedAt == null) {
       return ListView(
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20, 20, 20, context.navBarClearance + 20),

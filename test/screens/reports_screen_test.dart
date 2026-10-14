@@ -1418,6 +1418,41 @@ void main() {
     });
   });
 
+  group('a pull to refresh', () {
+    testWidgets(
+      'keeps the figures on screen — no skeletons — until the reload lands',
+      (tester) async {
+        await pump(tester);
+        await tester.pumpAndSettle();
+        await openTab(tester, 'Spending');
+        expect(find.byType(PieChart), findsOneWidget);
+
+        // The next breakdown request is held open, so the refresh is in flight.
+        final pending = Completer<ReportBreakdown>();
+        breakdownLoader = () => pending.future;
+
+        await tester.fling(
+          find.byType(Scrollable).first,
+          const Offset(0, 400),
+          1000,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(ReportBreakdownChartSkeleton), findsNothing);
+        expect(find.byType(ReportLegendSkeleton), findsNothing);
+        expect(find.byType(PieChart), findsOneWidget);
+        expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+        pending.complete(_breakdown());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RefreshProgressIndicator), findsNothing);
+        expect(find.byType(PieChart), findsOneWidget);
+      },
+    );
+  });
+
   group('while the breakdown loads', () {
     testWidgets(
       'shows the pie, legend and Summary skeletons — and no empty state',

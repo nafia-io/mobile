@@ -58,7 +58,7 @@ class _SadaqahSummaryTab extends ConsumerWidget {
             const SliverToBoxAdapter(child: SizedBox(height: 20)),
 
             // ── Donations list ────────────────────────────────────────────────
-            if (state.isLoadingItems && state.items.isEmpty) ...[
+            if (state.isLoadingItems && state.items.isEmpty && !state.loaded) ...[
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverList(

@@ -19,6 +19,7 @@ import '../widgets/budgets/budget_row.dart';
 import '../widgets/budgets/budget_screen_skeleton.dart';
 import '../widgets/categories/category_picker_sheet.dart';
 import '../utils/category_color.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/dismissible_info_banner.dart';
 import '../widgets/fetch_error.dart';
 import '../widgets/floating_add_button.dart';
@@ -80,8 +81,13 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         children: [
           const BackTitleHeader(title: 'Budgets'),
           Expanded(
+            // Skeleton on a month's first load only. A refresh keeps the body —
+            // even the empty state — so the pull indicator stays until the
+            // fetch is done.
             child:
-                budgetsState.isLoading && budgetsState.overview.budgets.isEmpty
+                budgetsState.isLoading &&
+                    budgetsState.overview.budgets.isEmpty &&
+                    !budgetsState.loaded
                 ? const BudgetScreenSkeleton()
                 : budgetsState.error != null &&
                       budgetsState.overview.budgets.isEmpty
@@ -139,87 +145,115 @@ class _BudgetBody extends ConsumerWidget {
         RefreshIndicator(
           color: NafiaColors.brand,
           onRefresh: () => _refresh(ref),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              16,
-              BackTitleHeader.bodyGap,
-              16,
-              110,
-            ),
+          // A CustomScrollView rather than a ListView so the empty state can
+          // be centred in whatever space the cards above it leave.
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: MonthPill(
-                  month: selectedMonth,
-                  onTap: () => showMonthPicker(
-                    context,
-                    ref,
-                    selectedMonth,
-                    provider: selectedBudgetMonthProvider,
-                  ),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  BackTitleHeader.bodyGap,
+                  16,
+                  0,
                 ),
-              ),
-              const SizedBox(height: 14),
-              if (isEmpty)
-                // No budgets yet: still say what is safe to spend once goals and
-                // debts have what they are due this month.
-                SetAsideSection(
-                  month: selectedMonth,
-                  builder: (s) => s.planned <= 0
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: SafeToSpendCard(setAside: s),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: MonthPill(
+                        month: selectedMonth,
+                        onTap: () => showMonthPicker(
+                          context,
+                          ref,
+                          selectedMonth,
+                          provider: selectedBudgetMonthProvider,
                         ),
-                )
-              else ...[
-                BudgetSummaryCard(
-                  month: selectedMonth,
-                  totalBudgeted: board.totalBudgeted,
-                  totalSpent: board.totalSpent,
-                  pace: board.pace,
-                  currencyCode: currencyCode,
-                  spentIncomplete: board.incomplete,
-                  setAside: setAside,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (isEmpty)
+                      // No budgets yet: still say what is safe to spend once goals and
+                      // debts have what they are due this month.
+                      SetAsideSection(
+                        month: selectedMonth,
+                        builder: (s) => s.planned <= 0
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: SafeToSpendCard(setAside: s),
+                              ),
+                      )
+                    else ...[
+                      BudgetSummaryCard(
+                        month: selectedMonth,
+                        totalBudgeted: board.totalBudgeted,
+                        totalSpent: board.totalSpent,
+                        pace: board.pace,
+                        currencyCode: currencyCode,
+                        spentIncomplete: board.incomplete,
+                        setAside: setAside,
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                    const DismissibleInfoBanner(
+                      storageKey: 'budgets_recurring_explainer',
+                      message:
+                          'Budgets follow the calendar month and carry forward until you change them.',
+                      // The list already applies 16px horizontal padding to
+                      // every card in this list — DismissibleInfoBanner's own
+                      // default margin (20px) is sized for screens like Goals
+                      // that give it zero outer padding, so left as default here
+                      // it would compound to 36px, visibly wider gutters than
+                      // every other card on this screen.
+                      margin: EdgeInsets.only(bottom: 16),
+                    ),
+                    if (board.attention.isNotEmpty) ...[
+                      _SectionLabel(
+                        'NEEDS ATTENTION (${board.attention.length})',
+                      ),
+                      const SizedBox(height: 10),
+                      _RowGroupCard(
+                        children: [
+                          for (final entry in board.attention)
+                            _entryRow(context, ref, entry, currencyCode),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                    if (board.onTrack.isNotEmpty) ...[
+                      _SectionLabel('ON TRACK (${board.onTrack.length})'),
+                      const SizedBox(height: 10),
+                      _RowGroupCard(
+                        children: [
+                          for (final entry in board.onTrack)
+                            _entryRow(context, ref, entry, currencyCode),
+                        ],
+                      ),
+                    ],
+                  ]),
                 ),
-                const SizedBox(height: 20),
-              ],
-              const DismissibleInfoBanner(
-                storageKey: 'budgets_recurring_explainer',
-                message:
-                    'Budgets follow the calendar month and carry forward until you change them.',
-                // The ListView already applies 16px horizontal padding to
-                // every card in this list — DismissibleInfoBanner's own
-                // default margin (20px) is sized for screens like Goals
-                // that give it zero outer padding, so left as default here
-                // it would compound to 36px, visibly wider gutters than
-                // every other card on this screen.
-                margin: EdgeInsets.only(bottom: 16),
               ),
-              if (board.attention.isNotEmpty) ...[
-                _SectionLabel('NEEDS ATTENTION (${board.attention.length})'),
-                const SizedBox(height: 10),
-                _RowGroupCard(
-                  children: [
-                    for (final entry in board.attention)
-                      _entryRow(context, ref, entry, currencyCode),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-              if (board.onTrack.isNotEmpty) ...[
-                _SectionLabel('ON TRACK (${board.onTrack.length})'),
-                const SizedBox(height: 10),
-                _RowGroupCard(
-                  children: [
-                    for (final entry in board.onTrack)
-                      _entryRow(context, ref, entry, currencyCode),
-                  ],
-                ),
-              ],
+              // The app's standard AppEmptyState, no CTA button — the floating
+              // "+" below already opens the budget picker. Centred in the
+              // remaining space, clear of the "+".
               if (isEmpty)
-                _EmptyState(onTap: () => _showBudgetPicker(context, ref)),
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 110),
+                    child: Center(
+                      child: AppEmptyState(
+                        icon: Icons.pie_chart_outline_rounded,
+                        title: 'No budgets yet',
+                        message:
+                            'Tap + to set a monthly limit for a category\nand keep an eye on your spending.',
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const SliverToBoxAdapter(child: SizedBox(height: 110)),
             ],
           ),
         ),
@@ -421,61 +455,6 @@ class _RowGroupCard extends StatelessWidget {
   }
 }
 
-// ── Empty state ────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _EmptyState({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: glassSurfaceDecoration(context, radius: 20),
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: NafiaColors.brand.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 26,
-                color: NafiaColors.brand,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Add your first budget',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: context.nc.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Tap here to create a budget\nand start tracking your spending.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: context.nc.textMuted,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Budget picker (FAB / auto-open / "Budget a subcategory") ─────────────────
 
 /// "What do you want to budget?" — a whole category, or one subcategory
@@ -537,7 +516,9 @@ Future<void> _showBudgetPicker(
     noteFor: (categoryId, subId) {
       if (subId != null) {
         final limit = budgetedSubs[subId];
-        return limit == null ? null : 'Budgeted \u00b7 ${currFmt.format(limit)}';
+        return limit == null
+            ? null
+            : 'Budgeted \u00b7 ${currFmt.format(limit)}';
       }
       final limit = budgetedCategories[categoryId];
       if (limit != null) return 'Budgeted \u00b7 ${currFmt.format(limit)}';
@@ -564,9 +545,8 @@ Future<void> _showBudgetPicker(
       category: cat,
       subcategoryName: sub.name,
       currencyCode: ref.read(primaryCurrencyProvider),
-      onSubmit: (amount) => ref
-          .read(budgetsProvider.notifier)
-          .createSubcategory(sub.id, amount),
+      onSubmit: (amount) =>
+          ref.read(budgetsProvider.notifier).createSubcategory(sub.id, amount),
     );
   }
 }

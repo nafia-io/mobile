@@ -13,6 +13,7 @@ import 'package:nafia/providers/monthly_summary_provider.dart';
 import 'package:nafia/providers/categories_provider.dart';
 import 'package:nafia/providers/insights_provider.dart';
 import 'package:nafia/screens/budget_screen.dart';
+import 'package:nafia/widgets/budgets/budget_screen_skeleton.dart';
 import 'package:nafia/widgets/floating_add_button.dart';
 import 'package:nafia/widgets/top_toast.dart';
 
@@ -68,13 +69,16 @@ Widget _wrap({
   required _ControllableCategoriesNotifier categoriesNotifier,
   List<CategoryBreakdown> breakdownCategories = const [],
   List<BudgetWithSpending> subcategoryBudgets = const [],
+  bool isLoading = false,
+  bool loaded = false,
 }) {
   final budgetsState = BudgetsState(
     overview: BudgetOverview.of(
       budgetedItems,
       subcategoryBudgets: subcategoryBudgets,
     ),
-    isLoading: false,
+    isLoading: isLoading,
+    loaded: loaded,
   );
 
   return ProviderScope(
@@ -438,9 +442,50 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Add your first budget'), findsOneWidget);
+      expect(find.text('No budgets yet'), findsOneWidget);
       expect(find.textContaining('NEEDS ATTENTION'), findsNothing);
       expect(find.textContaining('ON TRACK'), findsNothing);
     },
   );
+
+  testWidgets(
+    'a refresh of a month that has no budgets keeps the empty state and its '
+    'pull indicator, never the skeleton',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          categoriesInitial: const CategoriesState(categories: [_dining]),
+          budgetedItems: const [],
+          categoriesNotifier: _ControllableCategoriesNotifier(
+            const CategoriesState(categories: [_dining]),
+          ),
+          isLoading: true,
+          loaded: true,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(BudgetScreenSkeleton), findsNothing);
+      expect(find.text('No budgets yet'), findsOneWidget);
+      expect(find.byType(RefreshIndicator), findsOneWidget);
+    },
+  );
+
+  testWidgets('the first load of a month with nothing yet shows the skeleton', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        categoriesInitial: const CategoriesState(categories: [_dining]),
+        budgetedItems: const [],
+        categoriesNotifier: _ControllableCategoriesNotifier(
+          const CategoriesState(categories: [_dining]),
+        ),
+        isLoading: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(BudgetScreenSkeleton), findsOneWidget);
+  });
 }

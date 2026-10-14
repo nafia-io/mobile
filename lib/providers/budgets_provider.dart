@@ -16,10 +16,17 @@ class BudgetsState {
   final bool isLoading;
   final String? error;
 
+  /// The selected month's budgets have come back at least once. A skeleton is
+  /// for a month with nothing to show yet; a refresh of one that has already
+  /// loaded keeps what is on screen — even "no budgets" — so the pull-to-refresh
+  /// indicator is never swapped out from under the thumb. A month switch clears it.
+  final bool loaded;
+
   const BudgetsState({
     required this.overview,
     required this.isLoading,
     this.error,
+    this.loaded = false,
   });
 
   /// Backward-compat list of budgets derived from the overview.
@@ -30,10 +37,12 @@ class BudgetsState {
     BudgetOverview? overview,
     bool? isLoading,
     String? error,
+    bool? loaded,
   }) => BudgetsState(
     overview: overview ?? this.overview,
     isLoading: isLoading ?? this.isLoading,
     error: error,
+    loaded: loaded ?? this.loaded,
   );
 }
 
@@ -49,11 +58,23 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   void _budgetChanged() =>
       unawaited(notifyDataChanged(ref, DataChange.budgetChanged));
 
+  /// The month the held overview is for (`year * 100 + month`, 0 for the
+  /// server's default). A fetch for the same one is a refresh; another is a
+  /// different query whose `loaded` starts over.
+  int? _loadedKey;
+
   Future<void> fetch({int? year, int? month}) async {
-    state = state.copyWith(isLoading: true, error: null);
+    final key = (year ?? 0) * 100 + (month ?? 0);
+    final refresh = state.loaded && _loadedKey == key;
+    state = state.copyWith(isLoading: true, error: null, loaded: refresh);
     try {
       final overview = await BudgetsApi.fetchBudgets(year: year, month: month);
-      state = state.copyWith(overview: overview, isLoading: false);
+      _loadedKey = key;
+      state = state.copyWith(
+        overview: overview,
+        isLoading: false,
+        loaded: true,
+      );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,

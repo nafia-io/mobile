@@ -38,6 +38,11 @@ class SadaqahState {
   final int page;
   final String? error;
 
+  /// The selected month's feed has come back at least once — a refresh of it
+  /// keeps what is on screen (even an empty feed) instead of going back to a
+  /// skeleton; a month switch clears it.
+  final bool loaded;
+
   const SadaqahState({
     this.total,
     this.currency = 'USD',
@@ -50,6 +55,7 @@ class SadaqahState {
     this.hasMore = false,
     this.page = 0,
     this.error,
+    this.loaded = false,
   });
 
   static SadaqahState initial() => const SadaqahState();
@@ -66,6 +72,7 @@ class SadaqahState {
     bool? hasMore,
     int? page,
     String? error,
+    bool? loaded,
     bool clearTotal = false,
   }) => SadaqahState(
     total: clearTotal ? null : (total ?? this.total),
@@ -79,6 +86,7 @@ class SadaqahState {
     hasMore: hasMore ?? this.hasMore,
     page: page ?? this.page,
     error: error,
+    loaded: loaded ?? this.loaded,
   );
 }
 
@@ -139,12 +147,14 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
         isLoadingMore: false,
         hasMore: result.hasMore,
         page: page,
+        loaded: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoadingItems: false,
         isLoadingMore: false,
         error: e.toString(),
+        loaded: true,
       );
     }
   }
@@ -165,6 +175,7 @@ class SadaqahNotifier extends Notifier<SadaqahState> {
       page: 0,
       hasMore: false,
       error: null,
+      loaded: false,
     );
     fetch();
   }

@@ -116,6 +116,8 @@ class _SubcategoryBody extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           async.when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
             loading: () => _Card(
               rows: List.generate(_kSkeletonRows, (_) => const _Row.loading()),
             ),

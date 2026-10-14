@@ -137,6 +137,10 @@ class ReportTransactionsNotifier extends Notifier<ReportTransactionsState> {
     await _load(page: 0);
   }
 
+  /// First page again, in place: the rows already held stay on screen until the new ones replace
+  /// them (a pull-to-refresh, unlike [fetch], never goes back to a skeleton).
+  Future<void> refresh() => _load(page: 0);
+
   /// Tries again after a failure: the first page again if nothing has loaded, else the page that
   /// failed. (Nothing retries on its own — a failing endpoint would be hit on every rebuild.)
   Future<void> retry() async {

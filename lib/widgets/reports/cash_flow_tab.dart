@@ -7,6 +7,7 @@ import '../../providers/insights_filter_provider.dart';
 import '../../providers/insights_provider.dart';
 import '../../providers/monthly_summary_provider.dart';
 import '../../providers/reports_provider.dart';
+import '../../utils/settled.dart';
 import '../fetch_error.dart';
 import 'cash_flow_summary_card.dart';
 import 'report_tab_body.dart';
@@ -46,15 +47,20 @@ class CashFlowTab extends ConsumerWidget {
         : null;
 
     return ReportTabBody(
-      onRefresh: () async {
-        ref.invalidate(reportFlowProvider(query));
-        ref.invalidate(monthlySnapshotProvider(snapshotQuery));
-        if (isCurrentMonth) ref.invalidate(currentMonthDebtProvider);
-      },
+      // Reloaded in place and awaited: the figures shown stay (no skeletons) and the pull
+      // indicator stays down until they have all come back.
+      onRefresh: () => Future.wait([
+        settled(ref.refresh(reportFlowProvider(query).future)),
+        settled(ref.refresh(monthlySnapshotProvider(snapshotQuery).future)),
+        if (isCurrentMonth)
+          settled(ref.refresh(currentMonthDebtProvider.future)),
+      ]),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: snapshotAsync.when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
             loading: () => const CashFlowSummaryCardSkeleton(),
             error: (_, __) => FetchErrorState(
               title: 'Could not load your monthly snapshot.',
@@ -78,6 +84,8 @@ class CashFlowTab extends ConsumerWidget {
           ),
         const SizedBox(height: 20),
         flowAsync.when(
+          skipLoadingOnRefresh: true,
+          skipLoadingOnReload: true,
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12),
             child: SankeyChartSkeleton(),

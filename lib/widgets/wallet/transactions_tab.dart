@@ -244,7 +244,9 @@ class _TransactionsTabState extends ConsumerState<TransactionsTab>
               ),
             ),
           Expanded(
-            child: txState.isLoading && txState.transactions.isEmpty
+            child: txState.isLoading &&
+                    txState.transactions.isEmpty &&
+                    !txState.loaded
                 ? const TransactionSkeletonList()
                 : (txState.error != null ||
                           widget.accountsState.error != null) &&

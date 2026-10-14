@@ -19,6 +19,12 @@ class TransactionsState {
   final int pageSize;
   final DateTime? lastFetchedAt;
 
+  /// The current query (filter + search) has come back at least once. A skeleton
+  /// is for a query with nothing to show yet; a refresh of one that has already
+  /// loaded keeps what is on screen, even when that is an empty list, so the
+  /// pull-to-refresh indicator is never swapped out from under the thumb.
+  final bool loaded;
+
   const TransactionsState({
     required this.transactions,
     required this.syncingItemIds,
@@ -31,6 +37,7 @@ class TransactionsState {
     required this.pageSize,
     this.error,
     this.lastFetchedAt,
+    this.loaded = false,
   });
 
   bool get isStale {
@@ -51,6 +58,7 @@ class TransactionsState {
     int? pageSize,
     String? error,
     DateTime? lastFetchedAt,
+    bool? loaded,
   }) => TransactionsState(
     transactions: transactions ?? this.transactions,
     syncingItemIds: syncingItemIds ?? this.syncingItemIds,
@@ -63,6 +71,7 @@ class TransactionsState {
     pageSize: pageSize ?? this.pageSize,
     error: error,
     lastFetchedAt: lastFetchedAt ?? this.lastFetchedAt,
+    loaded: loaded ?? this.loaded,
   );
 
   static TransactionsState initial() => const TransactionsState(
@@ -174,6 +183,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
       transactions: [],
       isLoading: true,
       error: null,
+      loaded: false,
     );
     _debounce = Timer(const Duration(milliseconds: 400), () {
       _loadPage(0, newFilter, state.pageSize, replace: true);
@@ -191,6 +201,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
       transactions: [],
       isLoading: true,
       error: null,
+      loaded: false,
     );
     await _loadPage(0, merged, state.pageSize, replace: true);
   }
@@ -250,6 +261,7 @@ class TransactionsNotifier extends Notifier<TransactionsState> {
         page: page,
         error: null,
         lastFetchedAt: replace ? DateTime.now() : state.lastFetchedAt,
+        loaded: replace ? true : state.loaded,
       );
     } catch (e) {
       state = state.copyWith(

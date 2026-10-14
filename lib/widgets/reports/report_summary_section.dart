@@ -92,6 +92,8 @@ class ReportSummarySection extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           async.when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
             loading: () => _SummaryCard(
               summary: null,
               flow: query.flow,
