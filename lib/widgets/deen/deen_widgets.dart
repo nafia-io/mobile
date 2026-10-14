@@ -45,9 +45,9 @@ import '../nafia_switch.dart';
 // Sub-tab enum (still public for deen_screen.dart)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Pledges were removed — a charitable commitment is better modelled as a Goal.
-// [AmanahType] still carries PLEDGE so any legacy row the API returns keeps
-// parsing; it just has no tab and never renders.
+// A charitable commitment is modelled as a Goal, so there is no Pledges tab.
+// [AmanahType] still carries PLEDGE so a legacy row the API returns keeps
+// parsing; it has no tab and never renders.
 enum AmanaSubTab { debtsOwed, loansGiven }
 
 // ─────────────────────────────────────────────────────────────────────────────

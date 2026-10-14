@@ -14,10 +14,9 @@ import '../widgets/reports/cash_flow_tab.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Reports Screen  (Cash Flow + Spending + Income tabs)
 //
-// The `/insights` destination — folds in what used to be the separate
-// Insights screen's Snapshots tab (now Cash Flow's monthly summary +
-// history). Recurring used to be a 4th tab here but now lives at its own
-// `/recurring` destination, pushed from Home like Budgets and Goals.
+// The `/insights` destination. Snapshots are Cash Flow's monthly summary +
+// history. Recurring is not a tab here: it lives at its own `/recurring`
+// destination, pushed from Home like Budgets and Goals.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class ReportsScreen extends ConsumerStatefulWidget {

@@ -7,8 +7,8 @@ import '../utils/currency_format.dart';
 /// the masjid receives its own currency with nothing converted and only Nafia's cut ever
 /// crosses a currency. That means a donor giving in some other currency needs the
 /// converted figure and the rate up front rather than meeting them on their statement.
-/// Fee figures come from the server too — the screen used to apply a hardcoded 3.5%,
-/// which could silently drift from what was actually taken.
+/// Fee figures come from the server too, so the screen never applies a hardcoded
+/// rate that could drift from what is actually taken.
 class DonationQuote {
   /// What the donor typed, in [enteredCurrency]'s minor units.
   final int enteredAmount;

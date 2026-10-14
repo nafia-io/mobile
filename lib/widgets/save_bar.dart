@@ -3,9 +3,8 @@ import '../config/theme.dart';
 
 /// A full-width primary action pinned to the bottom of a full-screen editor
 /// (Save, Create, etc.), matching the same brand button style used by
-/// `GoalFormSheet`'s submit button. Replaces the old top-AppBar `TextButton`
-/// pattern, which put the primary action in a low-visibility spot with no
-/// weight relative to the rest of the form.
+/// `GoalFormSheet`'s submit button. The primary action sits in a bar, not in a
+/// low-visibility top-AppBar `TextButton` with no weight relative to the form.
 class SaveBar extends StatelessWidget {
   final String label;
   final bool loading;

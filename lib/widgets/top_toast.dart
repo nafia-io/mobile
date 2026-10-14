@@ -82,8 +82,7 @@ const Duration kTopToastExitDuration = Duration(milliseconds: 220);
 
 // ── Internal stack management ───────────────────────────────────────────────
 //
-// Module-level, matching the single-toast version this replaced: there's
-// only ever one overlay entry / one _ToastStack for the whole app, imperatively
+// Module-level: there's only ever one overlay entry / one _ToastStack for the whole app, imperatively
 // driven from showTopToast/dismissTopToast rather than owned by any widget's
 // State — the whole point is that callers don't need a BuildContext that
 // outlives the widget that called them.

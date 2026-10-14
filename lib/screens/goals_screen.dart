@@ -216,8 +216,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 
   // ── Sheets ────────────────────────────────────────────────────────────────
 
-  /// The create flow is a full-screen route (`/goals/new`); the old sheet was one screen of three
-  /// fields and a slider. Editing a goal still opens [GoalFormSheet].
+  /// The create flow is a full-screen route (`/goals/new`). Editing a goal opens [GoalFormSheet].
   void _showCreateGoalSheet(BuildContext context, WidgetRef ref) {
     context.push('/goals/new');
   }

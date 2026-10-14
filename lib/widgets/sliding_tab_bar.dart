@@ -4,7 +4,6 @@ import 'glass_card.dart';
 
 /// A segmented control with a single pill that slides between tabs.
 ///
-/// Drop-in replacement for the old per-tab AnimatedContainer pattern.
 /// Designed for use inside header backgrounds (white-on-blue palette).
 ///
 /// ## Why this doesn't use implicit animations

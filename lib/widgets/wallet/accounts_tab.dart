@@ -1742,9 +1742,8 @@ class _SyncStatusSkeletonState extends State<_SyncStatusSkeleton>
 
 // ── Account actions sheet ────────────────────────────────────────────────────
 //
-// Replaces the old `/accounts/:id` detail screen, which just duplicated this
-// list's own hero/row info behind an extra tap. Tapping a row now opens this
-// sheet directly instead of navigating anywhere.
+// Tapping a row opens this sheet directly. There is no separate account detail
+// screen, which would only repeat this list's own hero/row info behind a tap.
 
 enum _AccountAction { rename, fix, delete }
 
@@ -2702,10 +2701,8 @@ class _AccountCardSkeletonState extends State<_AccountCardSkeleton>
   }
 }
 
-/// Replaces the old always-visible "Connect a credit card…" box that sat in
-/// place of the Credit cards section when it was empty — that section (and
-/// Cash's) is now omitted entirely rather than rendering an empty-state CTA
-/// each, and this single placeholder stands in for both when neither is
+/// An empty Credit cards (or Cash) section is omitted rather than rendering its
+/// own empty-state CTA, and this single placeholder stands in for both when neither is
 /// linked. Built on the app's shared [EmptyStatePlaceholder] shape rather
 /// than a dismissible banner or action button — the screen's own
 /// link-account FAB is already the way to act on this.

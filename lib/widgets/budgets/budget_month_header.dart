@@ -12,9 +12,8 @@ import 'budget_progress_bar.dart';
 
 import '../glass_card.dart';
 
-/// The budgets screen's headline card — replaces the old two flat
-/// "Budgeted"/"Spent" tiles with the number budgeting is actually about:
-/// what's left (or how far over), a status read, the burn-up chart, and a
+/// The budgets screen's headline card — the number budgeting is actually about
+/// (not a flat "Budgeted"/"Spent" pair): what's left (or how far over), a status read, the burn-up chart, and a
 /// pace-aware stat row that changes shape by whether [pace] describes the
 /// current, a past, or a future month.
 class BudgetMonthHeader extends StatelessWidget {

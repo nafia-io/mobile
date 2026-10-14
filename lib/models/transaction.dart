@@ -335,9 +335,8 @@ class Transaction {
 
   /// The single copy path. Every `with*` below routes through it.
   ///
-  /// These used to be five methods that each restated all nineteen fields, so
-  /// adding a twentieth meant five chances to drop it — and dropping one here
-  /// is invisible until a user toggles sadaqah on a tagged transaction and
+  /// One method restates the fields, so adding one is a single edit — a field
+  /// dropped here is invisible until a user toggles sadaqah on a tagged transaction and
   /// watches its tags disappear. A sentinel distinguishes "set this to null"
   /// from "leave it alone" for the nullable fields.
   static const _keep = Object();

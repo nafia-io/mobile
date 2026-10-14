@@ -26,9 +26,8 @@ export '../providers/auth_flow_provider.dart' show consumePostAuthRedirect;
 enum AuthMode { signIn, register }
 
 /// One curve for everything that moves with the sheet — the picture's scale and
-/// slide, and the scrim's blur and tint — in both directions. They used to differ
-/// (ease-out for the picture, ease-in-out for the scrim), so on close the picture
-/// had already scaled back while it was still blurred.
+/// slide, and the scrim's blur and tint — in both directions. With two curves
+/// the picture would scale back on close while the scrim was still blurred.
 const _kExpandCurve = Curves.easeInOutCubic;
 
 /// The login screen: the Nafia mark among the things Nafia is for, and a compact

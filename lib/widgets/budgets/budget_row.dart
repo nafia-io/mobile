@@ -11,8 +11,8 @@ import 'budget_progress_bar.dart';
 
 /// A single budgeted category row — the budgets screen's main list item.
 ///
-/// Inverts the emphasis of the old `SpendingItemCard`: the primary figure is
-/// "$X left"/"$Y over" (status-colored), not the raw spent/limit pair, since
+/// The primary figure is "$X left"/"$Y over" (status-colored), not the raw
+/// spent/limit pair, since
 /// a limit only becomes a decision once it's framed as what's left. The
 /// spent/limit pair is demoted to a muted mono sub-line.
 class BudgetRow extends StatelessWidget {

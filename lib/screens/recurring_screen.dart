@@ -13,9 +13,8 @@ import '../widgets/navigation/swipeable_tab_view.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Recurring Screen  (Upcoming + All tabs)
 //
-// The "Active Subscriptions" list used to be the 4th tab on the Reports
-// screen (`/insights?tab=recurring`). Pulled out into its own destination —
-// pushed from Home the same way Budgets and Goals are — and built like
+// The "Active Subscriptions" list is its own destination — pushed from Home
+// the same way Budgets and Goals are, not a tab on Reports — and built like
 // Wallet / Insights: the brand header banner with its sliding tab bar
 // ([PageTabHeader], here with a back button since it's pushed), over
 // swipeable tab pages.

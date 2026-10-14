@@ -6,7 +6,7 @@ import '../glass_card.dart';
 /// First-load skeleton for the budgets screen — the established 900ms,
 /// 0.3→0.7-opacity pulse over `borderLight`-filled boxes (see
 /// `TransactionSkeleton`), shaped to the new header-card + sectioned-list
-/// layout rather than the old two-flat-tiles version.
+/// layout.
 class BudgetScreenSkeleton extends StatefulWidget {
   const BudgetScreenSkeleton({super.key});
 

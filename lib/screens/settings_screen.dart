@@ -642,9 +642,8 @@ class _ProfileHeader extends ConsumerWidget {
 // Grouped card list (Connected Accounts / Notifications / ..., the
 // resources group, and the Sign Out / Delete Account group)
 //
-// Appearance (theme) used to live here as its own card — it's now in the
-// Home header's quick-settings sheet (widgets/home/quick_settings_sheet.dart)
-// instead, reached from the tune icon rather than buried in Profile.
+// Appearance (theme) is not here: it lives in the Home header's quick-settings
+// sheet (widgets/home/quick_settings_sheet.dart), reached from the tune icon.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _ProfileItemData {
@@ -812,8 +811,8 @@ class _ProfileFooter extends StatelessWidget {
   }
 }
 
-/// Replaces the old hardcoded "Premium Member" star. Nafia has no free tier
-/// and no premium upsell — every account is either subscribed or read-only —
+/// Nafia has no free tier and no premium upsell — every account is either
+/// subscribed or read-only —
 /// so this reads the real subscription state rather than naming a plan tier.
 class _MembershipChip extends StatelessWidget {
   const _MembershipChip({required this.sub});

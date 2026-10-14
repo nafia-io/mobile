@@ -35,9 +35,9 @@ const _kCtaHeight = 84.0;
 ///
 /// * **The tour** — five feature slides and, last, the join page ([JoinSlide]:
 ///   Google, Apple, or email). Its `PageView` ends at that page, so there is
-///   nothing to swipe on to: the gated steps used to sit in the same `PageView`
-///   and a swipe past the last slide landed on them with no session (the blank
-///   screen).
+///   nothing to swipe on to: the gated steps are not in the same `PageView`,
+///   because a swipe past the last slide would land on them with no session (a
+///   blank screen).
 /// * **The gated steps** — paywall, then connect a bank — shown in place of the
 ///   tour once someone is signed in, never swipeable. Reached from the tour's
 ///   own sign-up, or via `/onboarding?step=…` on a cold start. Subscribing

@@ -330,10 +330,9 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // No button any more — swiping (or the deck's own semantics action) is
-    // the only way to move on, so this is just the hint, sitting as close to
-    // the bottom as the surrounding SafeArea allows rather than leaving the
-    // gap a 52dp button used to fill.
+    // No button — swiping (or the deck's own semantics action) is the only way
+    // to move on, so this is just the hint, sitting as close to the bottom as
+    // the surrounding SafeArea allows.
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
       duration: const Duration(milliseconds: 200),
@@ -383,7 +382,7 @@ class _ReviewCard extends ConsumerWidget {
             itemId: account.itemId,
           );
 
-    // No white/bordered box here any more — ReviewCardContent paints the
+    // No white/bordered box here — ReviewCardContent paints the
     // whole card itself (its gradient hero band, then its own surface
     // colour underneath), so this is just the shadow + the clip that rounds
     // both bands into one card shape.
