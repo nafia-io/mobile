@@ -26,7 +26,7 @@ class IslamicToolsRow extends ConsumerWidget {
               title: 'Amana',
               figure: amana,
               color: context.nc.violet,
-              onTap: () => context.go('/deen'),
+              onTap: () => openDeen(context, DeenSection.amanah),
             ),
           ),
           const SizedBox(width: 10),

@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/bank_connection.dart';
 import '../providers/accounts_provider.dart';
+import '../providers/deen_tab_request_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/plaid_link_flow.dart';
 import '../widgets/accounts/add_to_wallet_sheet.dart';
@@ -147,7 +147,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         break;
       case AddToWalletChoice.recordAmanah:
         // Amanah lives in Deen: debts, payments and reminders are managed there.
-        context.go('/deen');
+        openDeen(context, DeenSection.amanah);
         break;
     }
   }

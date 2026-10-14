@@ -8,9 +8,7 @@ import '../../utils/credit_card_display.dart';
 import 'package:flutter/material.dart';
 import '../assets/asset_type_picker_sheet.dart';
 import '../accounts/account_overview_cards.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../models/account_class.dart';
 import '../../models/bank_connection.dart';
@@ -20,6 +18,7 @@ import '../../models/user_asset.dart';
 import '../../providers/accounts_provider.dart';
 import '../../providers/asset_types_provider.dart';
 import '../../providers/data_refresh.dart';
+import '../../providers/deen_tab_request_provider.dart';
 import '../../providers/net_worth_breakdown_provider.dart';
 import '../../providers/user_assets_provider.dart';
 import '../../services/plaid_link_flow.dart';
@@ -561,7 +560,6 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
             _AmanahSection(items: amanahItems),
             const SizedBox(height: 22),
           ],
-          const _SecurityNote(),
           if (disconnected.isNotEmpty) ...[
             _SectionLabel('Disconnected'),
             const SizedBox(height: 10),

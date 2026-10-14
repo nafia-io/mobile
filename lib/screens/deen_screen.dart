@@ -9,6 +9,7 @@ import '../widgets/navigation/page_tab_header.dart';
 import '../widgets/navigation/scaffold_with_nav_bar.dart';
 import '../widgets/navigation/swipeable_tab_view.dart';
 import '../models/amanah.dart';
+import '../providers/deen_tab_request_provider.dart';
 import '../widgets/deen/deen_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,14 +26,14 @@ import '../widgets/deen/deen_widgets.dart';
 // ([AmanaChrome]), pinned above the pager, and collapse/fade out as the live
 // page offset crosses from Loans (1) toward Sadaqah (2).
 
-class DeenScreen extends StatefulWidget {
+class DeenScreen extends ConsumerStatefulWidget {
   const DeenScreen({super.key});
 
   @override
-  State<DeenScreen> createState() => _DeenScreenState();
+  ConsumerState<DeenScreen> createState() => _DeenScreenState();
 }
 
-class _DeenScreenState extends State<DeenScreen>
+class _DeenScreenState extends ConsumerState<DeenScreen>
     with SingleTickerProviderStateMixin {
   static const int _kAmanaPages = 2; // pages [0, 1] are Amana sub-tabs
   static const int _kInitialPage = 2; // Sadaqah
@@ -67,7 +68,24 @@ class _DeenScreenState extends State<DeenScreen>
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: _kInitialPage);
+    // Someone sent here for a section (e.g. "Record amanah" from Wallet) lands
+    // on it; anyone else on Sadaqah, as before.
+    final requested = ref.read(deenTabRequestProvider);
+    if (requested != null) {
+      _settledPage = _pageForHeader(requested.index);
+      if (_settledPage < _kAmanaPages) _lastAmanaSub = _settledPage;
+      // Not inside initState: a provider can't be written while the tree builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(deenTabRequestProvider.notifier).clear();
+      });
+    }
+    // Already mounted (the branch is kept alive): the request arrives later.
+    ref.listenManual<DeenSection?>(deenTabRequestProvider, (_, next) {
+      if (next == null) return;
+      ref.read(deenTabRequestProvider.notifier).clear();
+      _goToPage(_pageForHeader(next.index));
+    });
+    _pageController = PageController(initialPage: _settledPage);
     _fabColorCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
@@ -130,17 +148,20 @@ class _DeenScreenState extends State<DeenScreen>
     );
   }
 
+  /// The pager page a header tab shows: "Amana" returns to the sub-page last
+  /// used there, the rest sit after the two Amana pages.
+  int _pageForHeader(int headerIndex) =>
+      headerIndex == 0 ? _lastAmanaSub : headerIndex + (_kAmanaPages - 1);
+
   void _onHeaderTabTapped(int headerIndex) {
-    _goToPage(
-      headerIndex == 0 ? _lastAmanaSub : headerIndex + (_kAmanaPages - 1),
-    );
+    _goToPage(_pageForHeader(headerIndex));
   }
 
   /// Live page position (fractional while dragging); falls back to the initial
   /// page before the controller is attached / laid out.
   double get _livePage {
-    if (!_pageController.hasClients) return _kInitialPage.toDouble();
-    return _pageController.page ?? _kInitialPage.toDouble();
+    if (!_pageController.hasClients) return _settledPage.toDouble();
+    return _pageController.page ?? _settledPage.toDouble();
   }
 
   @override

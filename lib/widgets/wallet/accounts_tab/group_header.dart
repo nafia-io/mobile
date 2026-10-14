@@ -1,6 +1,6 @@
 part of '../accounts_tab.dart';
 
-// ── Group header, ghost row and security note ─────────────────────────────────
+// ── Group header and ghost row ─────────────────────────────────────────
 
 /// One group of the list: its name, a line saying what is in it, and its
 /// subtotal — the same figure the part has in the composition card, so a group
@@ -141,71 +141,6 @@ class _DashedBorderPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedBorderPainter old) =>
       old.color != color || old.radius != radius;
-}
-
-/// "Connected securely with Plaid…" — one quiet line at the foot of the list
-/// instead of a card at the top of it. Dismissible, and remembered under the
-/// same key the old banner used, so someone who had dismissed it is not shown
-/// it again.
-class _SecurityNote extends StatefulWidget {
-  const _SecurityNote();
-
-  @override
-  State<_SecurityNote> createState() => _SecurityNoteState();
-}
-
-class _SecurityNoteState extends State<_SecurityNote> {
-  static const _prefsKey = 'dismissed_banner_accounts_plaid_security';
-  bool _dismissed = true; // hidden until the flag has been read
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) setState(() => _dismissed = prefs.getBool(_prefsKey) ?? false);
-    } catch (_) {
-      if (mounted) setState(() => _dismissed = false);
-    }
-  }
-
-  Future<void> _dismiss() async {
-    setState(() => _dismissed = true);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefsKey, true);
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_dismissed) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
-      child: Row(
-        children: [
-          Icon(Icons.shield_outlined, size: 16, color: context.nc.textMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Secured by Plaid · credentials are never stored',
-              style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
-            ),
-          ),
-          IconButton(
-            onPressed: _dismiss,
-            tooltip: 'Dismiss',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 String _bankMeta(List<_Row> rows) {
@@ -359,7 +294,7 @@ class _AmanahRow extends StatelessWidget {
         : NafiaColors.brandViolet;
     return PressableScale(
       // Amanah is edited where it lives: the Deen tab. This screen only reflects it.
-      onTap: () => context.go('/deen'),
+      onTap: () => openDeen(context, DeenSection.amanah),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
