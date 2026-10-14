@@ -368,6 +368,7 @@ Future<void> _saveFiling(
   void Function(FilingResult result)? onSaved,
   VoidCallback? onFailed,
 }) async {
+  final container = containerFor(context);
   try {
     final result = await CategoriesApi.setTransactionCategory(
       transaction.id,
@@ -387,9 +388,9 @@ Future<void> _saveFiling(
       ),
     );
     onSaved?.call(result);
-    // Budgets, Home and Insights follow; rootContainer so a closed sheet can't
+    // Budgets, Home and Insights follow; the container captured above so a closed sheet can't
     // swallow it (see [applyTransactionKind]).
-    rootContainer
+    container
         .read(dataRefreshProvider.notifier)
         .refresh(refetchTransactions: false)
         .catchError((_) {});

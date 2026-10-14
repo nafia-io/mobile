@@ -76,9 +76,7 @@ final transactionEditsProvider = Provider<TransactionEdits>((ref) {
 /// the very same container in a running app (`main.dart` hands `rootContainer`
 /// to the whole tree) and the only one left to reach.
 TransactionEdits transactionEditsFor(BuildContext context) =>
-    (context.mounted ? ProviderScope.containerOf(context) : rootContainer).read(
-      transactionEditsProvider,
-    );
+    containerFor(context).read(transactionEditsProvider);
 
 /// Subscribes [onEdit] to every published edit for as long as [ref]'s provider
 /// lives — the one line a notifier that holds transactions adds to `build`.

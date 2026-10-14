@@ -23,6 +23,7 @@ Future<bool> applyTransactionKind(
   Transaction transaction,
   KindChoice choice,
 ) async {
+  final container = containerFor(context);
   try {
     final change = await TransactionsApi.setTransactionKind(
       transaction.id,
@@ -44,15 +45,15 @@ Future<bool> applyTransactionKind(
       edits.publish(other.id, (t) => t.withKindState(other));
     }
     // A row moving in or out of sadaqah is what the Deen tab lists and totals; the
-    // sweep below refreshes Home but not that tab. (rootContainer, like every
+    // sweep below refreshes Home but not that tab. (The container captured above, like every
     // write after the request: the sheet may already be closed.)
     final nowSadaqah = change.transaction.kind == TransactionKind.sadaqah;
     if (nowSadaqah != transaction.isSadaqah) {
-      rootContainer
+      container
           .read(sadaqahProvider.notifier)
           .onTransactionSadaqahChanged(transaction, nowSadaqah);
     }
-    rootContainer
+    container
         .read(dataRefreshProvider.notifier)
         .refresh()
         .catchError((_) {});

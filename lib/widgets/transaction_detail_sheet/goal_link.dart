@@ -34,6 +34,7 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
   Future<void> _setLink(String? goalId) async {
     if (_busy || goalId == _goalId) return;
     final previous = _goalId;
+    final container = containerFor(context);
     setState(() {
       _goalId = goalId;
       _busy = true;
@@ -43,13 +44,12 @@ class _GoalLinkRowState extends ConsumerState<_GoalLinkRow> {
       await TransactionsApi.setTransactionGoalLink(widget.transaction.id, goalId);
       // Goal totals are recomputed server-side from linked transactions on
       // next read, so just invalidate rather than patching cached progress —
-      // both the old and new goal's numbers may have changed. rootContainer,
-      // not `ref` — see [applyTransactionKind]: a closed sheet must
-      // not swallow these after a write that already succeeded.
-      rootContainer.invalidate(goalsProvider);
-      if (previous != null)
-        rootContainer.invalidate(goalHistoryProvider(previous));
-      if (goalId != null) rootContainer.invalidate(goalHistoryProvider(goalId));
+      // both the old and new goal's numbers may have changed. The container, not `ref` — see
+      // [applyTransactionKind]: a closed sheet must not swallow these after a write that
+      // already succeeded.
+      container.invalidate(goalsProvider);
+      if (previous != null) container.invalidate(goalHistoryProvider(previous));
+      if (goalId != null) container.invalidate(goalHistoryProvider(goalId));
       widget.onEdit((t) => t.withGoalLink(goalId));
     } catch (_) {
       if (mounted) {

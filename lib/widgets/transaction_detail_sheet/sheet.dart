@@ -54,19 +54,11 @@ class _TransactionDetailSheetState
   /// (see api/CLAUDE.md) — so this only has to reflect it locally, at once,
   /// in the sheet and in the Wallet list, rather than wait on a round trip.
   ///
-  /// The Wallet-list patch is deferred with `Future.microtask` — **not**
-  /// merely routed through `rootContainer` instead of `ref`, which was tried
-  /// first and does not work: `rootContainer` (`services/root_container.dart`)
-  /// is handed to the app via `UncontrolledProviderScope`, so it *is* the
-  /// same container the widget tree builds against, and Riverpod's "tried to
-  /// modify a provider while the widget tree was building" assertion is keyed
-  /// off the container's build phase, not off which reference reached it.
-  /// The only real fix — the one the assertion's own message recommends — is
-  /// to run the mutation after this frame finishes, which a microtask does.
-  /// `rootContainer`, not `ref`, is still right for *that* deferred call: by
-  /// the time it runs the sheet may already be closed and disposed, and
-  /// `ref.read` on a disposed `ConsumerState` throws `StateError` where
-  /// `rootContainer.read` does not (see [applyTransactionKind]).
+  /// The Wallet-list patch is deferred with `Future.microtask`: Riverpod asserts when a provider
+  /// is modified while the widget tree is building, and that is keyed off the container's build
+  /// phase, not off which reference reached it. The container is captured first
+  /// ([containerFor]) because by the time the microtask runs the sheet may already be closed,
+  /// and `ref.read` on a disposed `ConsumerState` throws.
   /// `_tx` itself is plain local state, so setting it directly is fine.
   void _markSeenOnOpen() {
     if (!widget.markSeenOnOpen ||
@@ -74,8 +66,9 @@ class _TransactionDetailSheetState
         !ref.read(reviewModeProvider).isOn)
       return;
     _tx = _tx.withSeen(true);
+    final container = containerFor(context);
     Future.microtask(() {
-      rootContainer
+      container
           .read(transactionsProvider.notifier)
           .onTransactionSeenChanged(widget.seed.id, true);
     });

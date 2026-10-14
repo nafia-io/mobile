@@ -158,10 +158,6 @@ void main() {
     'and still patches the Wallet list',
     (tester) async {
       final tx = seed(seen: false);
-      rootContainer.read(transactionsProvider.notifier).state =
-          TransactionsState.initial().copyWith(transactions: [tx]);
-      addTearDown(() => rootContainer.invalidate(transactionsProvider));
-
       final container = ProviderContainer(
         overrides: [
           categoriesConfigProvider.overrideWith(_StubCategories.new),
@@ -169,6 +165,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      container.read(transactionsProvider.notifier).state =
+          TransactionsState.initial().copyWith(transactions: [tx]);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -196,7 +194,7 @@ void main() {
       // The deferred call did actually run and correctly patch the real
       // Wallet-list cache — not just "didn't throw".
       expect(
-        rootContainer.read(transactionsProvider).transactions.single.seen,
+        container.read(transactionsProvider).transactions.single.seen,
         isTrue,
       );
     },
