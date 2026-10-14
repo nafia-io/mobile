@@ -49,6 +49,7 @@ import '../models/user_asset.dart';
 import '../models/net_worth_breakdown.dart';
 import '../providers/monthly_summary_provider.dart' show MonthlySummary;
 import '../utils/calendar_date.dart' show formatIsoDate;
+import 'api_exception.dart';
 import 'auth_service.dart';
 import 'session_expiry_detection.dart';
 import 'session_expiry_service.dart';
@@ -505,14 +506,8 @@ class SadaqahTotal {
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 /// Extracts the `error` field from a backend JSON error body, falling back to [fallback].
-String _apiError(http.Response res, String fallback) {
-  try {
-    return (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String? ??
-        fallback;
-  } catch (_) {
-    return fallback;
-  }
-}
+String _apiError(http.Response res, String fallback) =>
+    ApiException.fromResponse(res, fallback).message;
 
 Future<Map<String, String>> _authHeaders({bool json = false}) async {
   final token = await AuthService.getToken();
@@ -822,7 +817,7 @@ class ApiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
     );
-    if (res.statusCode != 200) throw Exception('login: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'login failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (body['token'] as String, body['userId'] as String);
   }
@@ -878,7 +873,7 @@ class ApiService {
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 401 || res.statusCode == 403) return null;
     if (res.statusCode != 200)
-      throw Exception('validateSession: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'validateSession failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final userId = body['userId'] as String;
     final namesRaw = body['categoryNames'] as Map<String, dynamic>? ?? {};
@@ -938,7 +933,7 @@ class ApiService {
       body: jsonEncode({'displayName': name}),
     );
     if (res.statusCode != 200) {
-      throw Exception(_apiError(res, 'updateDisplayName'));
+      throw ApiException.fromResponse(res, 'updateDisplayName');
     }
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (
@@ -960,7 +955,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'previewPrimaryCurrency'));
+      throw ApiException.fromResponse(res, 'previewPrimaryCurrency');
     return CurrencyChangePreview.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -993,7 +988,7 @@ class ApiService {
     );
     if (res.statusCode == 409) throw CurrencyChangedElsewhereException();
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setPrimaryCurrency'));
+      throw ApiException.fromResponse(res, 'setPrimaryCurrency');
     return (jsonDecode(res.body) as Map<String, dynamic>)['primaryCurrency']
         as String;
   }
@@ -1014,7 +1009,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchCategories: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'fetchCategories failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final version = body['version'] as int;
     final categories = (body['categories'] as List)
@@ -1040,7 +1035,7 @@ class ApiService {
         'subcategoryIds': subcategoryIds,
       }),
     );
-    if (res.statusCode != 201) throw Exception('createCategory: ${res.body}');
+    if (res.statusCode != 201) throw ApiException.fromResponse(res, 'createCategory failed');
     return Category.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1054,7 +1049,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchSubcategories: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'fetchSubcategories failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (
       body['version'] as int,
@@ -1079,7 +1074,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception('putSubcategoryAssignments: ${res.body}');
+      throw ApiException.fromResponse(res, 'putSubcategoryAssignments failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (
       body['version'] as int,
@@ -1105,7 +1100,7 @@ class ApiService {
         if (color != null) 'color': color,
       }),
     );
-    if (res.statusCode != 200) throw Exception('updateCategory: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'updateCategory failed');
     return Category.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1115,7 +1110,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception('deleteCategory: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'deleteCategory failed');
   }
 
   static Future<void> reorderCategories(List<String> orderedIds) async {
@@ -1125,7 +1120,7 @@ class ApiService {
       body: jsonEncode({'ids': orderedIds}),
     );
     if (res.statusCode != 204)
-      throw Exception('reorderCategories: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'reorderCategories failed');
   }
 
   // ── Tags ───────────────────────────────────────────────────────────────
@@ -1136,7 +1131,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/tags'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchTags: ${res.statusCode}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchTags failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (body['tags'] as List)
         .map((e) => Tag.fromJson(e as Map<String, dynamic>))
@@ -1150,7 +1145,7 @@ class ApiService {
       body: jsonEncode({'name': name, if (color != null) 'color': color}),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'createTag failed'));
+      throw ApiException.fromResponse(res, 'createTag failed');
     return Tag.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1164,7 +1159,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'updateTag failed'));
+      throw ApiException.fromResponse(res, 'updateTag failed');
     return Tag.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1173,7 +1168,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/tags/$id'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception('deleteTag: ${res.statusCode}');
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteTag failed');
   }
 
   /// A full replace of the transaction's **manual** tags — the client holds the
@@ -1189,7 +1184,7 @@ class ApiService {
       body: jsonEncode({'tagIds': tagIds}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setTransactionTags failed'));
+      throw ApiException.fromResponse(res, 'setTransactionTags failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (body['tagIds'] as List).cast<String>();
   }
@@ -1199,7 +1194,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/rules'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchRules: ${res.statusCode}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchRules failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return (body['rules'] as List)
         .map((e) => Rule.fromJson(e as Map<String, dynamic>))
@@ -1228,7 +1223,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'createRule failed'));
+      throw ApiException.fromResponse(res, 'createRule failed');
     return Rule.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1252,7 +1247,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'updateRule failed'));
+      throw ApiException.fromResponse(res, 'updateRule failed');
     return Rule.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1261,7 +1256,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/rules/$id'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception('deleteRule: ${res.statusCode}');
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteRule failed');
   }
 
   static Future<void> reorderRules(List<String> orderedIds) async {
@@ -1271,7 +1266,7 @@ class ApiService {
       body: jsonEncode({'ids': orderedIds}),
     );
     if (res.statusCode != 204)
-      throw Exception('reorderRules: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'reorderRules failed');
   }
 
   /// Manually files one transaction ("applyTo: one"). The category and the
@@ -1296,7 +1291,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception('setTransactionCategory: ${res.body}');
+      throw ApiException.fromResponse(res, 'setTransactionCategory failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return FilingResult(
       categoryId: body['categoryId'] as String,
@@ -1312,7 +1307,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchCategorizationStatus: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'fetchCategorizationStatus failed');
     return CategorizationStatus.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1326,7 +1321,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200) {
-      throw Exception('fetchDeletionPreview: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'fetchDeletionPreview failed');
     }
     return DeletionPreview.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
@@ -1348,7 +1343,7 @@ class ApiService {
           'comment': comment.trim(),
       }),
     );
-    if (res.statusCode != 204) throw Exception('deleteAccount: ${res.body}');
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteAccount failed');
   }
 
   // ── Finance ────────────────────────────────────────────────────────────────
@@ -1360,7 +1355,7 @@ class ApiService {
       body: jsonEncode({'clientName': 'Nafia App'}),
     );
     _throwIfLinkLimitReached(res);
-    if (res.statusCode != 200) throw Exception('createLinkToken: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'createLinkToken failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
         as String;
   }
@@ -1373,7 +1368,7 @@ class ApiService {
     );
     _throwIfLinkLimitReached(res);
     if (res.statusCode != 200)
-      throw Exception('exchangePublicToken: ${res.body}');
+      throw ApiException.fromResponse(res, 'exchangePublicToken failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['externalId']
         as String;
   }
@@ -1392,7 +1387,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200)
-      throw Exception('createUpdateLinkToken: ${res.body}');
+      throw ApiException.fromResponse(res, 'createUpdateLinkToken failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
         as String;
   }
@@ -1408,7 +1403,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200)
-      throw Exception('confirmUpdateLink: ${res.body}');
+      throw ApiException.fromResponse(res, 'confirmUpdateLink failed');
   }
 
   /// Free (no Item, no bill) duplicate check on Plaid Link's `onSuccess` metadata, called
@@ -1425,7 +1420,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'institutionId': institutionId, 'accounts': accounts}),
     );
-    if (res.statusCode != 200) throw Exception('linkPrecheck: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'linkPrecheck failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return LinkPrecheckResult(
       status: body['status'] as String,
@@ -1449,7 +1444,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200)
-      throw Exception('createAddAccountLinkToken: ${res.body}');
+      throw ApiException.fromResponse(res, 'createAddAccountLinkToken failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['linkToken']
         as String;
   }
@@ -1465,7 +1460,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200)
-      throw Exception('confirmAddAccountLink: ${res.body}');
+      throw ApiException.fromResponse(res, 'confirmAddAccountLink failed');
   }
 
   static Future<List<LinkedItemDto>> fetchLinkedItems() async {
@@ -1474,7 +1469,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode == 404) return [];
-    if (res.statusCode != 200) throw Exception('fetchLinkedItems: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchLinkedItems failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => LinkedItemDto.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -1488,7 +1483,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/finances/sync-status'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchSyncStatus: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchSyncStatus failed');
     return SyncStatus.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1500,7 +1495,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200 && res.statusCode != 202) {
-      throw Exception('requestSync: ${res.body}');
+      throw ApiException.fromResponse(res, 'requestSync failed');
     }
   }
 
@@ -1511,7 +1506,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/finances/connections'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchConnections: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchConnections failed');
     return ConnectionsSummary.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1528,7 +1523,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchNetWorthHistory: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchNetWorthHistory failed');
     return NetWorthHistory.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1546,7 +1541,7 @@ class ApiService {
     ).replace(queryParameters: purgeHistory ? {'purgeHistory': 'true'} : null);
     final res = await _delete(uri, headers: await _authHeaders());
     if (res.statusCode != 202)
-      throw Exception('disconnectConnection: ${res.body}');
+      throw ApiException.fromResponse(res, 'disconnectConnection failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['purgeQueued']
             as bool? ??
         false;
@@ -1564,7 +1559,7 @@ class ApiService {
       '${AppConfig.baseUrl}/api/finances/accounts/$accountExternalId',
     ).replace(queryParameters: purgeHistory ? {'purgeHistory': 'true'} : null);
     final res = await _delete(uri, headers: await _authHeaders());
-    if (res.statusCode != 202) throw Exception('hideAccount: ${res.body}');
+    if (res.statusCode != 202) throw ApiException.fromResponse(res, 'hideAccount failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['purgeQueued']
             as bool? ??
         false;
@@ -1583,7 +1578,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'name': name.trim().isEmpty ? null : name.trim()}),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'renameAccount'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'renameAccount');
     return (jsonDecode(res.body) as Map<String, dynamic>)['name'] as String;
   }
 
@@ -1625,7 +1620,7 @@ class ApiService {
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200)
-      throw Exception('fetchTransactions: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchTransactions failed');
     return TransactionsDto.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1655,7 +1650,7 @@ class ApiService {
     );
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) {
-      throw Exception('fetchCategoryIcon: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'fetchCategoryIcon failed');
     }
     return (
       // Decoded as bytes: `res.body` would read an `image/*` body as Latin-1.
@@ -1679,8 +1674,8 @@ class ApiService {
       markSeen ? uri : uri.replace(queryParameters: {'markSeen': 'false'}),
       headers: await _authHeaders(),
     );
-    if (res.statusCode == 404) throw Exception('Transaction not found');
-    if (res.statusCode != 200) throw Exception('fetchTransaction: ${res.body}');
+    if (res.statusCode == 404) throw const ApiException('Transaction not found', statusCode: 404);
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchTransaction failed');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final accountName = body['accountName'] as String? ?? '';
     return Transaction.fromJson(
@@ -1722,7 +1717,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200) {
-      throw Exception(_apiError(res, 'setTransactionKind'));
+      throw ApiException.fromResponse(res, 'setTransactionKind');
     }
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     Transaction parse(Map<String, dynamic> row) => Transaction.fromJson(
@@ -1761,7 +1756,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200) {
-      throw Exception(_apiError(res, 'fetchKindCandidates'));
+      throw ApiException.fromResponse(res, 'fetchKindCandidates');
     }
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     // Purchase id → how much has already come back for it, so a further partial
@@ -1793,7 +1788,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchReviewQueue'));
+      throw ApiException.fromResponse(res, 'fetchReviewQueue');
     return ReviewQueuePage.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1811,7 +1806,7 @@ class ApiService {
       body: jsonEncode({'externalIds': externalIds, 'seen': seen}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setTransactionsSeen'));
+      throw ApiException.fromResponse(res, 'setTransactionsSeen');
     return ((jsonDecode(res.body) as Map<String, dynamic>)['remaining'] as num?)
             ?.toInt() ??
         0;
@@ -1828,7 +1823,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'acknowledgeAllReview'));
+      throw ApiException.fromResponse(res, 'acknowledgeAllReview');
     return ((jsonDecode(res.body) as Map<String, dynamic>)['remaining'] as num?)
             ?.toInt() ??
         0;
@@ -1842,7 +1837,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'mode': mode.wire}),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'setReviewMode'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'setReviewMode');
     return ReviewMode.fromWire(
       (jsonDecode(res.body) as Map<String, dynamic>)['mode'],
     );
@@ -1860,7 +1855,7 @@ class ApiService {
       body: jsonEncode({'goalId': goalId}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setTransactionGoalLink'));
+      throw ApiException.fromResponse(res, 'setTransactionGoalLink');
   }
 
   /// Sets (or clears, when [note] is null/blank) a transaction's note. Throws on failure.
@@ -1877,7 +1872,7 @@ class ApiService {
       body: jsonEncode({'note': note}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'setTransactionNote'));
+      throw ApiException.fromResponse(res, 'setTransactionNote');
   }
 
   // ── Spending ───────────────────────────────────────────────────────────────
@@ -1900,7 +1895,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception('fetchSpendingBreakdown: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchSpendingBreakdown failed');
     return SpendingBreakdown.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1925,7 +1920,7 @@ class ApiService {
     ).replace(queryParameters: params);
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch spending series'));
+      throw ApiException.fromResponse(res, 'Failed to fetch spending series');
     return SpendingSeries.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -1947,7 +1942,7 @@ class ApiService {
     ).replace(queryParameters: params);
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch daily spending'));
+      throw ApiException.fromResponse(res, 'Failed to fetch daily spending');
     return DailySpending.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -1975,7 +1970,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch report breakdown'));
+      throw ApiException.fromResponse(res, 'Failed to fetch report breakdown');
     return ReportBreakdown.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2008,7 +2003,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch report summary'));
+      throw ApiException.fromResponse(res, 'Failed to fetch report summary');
     return ReportSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2042,7 +2037,7 @@ class ApiService {
         );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) {
-      throw Exception(_apiError(res, 'Failed to fetch report transactions'));
+      throw ApiException.fromResponse(res, 'Failed to fetch report transactions');
     }
     return ReportTransactionsPage.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
@@ -2077,7 +2072,7 @@ class ApiService {
         );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch report subcategories'));
+      throw ApiException.fromResponse(res, 'Failed to fetch report subcategories');
     return ReportBreakdown.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2099,7 +2094,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch report flow'));
+      throw ApiException.fromResponse(res, 'Failed to fetch report flow');
     return ReportFlowResult.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2118,7 +2113,7 @@ class ApiService {
     ).replace(queryParameters: params);
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch budgets'));
+      throw ApiException.fromResponse(res, 'Failed to fetch budgets');
     return BudgetOverview.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2142,7 +2137,7 @@ class ApiService {
     ).replace(queryParameters: params);
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to fetch top budgets'));
+      throw ApiException.fromResponse(res, 'Failed to fetch top budgets');
     return BudgetOverview.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2167,7 +2162,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'Failed to create budget'));
+      throw ApiException.fromResponse(res, 'Failed to create budget');
     return BudgetWithSpending.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2189,7 +2184,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to update budget'));
+      throw ApiException.fromResponse(res, 'Failed to update budget');
     return BudgetWithSpending.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2205,7 +2200,7 @@ class ApiService {
     ).replace(queryParameters: {'year': '$year', 'month': '$month'});
     final res = await _delete(uri, headers: await _authHeaders());
     if (res.statusCode != 204)
-      throw Exception(_apiError(res, 'Failed to delete budget'));
+      throw ApiException.fromResponse(res, 'Failed to delete budget');
   }
 
   static Future<BudgetWithSpending> updateBudget(
@@ -2224,7 +2219,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'Failed to update budget'));
+      throw ApiException.fromResponse(res, 'Failed to update budget');
     return BudgetWithSpending.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2240,7 +2235,7 @@ class ApiService {
     ).replace(queryParameters: {'year': '$year', 'month': '$month'});
     final res = await _delete(uri, headers: await _authHeaders());
     if (res.statusCode != 204)
-      throw Exception(_apiError(res, 'Failed to delete budget'));
+      throw ApiException.fromResponse(res, 'Failed to delete budget');
   }
 
   // ── Sadaqah ────────────────────────────────────────────────────────────────
@@ -2254,7 +2249,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception('fetchSadaqahTotal: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchSadaqahTotal failed');
     return SadaqahTotal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2272,7 +2267,7 @@ class ApiService {
       },
     );
     final res = await _get(uri, headers: await _authHeaders());
-    if (res.statusCode != 200) throw Exception('fetchSadaqahFeed: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchSadaqahFeed failed');
     return SadaqahFeedPage.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2284,7 +2279,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
     );
     if (res.statusCode != 200)
-      throw Exception('setupStripePayment: ${res.body}');
+      throw ApiException.fromResponse(res, 'setupStripePayment failed');
     return StripeSetupSession.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2297,7 +2292,7 @@ class ApiService {
       body: jsonEncode({'setupIntentId': setupIntentId}),
     );
     if (res.statusCode != 200)
-      throw Exception('confirmStripeSetup: ${res.body}');
+      throw ApiException.fromResponse(res, 'confirmStripeSetup failed');
   }
 
   static Future<DonationResponse> createDonation({
@@ -2321,7 +2316,7 @@ class ApiService {
         if (fundLabel != null) 'fundLabel': fundLabel,
       }),
     );
-    if (res.statusCode != 201) throw Exception('createDonation: ${res.body}');
+    if (res.statusCode != 201) throw ApiException.fromResponse(res, 'createDonation failed');
     return DonationResponse.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2349,7 +2344,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception('createPaymentIntent: ${res.body}');
+      throw ApiException.fromResponse(res, 'createPaymentIntent failed');
     return StripePaymentIntentSession.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2364,7 +2359,7 @@ class ApiService {
       body: jsonEncode({'paymentIntentId': paymentIntentId}),
     );
     if (res.statusCode != 201)
-      throw Exception('confirmPaymentIntent: ${res.body}');
+      throw ApiException.fromResponse(res, 'confirmPaymentIntent failed');
     return DonationResponse.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2376,7 +2371,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchPaymentMethods: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchPaymentMethods failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => SavedPaymentMethod.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2391,7 +2386,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204 && res.statusCode != 200) {
-      throw Exception(_apiError(res, 'deletePaymentMethod'));
+      throw ApiException.fromResponse(res, 'deletePaymentMethod');
     }
   }
 
@@ -2400,7 +2395,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/sadaqah'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchDonations: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchDonations failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => DonationResponse.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2412,7 +2407,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchRecurringDonations: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchRecurringDonations failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => RecurringDonation.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2448,7 +2443,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception('createRecurringDonation: ${res.body}');
+      throw ApiException.fromResponse(res, 'createRecurringDonation failed');
     return RecurringDonation.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2468,7 +2463,7 @@ class ApiService {
       body: jsonEncode(body),
     );
     if (res.statusCode != 200)
-      throw Exception('updateRecurringDonation: ${res.body}');
+      throw ApiException.fromResponse(res, 'updateRecurringDonation failed');
     return RecurringDonation.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2480,7 +2475,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception('cancelRecurringDonation: ${res.body}');
+      throw ApiException.fromResponse(res, 'cancelRecurringDonation failed');
   }
 
   // ── Tax receipts and the donor's legal details ─────────────────────────────
@@ -2491,7 +2486,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/tax-receipts${year == null ? '' : '?year=$year'}'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchTaxReceipts'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchTaxReceipts');
     return TaxReceiptsPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2502,8 +2497,8 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Receipts are not available right now.'));
-    if (res.statusCode == 409) throw Exception(_apiError(res, 'Your receipt is still being prepared. Try again in a moment.'));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchTaxReceiptDownload'));
+    if (res.statusCode == 409) throw ApiException.fromResponse(res, 'Your receipt is still being prepared. Try again in a moment.');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchTaxReceiptDownload');
     return TaxReceiptDownload.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2511,13 +2506,13 @@ class ApiService {
   /// credential, and a presigned URL must not be handed an `Authorization` header it did not sign.
   static Future<List<int>> fetchSignedFile(String url) async {
     final res = await http.get(Uri.parse(url));
-    if (res.statusCode != 200) throw Exception('Could not download the receipt (${res.statusCode}).');
+    if (res.statusCode != 200) throw ApiException('Could not download the receipt (${res.statusCode}).', statusCode: res.statusCode);
     return res.bodyBytes;
   }
 
   static Future<DonorProfileResponse> fetchDonorProfile() async {
     final res = await _get(Uri.parse('${AppConfig.baseUrl}/api/donor-profile'), headers: await _authHeaders());
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchDonorProfile'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchDonorProfile');
     return DonorProfileResponse.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2548,7 +2543,7 @@ class ApiService {
       }),
     );
     if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'We can\'t verify addresses right now.'));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'saveDonorProfile'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'saveDonorProfile');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     return DonorProfile.fromJson(body['profile'] as Map<String, dynamic>);
   }
@@ -2563,7 +2558,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address search is unavailable right now.'));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'suggestAddresses'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'suggestAddresses');
     return ((jsonDecode(res.body) as Map<String, dynamic>)['suggestions'] as List<dynamic>)
         .map((e) => AddressSuggestion.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2574,7 +2569,7 @@ class ApiService {
         .replace(queryParameters: {'session': session});
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address search is unavailable right now.'));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'addressDetails'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'addressDetails');
     return PostalAddress.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2593,7 +2588,7 @@ class ApiService {
       }),
     );
     if (res.statusCode == 503) throw ReceiptsUnavailableException(_apiError(res, 'Address checking is unavailable right now.'));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'validateAddress'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'validateAddress');
     return AddressCheck.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2622,7 +2617,7 @@ class ApiService {
         'coverFees': coverFees,
       }),
     );
-    if (res.statusCode != 200) throw Exception('quoteDonation: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'quoteDonation failed');
     return DonationQuote.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2632,7 +2627,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchRoundUpsOverview: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchRoundUpsOverview failed');
     return RoundUpsOverview.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2645,7 +2640,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchRoundUpsConnectedAccounts: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchRoundUpsConnectedAccounts failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map(
           (e) => RoundUpsConnectedAccount.fromJson(e as Map<String, dynamic>),
@@ -2670,7 +2665,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 204)
-      throw Exception('configureRoundUps: ${res.body}');
+      throw ApiException.fromResponse(res, 'configureRoundUps failed');
   }
 
   static Future<void> skipNextRoundUpCharge({bool skip = true}) async {
@@ -2680,7 +2675,7 @@ class ApiService {
       body: jsonEncode({'skip': skip}),
     );
     if (res.statusCode != 204)
-      throw Exception('skipNextRoundUpCharge: ${res.body}');
+      throw ApiException.fromResponse(res, 'skipNextRoundUpCharge failed');
   }
 
   static Future<void> deactivateRoundUps() async {
@@ -2689,7 +2684,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception('deactivateRoundUps: ${res.body}');
+      throw ApiException.fromResponse(res, 'deactivateRoundUps failed');
   }
 
   /// Retries the last declined round-up charge now. Answers `SUCCEEDED`,
@@ -2700,7 +2695,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('retryRoundUpCharge: ${res.body}');
+      throw ApiException.fromResponse(res, 'retryRoundUpCharge failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['result'] as String;
   }
 
@@ -2725,7 +2720,7 @@ class ApiService {
     ).replace(queryParameters: params);
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception('fetchCharityOrganizations: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchCharityOrganizations failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => CharityOrganization.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2739,7 +2734,7 @@ class ApiService {
     final uri = Uri.parse('${AppConfig.baseUrl}/api/charity-organizations/$id');
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception('fetchCharityOrganization: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchCharityOrganization failed');
     return CharityOrganization.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2761,7 +2756,7 @@ class ApiService {
       },
     );
     final res = await _get(uri, headers: await _authHeaders());
-    if (res.statusCode != 200) throw Exception('fetchHomeSummary: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchHomeSummary failed');
     return HomeSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2775,7 +2770,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchMonthlySummary'));
+      throw ApiException.fromResponse(res, 'fetchMonthlySummary');
     return MonthlySummary.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2798,7 +2793,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception('fetchMonthlySnapshot: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchMonthlySnapshot failed');
     return MonthlySnapshot.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -2811,7 +2806,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchRecurringStreams: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchRecurringStreams failed');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (json['status'] == 'syncing') return const RecurringSyncing();
     return RecurringReady(RecurringStreamsDto.fromJson(json));
@@ -2823,7 +2818,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchUpcomingBills: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchUpcomingBills failed');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (json['status'] == 'syncing') return const RecurringSyncing();
     return RecurringReady(UpcomingBillsDto.fromJson(json));
@@ -2845,7 +2840,7 @@ class ApiService {
     ).replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'});
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200) {
-      throw Exception('fetchRecurringStreamTransactions: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchRecurringStreamTransactions failed');
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     if (json['status'] == 'syncing') return const RecurringSyncing();
@@ -2866,7 +2861,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoals'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchGoals');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => Goal.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2917,7 +2912,7 @@ class ApiService {
           },
       }),
     );
-    if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoal'));
+    if (res.statusCode != 201) throw ApiException.fromResponse(res, 'createGoal');
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2928,7 +2923,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/outlook'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalOutlook'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchGoalOutlook');
     return GoalOutlook.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2940,7 +2935,7 @@ class ApiService {
           .replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalUpcoming'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchGoalUpcoming');
     return OutlookUpcomingPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2951,7 +2946,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode(request.toJson()),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'previewGoal'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'previewGoal');
     return GoalPreview.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -2962,7 +2957,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/earmarks'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchAccountEarmarks'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchAccountEarmarks');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => AccountEarmark.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -2979,7 +2974,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/set-aside').replace(queryParameters: q.isEmpty ? null : q),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchSetAside'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchSetAside');
     return SetAside.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3019,7 +3014,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode(body),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'updateGoal'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'updateGoal');
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3028,7 +3023,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/$id'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoal'));
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteGoal');
   }
 
   static Future<List<GoalMonthlyContribution>> fetchGoalHistory(
@@ -3043,7 +3038,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchGoalHistory'));
+      throw ApiException.fromResponse(res, 'fetchGoalHistory');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => GoalMonthlyContribution.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -3069,7 +3064,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'createGoalSpend'));
+      throw ApiException.fromResponse(res, 'createGoalSpend');
     return GoalLinkedTransaction.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3083,7 +3078,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception(_apiError(res, 'deleteGoalSpend'));
+      throw ApiException.fromResponse(res, 'deleteGoalSpend');
   }
 
   // ── Amanah ─────────────────────────────────────────────────────────────────
@@ -3093,7 +3088,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/amanah'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception('fetchAmanah: ${res.body}');
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchAmanah failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => AmanahRecord.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -3107,7 +3102,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200) {
-      throw Exception('fetchAmanahSummary: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchAmanahSummary failed');
     }
     return AmanahSummary.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
@@ -3139,7 +3134,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'createAmanah failed'));
+      throw ApiException.fromResponse(res, 'createAmanah failed');
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3153,7 +3148,7 @@ class ApiService {
         if (targetDate != null) 'targetDate': formatIsoDate(targetDate),
       }),
     );
-    if (res.statusCode != 201) throw Exception(_apiError(res, 'createGoalForDebt'));
+    if (res.statusCode != 201) throw ApiException.fromResponse(res, 'createGoalForDebt');
     return Goal.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3163,7 +3158,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$amanahId/payments'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchAmanahPayments'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchAmanahPayments');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => AmanahPayment.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -3189,7 +3184,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'updateAmanah failed'));
+      throw ApiException.fromResponse(res, 'updateAmanah failed');
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3199,7 +3194,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'markAmanahPaid failed'));
+      throw ApiException.fromResponse(res, 'markAmanahPaid failed');
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3210,7 +3205,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'markAmanahUnpaid failed'));
+      throw ApiException.fromResponse(res, 'markAmanahUnpaid failed');
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3223,7 +3218,7 @@ class ApiService {
       body: jsonEncode({'amount': amount, if (paidOn != null) 'paidOn': formatIsoDate(paidOn)}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'contributeAmanah failed'));
+      throw ApiException.fromResponse(res, 'contributeAmanah failed');
     return AmanahRecord.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3233,7 +3228,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/amanah/$amanahId/payments/${Uri.encodeComponent(paymentId)}'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteAmanahPayment'));
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteAmanahPayment');
   }
 
   /// `GET /api/goals/{id}/contributions` — everything that went into a goal, newest first, a page at a time.
@@ -3245,7 +3240,7 @@ class ApiService {
           .replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'}),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalContributions'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchGoalContributions');
     return GoalContributionsPage.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3257,7 +3252,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'amount': amount, if (date != null) 'date': formatIsoDate(date), if (note != null) 'note': note}),
     );
-    if (res.statusCode != 201) throw Exception(_apiError(res, 'addGoalContribution'));
+    if (res.statusCode != 201) throw ApiException.fromResponse(res, 'addGoalContribution');
     return GoalContribution.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3266,7 +3261,7 @@ class ApiService {
       Uri.parse('${AppConfig.baseUrl}/api/goals/${Uri.encodeComponent(goalId)}/contributions/${Uri.encodeComponent(contributionId)}'),
       headers: await _authHeaders(),
     );
-    if (res.statusCode != 204) throw Exception(_apiError(res, 'deleteGoalContribution'));
+    if (res.statusCode != 204) throw ApiException.fromResponse(res, 'deleteGoalContribution');
   }
 
   /// Whether the optional goal emails are on, read off `/auth/me` (on when the server doesn't say).
@@ -3274,7 +3269,7 @@ class ApiService {
     final res = await http
         .get(Uri.parse('${AppConfig.baseUrl}/api/auth/me?categoriesVersion=0'), headers: await _authHeaders())
         .timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchGoalEmailsEnabled'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchGoalEmailsEnabled');
     return (jsonDecode(res.body) as Map<String, dynamic>)['goalEmailsEnabled'] as bool? ?? true;
   }
 
@@ -3285,7 +3280,7 @@ class ApiService {
       headers: await _authHeaders(json: true),
       body: jsonEncode({'enabled': enabled}),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'setGoalEmailsEnabled'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'setGoalEmailsEnabled');
     return (jsonDecode(res.body) as Map<String, dynamic>)['enabled'] as bool? ?? enabled;
   }
 
@@ -3295,7 +3290,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception(_apiError(res, 'deleteAmanah failed'));
+      throw ApiException.fromResponse(res, 'deleteAmanah failed');
   }
 
   // ── Manual assets ────────────────────────────────────────────────────────
@@ -3309,7 +3304,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchAssetTypes failed'));
+      throw ApiException.fromResponse(res, 'fetchAssetTypes failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => AssetTypeOption.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -3323,7 +3318,7 @@ class ApiService {
     );
     final res = await _get(uri, headers: await _authHeaders());
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchUserAssets failed'));
+      throw ApiException.fromResponse(res, 'fetchUserAssets failed');
     return (jsonDecode(res.body) as List<dynamic>)
         .map((e) => UserAsset.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -3348,7 +3343,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201)
-      throw Exception(_apiError(res, 'createUserAsset failed'));
+      throw ApiException.fromResponse(res, 'createUserAsset failed');
     return UserAsset.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3370,7 +3365,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'updateUserAsset failed'));
+      throw ApiException.fromResponse(res, 'updateUserAsset failed');
     return UserAsset.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3394,7 +3389,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'disposeUserAsset failed'));
+      throw ApiException.fromResponse(res, 'disposeUserAsset failed');
     return UserAsset.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3405,7 +3400,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception(_apiError(res, 'deleteUserAsset failed'));
+      throw ApiException.fromResponse(res, 'deleteUserAsset failed');
   }
 
   /// `GET /finances/net-worth/breakdown` — Home's tappable net worth hero.
@@ -3415,7 +3410,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchNetWorthBreakdown failed'));
+      throw ApiException.fromResponse(res, 'fetchNetWorthBreakdown failed');
     return NetWorthBreakdown.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3431,7 +3426,7 @@ class ApiService {
         queryParameters: platform == null ? null : {'platform': platform},
       ),
     );
-    if (res.statusCode != 200) throw Exception(_apiError(res, 'fetchOffering'));
+    if (res.statusCode != 200) throw ApiException.fromResponse(res, 'fetchOffering');
     return Offering.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
@@ -3441,7 +3436,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'fetchSubscriptionStatus'));
+      throw ApiException.fromResponse(res, 'fetchSubscriptionStatus');
     return SubscriptionState.fromStatusJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3462,7 +3457,7 @@ class ApiService {
           : jsonEncode({'provider': provider, 'token': token}),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'purchaseSubscription'));
+      throw ApiException.fromResponse(res, 'purchaseSubscription');
     return SubscriptionState.fromStatusJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3474,7 +3469,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'cancelSubscription'));
+      throw ApiException.fromResponse(res, 'cancelSubscription');
     return SubscriptionState.fromStatusJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3486,7 +3481,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception(_apiError(res, 'retrySubscriptionPayment'));
+      throw ApiException.fromResponse(res, 'retrySubscriptionPayment');
   }
 
   // ── Notifications ──────────────────────────────────────────────────────────
@@ -3510,7 +3505,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 204)
-      throw Exception('registerDevice: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'registerDevice failed');
   }
 
   static Future<void> unregisterDevice(String deviceId) async {
@@ -3519,7 +3514,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204)
-      throw Exception('unregisterDevice: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'unregisterDevice failed');
   }
 
   static Future<NotificationPreferences> fetchNotificationPreferences() async {
@@ -3528,7 +3523,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchNotificationPreferences: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchNotificationPreferences failed');
     return NotificationPreferences.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3543,7 +3538,7 @@ class ApiService {
       body: jsonEncode(prefs.toJson()),
     );
     if (res.statusCode != 204)
-      throw Exception('updateNotificationPreferences: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'updateNotificationPreferences failed');
   }
 
   /// What the server has decided to say to this user right now: not dismissed, not
@@ -3555,7 +3550,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchNotificationFeed: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchNotificationFeed failed');
     return NotificationFeedDto.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3576,7 +3571,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('fetchNotificationHistory: ${res.body}');
+      throw ApiException.fromResponse(res, 'fetchNotificationHistory failed');
     return NotificationHistoryDto.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
@@ -3590,7 +3585,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204) {
-      throw Exception('markNotificationsRead: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'markNotificationsRead failed');
     }
   }
 
@@ -3603,7 +3598,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204 && res.statusCode != 404) {
-      throw Exception('dismissNotification: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'dismissNotification failed');
     }
   }
 
@@ -3618,7 +3613,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 204 && res.statusCode != 404) {
-      throw Exception('markNotificationRead: ${res.statusCode}');
+      throw ApiException.fromResponse(res, 'markNotificationRead failed');
     }
   }
 
@@ -3630,7 +3625,7 @@ class ApiService {
       headers: await _authHeaders(),
     );
     if (res.statusCode != 200)
-      throw Exception('sendTestNotification: ${res.body}');
+      throw ApiException.fromResponse(res, 'sendTestNotification failed');
     return (jsonDecode(res.body) as Map<String, dynamic>)['delivered'] as int;
   }
 }

@@ -200,6 +200,13 @@ class AuthFlow {
           return AuthVerificationRequired(_codeFrom(body));
         }
       }
+      if (res.statusCode == 429) {
+        final body = _errorBody(res);
+        final seconds =
+            (body['retryAfterSeconds'] as num?)?.toInt() ??
+            int.tryParse(res.headers['retry-after'] ?? '');
+        return AuthFailed(_throttledMessage(seconds));
+      }
       if (res.statusCode == 401 || res.statusCode == 403) {
         return const AuthFailed('Invalid email or password');
       }
@@ -209,6 +216,17 @@ class AuthFlow {
     } catch (e) {
       return _networkFailure(e, 'Something went wrong. Please try again.')!;
     }
+  }
+
+  /// A sign-in the server has paused for this account. Whole minutes, rounded up, because
+  /// "try again in 540 seconds" is not how anyone counts.
+  static String _throttledMessage(int? seconds) {
+    if (seconds == null || seconds <= 0) {
+      return 'Too many sign-in attempts. Please try again later.';
+    }
+    final minutes = (seconds + 59) ~/ 60;
+    return 'Too many sign-in attempts. Please try again in '
+        '$minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
   }
 
   /// What can be refused before anything goes over the network.

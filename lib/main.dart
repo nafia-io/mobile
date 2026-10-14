@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -8,6 +9,7 @@ import 'config/app_config.dart';
 import 'config/theme.dart';
 import 'providers/theme_provider.dart';
 import 'router/app_router.dart';
+import 'services/persistent_http_client.dart';
 import 'services/root_container.dart';
 import 'services/startup_prefetch.dart';
 import 'services/timezone_service.dart';
@@ -27,7 +29,13 @@ import 'firebase_options.dart';
 @pragma('vm:entry-point')
 Future<void> _firebaseBackgroundHandler(RemoteMessage message) async {}
 
-Future<void> main() async {
+/// Every request in the app goes through one client with connection reuse and a timeout; see
+/// [PersistentHttpClient]. The zone it is installed in must be the one that calls `runApp`.
+final _httpClient = PersistentHttpClient();
+
+Future<void> main() => http.runWithClient(_main, () => _httpClient);
+
+Future<void> _main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // A Firebase init failure (missing config, no network on first launch)

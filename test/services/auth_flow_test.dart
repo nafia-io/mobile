@@ -216,6 +216,40 @@ void main() {
       expect(saved, isEmpty);
     });
 
+    test('a throttled account is told how long to wait, not that the server is down', () async {
+      final f = flow(
+        (_) async => http.Response(
+          jsonEncode({
+            'error': 'Too many sign-in attempts. Please try again later',
+            'code': 'LOGIN_THROTTLED',
+            'retryAfterSeconds': 540,
+          }),
+          429,
+          headers: {'content-type': 'application/json', 'retry-after': '540'},
+        ),
+      );
+
+      final o = await f.login('a@b.com', 'password1');
+
+      expect(failed(o).message, 'Too many sign-in attempts. Please try again in 9 minutes.');
+      expect(saved, isEmpty);
+    });
+
+    test('a throttle under a minute rounds up to one minute', () async {
+      final f = flow(
+        (_) async => http.Response(
+          jsonEncode({'error': 'x', 'code': 'LOGIN_THROTTLED', 'retryAfterSeconds': 20}),
+          429,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      expect(
+        failed(await f.login('a@b.com', 'password1')).message,
+        'Too many sign-in attempts. Please try again in 1 minute.',
+      );
+    });
+
     test('any other 403 on login is still just wrong credentials', () async {
       final o = await flow(
         (_) async => json(403, {'error': 'no'}),
