@@ -1631,24 +1631,27 @@ class ApiService {
     );
   }
 
-  /// `GET /api/icons/categories/{subcategoryId}` — the SVG a row draws when it
-  /// has no merchant logo. Null when this server ships no icon for that id
-  /// (404), which is an answer, not a failure; anything else throws so the
-  /// caller can tell "there is no icon" from "I couldn't reach one".
+  /// The SVG a row draws when it has no merchant logo, read straight from the
+  /// public `assets` bucket (`<assets>/categories/{subcategoryId}.svg`), not
+  /// through the API: it is the same file for everyone and needs no session.
+  /// Null when no icon is published for that id (404), which is an answer, not
+  /// a failure; anything else throws so the caller can tell "there is no icon"
+  /// from "I couldn't reach one".
   ///
-  /// [version] is the icon-set version the file was served from
-  /// (`X-Icon-Set-Version`, the number `revisions.icons` reports). Null when a
-  /// proxy stripped it or the server predates it — the cache then trusts the
-  /// version it already holds.
+  /// [version] is the icon-set version the file belongs to — the number
+  /// `revisions.icons` reports, written onto the object when the assets repo
+  /// synced it and returned by the store as `x-amz-meta-icon-set-version`. Null when a
+  /// proxy stripped it — the cache then trusts the version it already holds.
   static Future<({String svg, int? version})?> fetchCategoryIcon(
     String subcategoryId,
   ) async {
-    final res = await _get(
+    // Plain `http.get`: nothing here is the user's, so no token goes with it
+    // and a 401 elsewhere is not this request's business.
+    final res = await http.get(
       Uri.parse(
-        '${AppConfig.baseUrl}/api/icons/categories/'
-        '${Uri.encodeComponent(subcategoryId)}',
+        '${AppConfig.assetsBaseUrl}/categories/'
+        '${Uri.encodeComponent(subcategoryId)}.svg',
       ),
-      headers: await _authHeaders(),
     );
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) {
@@ -1657,7 +1660,7 @@ class ApiService {
     return (
       // Decoded as bytes: `res.body` would read an `image/*` body as Latin-1.
       svg: utf8.decode(res.bodyBytes),
-      version: int.tryParse(res.headers['x-icon-set-version'] ?? ''),
+      version: int.tryParse(res.headers['x-amz-meta-icon-set-version'] ?? ''),
     );
   }
 

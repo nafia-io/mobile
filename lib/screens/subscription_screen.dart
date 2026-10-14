@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -81,8 +82,20 @@ enum SubscriptionMoment {
 /// Buying is the payoff of that picture: the crescent waxes to a full moon, the ring
 /// of 29 days lights up, the headline turns to a welcome, and only then does the
 /// screen leave.
+///
+/// **It never scrolls**: every line of it is on screen at once. The moon takes whatever
+/// height the copy leaves (smaller on a short phone), and if the copy itself is taller
+/// than the room — a large text size, a landscape phone — it is scaled to fit rather
+/// than made to scroll. **And it is never still**: while it rests, the stars twinkle,
+/// a shooting star crosses the sky once a loop, the moon floats and breathes with a
+/// glint walking round its ring of days, and the button's glow swells and settles. That
+/// stops under the system's reduce-motion, and a purchase takes the moon over.
 class SubscriptionScreen extends ConsumerStatefulWidget {
-  const SubscriptionScreen({super.key});
+  const SubscriptionScreen({super.key, this.ambient = true});
+
+  /// Whether the resting motion plays. On by default; off for a test, because a loop
+  /// that never ends means `pumpAndSettle` never returns.
+  final bool ambient;
 
   @override
   ConsumerState<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -98,12 +111,14 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
   static const _hold = Duration(milliseconds: 500);
   static const _settle = Duration(milliseconds: 700);
 
+  /// The resting motion's clock: one slow loop (see [HilalMoon] / [HilalSky] for what
+  /// rides on it — each part is a whole number of cycles per loop, so it has no seam).
+  static const _ambientLoop = Duration(seconds: 16);
+
   late final AnimationController _entrance;
+  late final AnimationController _ambient;
   late final AnimationController _waxCtl;
   late final AnimationController _sweepCtl;
-
-  /// 0 → the copy for the state, 1 → the welcome that follows a purchase.
-  late final AnimationController _swapCtl;
 
   bool _busy = false;
   bool _celebrating = false;
@@ -127,12 +142,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..forward();
+    _ambient = AnimationController(vsync: this, duration: _ambientLoop);
     _waxCtl = AnimationController(vsync: this, value: w);
     _sweepCtl = AnimationController(vsync: this, value: s);
-    _swapCtl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 780),
-    );
     Future.microtask(() {
       if (!mounted) return;
       ref.read(subscriptionProvider.notifier).refresh();
@@ -141,11 +153,23 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce-motion is read from the context, so it cannot be decided in initState.
+    final play = widget.ambient && !MediaQuery.disableAnimationsOf(context);
+    if (play && !_ambient.isAnimating) {
+      _ambient.repeat();
+    } else if (!play && _ambient.isAnimating) {
+      _ambient.stop();
+    }
+  }
+
+  @override
   void dispose() {
+    _ambient.dispose();
     _entrance.dispose();
     _waxCtl.dispose();
     _sweepCtl.dispose();
-    _swapCtl.dispose();
     super.dispose();
   }
 
@@ -164,13 +188,12 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     child: SlideTransition(position: _rise(s, e), child: child),
   );
 
-  /// Fades [child] away as the purchase plays, and stops it being pressed.
+  /// Stops [child] being pressed while the purchase plays. It stays exactly where
+  /// it is, at full strength — nothing dims or fades as the moon fills; the moon is
+  /// the one thing that moves.
   Widget _leaves(Widget child) => IgnorePointer(
     ignoring: _celebrating,
-    child: ExcludeSemantics(
-      excluding: _celebrating,
-      child: FadeTransition(opacity: ReverseAnimation(_swapCtl), child: child),
-    ),
+    child: ExcludeSemantics(excluding: _celebrating, child: child),
   );
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -208,9 +231,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     if (still) {
       _waxCtl.value = 1;
       _sweepCtl.value = 1;
-      _swapCtl.value = 1;
     } else {
-      _swapCtl.forward();
       try {
         await Future.wait([
           _waxCtl
@@ -321,106 +342,128 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     });
   }
 
+  /// What the copy and the buttons need, top to bottom, at the design's own sizes —
+  /// the moon is given whatever is left of the screen. Estimates, not measurements:
+  /// the scale-to-fit in [_body] is what guarantees nothing is cut off, these only
+  /// decide how large the moon can be drawn.
+  static const _headlineH = 160.0; // eyebrow, two-line headline, two-line body
+  static const _gap = 20.0;
+  static const _duaH = 14.0 + 58.0; // gap, the Arabic and its translation
+  static const _actionsH = 64.0 + 44.0 + 8.0; // button, "Not now", bottom
+  static const _closeRow = 48.0;
+
   @override
   Widget build(BuildContext context) {
     final sub = ref.watch(subscriptionProvider);
     final offering = ref.watch(offeringProvider).value;
     final now = DateTime.now().toUtc();
-    final inset = MediaQuery.paddingOf(context).top;
-    // The moon sits lower, and a little larger, the taller the phone — what the
-    // copy needs does not grow with it, so without this the lower half is bare.
-    final screenH = MediaQuery.sizeOf(context).height;
-    final k = (screenH / 844).clamp(0.88, 1.15);
-    final moonY = (screenH * 0.235).clamp(150.0, 250.0);
-    // From the top of the scrolling area down to just under the moon's ring.
-    final moonZone = (moonY + 122 * k - (inset + 56)).clamp(8.0, 500.0);
+    final mq = MediaQuery.of(context);
+    final inset = mq.padding.top;
+    final avail = mq.size.height - inset - mq.padding.bottom;
 
     final loading = sub.unknown && sub.error == null;
     final failed = sub.unknown && sub.error != null;
     final moment = _frozen ?? SubscriptionMoment.of(sub, now);
     if (!loading && !failed) _syncMoon(moment);
 
+    // The moon is drawn as large as the screen allows: 124 design units to its ring,
+    // 10 of margin above, and everything the copy needs below. A tall phone gets it a
+    // little bigger (it has the room); a short one gets it smaller rather than
+    // pushing the copy off the bottom.
+    final lapsed =
+        moment == SubscriptionMoment.ended || moment == SubscriptionMoment.none;
+    final cardH = switch (moment) {
+      SubscriptionMoment.ended => 2 * 54.0 + 16,
+      _ => 3 * 46.0 + 16,
+    };
+    final below =
+        _headlineH + _gap + cardH + (lapsed ? _duaH : 0) + _actionsH + 24;
+    final k = ((avail - below - 10) / 248).clamp(0.6, 1.15);
+    final moonY = inset + 10 + 124 * k;
+    // Where the copy starts: just under the moon's ring.
+    final moonBottom = moonY + 124 * k + 4;
+    final gapBelowClose = (moonBottom - inset - _closeRow).clamp(0.0, 600.0);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0A1128),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: HilalSky(moonCenterY: moonY, scale: k),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _staggered(
-                0,
-                0.5,
-                HilalMoon(
-                  waxing: _waxCtl,
-                  sweep: _sweepCtl,
-                  centerY: moonY,
+      // A fixed composition cannot honour a very large text size without pushing the
+      // button off the screen, so it stops at 1.15 — the paywall's own rule.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0A1128),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: HilalSky(
+                  moonCenterY: moonY,
                   scale: k,
+                  ambient: widget.ambient ? _ambient : null,
                 ),
               ),
-            ),
-            SafeArea(
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 4, 8, 0),
-                      child: _leaves(
-                        IconButton(
-                          onPressed: () => popOrGoHome(context),
-                          tooltip: 'Close',
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white70,
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _staggered(
+                  0,
+                  0.5,
+                  HilalMoon(
+                    waxing: _waxCtl,
+                    sweep: _sweepCtl,
+                    ambient: widget.ambient ? _ambient : null,
+                    centerY: moonY,
+                    scale: k,
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: _closeRow,
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 4, 8, 0),
+                          child: _leaves(
+                            IconButton(
+                              onPressed: () => popOrGoHome(context),
+                              tooltip: 'Close',
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white70,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: CustomScrollView(
-                      slivers: [
-                        // Fills the room that is left, so the copy can spread
-                        // down it rather than hang from the moon; scrolls when a
-                        // short phone has no room to spare.
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
-                            child: loading
-                                ? _loadingBody(moonZone)
-                                : failed
-                                ? _failedBody(moonZone)
-                                : AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 320),
-                                    child: KeyedSubtree(
-                                      key: ValueKey(moment),
-                                      child: _body(
-                                        moment,
-                                        sub,
-                                        offering,
-                                        moonZone,
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ],
+                    SizedBox(height: gapBelowClose),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
+                        child: loading
+                            ? _loadingBody()
+                            : failed
+                            ? _failedBody()
+                            : AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 320),
+                                child: KeyedSubtree(
+                                  key: ValueKey(moment),
+                                  child: _body(moment, sub, offering),
+                                ),
+                              ),
+                      ),
                     ),
-                  ),
-                  if (!loading && !failed) ..._actions(moment, sub, offering),
-                  const SizedBox(height: 8),
-                ],
+                    if (!loading && !failed) ..._actions(moment, sub, offering),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -437,9 +480,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
       SubscriptionMoment.ended => (
         eyebrow: 'JAZAKALLAHU KHAIRAN',
         headline: 'Your subscription\nhas ended',
-        body:
-            'Nafia is now view-only. Everything you’ve built is safe, '
-            'and still yours to browse.',
+        body: 'Nafia is view-only for now. Everything you’ve built is safe.',
         eyebrowColor: null,
       ),
       SubscriptionMoment.none => (
@@ -508,30 +549,41 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     SubscriptionMoment moment,
     SubscriptionState sub,
     Offering? offering,
-    double moonZone,
   ) {
     final lapsed =
         moment == SubscriptionMoment.ended || moment == SubscriptionMoment.none;
-    // Equal give above, between and below, so a calm state (nothing to buy, a
-    // short card) is spread down the screen instead of ending halfway.
-    return Column(
-      children: [
-        SizedBox(height: moonZone),
-        const Spacer(),
-        _staggered(0.10, 0.5, _headlineBlock(moment, sub)),
-        const SizedBox(height: 22),
-        const Spacer(),
-        _staggered(
-          0.30,
-          0.75,
-          _leaves(lapsed ? _benefits() : _details(moment, sub)),
+    // The copy spread down the room it has: equal give above, between and below, so a
+    // calm state (nothing to buy, a short card) is not left hanging from the moon —
+    // and, if it is ever taller than the room, scaled down to fit rather than scrolled.
+    return LayoutBuilder(
+      builder: (context, c) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: c.maxWidth,
+            maxWidth: c.maxWidth,
+            minHeight: c.maxHeight,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _staggered(0.10, 0.5, _headlineBlock(moment, sub)),
+              _staggered(
+                0.30,
+                0.75,
+                _leaves(
+                  moment == SubscriptionMoment.ended
+                      ? _viewOnly()
+                      : lapsed
+                      ? _benefits()
+                      : _details(moment, sub),
+                ),
+              ),
+              if (lapsed) _staggered(0.5, 0.9, _leaves(_dua())),
+            ],
+          ),
         ),
-        if (lapsed) ...[
-          const SizedBox(height: 16),
-          _staggered(0.5, 0.9, _leaves(_dua())),
-        ],
-        const Spacer(),
-      ],
+      ),
     );
   }
 
@@ -574,21 +626,30 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
 
     final c = _copy(moment, sub);
     final w = _welcome(moment);
+    // A straight swap, no cross-fade: both are laid out all the time (so the block
+    // never changes height and nothing below it moves) and one is simply shown.
+    final welcoming = _celebrating && w != null;
     return Stack(
       alignment: Alignment.topCenter,
       children: [
-        ExcludeSemantics(
-          excluding: _celebrating,
-          child: FadeTransition(
-            opacity: ReverseAnimation(_swapCtl),
+        Visibility(
+          visible: !welcoming,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: ExcludeSemantics(
+            excluding: welcoming,
             child: copy(c.eyebrow, c.headline, c.body, c.eyebrowColor),
           ),
         ),
         if (w != null)
-          ExcludeSemantics(
-            excluding: !_celebrating,
-            child: FadeTransition(
-              opacity: _swapCtl,
+          Visibility(
+            visible: welcoming,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: ExcludeSemantics(
+              excluding: !welcoming,
               child: copy(w.eyebrow, w.headline, w.body, null),
             ),
           ),
@@ -596,9 +657,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     );
   }
 
-  Widget _loadingBody(double moonZone) => Column(
+  Widget _loadingBody() => Column(
     children: [
-      SizedBox(height: moonZone),
       for (final (sample, style, w) in [
         ('JAZAKALLAHU KHAIRAN', OnboardingText.eyebrow, 0.5),
         (
@@ -606,7 +666,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
           OnboardingText.headline(fontSize: 32).copyWith(height: 38 / 32),
           0.8,
         ),
-        ('Nafia is now view-only, and safe', OnboardingText.subtitle, 0.9),
+        ('Nafia is view-only for now', OnboardingText.subtitle, 0.9),
       ]) ...[
         SkeletonText(
           style: style,
@@ -622,9 +682,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     ],
   );
 
-  Widget _failedBody(double moonZone) => Column(
+  Widget _failedBody() => Column(
     children: [
-      SizedBox(height: moonZone),
       Text(
         'Couldn’t load your subscription',
         textAlign: TextAlign.center,
@@ -677,7 +736,19 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     ),
   );
 
-  /// What a lapsed subscription gets back.
+  /// What an ended subscription means, in two lines: what is still theirs, and that
+  /// everything else is one tap away. Deliberately not a list of what renewing "lets
+  /// you do" — that reads as a feature tour for an app they already know; this is a
+  /// door that is shut, and the way to open it.
+  Widget _viewOnly() => _card([
+    _row(Icons.visibility_outlined, 'Browse everything you’ve built'),
+    _row(
+      Icons.lock_outline_rounded,
+      'Everything else resumes the moment you renew',
+    ),
+  ]);
+
+  /// For someone who has never subscribed.
   Widget _benefits() => _card([
     _row(Icons.add_rounded, 'Add and edit transactions'),
     _row(Icons.track_changes_rounded, 'Set budgets and goals'),
@@ -712,8 +783,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
     ]);
   }
 
-  Widget _row(IconData icon, String label, {String? value}) => SizedBox(
-    height: 46,
+  Widget _row(IconData icon, String label, {String? value}) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 46),
     child: Row(
       children: [
         Container(
@@ -730,14 +801,17 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: value == null
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.78),
-              fontSize: 14.5,
-              fontWeight: value == null ? FontWeight.w600 : FontWeight.w500,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: value == null
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.78),
+                fontSize: 14.5,
+                fontWeight: value == null ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -862,11 +936,33 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
 
   /// The price rides on the button; with no offering yet there is no price to name,
   /// so it just says what it does.
-  Widget _cta(String verb, String? price, VoidCallback onTap) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: NafiaShadows.brandGlow(),
-    ),
+  Widget _cta(
+    String verb,
+    String? price,
+    VoidCallback onTap,
+  ) => AnimatedBuilder(
+    // The glow swells and settles on the slow loop — the one thing on the screen
+    // that is asking to be pressed. A still glow under reduce-motion / in a test.
+    animation: widget.ambient ? _ambient : const AlwaysStoppedAnimation(0.0),
+    builder: (context, child) {
+      final breath = widget.ambient
+          ? 0.5 + 0.5 * math.sin(2 * math.pi * 4 * _ambient.value)
+          : 0.0;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            ...NafiaShadows.brandGlow(),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.06 + 0.16 * breath),
+              blurRadius: 14 + 16 * breath,
+              spreadRadius: 0.5 + 1.5 * breath,
+            ),
+          ],
+        ),
+        child: child,
+      );
+    },
     child: SizedBox(
       width: double.infinity,
       height: 56,
@@ -875,13 +971,20 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen>
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: NafiaColors.brandDeep,
-          disabledBackgroundColor: Colors.white70,
+          // Disabled while the purchase plays, but not dimmed: it should read as done.
+          disabledBackgroundColor: _celebrating ? Colors.white : Colors.white70,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        child: _busy
+        child: _celebrating
+            ? const Icon(
+                Icons.check_rounded,
+                size: 26,
+                color: NafiaColors.brandDeep,
+              )
+            : _busy
             ? const SizedBox(
                 width: 20,
                 height: 20,

@@ -19,10 +19,10 @@ typedef CategoryIconFetcher =
 /// logo — kept on the device **indefinitely** and thrown away only when the
 /// server says the set changed.
 ///
-/// Each SVG is fetched from `GET /icons/categories/{id}` the first time a row
-/// needs it, written to a file under the app-support directory (not the cache
-/// directory, which the OS may empty whenever it likes) and held in memory for
-/// the session. A relaunch, a scroll back to an old row and a sign-out all
+/// Each SVG is fetched from the public bucket (`categories/{id}.svg`) the first
+/// time a row needs it, written to a file under the app-support directory (not
+/// the cache directory, which the OS may empty whenever it likes) and held in
+/// memory for the session. A relaunch, a scroll back to an old row and a sign-out all
 /// read the file; none of them touch the network.
 ///
 /// **One number says whether any of it is stale**: `revisions.icons`, reported
@@ -33,7 +33,7 @@ typedef CategoryIconFetcher =
 /// front, and an icon nobody looks at is never fetched.
 ///
 /// A fetched file is also **tagged with the version it came from** (the
-/// `X-Icon-Set-Version` header). If that differs from the version held — the
+/// icon-set version written onto the object). If that differs from the version held — the
 /// server was deployed since the splash check — the cache invalidates itself
 /// and adopts the new one, so a mid-session icon change heals without waiting
 /// for the next launch.

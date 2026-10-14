@@ -226,8 +226,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('the art the server ships', () {
-    final dir = Directory('../api/src/main/resources/icons/categories');
+  group('the art the assets repo ships', () {
+    // The icons live in the `assets` repo (a sibling checkout), which publishes
+    // them to the public bucket.
+    final dir = Directory('../assets/categories');
 
     testWidgets('every file renders in flutter_svg without an error', (
       tester,

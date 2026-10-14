@@ -44,6 +44,26 @@ abstract final class AppConfig {
     }
   }
 
+  /// Where the public files are served from: the `assets` bucket, which holds
+  /// the category icons (`/categories/<id>.svg`) and the images emails load
+  /// (`/email/<file>`). Nothing in it is about a person, so the app reads it
+  /// with no token. The files come from the `assets` repo.
+  ///
+  /// On dev and prod the proxy serves the bucket at `/assets/` beside the API.
+  /// `ENV=local` tunnels only the API, so it reads the local MinIO directly
+  /// (`http://localhost:9100/assets`, what an iOS simulator reaches; seed it
+  /// with `assets/scripts/sync.sh`); an Android emulator or a phone passes
+  /// `--dart-define=ASSETS_URL=http://<host>:9100/assets`.
+  static String get assetsBaseUrl {
+    if (_env == 'local') {
+      return const String.fromEnvironment(
+        'ASSETS_URL',
+        defaultValue: 'http://localhost:9100/assets',
+      );
+    }
+    return '$baseUrl/assets';
+  }
+
   /// Your Stripe publishable key.
   /// Use `pk_test_...` for testing, switch to `pk_live_...` for production.
   /// Get your test key from: https://dashboard.stripe.com/test/apikeys

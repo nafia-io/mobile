@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import '../../models/bank_connection.dart';
 import '../../models/net_worth_history.dart';
 import '../../providers/net_worth_history_provider.dart';
 import '../../utils/currency_format.dart';
@@ -12,6 +13,7 @@ import '../chart_skeleton.dart';
 import '../chart_tooltip.dart';
 import '../glass_card.dart';
 import '../info_sheet.dart';
+import 'about_chart_sheet.dart';
 
 /// The redesigned Accounts screen's net-worth chart: a range pill row
 /// (1M/3M/6M/1Y/All) plus an fl_chart line, drawn fully axis-free like
@@ -66,6 +68,15 @@ import '../info_sheet.dart';
 /// for a day, every later day is real too), so the series splits into at
 /// most two contiguous segments — never an alternating dashed/solid
 /// pattern.
+/// Which of the card's two pictures is showing.
+enum NetWorthChartView {
+  /// The net worth line: what you have minus what you owe.
+  netWorth,
+
+  /// Both sides of it, so you can see which one is moving.
+  assetsAndDebt,
+}
+
 class NetWorthChartSection extends ConsumerStatefulWidget {
   /// Whether the caller holds at least one live account whose currency
   /// differs from the reporting currency — the only case FX conversion (and
@@ -74,9 +85,17 @@ class NetWorthChartSection extends ConsumerStatefulWidget {
   /// scope) rather than watched again in here.
   final bool hasForeignCurrencyAccounts;
 
+  /// When given, this is the Accounts screen's hero card: the headline figure
+  /// (read off the same connections response as the four parts under it, so it
+  /// can never disagree with them), how far it has moved over the range, a
+  /// switch to the second view, and the range pills under the chart. Null is
+  /// the bare trend card (title, range pills, chart) the widget started as.
+  final ConnectionsSummary? summary;
+
   const NetWorthChartSection({
     super.key,
     this.hasForeignCurrencyAccounts = false,
+    this.summary,
   });
 
   @override
@@ -86,6 +105,7 @@ class NetWorthChartSection extends ConsumerStatefulWidget {
 
 class _NetWorthChartSectionState extends ConsumerState<NetWorthChartSection> {
   NetWorthRange _range = NetWorthRange.threeMonths;
+  NetWorthChartView _view = NetWorthChartView.netWorth;
 
   /// Owned here (not by [_Chart]) so it survives a range switch and a
   /// `TapRegion` elsewhere on this same card can reach into it — see the
@@ -108,15 +128,96 @@ class _NetWorthChartSectionState extends ConsumerState<NetWorthChartSection> {
     // builds, to decide whether its one info icon appears at all.
     final points = historyAsync.value?.points ?? const [];
     final hasEstimatedPrefix = points.indexWhere((p) => !p.estimated) > 0;
+    final summary = widget.summary;
+    final hero = summary != null;
     final showInfoIcon =
-        widget.hasForeignCurrencyAccounts || hasEstimatedPrefix;
+        hero || widget.hasForeignCurrencyAccounts || hasEstimatedPrefix;
+
+    final chart = historyAsync.when(
+      loading: () => const ChartSkeleton(),
+      error: (_, __) => SizedBox(
+        height: 140,
+        child: Center(
+          child: Text(
+            'Couldn\'t load the chart.',
+            style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+          ),
+        ),
+      ),
+      data: (history) => _Chart(
+        history: history,
+        selection: _selection,
+        view: _view,
+        // Switching the view is a change of picture, so a fresh chart (and
+        // its fresh draw-in) rather than a morph between two different sets
+        // of lines.
+        key: ValueKey(_view),
+      ),
+    );
+
+    void changeRange(NetWorthRange r) => setState(() {
+      _range = r;
+      // A stale selection from the old range would otherwise keep showing —
+      // same index, different date/value.
+      _selection.value = null;
+    });
+
+    if (!hero) {
+      return TapRegion(
+        onTapOutside: (_) => _selection.value = null,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          decoration: glassSurfaceDecoration(context, radius: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'NET WORTH TREND',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ),
+                  if (showInfoIcon) ...[
+                    const SizedBox(width: 4),
+                    _ChartInfoIcon(
+                      showEstimated: hasEstimatedPrefix,
+                      showFx: widget.hasForeignCurrencyAccounts,
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _RangeSelector(selected: _range, onChanged: changeRange),
+                ],
+              ),
+              const SizedBox(height: 12),
+              chart,
+            ],
+          ),
+        ),
+      );
+    }
+
+    final currency = summary.currency;
+    final change = historyAsync.value?.change;
+    final have = summary.bankAccounts + summary.manualAssets +
+        (summary.amanah > 0 ? summary.amanah : 0);
+    final owe = summary.liabilities + (summary.amanah < 0 ? -summary.amanah : 0);
 
     return TapRegion(
       onTapOutside: (_) => _selection.value = null,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        decoration: glassSurfaceDecoration(context, radius: 18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        decoration: glassSurfaceDecoration(context, radius: 22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -124,7 +225,9 @@ class _NetWorthChartSectionState extends ConsumerState<NetWorthChartSection> {
               children: [
                 Expanded(
                   child: Text(
-                    'NET WORTH TREND',
+                    _view == NetWorthChartView.netWorth
+                        ? 'NET WORTH'
+                        : 'WHAT YOU HAVE VS WHAT YOU OWE',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -135,43 +238,272 @@ class _NetWorthChartSectionState extends ConsumerState<NetWorthChartSection> {
                     ),
                   ),
                 ),
-                if (showInfoIcon) ...[
-                  const SizedBox(width: 4),
+                if (showInfoIcon)
                   _ChartInfoIcon(
                     showEstimated: hasEstimatedPrefix,
                     showFx: widget.hasForeignCurrencyAccounts,
+                    aboutSheet: true,
+                    size: 18,
                   ),
-                ],
-                const SizedBox(width: 8),
-                _RangeSelector(
-                  selected: _range,
-                  onChanged: (r) => setState(() {
-                    _range = r;
-                    // A stale selection from the old range would otherwise
-                    // keep showing — same index, different date/value.
-                    _selection.value = null;
-                  }),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            historyAsync.when(
-              loading: () => const ChartSkeleton(),
-              error: (_, __) => SizedBox(
-                height: 140,
-                child: Center(
-                  child: Text(
-                    'Couldn\'t load the chart.',
-                    style: TextStyle(fontSize: 12, color: context.nc.textMuted),
-                  ),
+            const SizedBox(height: 8),
+            // The headline (or, on the second view, the two sides it is made
+            // of) swaps in place — a fixed-height slot, so the chart under it
+            // never moves when the view does.
+            SizedBox(
+              height: 76,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topLeft,
+                  children: [...previous, if (current != null) current],
                 ),
+                child: _view == NetWorthChartView.netWorth
+                    ? _Headline(
+                        key: const ValueKey('headline'),
+                        summary: summary,
+                        change: change,
+                        range: _range,
+                      )
+                    : _HaveOweLegend(
+                        key: const ValueKey('legend'),
+                        have: have,
+                        owe: owe,
+                        currency: currency,
+                        incomplete: summary.incomplete,
+                      ),
               ),
-              data: (history) =>
-                  _Chart(history: history, selection: _selection),
+            ),
+            const SizedBox(height: 14),
+            _ViewSwitch(
+              selected: _view,
+              onChanged: (v) => setState(() {
+                _view = v;
+                _selection.value = null;
+              }),
+            ),
+            const SizedBox(height: 14),
+            chart,
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _RangeSelector(selected: _range, onChanged: changeRange),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The headline figure and, under it, how far it has moved over the range.
+class _Headline extends StatelessWidget {
+  final ConnectionsSummary summary;
+  final double? change;
+  final NetWorthRange range;
+  const _Headline({
+    super.key,
+    required this.summary,
+    required this.change,
+    required this.range,
+  });
+
+  /// "…than 3 months ago" — what the change is measured against.
+  static String _since(NetWorthRange r) => switch (r) {
+    NetWorthRange.oneMonth => 'than a month ago',
+    NetWorthRange.threeMonths => 'than 3 months ago',
+    NetWorthRange.sixMonths => 'than 6 months ago',
+    NetWorthRange.oneYear => 'than a year ago',
+    NetWorthRange.all => 'since you started',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = summary.currency;
+    final delta = change;
+    final showDelta = delta != null && !summary.incomplete;
+    final up = (delta ?? 0) > 0;
+    final flat = (delta ?? 0).abs() < 0.005;
+    final tone = flat
+        ? context.nc.textMuted
+        : (up ? context.nc.positive : context.nc.negative);
+    final surface = flat
+        ? context.nc.muted
+        : (up ? context.nc.positiveSurface : context.nc.negativeSurface);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          summary.incomplete ? '—' : formatAmount(summary.netWorth, currency),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: NafiaNumberText.style(
+            fontSize: 30,
+            letterSpacing: -0.6,
+            color: context.nc.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (showDelta)
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  flat
+                      ? Icons.remove_rounded
+                      : (up
+                            ? Icons.arrow_upward_rounded
+                            : Icons.arrow_downward_rounded),
+                  size: 13,
+                  color: tone,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    flat
+                        ? 'No change ${_since(range)}'
+                        : '${formatAmount(delta.abs(), currency)} '
+                              '${up ? 'more' : 'less'} ${_since(range)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: tone,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          const SizedBox(height: 22),
+      ],
+    );
+  }
+}
+
+/// The second view's header: the two sides of the headline, side by side.
+class _HaveOweLegend extends StatelessWidget {
+  final double have;
+  final double owe;
+  final String currency;
+  final bool incomplete;
+  const _HaveOweLegend({
+    super.key,
+    required this.have,
+    required this.owe,
+    required this.currency,
+    required this.incomplete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget side(String label, double value, Color color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: context.nc.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              incomplete ? '—' : formatAmount(value, currency),
+              maxLines: 1,
+              style: NafiaNumberText.style(
+                fontSize: 22,
+                letterSpacing: -0.4,
+                color: context.nc.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        side('You have', have, context.nc.positive),
+        const SizedBox(width: 16),
+        side('You owe', owe, context.nc.negative),
+      ],
+    );
+  }
+}
+
+/// Two pills — the view the card is showing, and the other one.
+class _ViewSwitch extends StatelessWidget {
+  final NetWorthChartView selected;
+  final ValueChanged<NetWorthChartView> onChanged;
+  const _ViewSwitch({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget pill(NetWorthChartView v, String label) {
+      final on = v == selected;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (!on) onChanged(v);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? NafiaColors.brand.withValues(alpha: 0.10) : null,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: on
+                  ? NafiaColors.brand.withValues(alpha: 0.20)
+                  : context.nc.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: on ? NafiaColors.brand : context.nc.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        pill(NetWorthChartView.netWorth, 'Net worth'),
+        const SizedBox(width: 6),
+        pill(NetWorthChartView.assetsAndDebt, 'Assets & debt'),
+      ],
     );
   }
 }
@@ -285,10 +617,27 @@ const _kScrubHoldDuration = Duration(milliseconds: 250);
 /// no selection state of its own — see [NetWorthChartSection]'s class doc
 /// for why a shared, externally-owned [ValueNotifier] and a single
 /// long-press recognizer replace fl_chart's own touch pipeline entirely.
+/// One line of the chart: what it draws and what it is called in the readout.
+class _ChartLine {
+  final Color color;
+  final double Function(NetWorthPoint) value;
+  final String name;
+  const _ChartLine(this.color, this.value, this.name);
+}
+
 class _Chart extends StatelessWidget {
   final NetWorthHistory history;
   final ValueNotifier<int?> selection;
-  const _Chart({required this.history, required this.selection});
+
+  /// Which picture: the net worth line, or what you have and what you owe as
+  /// two lines. Both read the same history points, so nothing is fetched twice.
+  final NetWorthChartView view;
+  const _Chart({
+    super.key,
+    required this.history,
+    required this.selection,
+    this.view = NetWorthChartView.netWorth,
+  });
 
   /// Maps a horizontal touch position to the nearest point index. Valid
   /// only once the axis is genuinely gone (see the class doc on
@@ -322,18 +671,25 @@ class _Chart extends StatelessWidget {
     final hasEstimatedPrefix = splitIndex > 0;
     final hasRealSuffix = splitIndex != -1;
 
-    final spots = [
-      for (var i = 0; i < points.length; i++)
-        FlSpot(i.toDouble(), points[i].netWorth),
-    ];
-    const lineColor = NafiaColors.brand;
+    final lines = view == NetWorthChartView.netWorth
+        ? [_ChartLine(NafiaColors.brand, (p) => p.netWorth, 'Net worth')]
+        : [
+            _ChartLine(context.nc.positive, (p) => p.have, 'You have'),
+            _ChartLine(context.nc.negative, (p) => p.owe, 'You owe'),
+          ];
 
-    final values = points.map((p) => p.netWorth).toList();
-    final minY = values.reduce((a, b) => a < b ? a : b);
-    final maxY = values.reduce((a, b) => a > b ? a : b);
-    final pad = (maxY - minY).abs() * 0.15;
-    final rangeMinY = minY - (pad == 0 ? 1.0 : pad);
-    final rangeMaxY = maxY + (pad == 0 ? 1.0 : pad);
+    final all = [
+      for (final l in lines) for (final p in points) l.value(p),
+    ];
+    final minV = all.reduce((a, b) => a < b ? a : b);
+    final maxV = all.reduce((a, b) => a > b ? a : b);
+    final pad = (maxV - minV).abs() * 0.15;
+    // The two-sided view is anchored at zero: its whole point is the gap
+    // between the lines, and a floating baseline would make that gap lie.
+    final rangeMinY = view == NetWorthChartView.assetsAndDebt
+        ? (minV < 0 ? minV - pad : 0.0)
+        : minV - (pad == 0 ? 1.0 : pad);
+    final rangeMaxY = maxV + (pad == 0 ? 1.0 : pad);
 
     final currFmt = currencyFormatFor(history.currency, decimalDigits: 0);
     final dateFmt = _dateFormatFor(history.granularity);
@@ -355,62 +711,82 @@ class _Chart extends StatelessWidget {
         // index, since a bar only ever holds a sublist. Computed per bar so
         // whichever segment the touch actually falls in (dashed or solid)
         // gets it, not always the solid one.
-        LineChartBarData bar({
+        LineChartBarData bar(
+          _ChartLine line, {
           required int fromInclusive,
           required int toInclusive,
           required bool dashed,
-        }) => LineChartBarData(
-          spots: spots.sublist(fromInclusive, toInclusive + 1),
-          isCurved: false,
-          color: lineColor,
-          barWidth: 2.5,
-          dashArray: dashed ? const [5, 4] : null,
-          dotData: const FlDotData(show: false),
-          showingIndicators:
-              (selectedIndex != null &&
-                  selectedIndex >= fromInclusive &&
-                  selectedIndex <= toInclusive)
-              ? [selectedIndex - fromInclusive]
-              : const [],
-          belowBarData: dashed
-              ? BarAreaData(show: false)
-              : BarAreaData(
-                  show: true,
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      lineColor.withValues(alpha: 0.12),
-                      lineColor.withValues(alpha: 0.0),
-                    ],
+        }) {
+          final spots = [
+            for (var i = fromInclusive; i <= toInclusive; i++)
+              FlSpot(i.toDouble(), line.value(points[i])),
+          ];
+          return LineChartBarData(
+            spots: spots,
+            isCurved: false,
+            color: line.color,
+            barWidth: 2.5,
+            dashArray: dashed ? const [5, 4] : null,
+            dotData: const FlDotData(show: false),
+            showingIndicators:
+                (selectedIndex != null &&
+                    selectedIndex >= fromInclusive &&
+                    selectedIndex <= toInclusive)
+                ? [selectedIndex - fromInclusive]
+                : const [],
+            belowBarData: dashed
+                ? BarAreaData(show: false)
+                : BarAreaData(
+                    show: true,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        line.color.withValues(alpha: 0.12),
+                        line.color.withValues(alpha: 0.0),
+                      ],
+                    ),
                   ),
-                ),
-        );
+          );
+        }
 
-        final bars = <LineChartBarData>[
-          if (hasEstimatedPrefix)
-            bar(
-              fromInclusive: 0,
-              toInclusive: hasRealSuffix ? splitIndex : points.length - 1,
-              dashed: true,
-            ),
-          if (hasRealSuffix)
-            bar(
-              fromInclusive: splitIndex,
-              toInclusive: points.length - 1,
-              dashed: false,
-            )
-          else if (!hasEstimatedPrefix)
+        // Each line is one or two bars (dashed prefix, solid rest); the solid
+        // one is the last of its line's, and the touch readout reads from it.
+        final bars = <LineChartBarData>[];
+        final solidIndexOfLine = <int>[];
+        for (final line in lines) {
+          if (hasEstimatedPrefix) {
+            bars.add(
+              bar(
+                line,
+                fromInclusive: 0,
+                toInclusive: hasRealSuffix ? splitIndex : points.length - 1,
+                dashed: true,
+              ),
+            );
+          }
+          if (hasRealSuffix) {
+            bars.add(
+              bar(
+                line,
+                fromInclusive: splitIndex,
+                toInclusive: points.length - 1,
+                dashed: false,
+              ),
+            );
+          } else if (!hasEstimatedPrefix) {
             // Every point is real (no reconstruction needed at all).
-            bar(
-              fromInclusive: 0,
-              toInclusive: points.length - 1,
-              dashed: false,
-            ),
-        ];
-        // The solid segment is always last in `bars` (or the only one) —
-        // that's the one the touch tooltip reads from.
-        final solidBarIndex = bars.length - 1;
+            bars.add(
+              bar(
+                line,
+                fromInclusive: 0,
+                toInclusive: points.length - 1,
+                dashed: false,
+              ),
+            );
+          }
+          solidIndexOfLine.add(bars.length - 1);
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,11 +839,15 @@ class _Chart extends StatelessWidget {
                             ? []
                             : [
                                 ShowingTooltipIndicators([
-                                  LineBarSpot(
-                                    bars[solidBarIndex],
-                                    solidBarIndex,
-                                    spots[selectedIndex],
-                                  ),
+                                  for (var l = 0; l < lines.length; l++)
+                                    LineBarSpot(
+                                      bars[solidIndexOfLine[l]],
+                                      solidIndexOfLine[l],
+                                      FlSpot(
+                                        selectedIndex.toDouble(),
+                                        lines[l].value(points[selectedIndex]),
+                                      ),
+                                    ),
                                 ]),
                               ],
                         lineTouchData: LineTouchData(
@@ -482,12 +862,9 @@ class _Chart extends StatelessWidget {
                           // and fire regardless of this flag.
                           enabled: false,
                           // The crosshair: a muted vertical guide down to
-                          // the x-axis (fl_chart's own default touch-line
-                          // start is the chart's bottom edge) plus a
-                          // brand-colored dot right on the line at the
-                          // touched point — so scrubbing always shows
-                          // exactly where on the chart the reading came
-                          // from, not just a floating number.
+                          // the x-axis plus a dot on each line at the touched
+                          // point — so scrubbing always shows exactly where
+                          // on the chart the reading came from.
                           getTouchedSpotIndicator: (barData, indicators) =>
                               indicators.map((_) {
                                 return TouchedSpotIndicatorData(
@@ -502,7 +879,9 @@ class _Chart extends StatelessWidget {
                                         (spot, percent, bar, index) =>
                                             FlDotCirclePainter(
                                               radius: 4,
-                                              color: NafiaColors.brand,
+                                              color:
+                                                  barData.color ??
+                                                  NafiaColors.brand,
                                               strokeWidth: 2,
                                               strokeColor: context.nc.surface,
                                             ),
@@ -511,42 +890,54 @@ class _Chart extends StatelessWidget {
                               }).toList(),
                           // The shared dark-scrim readout (`ChartTooltipStyle`)
                           // — a fixed dark fill and white text, never
-                          // theme-adaptive, rather than the bordered
-                          // light-card tooltip style Budget's own charts
-                          // use. One app, one "tooltip" look.
+                          // theme-adaptive. One app, one "tooltip" look.
                           touchTooltipData: LineTouchTooltipData(
                             fitInsideHorizontally: true,
                             fitInsideVertically: true,
                             getTooltipColor: (_) => ChartTooltipStyle.scrim,
                             tooltipBorder: BorderSide.none,
                             tooltipRoundedRadius: ChartTooltipStyle.radius,
-                            getTooltipItems: (spots) => spots.map((spot) {
-                              final i = spot.x.round().clamp(
-                                0,
-                                points.length - 1,
-                              );
-                              final point = points[i];
-                              return LineTooltipItem(
-                                '${dateFmt(point.date)}\n',
-                                GoogleFonts.dmMono(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.white70,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: point.incomplete
-                                        ? '—'
-                                        : currFmt.format(point.netWorth),
-                                    style: GoogleFonts.dmMono(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
+                            getTooltipItems: (spots) {
+                              // One readout for the whole touch: the date and
+                              // every line's figure, on the first spot; the
+                              // rest say nothing (two bubbles would overlap).
+                              return [
+                                for (var k = 0; k < spots.length; k++)
+                                  if (k > 0)
+                                    null
+                                  else
+                                    () {
+                                      final i = spots[k].x.round().clamp(
+                                        0,
+                                        points.length - 1,
+                                      );
+                                      final point = points[i];
+                                      TextStyle figure() => GoogleFonts.dmMono(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      );
+                                      return LineTooltipItem(
+                                        '${dateFmt(point.date)}\n',
+                                        GoogleFonts.dmMono(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.white70,
+                                        ),
+                                        children: [
+                                          for (var l = 0; l < lines.length; l++)
+                                            TextSpan(
+                                              text:
+                                                  '${lines.length > 1 ? '${lines[l].name} ' : ''}'
+                                                  '${point.incomplete ? '—' : currFmt.format(lines[l].value(point))}'
+                                                  '${l < lines.length - 1 ? '\n' : ''}',
+                                              style: figure(),
+                                            ),
+                                        ],
+                                      );
+                                    }(),
+                              ];
+                            },
                           ),
                         ),
                         lineBarsData: bars,
@@ -599,7 +990,17 @@ const _kFxMessage =
 class _ChartInfoIcon extends StatelessWidget {
   final bool showEstimated;
   final bool showFx;
-  const _ChartInfoIcon({required this.showEstimated, required this.showFx});
+
+  /// The hero card opens the fuller "About this chart" sheet (the two views,
+  /// what is included); the bare trend card keeps its single explanation.
+  final bool aboutSheet;
+  final double size;
+  const _ChartInfoIcon({
+    required this.showEstimated,
+    required this.showFx,
+    this.aboutSheet = false,
+    this.size = 14,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -616,11 +1017,21 @@ class _ChartInfoIcon extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => showInfoSheet(context, title: title, message: message),
-      child: Icon(
-        Icons.info_outline_rounded,
-        size: 14,
-        color: context.nc.textMuted,
+      onTap: () => aboutSheet
+          ? showAboutChartSheet(
+              context,
+              showEstimated: showEstimated,
+              showFx: showFx,
+            )
+          : showInfoSheet(context, title: title, message: message),
+      child: Padding(
+        // A 14–18px glyph is far under a thumb: pad the tap target out.
+        padding: const EdgeInsets.all(6),
+        child: Icon(
+          Icons.info_outline_rounded,
+          size: size,
+          color: context.nc.textMuted,
+        ),
       ),
     );
   }

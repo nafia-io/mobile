@@ -153,9 +153,9 @@ class _MarkAssetSoldSheetState extends ConsumerState<_MarkAssetSoldSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                'It stops counting toward your net worth after the sale date, but '
-                'stays in your history up to and including it. This can be undone '
-                'by deleting it from the Sold list — but not un-sold.',
+                'It stops counting toward your net worth after the sale date, and '
+                'stays in your history up to it. You can delete it from the Sold '
+                'list later, but a sale can’t be undone.',
                 style: TextStyle(
                   fontSize: 13,
                   color: context.nc.textMuted,

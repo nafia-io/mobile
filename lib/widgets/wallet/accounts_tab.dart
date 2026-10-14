@@ -6,11 +6,16 @@ import '../../utils/currency_format.dart';
 import '../../utils/category_color.dart';
 import '../../utils/credit_card_display.dart';
 import 'package:flutter/material.dart';
+import '../assets/asset_type_picker_sheet.dart';
+import '../accounts/account_overview_cards.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../models/account_class.dart';
 import '../../models/bank_connection.dart';
 import '../../models/link_quota.dart';
+import '../../models/net_worth_breakdown.dart';
 import '../../models/user_asset.dart';
 import '../../providers/accounts_provider.dart';
 import '../../providers/asset_types_provider.dart';
@@ -25,7 +30,6 @@ import '../animated_sliver_list.dart';
 import '../assets/asset_editor_sheet.dart';
 import '../assets/mark_asset_sold_sheet.dart';
 import '../confirmation_sheet.dart';
-import '../dismissible_info_banner.dart';
 import '../empty_state_placeholder.dart';
 import '../navigation/scaffold_with_nav_bar.dart';
 import '../pressable_scale.dart';
@@ -80,13 +84,24 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
     final assetTypeCatalog = ref
         .watch(assetTypesProvider)
         .maybeWhen(data: (v) => v, orElse: () => null);
+    // The open debts and loans behind the Amanah tile, one signed row each. They are
+    // read from the net worth breakdown (the same figure the headline is built from) and
+    // are managed in Deen, so this section only reflects them.
+    final amanahItems =
+        ref
+            .watch(netWorthBreakdownProvider)
+            .value
+            ?.groups
+            .where((g) => g.key == 'AMANAH')
+            .expand((g) => g.items)
+            .toList() ??
+        const <NetWorthBreakdownItem>[];
 
     if (accountsState.isLoading && accounts.isEmpty) {
       return ListView(
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20, 20, 20, context.navBarClearance + 20),
         children: const [
-          _SecurityInfoBanner(),
           _NetWorthHeroSkeleton(),
           SizedBox(height: 20),
           _AccountCardSkeleton(),
@@ -182,18 +197,13 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       // A CustomScrollView + NavAwareEmptyState here rather than embedding
       // the placeholder in the ListView below — that only centers content
       // vertically as a sliver, which is what actually centers it in the
-      // space below the security banner instead of leaving it pinned near
-      // the top.
+      // visible space instead of leaving it pinned near the top.
       return RefreshIndicator(
         color: NafiaColors.brand,
         onRefresh: onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
-              sliver: SliverToBoxAdapter(child: _SecurityInfoBanner()),
-            ),
             const NavAwareEmptyState(child: _NoLinkedAccountsPlaceholder()),
           ],
         ),
@@ -383,6 +393,27 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       if (mounted) setState(() => _busyAssetIds.remove(asset.id));
     }
 
+    // Bank accounts is everything linked that isn't a debt, in the order the
+    // old sections had them; Liabilities is cards, then loans.
+    final bankRows = <_Row>[
+      ...?rowsByClass[AccountClass.cash],
+      ...?rowsByClass[AccountClass.investment],
+      ...?rowsByClass[AccountClass.other],
+    ];
+    final liabilityRows = <_Row>[
+      ...?rowsByClass[AccountClass.credit],
+      ...?rowsByClass[AccountClass.loan],
+    ];
+
+    Future<void> addAsset() async {
+      final type = await showAssetTypePickerSheet(context);
+      if (!context.mounted || type == null) return;
+      final saved = await showAssetEditorSheet(context, type: type);
+      if (context.mounted && saved == true) {
+        showTopToast(context, message: 'Asset added.');
+      }
+    }
+
     Future<void> openAssetActions(UserAsset asset) => _openAssetActionsSheet(
       context,
       asset,
@@ -399,13 +430,30 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(20, 20, 20, context.navBarClearance + 20),
         children: [
-          const _SecurityInfoBanner(),
-          _NetWorthHero(summary: summary),
-          const SizedBox(height: 16),
+          // One hero card: the headline, how far it has moved, and the trend
+          // (with its second view) in one place — the old 2×2 grid of tiles is
+          // the composition card under it now.
           NetWorthChartSection(
+            summary: summary,
             hasForeignCurrencyAccounts: hasForeignCurrencyAccounts,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          AccountCompositionCard(
+            summary: summary,
+            bankCount: bankRows.length,
+            liabilityCount: liabilityRows.length,
+            assetCount: activeAssets.length,
+            amanahCount: amanahItems.length,
+          ),
+          const SizedBox(height: 12),
+          AccountInsightTiles(
+            summary: summary,
+            creditAccounts: [
+              for (final r in liabilityRows)
+                if (r.account.accountClass == AccountClass.credit) r.account,
+            ],
+          ),
+          const SizedBox(height: 22),
           if (needsAttention.isNotEmpty) ...[
             _NeedsAttentionSection(
               connections: needsAttention,
@@ -413,73 +461,73 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
             ),
             const SizedBox(height: 20),
           ],
-          if (rowsByClass[AccountClass.cash]?.isNotEmpty == true) ...[
-            _SectionLabel('Cash'),
+          // The groups follow the four parts above, in the same order, each with
+          // its own subtotal: Bank accounts (everything linked that isn't a
+          // debt — cash, investments, the catch-all), Liabilities (cards and
+          // loans), Assets (declared by hand) and Amanah (read from Deen).
+          if (bankRows.isNotEmpty) ...[
+            _GroupHeader(
+              title: 'Bank accounts',
+              meta: _bankMeta(bankRows),
+              amount: summary.bankAccounts,
+              currency: summary.currency,
+              incomplete: summary.incomplete,
+            ),
             const SizedBox(height: 10),
             _AccountsSection(
-              rows: rowsByClass[AccountClass.cash]!,
+              rows: bankRows,
               referenceCurrency: summary.currency,
               onOpenActions: openActions,
               deletingIds: _deletingIds,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
           ],
-          if (rowsByClass[AccountClass.investment]?.isNotEmpty == true) ...[
-            _SectionLabel('Investments'),
+          if (liabilityRows.isNotEmpty) ...[
+            _GroupHeader(
+              title: 'Liabilities',
+              meta:
+                  '${liabilityRows.length} '
+                  '${liabilityRows.length == 1 ? 'account' : 'accounts'}'
+                  ' · what you owe the banks',
+              amount: summary.liabilities,
+              currency: summary.currency,
+              incomplete: summary.incomplete,
+            ),
             const SizedBox(height: 10),
             _AccountsSection(
-              rows: rowsByClass[AccountClass.investment]!,
+              rows: liabilityRows,
               referenceCurrency: summary.currency,
               onOpenActions: openActions,
               deletingIds: _deletingIds,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
           ],
-          if (activeAssets.isNotEmpty) ...[
-            _SectionLabel('Assets'),
-            const SizedBox(height: 10),
+          _GroupHeader(
+            title: 'Assets',
+            meta: activeAssets.isEmpty
+                ? 'Gold, property, a vehicle…'
+                : '${activeAssets.length} '
+                      '${activeAssets.length == 1 ? 'asset' : 'assets'}'
+                      ' · declared by you',
+            amount: summary.manualAssets,
+            currency: summary.currency,
+            incomplete: summary.incomplete,
+          ),
+          const SizedBox(height: 10),
+          if (activeAssets.isNotEmpty)
             _AssetsSection(
               assets: activeAssets,
               referenceCurrency: summary.currency,
               typeCatalog: assetTypeCatalog,
               onOpenActions: openAssetActions,
               busyIds: _busyAssetIds,
+            )
+          else
+            _GhostAddRow(
+              label: 'Add gold, property or a vehicle',
+              onTap: addAsset,
             ),
-            const SizedBox(height: 20),
-          ],
-          if (rowsByClass[AccountClass.credit]?.isNotEmpty == true) ...[
-            _SectionLabel('Credit cards'),
-            const SizedBox(height: 10),
-            _AccountsSection(
-              rows: rowsByClass[AccountClass.credit]!,
-              referenceCurrency: summary.currency,
-              onOpenActions: openActions,
-              deletingIds: _deletingIds,
-            ),
-            const SizedBox(height: 20),
-          ],
-          if (rowsByClass[AccountClass.loan]?.isNotEmpty == true) ...[
-            _SectionLabel('Loans'),
-            const SizedBox(height: 10),
-            _AccountsSection(
-              rows: rowsByClass[AccountClass.loan]!,
-              referenceCurrency: summary.currency,
-              onOpenActions: openActions,
-              deletingIds: _deletingIds,
-            ),
-            const SizedBox(height: 20),
-          ],
-          if (rowsByClass[AccountClass.other]?.isNotEmpty == true) ...[
-            _SectionLabel('Other'),
-            const SizedBox(height: 10),
-            _AccountsSection(
-              rows: rowsByClass[AccountClass.other]!,
-              referenceCurrency: summary.currency,
-              onOpenActions: openActions,
-              deletingIds: _deletingIds,
-            ),
-            const SizedBox(height: 20),
-          ],
+          const SizedBox(height: 22),
           if (soldAssets.isNotEmpty) ...[
             _SectionLabel('Sold'),
             const SizedBox(height: 10),
@@ -491,6 +539,22 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
             ),
             const SizedBox(height: 20),
           ],
+          if (amanahItems.isNotEmpty) ...[
+            _GroupHeader(
+              title: 'Amanah',
+              meta: summary.amanah < 0
+                  ? 'Managed in Deen · you owe more than you’re owed'
+                  : 'Managed in Deen',
+              amount: summary.amanah,
+              currency: summary.currency,
+              incomplete: summary.incomplete,
+              negativeIsRed: true,
+            ),
+            const SizedBox(height: 10),
+            _AmanahSection(items: amanahItems),
+            const SizedBox(height: 22),
+          ],
+          const _SecurityNote(),
           if (disconnected.isNotEmpty) ...[
             _SectionLabel('Disconnected'),
             const SizedBox(height: 10),
@@ -502,99 +566,66 @@ class _AccountsTabState extends ConsumerState<AccountsTab> {
   }
 }
 
-// ── Net worth hero ────────────────────────────────────────────────────────────
+// ── Group header, ghost row and security note ─────────────────────────────────
 
-class _NetWorthHero extends ConsumerWidget {
-  final ConnectionsSummary summary;
-  const _NetWorthHero({required this.summary});
+/// One group of the list: its name, a line saying what is in it, and its
+/// subtotal — the same figure the part has in the composition card, so a group
+/// and the number above it can never disagree.
+class _GroupHeader extends StatelessWidget {
+  final String title;
+  final String meta;
+  final double amount;
+  final String currency;
+  final bool incomplete;
+  final bool negativeIsRed;
+  const _GroupHeader({
+    required this.title,
+    required this.meta,
+    required this.amount,
+    required this.currency,
+    this.incomplete = false,
+    this.negativeIsRed = false,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The Cash/Assets split needs the full breakdown (which groups know
-    // about manually-declared assets separately from linked accounts) — the
-    // plain summary only has a single combined Assets figure. Fall back to
-    // that single figure while the breakdown is loading/unavailable rather
-    // than block the hero on a second fetch it doesn't strictly need.
-    final breakdown = ref.watch(netWorthBreakdownProvider).value;
-    final stats = [
-      if (breakdown == null)
-        _MiniStat(
-          label: 'Assets',
-          value: summary.assets,
-          currency: summary.currency,
-          color: context.nc.positive,
-        )
-      else ...[
-        _MiniStat(
-          label: 'Cash',
-          value: breakdown.cashSubtotal,
-          currency: breakdown.currency,
-          color: context.nc.positive,
-        ),
-        _MiniStat(
-          label: 'Assets',
-          value: breakdown.manualAssetSubtotal,
-          currency: breakdown.currency,
-          color: NafiaColors.gold,
-        ),
-      ],
-      _MiniStat(
-        label: 'Liabilities',
-        value: summary.liabilities,
-        currency: summary.currency,
-        color: context.nc.negative,
-      ),
-    ];
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: glassSurfaceDecoration(context, radius: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final red = negativeIsRed && amount < 0 && !incomplete;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            'NET WORTH',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: context.nc.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          // The headline figure gets a full line to itself — with three
-          // breakdown stats (Cash/Assets/Liabilities) instead of the old
-          // single Assets figure, cramming them beside the figure on one
-          // line got crowded fast, especially on narrower phones or at a
-          // bumped text-scale factor. It now reads top (big number) then
-          // detail (small stat row), like a stat card rather than a wrapped
-          // sentence.
-          Text(
-            summary.incomplete
-                ? '—'
-                : formatAmount(summary.netWorth, summary.currency),
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-              color: context.nc.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Divider(height: 1, color: context.nc.border),
-          const SizedBox(height: 14),
-          // Equal-width tiles with a hairline divider between them (the same
-          // shape as MonthlySnapshotCard's Income/Spent/Net/Sadaqah row) —
-          // each stat gets its own fixed slot regardless of how many there
-          // are (2 or 3), so the row never reflows or overflows the way the
-          // old inline Wrap could.
-          Row(
-            children: [
-              for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) _StatDivider(),
-                Expanded(child: stats[i]),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: context.nc.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+                ),
               ],
-            ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            incomplete ? '—' : formatAmount(amount, currency),
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: red ? context.nc.negative : context.nc.textPrimary,
+            ),
           ),
         ],
       ),
@@ -602,72 +633,157 @@ class _NetWorthHero extends ConsumerWidget {
   }
 }
 
-class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 30, color: context.nc.border);
-}
-
-class _MiniStat extends StatelessWidget {
+/// The empty state of a group you fill yourself: a dashed slot that says what
+/// goes there and adds it on tap.
+class _GhostAddRow extends StatelessWidget {
   final String label;
-  final double value;
-  final String currency;
-  final Color color;
-  const _MiniStat({
-    required this.label,
-    required this.value,
-    required this.currency,
-    required this.color,
-  });
+  final VoidCallback onTap;
+  const _GhostAddRow({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    // A compact stat tile: dot + label on top, value below, both centered —
-    // sized to fill its Expanded slot in the row rather than its own
-    // content, so 2 stats and 3 stats each spread evenly across the card's
-    // width.
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: context.nc.textMuted,
-              ),
-            ),
-          ],
+    return PressableScale(
+      onTap: onTap,
+      child: CustomPaint(
+        painter: _DashedBorderPainter(
+          color: context.nc.textMuted.withValues(alpha: 0.55),
+          radius: 18,
         ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            formatAmount(value, currency),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: context.nc.textPrimary,
-            ),
+        child: Container(
+          height: 64,
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, size: 18, color: context.nc.textSecondary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.nc.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
+        ),
+      );
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+        d += 10;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
+}
+
+/// "Connected securely with Plaid…" — one quiet line at the foot of the list
+/// instead of a card at the top of it. Dismissible, and remembered under the
+/// same key the old banner used, so someone who had dismissed it is not shown
+/// it again.
+class _SecurityNote extends StatefulWidget {
+  const _SecurityNote();
+
+  @override
+  State<_SecurityNote> createState() => _SecurityNoteState();
+}
+
+class _SecurityNoteState extends State<_SecurityNote> {
+  static const _prefsKey = 'dismissed_banner_accounts_plaid_security';
+  bool _dismissed = true; // hidden until the flag has been read
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) setState(() => _dismissed = prefs.getBool(_prefsKey) ?? false);
+    } catch (_) {
+      if (mounted) setState(() => _dismissed = false);
+    }
+  }
+
+  Future<void> _dismiss() async {
+    setState(() => _dismissed = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefsKey, true);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dismissed) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+      child: Row(
+        children: [
+          Icon(Icons.shield_outlined, size: 16, color: context.nc.textMuted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Secured by Plaid · credentials are never stored',
+              style: TextStyle(fontSize: 11.5, color: context.nc.textMuted),
+            ),
+          ),
+          IconButton(
+            onPressed: _dismiss,
+            tooltip: 'Dismiss',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, size: 16, color: context.nc.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _bankMeta(List<_Row> rows) {
+  final names = <String>[];
+  for (final r in rows) {
+    final n = r.connection.displayName;
+    if (!names.contains(n)) names.add(n);
+  }
+  final count = '${rows.length} ${rows.length == 1 ? 'account' : 'accounts'}';
+  if (names.isEmpty) return count;
+  final shown = names.take(2).join(', ');
+  return '$count · $shown${names.length > 2 ? ' +${names.length - 2}' : ''}';
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -763,6 +879,119 @@ class _AccountsSection extends StatelessWidget {
               const SizedBox(height: 4),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// ── Amanah section (debts and loans between people — managed in Deen) ─────────
+
+class _AmanahSection extends StatelessWidget {
+  final List<NetWorthBreakdownItem> items;
+  const _AmanahSection({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: glassSurfaceDecoration(context, radius: 18),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            _AmanahRow(item: items[i]),
+            if (i < items.length - 1)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: context.nc.border,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AmanahRow extends StatelessWidget {
+  final NetWorthBreakdownItem item;
+  const _AmanahRow({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    // Debts are already signed negative by the server; a loan someone owes you is positive.
+    final accent = item.isLiability
+        ? context.nc.negative
+        : NafiaColors.brandViolet;
+    return PressableScale(
+      // Amanah is edited where it lives: the Deen tab. This screen only reflects it.
+      onTap: () => context.go('/deen'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: tintFor(
+                  accent,
+                  isDark: Theme.of(context).brightness == Brightness.dark,
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: Icon(Icons.handshake_rounded, size: 20, color: accent),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.nc.textPrimary,
+                    ),
+                  ),
+                  if (item.subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      item.subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              formatAmount(item.amount, item.currency),
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: item.isLiability
+                    ? context.nc.negative
+                    : context.nc.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: context.nc.textMuted,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1602,6 +1831,32 @@ Future<void> _openAccountActionsSheet(
                 connectionExternalId: connection.externalId,
               ),
             ),
+            if (account.accountClass != AccountClass.credit &&
+                account.currentBalance != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                child: Column(
+                  children: [
+                    _SheetFigureRow(
+                      label: 'Current balance',
+                      value: formatAmount(
+                        account.currentBalance!,
+                        account.currencyCode,
+                      ),
+                    ),
+                    if (account.availableBalance != null) ...[
+                      Divider(height: 1, color: sheetCtx.nc.border),
+                      _SheetFigureRow(
+                        label: 'Available',
+                        value: formatAmount(
+                          account.availableBalance!,
+                          account.currencyCode,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             if (account.accountClass == AccountClass.credit)
               Flexible(
                 child: ListView(
@@ -1621,17 +1876,21 @@ Future<void> _openAccountActionsSheet(
             _ActionRow(
               icon: Icons.edit_outlined,
               label: 'Rename',
+              subtitle: 'Only you see this name',
               onTap: () => Navigator.pop(sheetCtx, _AccountAction.rename),
             ),
             if (connection.status == ConnectionStatus.needsAttention)
               _ActionRow(
                 icon: Icons.warning_amber_rounded,
                 label: 'Fix connection',
+                subtitle: 'Sign in to the bank again to resume syncing',
+                warning: true,
                 onTap: () => Navigator.pop(sheetCtx, _AccountAction.fix),
               ),
             _ActionRow(
               icon: Icons.delete_outline_rounded,
               label: 'Delete account',
+              subtitle: 'Removes it and its transactions. Can’t be undone',
               destructive: true,
               onTap: () => Navigator.pop(sheetCtx, _AccountAction.delete),
             ),
@@ -1656,36 +1915,121 @@ Future<void> _openAccountActionsSheet(
 class _ActionRow extends StatelessWidget {
   final IconData icon;
   final String label;
+
+  /// One line saying what it does — "Only you see this name", "Removes it and
+  /// its transactions. Can't be undone" — so nobody has to guess.
+  final String? subtitle;
   final bool destructive;
+  final bool warning;
   final VoidCallback onTap;
   const _ActionRow({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.subtitle,
     this.destructive = false,
+    this.warning = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? context.nc.negative : context.nc.textPrimary;
+    final accent = destructive
+        ? context.nc.negative
+        : warning
+        ? context.nc.warning
+        : context.nc.textSecondary;
+    final plate = destructive
+        ? context.nc.negativeSurface
+        : warning
+        ? context.nc.warningSurface
+        : context.nc.muted;
     return PressableScale(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 16),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: color,
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: plate,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 21, color: accent),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: destructive
+                          ? context.nc.negative
+                          : context.nc.textPrimary,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.nc.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
+            if (!destructive)
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: context.nc.textMuted,
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One label-and-figure line in a sheet — "Current balance  $110.00".
+class _SheetFigureRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _SheetFigureRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: context.nc.textSecondary,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: context.nc.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1748,41 +2092,94 @@ Future<void> _openAssetActionsSheet(
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: Text(
-                    asset.displayName,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      color: sheetCtx.nc.textPrimary,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        asset.displayName,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          color: sheetCtx.nc.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          visual.longName,
+                          if (asset.purchaseDate != null)
+                            'bought ${_shortDate(asset.purchaseDate!)}',
+                        ].join(' · '),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: sheetCtx.nc.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: sheetCtx.nc.muted,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Current value',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: sheetCtx.nc.textSecondary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    formatAmount(asset.value, asset.currency),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: sheetCtx.nc.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           Divider(height: 1, color: sheetCtx.nc.border),
           const SizedBox(height: 6),
           _ActionRow(
             icon: Icons.edit_outlined,
             label: 'Edit',
+            subtitle: 'Change its value, type or purchase date',
             onTap: () => Navigator.pop(sheetCtx, _AssetAction.edit),
           ),
           _ActionRow(
             icon: Icons.drive_file_rename_outline_rounded,
             label: 'Rename',
+            subtitle: 'Only you see this name',
             onTap: () => Navigator.pop(sheetCtx, _AssetAction.rename),
           ),
           if (asset.sellable)
             _ActionRow(
               icon: Icons.sell_outlined,
               label: 'Mark as sold',
+              subtitle: 'It stops counting after the sale date',
               onTap: () => Navigator.pop(sheetCtx, _AssetAction.markSold),
             ),
           _ActionRow(
             icon: Icons.delete_outline_rounded,
             label: 'Delete',
+            subtitle: 'Removes it from your net worth history too',
             destructive: true,
             onTap: () => Navigator.pop(sheetCtx, _AssetAction.delete),
           ),
@@ -2301,24 +2698,6 @@ class _AccountCardSkeletonState extends State<_AccountCardSkeleton>
           ),
         ),
       ),
-    );
-  }
-}
-
-// ── Security info banner ──────────────────────────────────────────────────────
-
-class _SecurityInfoBanner extends StatelessWidget {
-  const _SecurityInfoBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DismissibleInfoBanner(
-      storageKey: 'accounts_plaid_security',
-      title: 'Bank-level security',
-      message:
-          'We use Plaid to securely connect your accounts. Your credentials are never stored.',
-      icon: Icons.shield_outlined,
-      margin: EdgeInsets.only(bottom: 16),
     );
   }
 }

@@ -7,10 +7,12 @@ import 'package:nafia/config/theme.dart';
 import 'package:nafia/models/account.dart';
 import 'package:nafia/models/account_class.dart';
 import 'package:nafia/models/bank_connection.dart';
+import 'package:nafia/models/net_worth_breakdown.dart';
 import 'package:nafia/models/net_worth_history.dart';
 import 'package:nafia/models/user_asset.dart';
 import 'package:nafia/providers/accounts_provider.dart';
 import 'package:nafia/providers/asset_types_provider.dart';
+import 'package:nafia/providers/net_worth_breakdown_provider.dart';
 import 'package:nafia/providers/net_worth_history_provider.dart';
 import 'package:nafia/providers/user_assets_provider.dart';
 import 'package:nafia/widgets/wallet/accounts_tab.dart';
@@ -82,10 +84,48 @@ const _legacyAccount = Account(
   color: Colors.blue,
 );
 
+NetWorthBreakdown _breakdownWithAmanah() => const NetWorthBreakdown(
+  currency: 'USD',
+  netWorth: 700,
+  assets: 1000,
+  liabilities: 0,
+  amanah: -300,
+  incomplete: false,
+  groups: [
+    NetWorthBreakdownGroup(
+      key: 'AMANAH',
+      label: 'Amanah',
+      subtotal: -300,
+      incomplete: false,
+      items: [
+        NetWorthBreakdownItem(
+          id: 'am-1',
+          kind: 'amanah',
+          name: 'Car repair',
+          subtitle: 'You owe Ali',
+          amount: -500,
+          currency: 'USD',
+          isLiability: true,
+        ),
+        NetWorthBreakdownItem(
+          id: 'am-2',
+          kind: 'amanah',
+          name: 'Loan to Sara',
+          subtitle: 'Sara owes you',
+          amount: 200,
+          currency: 'USD',
+          isLiability: false,
+        ),
+      ],
+    ),
+  ],
+);
+
 Future<void> _pump(
   WidgetTester tester,
   AccountsState state, {
   List<UserAsset> assets = const [],
+  NetWorthBreakdown? breakdown,
 }) {
   // The screen's content (hero + chart + several sections) is taller than
   // the default 600-logical-pixel test surface, which would leave later
@@ -106,6 +146,11 @@ Future<void> _pump(
         ),
         userAssetsProvider.overrideWith(() => _FakeUserAssetsNotifier(assets)),
         assetTypesProvider.overrideWith((ref) async => const []),
+        // The Amanah rows are read from the breakdown — overridden so the tab
+        // never makes a real HTTP call for it either.
+        netWorthBreakdownProvider.overrideWith(
+          (ref) async => breakdown ?? NetWorthBreakdown.empty(),
+        ),
         // The account actions sheet fetches this fresh (not off `state`) each
         // time it opens — overridden so opening it never makes a real HTTP
         // call, and its skeleton's repeating animation resolves away instead
@@ -194,7 +239,7 @@ void main() {
     expect(find.textContaining('550'), findsWidgets);
   });
 
-  testWidgets('renders a Cash section and a Credit cards section', (
+  testWidgets('renders a Bank accounts section and a Credit cards section', (
     tester,
   ) async {
     final state = AccountsState(
@@ -211,8 +256,12 @@ void main() {
     );
     await _pump(tester, state);
 
-    expect(find.text('CASH'), findsOneWidget);
-    expect(find.text('CREDIT CARDS'), findsOneWidget);
+    // "Cash" was misleading — a manual asset can be cash too — so the group that
+    // holds chequing and savings accounts is named for what it is. The name
+    // appears twice: as a part of net worth and as the group of rows.
+    expect(find.text('Bank accounts'), findsNWidgets(2));
+    expect(find.text('CASH'), findsNothing);
+    expect(find.text('Liabilities'), findsNWidgets(2));
     expect(find.text('Checking'), findsOneWidget);
     expect(find.text('Card'), findsOneWidget);
   });
@@ -406,7 +455,8 @@ void main() {
       await _pump(tester, state);
       await tester.pumpAndSettle();
 
-      expect(find.text('CREDIT CARDS'), findsNothing);
+      // Only the composition card's part is there — no group of rows.
+      expect(find.text('Liabilities'), findsOneWidget);
       // The combined placeholder is only for the "nothing at all" case — with
       // a cash account already linked there's nothing left to explain here.
       expect(find.text('No accounts connected'), findsNothing);
@@ -431,8 +481,8 @@ void main() {
       await _pump(tester, state);
       await tester.pumpAndSettle();
 
-      expect(find.text('CASH'), findsNothing);
-      expect(find.text('CREDIT CARDS'), findsNothing);
+      expect(find.text('Bank accounts'), findsNothing);
+      expect(find.text('Liabilities'), findsNothing);
       // Net worth and its trend are meaningless with nothing linked — both are
       // hidden rather than showing a permanent, misleading $0.00.
       expect(find.text('NET WORTH'), findsNothing);
@@ -444,11 +494,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Standard placeholder shape, not a dismissible banner of its own — the
-      // one close/X on screen is still the (always-present) security banner's,
-      // not a second one added by this placeholder, and there's no button
-      // since the screen's own link-account FAB already covers that action.
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      // Standard placeholder shape, with no dismissible note of its own and no
+      // button, since the screen's own link-account FAB already covers that.
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
       expect(find.byType(ElevatedButton), findsNothing);
       expect(find.byType(OutlinedButton), findsNothing);
     },
@@ -610,7 +658,12 @@ void main() {
       );
       await _pump(tester, state);
 
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+      // The (i) is always there now — it explains the two views — but the
+      // currency note only when a foreign balance is actually in play.
+      await tester.tap(find.byIcon(Icons.info_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('About this chart'), findsOneWidget);
+      expect(find.text('Other currencies'), findsNothing);
     },
   );
 
@@ -647,7 +700,9 @@ void main() {
       );
       await _pump(tester, state);
 
-      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.info_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Other currencies'), findsOneWidget);
     },
   );
 
@@ -687,7 +742,9 @@ void main() {
 
       // The hidden account doesn't count toward net worth, so it shouldn't
       // trigger a disclosure about how net worth was converted either.
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+      await tester.tap(find.byIcon(Icons.info_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Other currencies'), findsNothing);
     },
   );
 
@@ -799,6 +856,9 @@ void main() {
       ),
     );
 
+    // The composition card has its own chevron (Breakdown ›): count them, so
+    // what is checked is the row's one.
+    final chevronsAtRest = find.byIcon(Icons.chevron_right_rounded).evaluate().length;
     await tester.tap(find.text('Checking'));
     await tester.pumpAndSettle();
     await tester.tap(
@@ -815,7 +875,7 @@ void main() {
     // The delete is still in flight (completer unresolved): the row shows a
     // spinner instead of its chevron and no longer accepts taps.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(chevronsAtRest - 1));
 
     await tester.tap(find.text('Checking'));
     await tester.pump();
@@ -829,7 +889,7 @@ void main() {
 
     // Once the delete resolves, the row goes back to its normal, tappable state.
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(chevronsAtRest));
 
     // Flush the success toast's own auto-dismiss timer so it doesn't outlive
     // the test.
@@ -853,7 +913,9 @@ void main() {
       );
       await _pump(tester, state);
 
-      expect(find.text('—'), findsOneWidget);
+      // The headline, and the parts that are built from it, blank together.
+      expect(find.text('—'), findsWidgets);
+      expect(find.text(r'$0.00'), findsNothing);
     },
   );
 
@@ -882,12 +944,14 @@ void main() {
       ],
     );
 
-    expect(find.text('ASSETS'), findsOneWidget);
+    // The group's own header, beside the composition card's part.
+    expect(find.text('Assets'), findsNWidgets(2));
+    expect(find.text('Add gold, property or a vehicle'), findsNothing);
     expect(find.text('Gold'), findsOneWidget);
     expect(find.textContaining('bought'), findsOneWidget);
   });
 
-  testWidgets('no assets hides the Assets section entirely', (tester) async {
+  testWidgets('no assets shows the Assets group as a dashed add slot', (tester) async {
     final state = AccountsState(
       accounts: const [_legacyAccount],
       syncingItemIds: const {},
@@ -902,11 +966,48 @@ void main() {
     );
     await _pump(tester, state);
 
-    expect(find.text('ASSETS'), findsNothing);
-    expect(find.text('Add an asset'), findsNothing);
+    expect(find.text('Add gold, property or a vehicle'), findsOneWidget);
   });
 
-  testWidgets('section order is Cash, then Assets, then Credit cards', (
+  testWidgets(
+    'section order follows the four tiles: Bank accounts, Liabilities, Assets, Amanah',
+    (tester) async {
+      final state = AccountsState(
+        accounts: const [_legacyAccount],
+        syncingItemIds: const {},
+        connections: ConnectionsSummary(
+          currency: 'USD',
+          netWorth: 1550,
+          assets: 2000,
+          liabilities: 450,
+          incomplete: false,
+          connections: [_cashConnection(), _creditConnection()],
+        ),
+      );
+      await _pump(
+        tester,
+        state,
+        assets: [_asset()],
+        breakdown: _breakdownWithAmanah(),
+      );
+      await tester.pump();
+
+      // Each name is on screen twice: as a part of net worth (higher up) and
+      // as the group of rows. The groups are the lower of each pair.
+      double groupY(String t) => tester
+          .getTopLeft(find.text(t).last)
+          .dy;
+      final bankY = groupY('Bank accounts');
+      final creditY = groupY('Liabilities');
+      final assetsY = groupY('Assets');
+      final amanahY = groupY('Amanah');
+      expect(bankY, lessThan(creditY));
+      expect(creditY, lessThan(assetsY));
+      expect(assetsY, lessThan(amanahY));
+    },
+  );
+
+  testWidgets('the hero shows four parts that add up to the net worth', (
     tester,
   ) async {
     final state = AccountsState(
@@ -914,20 +1015,116 @@ void main() {
       syncingItemIds: const {},
       connections: ConnectionsSummary(
         currency: 'USD',
-        netWorth: 1550,
-        assets: 2000,
+        // 1000 bank + 640 assets − 450 liabilities − 300 Amanah
+        netWorth: 890,
+        assets: 1640,
+        bankAccounts: 1000,
+        manualAssets: 640,
         liabilities: 450,
+        amanah: -300,
         incomplete: false,
         connections: [_cashConnection(), _creditConnection()],
       ),
     );
-    await _pump(tester, state, assets: [_asset()]);
+    await _pump(tester, state);
 
-    final cashY = tester.getTopLeft(find.text('CASH')).dy;
-    final assetsY = tester.getTopLeft(find.text('ASSETS')).dy;
-    final creditY = tester.getTopLeft(find.text('CREDIT CARDS')).dy;
-    expect(cashY, lessThan(assetsY));
-    expect(assetsY, lessThan(creditY));
+    // The headline over the four parts, each signed, in the composition card.
+    expect(find.text('NET WORTH'), findsOneWidget);
+    expect(find.text(r'$890.00'), findsOneWidget);
+    expect(find.text('What it’s made of'), findsOneWidget);
+    expect(find.text(r'+$1,000.00'), findsOneWidget);
+    expect(find.text(r'-$450.00'), findsOneWidget);
+    expect(find.text(r'+$640.00'), findsOneWidget);
+    // Amanah is signed: owing more than is owed to you reads as a negative.
+    expect(find.text(r'-$300.00'), findsOneWidget);
+  });
+
+  testWidgets('a positive Amanah net reads as a positive figure', (
+    tester,
+  ) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD',
+        netWorth: 1200,
+        assets: 1000,
+        liabilities: 0,
+        amanah: 200,
+        incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+
+    expect(find.text(r'+$200.00'), findsOneWidget);
+  });
+
+  testWidgets('an older server without the split treats all assets as bank accounts', (
+    tester,
+  ) async {
+    final summary = ConnectionsSummary.fromJson({
+      'currency': 'USD',
+      'netWorth': 550,
+      'assets': 1000,
+      'liabilities': 450,
+      'incomplete': false,
+      'connections': <dynamic>[],
+    });
+    expect(summary.bankAccounts, 1000);
+    expect(summary.manualAssets, 0);
+    expect(summary.amanah, 0);
+  });
+
+  testWidgets('Amanah is listed as its own section with signed rows', (
+    tester,
+  ) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD',
+        netWorth: 700,
+        assets: 1000,
+        liabilities: 0,
+        amanah: -300,
+        incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state, breakdown: _breakdownWithAmanah());
+    await tester.pump();
+
+    // The group's header and the composition card's part.
+    expect(find.text('Amanah'), findsNWidgets(2));
+    expect(find.text('Managed in Deen · you owe more than you’re owed'), findsOneWidget);
+    expect(find.text('Car repair'), findsOneWidget);
+    expect(find.text('You owe Ali'), findsOneWidget);
+    expect(find.text(r'-$500.00'), findsOneWidget);
+    expect(find.text('Loan to Sara'), findsOneWidget);
+    expect(find.text('Sara owes you'), findsOneWidget);
+    expect(find.text(r'$200.00'), findsOneWidget);
+  });
+
+  testWidgets('with no open Amanah there is no Amanah section', (tester) async {
+    final state = AccountsState(
+      accounts: const [_legacyAccount],
+      syncingItemIds: const {},
+      connections: ConnectionsSummary(
+        currency: 'USD',
+        netWorth: 1000,
+        assets: 1000,
+        liabilities: 0,
+        incomplete: false,
+        connections: [_cashConnection()],
+      ),
+    );
+    await _pump(tester, state);
+    await tester.pump();
+
+    // Only the composition card's part: there is no group of records.
+    expect(find.text('Amanah'), findsOneWidget);
+    expect(find.text('Managed in Deen'), findsNothing);
   });
 
   testWidgets(
@@ -962,7 +1159,8 @@ void main() {
       // A sold asset doesn't also render in the live Assets section — with no
       // active assets left, that section is hidden entirely rather than
       // showing an empty-state prompt.
-      expect(find.text('ASSETS'), findsNothing);
+      // The sold one is listed under Sold, not in the live Assets group.
+      expect(find.text('Gold'), findsNothing);
       expect(find.text('Add an asset'), findsNothing);
     },
   );

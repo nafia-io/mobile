@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/theme.dart';
 import '../models/bank_connection.dart';
@@ -212,6 +213,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           showTopToast(context, message: 'Asset added.');
         }
         break;
+      case AddToWalletChoice.recordAmanah:
+        // Amanah lives in Deen: debts, payments and reminders are managed there.
+        context.go('/deen');
+        break;
     }
   }
 
@@ -247,7 +252,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             resetSignal: _tabIndex,
             headerBuilder: (context, t) => PageTabHeader(
               title: 'Wallet',
-              tabs: const ['Transactions', 'Wallet'],
+              tabs: const ['Transactions', 'Accounts'],
               selectedIndex: _tabIndex,
               t: t,
               onChanged: (i) {

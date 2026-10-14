@@ -15,14 +15,24 @@ import '../../config/theme.dart';
 ///
 /// Painted rather than an SVG because it has to move; the stars behind it are
 /// `HilalSky`, which keeps its stars clear of wherever the moon is drawn.
+///
+/// At rest it is never still: [ambient] (a looping 0..1) floats the moon a few
+/// pixels up and down, breathes its halo and the glow on the crescent's rim, pulses
+/// the sparkle on the gold tick, and walks a soft glint once round the ring of
+/// days. Every one of those is a whole number of cycles per loop, so the loop has
+/// no seam. A purchase takes over: the glint gives way to the sweep as it lights.
 class HilalMoon extends StatelessWidget {
   const HilalMoon({
     super.key,
     required this.waxing,
     required this.sweep,
+    this.ambient,
     this.centerY = HilalMoonPainter.centerY,
     this.scale = 1,
   });
+
+  /// A looping 0..1 that drives the resting motion; null is a still picture.
+  final Animation<double>? ambient;
 
   /// 0 → the hilal, 1 → a full moon.
   final Animation<double> waxing;
@@ -47,6 +57,7 @@ class HilalMoon extends StatelessWidget {
           painter: HilalMoonPainter(
             waxing: waxing,
             sweep: sweep,
+            ambient: ambient,
             cy: centerY,
             scale: scale,
           ),
@@ -60,12 +71,16 @@ class HilalMoonPainter extends CustomPainter {
   HilalMoonPainter({
     required this.waxing,
     required this.sweep,
+    this.ambient,
     this.cy = centerY,
     this.scale = 1,
-  }) : super(repaint: Listenable.merge([waxing, sweep]));
+  }) : super(repaint: Listenable.merge([waxing, sweep, ?ambient]));
 
   final Animation<double> waxing;
   final Animation<double> sweep;
+
+  /// The resting motion's clock, 0..1 and looping; null draws the still picture.
+  final Animation<double>? ambient;
 
   /// Where the moon is drawn: its centre's distance from the top, and the scale
   /// about that centre. Everything below is in design units around (0, 0).
@@ -113,7 +128,11 @@ class HilalMoonPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = waxing.value.clamp(0.0, 1.0);
     final s = sweep.value.clamp(0.0, 1.0);
-    final c = Offset(size.width / 2, cy);
+    final t = ambient?.value ?? 0.0;
+    // Everything below is a whole number of cycles per loop (see [_cycle]).
+    final bob = 3.2 * _cycle(t, 1);
+    final breath = _cycle(t, 2);
+    final c = Offset(size.width / 2, cy + bob * scale);
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.scale(scale);
@@ -130,7 +149,7 @@ class HilalMoonPainter extends CustomPainter {
               const Color(0xFFA9BDFF),
               _goldPale,
               w,
-            )!.withValues(alpha: 0.30 + 0.22 * w),
+            )!.withValues(alpha: 0.30 + 0.22 * w + 0.05 * breath),
             const Color(0xFF6F8DF0).withValues(alpha: 0.12 + 0.10 * w),
             const Color(0xFF3B63E0).withValues(alpha: 0),
           ],
@@ -138,7 +157,7 @@ class HilalMoonPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: c, radius: 190 + 70 * w)),
     );
 
-    _paintTicks(canvas, c, s, w);
+    _paintTicks(canvas, c, s, w, t);
 
     // The dark disc, then what has caught the light.
     canvas.drawCircle(
@@ -179,7 +198,7 @@ class HilalMoonPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5
         ..strokeJoin = StrokeJoin.round
-        ..color = _goldHi.withValues(alpha: 0.22 + 0.2 * w),
+        ..color = _goldHi.withValues(alpha: 0.22 + 0.2 * w + 0.1 * breath),
     );
     canvas.drawPath(
       lit,
@@ -202,7 +221,22 @@ class HilalMoonPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _paintTicks(Canvas canvas, Offset c, double sweep, double waxing) {
+  /// A sine with [cycles] whole periods per loop, -1..1 — so the loop closes on
+  /// itself, whatever [cycles] each part of the motion uses.
+  static double _cycle(double t, int cycles) =>
+      math.sin(2 * math.pi * cycles * t);
+
+  void _paintTicks(
+    Canvas canvas,
+    Offset c,
+    double sweep,
+    double waxing,
+    double t,
+  ) {
+    // Where the glint is on the ring, in ticks: once round per loop, clockwise,
+    // handing over to the sweep as it takes the ring.
+    final glintAt = t * ticks;
+    final glintOn = 1 - sweep;
     for (var i = 0; i < ticks; i++) {
       final ang = (-90 + i * 360 / ticks) * math.pi / 180;
       final dir = Offset(math.cos(ang), math.sin(ang));
@@ -219,15 +253,31 @@ class HilalMoonPainter extends CustomPainter {
           ..strokeWidth = 2.4
           ..color = _goldHi;
         canvas.drawLine(c + dir * 88, c + dir * 102, paint);
-        _sparkle(canvas, c + dir * 115, 5.5 + 3 * waxing);
+        // The sparkle on the day a new month begins: it swells and settles.
+        final pulse = 0.5 + 0.5 * _cycle(t, 3);
+        _sparkle(canvas, c + dir * 115, 5.5 + 3 * waxing + 1.6 * pulse);
         continue;
       }
       final rest = (i < litTick || i > 24) ? 0.30 : 0.18;
       if (reached <= 0) {
+        // How near the glint is, wrapped round the ring: a soft bump ~3 ticks wide.
+        var d = (i - glintAt).abs() % ticks;
+        if (d > ticks / 2) d = ticks - d;
+        final glint = ambient == null
+            ? 0.0
+            : math.exp(-(d * d) / 3.2) * glintOn;
         paint
-          ..strokeWidth = 1.4
-          ..color = Colors.white.withValues(alpha: rest);
-        canvas.drawLine(c + dir * 91, c + dir * 98, paint);
+          ..strokeWidth = 1.4 + 0.7 * glint
+          ..color = Color.lerp(
+            Colors.white.withValues(alpha: rest),
+            _goldPale.withValues(alpha: 0.95),
+            glint,
+          )!;
+        canvas.drawLine(
+          c + dir * (91 - 1.5 * glint),
+          c + dir * (98 + 3 * glint),
+          paint,
+        );
       } else {
         // Lit: gold, a touch longer and brighter than at rest.
         paint
@@ -262,6 +312,7 @@ class HilalMoonPainter extends CustomPainter {
   bool shouldRepaint(covariant HilalMoonPainter old) =>
       old.waxing != waxing ||
       old.sweep != sweep ||
+      old.ambient != ambient ||
       old.cy != cy ||
       old.scale != scale;
 }

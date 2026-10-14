@@ -8,7 +8,11 @@ import '../action_sheet_menu.dart';
 /// Update Mode with Account Select instead of minting a new, separately-
 /// billed Item — see `connect_bank_sheet.dart`) or declare a manual asset
 /// (gold, property, a vehicle, etc.).
-enum AddToWalletChoice { connectBank, addAsset }
+///
+/// [recordAmanah] is a debt or a loan between people. It is *managed* in Deen
+/// — that is where the records, payments and reminders live — so choosing it
+/// takes the person there rather than duplicating a form here.
+enum AddToWalletChoice { connectBank, addAsset, recordAmanah }
 
 /// `showAddToWalletSheet(context)` — a small chooser opened by the "+" FAB on
 /// both the Wallet screen's Wallet tab and the standalone `/accounts` screen.
@@ -17,7 +21,7 @@ enum AddToWalletChoice { connectBank, addAsset }
 Future<AddToWalletChoice?> showAddToWalletSheet(BuildContext context) {
   return showActionSheetMenu<AddToWalletChoice>(
     context,
-    title: 'Add to Wallet',
+    title: 'Add to Nafia',
     subtitle: 'Choose what you\'d like to add',
     headerLeading: Container(
       width: 48,
@@ -43,11 +47,19 @@ Future<AddToWalletChoice?> showAddToWalletSheet(BuildContext context) {
       ),
       ActionSheetMenuItem(
         icon: Icons.inventory_2_rounded,
-        iconBackground: NafiaColors.brand.withValues(alpha: 0.12),
-        iconColor: NafiaColors.brand,
+        iconBackground: NafiaColors.gold.withValues(alpha: 0.14),
+        iconColor: NafiaColors.gold,
         title: 'Add an asset',
-        subtitle: 'Gold, property, a vehicle, or anything else you own',
+        subtitle: 'Gold, property, a vehicle or anything you own',
         value: AddToWalletChoice.addAsset,
+      ),
+      ActionSheetMenuItem(
+        icon: Icons.handshake_rounded,
+        iconBackground: NafiaColors.brandViolet.withValues(alpha: 0.12),
+        iconColor: NafiaColors.brandViolet,
+        title: 'Record a debt or loan',
+        subtitle: 'Amanah — money you owe or are owed. Managed in Deen',
+        value: AddToWalletChoice.recordAmanah,
       ),
     ],
   );

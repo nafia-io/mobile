@@ -95,7 +95,16 @@ Future<_Fake> _open(
   SubscriptionState initial, {
   bool fail = false,
   bool withOffering = true,
+  Size? size,
+  bool ambient = false,
+  bool reduceMotion = false,
 }) async {
+  if (size != null) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
   final fake = _Fake(initial, fail: fail);
   await tester.pumpWidget(
     ProviderScope(
@@ -108,6 +117,12 @@ Future<_Fake> _open(
       ],
       child: MaterialApp(
         theme: NafiaTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -115,7 +130,7 @@ Future<_Fake> _open(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     fullscreenDialog: true,
-                    builder: (_) => const SubscriptionScreen(),
+                    builder: (_) => SubscriptionScreen(ambient: ambient),
                   ),
                 ),
                 child: const Text('open'),
@@ -140,6 +155,8 @@ double _visibility(WidgetTester tester, String text) {
   tester.element(find.text(text)).visitAncestorElements((e) {
     final w = e.widget;
     if (w is FadeTransition) v *= w.opacity.value;
+    // A straight swap (no cross-fade) hides the one that is not showing.
+    if (w is Visibility && !w.visible) v = 0;
     return true;
   });
   return v;
@@ -205,9 +222,6 @@ void main() {
       await _open(tester, _ended);
       expect(find.text('Your subscription\nhas ended'), findsOneWidget);
       expect(find.textContaining('view-only'), findsOneWidget);
-      expect(find.text('Add and edit transactions'), findsOneWidget);
-      expect(find.text('Set budgets and goals'), findsOneWidget);
-      expect(find.text('Give sadaqah'), findsOneWidget);
       expect(
         find.textContaining(r'$4.99 / month', findRichText: true),
         findsOneWidget,
@@ -215,6 +229,114 @@ void main() {
       expect(_visibility(tester, 'Your subscription\nhas ended'), 1);
       expect(_moon(tester).waxing.value, 0);
       expect(find.text('Cancel subscription'), findsNothing);
+    });
+
+
+    testWidgets(
+      'says it is view-only and pushes to renew — it does not list what renewing allows',
+      (tester) async {
+        await _open(tester, _ended);
+        expect(find.text('Browse everything you’ve built'), findsOneWidget);
+        expect(
+          find.text('Everything else resumes the moment you renew'),
+          findsOneWidget,
+        );
+        // The three-bullet "you can do these little things" card is gone.
+        expect(find.text('Add and edit transactions'), findsNothing);
+        expect(find.text('Set budgets and goals'), findsNothing);
+        expect(find.text('Give sadaqah'), findsNothing);
+      },
+    );
+
+    for (final size in const [
+      Size(320, 568), // the smallest phone still in use
+      Size(375, 667),
+      Size(393, 852),
+      Size(430, 932),
+    ]) {
+      testWidgets(
+        'never scrolls, and everything is on screen at ${size.width.toInt()}×${size.height.toInt()}',
+        (tester) async {
+          await _open(tester, _ended, size: size);
+
+          // Nothing to scroll: the screen has no scrollable at all.
+          expect(find.byType(Scrollable), findsNothing);
+
+          final screen = Offset.zero & size;
+          final cta = tester.getRect(_cta);
+          expect(screen.contains(cta.topLeft), isTrue);
+          expect(screen.contains(cta.bottomRight), isTrue);
+
+          // Every line of the copy is on the screen and clear of the button — the
+          // dua's translation used to run underneath it.
+          for (final text in const [
+            'JAZAKALLAHU KHAIRAN',
+            'Your subscription\nhas ended',
+            'Browse everything you’ve built',
+            'Everything else resumes the moment you renew',
+            'Not now',
+          ]) {
+            final r = tester.getRect(find.text(text));
+            expect(
+              screen.inflate(0.5).contains(r.topLeft) &&
+                  screen.inflate(0.5).contains(r.bottomRight),
+              isTrue,
+              reason: '"$text" is cut off at ${r.topLeft}–${r.bottomRight}',
+            );
+          }
+          final translation = tester.getRect(
+            find.textContaining('O Allah, suffice me'),
+          );
+          expect(
+            translation.bottom,
+            lessThanOrEqualTo(cta.top + 0.5),
+            reason: 'the translation sits above the button, not behind it',
+          );
+          final arabic = tester.getRect(find.textContaining('اللَّهُمَّ'));
+          expect(arabic.bottom, lessThanOrEqualTo(translation.top + 0.5));
+        },
+      );
+    }
+
+    testWidgets('while resting the sky and the moon are alive', (tester) async {
+      await _open(tester, _ended, ambient: true);
+      final painter = _moon(tester);
+      expect(painter.ambient, isNotNull);
+
+      final before = painter.ambient!.value;
+      await tester.pump(const Duration(seconds: 3));
+      expect(painter.ambient!.value, isNot(before));
+      // A loop, not a one-shot: still going a long while later.
+      await tester.pump(const Duration(seconds: 20));
+      expect(painter.ambient!.isAnimating, isTrue);
+    });
+
+    testWidgets('under reduce-motion it rests, still', (tester) async {
+      await _open(tester, _ended, ambient: true, reduceMotion: true);
+      final painter = _moon(tester);
+      final before = painter.ambient!.value;
+      await tester.pump(const Duration(seconds: 5));
+      expect(painter.ambient!.value, before);
+      expect(painter.ambient!.isAnimating, isFalse);
+    });
+
+    testWidgets('a purchase still takes the moon over', (tester) async {
+      await _open(tester, _ended, ambient: true);
+      await tester.tap(_cta);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final painter = _moon(tester);
+      expect(painter.waxing.value, inExclusiveRange(0.0, 1.0));
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(painter.waxing.value, 1);
+      // The held full moon, then the route leaves — and with it the resting loop, so
+      // from here the screen can settle.
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.byType(SubscriptionScreen), findsNothing);
+
+      dismissTopToast();
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('with no price yet the button just says what it does', (
@@ -241,7 +363,11 @@ void main() {
         expect(find.byType(SubscriptionScreen), findsOneWidget);
         expect(_visibility(tester, 'Welcome\nback'), 1);
         expect(_visibility(tester, 'Your subscription\nhas ended'), 0);
-        expect(_visibility(tester, 'Give sadaqah'), 0);
+        // Nothing dims or fades while the moon fills: the card and the button stay
+        // exactly where they were, at full strength.
+        expect(_visibility(tester, 'Browse everything you’ve built'), 1);
+        expect(_visibility(tester, 'Not now'), 1);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
         expect(
           tester
               .widget<IgnorePointer>(
@@ -349,6 +475,9 @@ void main() {
         expect(_visibility(tester, 'Resumed'), 1);
         await tester.pump(const Duration(milliseconds: 1500));
         expect(_moon(tester).waxing.value, 1);
+        // The ring's sweep starts on the first frame after its delay, so it runs on
+        // into these; then the full moon is held a beat before the screen leaves.
+        await tester.pump(const Duration(milliseconds: 2000));
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle(const Duration(milliseconds: 100));
         expect(find.byType(SubscriptionScreen), findsNothing);
@@ -402,7 +531,7 @@ void main() {
             GoRoute(path: '/home', builder: (_, _) => const Text('HOME')),
             GoRoute(
               path: '/settings/subscription',
-              builder: (_, _) => const SubscriptionScreen(),
+              builder: (_, _) => const SubscriptionScreen(ambient: false),
             ),
           ],
         );

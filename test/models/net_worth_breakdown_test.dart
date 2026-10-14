@@ -138,6 +138,65 @@ void main() {
       },
     );
 
+    test('reads the signed Amanah net and its group, which is not an asset or a liability', () {
+      final breakdown = NetWorthBreakdown.fromJson({
+        'currency': 'USD',
+        'netWorth': 700.0,
+        'assets': 1000.0,
+        'liabilities': 0.0,
+        'amanah': -300.0,
+        'incomplete': false,
+        'groups': [
+          {
+            'key': 'CASH',
+            'label': 'Cash',
+            'subtotal': 1000.0,
+            'incomplete': false,
+            'items': [],
+          },
+          {
+            'key': 'AMANAH',
+            'label': 'Amanah',
+            'subtotal': -300.0,
+            'incomplete': false,
+            'items': [
+              {
+                'id': 'am-1',
+                'kind': 'amanah',
+                'name': 'Car repair',
+                'subtitle': 'You owe Ali',
+                'amount': -500.0,
+                'currency': 'USD',
+                'isLiability': true,
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(breakdown.amanah, -300.0);
+      // The group sits beside the account groups but never leaks into either half of
+      // assets: the four parts must add back to net worth.
+      expect(breakdown.bankSubtotal, 1000.0);
+      expect(breakdown.manualAssetSubtotal, 0.0);
+      expect(
+        breakdown.bankSubtotal +
+            breakdown.manualAssetSubtotal -
+            breakdown.liabilities +
+            breakdown.amanah,
+        breakdown.netWorth,
+      );
+      final item = breakdown.groups.last.items.single;
+      expect(item.kind, 'amanah');
+      expect(item.amount, -500.0);
+      expect(item.isLiability, isTrue);
+    });
+
+    test('amanah defaults to zero for a server that predates it', () {
+      expect(NetWorthBreakdown.fromJson(const {}).amanah, 0.0);
+      expect(NetWorthBreakdown.empty().amanah, 0.0);
+    });
+
     test('empty() matches the all-zero/no-groups default', () {
       final empty = NetWorthBreakdown.empty();
 

@@ -239,6 +239,22 @@ class ConnectionsSummary {
   final double netWorth;
   final double assets;
   final double liabilities;
+
+  /// The Amanah net — open loans given minus open debts, signed. It is the part of
+  /// [netWorth] that is neither [assets] nor [liabilities], so the Accounts screen's four
+  /// tiles add up to the headline. Zero from a server that predates it.
+  final double amanah;
+
+  /// [assets] split in two for that screen: what is linked through the bank provider
+  /// (chequing, savings, investments) and what the user declared by hand. They sum to
+  /// [assets]. An older server sends neither, in which case everything is bank accounts.
+  final double bankAccounts;
+  final double manualAssets;
+
+  /// The spendable part of [bankAccounts] — chequing and savings only, never
+  /// investments — which is what the cash runway divides by monthly spending.
+  /// Null from a server that predates it (the tile then does not appear).
+  final double? cashAccounts;
   final bool incomplete;
   final List<BankConnection> connections;
 
@@ -250,10 +266,14 @@ class ConnectionsSummary {
     required this.netWorth,
     required this.assets,
     required this.liabilities,
+    this.amanah = 0,
+    double? bankAccounts,
+    this.manualAssets = 0,
+    this.cashAccounts,
     required this.incomplete,
     required this.connections,
     this.linkQuota,
-  });
+  }) : bankAccounts = bankAccounts ?? assets - manualAssets;
 
   factory ConnectionsSummary.fromJson(Map<String, dynamic> json) =>
       ConnectionsSummary(
@@ -261,6 +281,10 @@ class ConnectionsSummary {
         netWorth: (json['netWorth'] as num?)?.toDouble() ?? 0.0,
         assets: (json['assets'] as num?)?.toDouble() ?? 0.0,
         liabilities: (json['liabilities'] as num?)?.toDouble() ?? 0.0,
+        amanah: (json['amanah'] as num?)?.toDouble() ?? 0.0,
+        bankAccounts: (json['bankAccounts'] as num?)?.toDouble(),
+        manualAssets: (json['manualAssets'] as num?)?.toDouble() ?? 0.0,
+        cashAccounts: (json['cashAccounts'] as num?)?.toDouble(),
         incomplete: json['incomplete'] as bool? ?? false,
         connections: (json['connections'] as List<dynamic>? ?? [])
             .map((e) => BankConnection.fromJson(e as Map<String, dynamic>))

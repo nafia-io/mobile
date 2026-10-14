@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nafia/config/theme.dart';
+import 'package:nafia/models/bank_connection.dart';
 import 'package:nafia/models/net_worth_history.dart';
 import 'package:nafia/providers/net_worth_history_provider.dart';
 import 'package:nafia/widgets/accounts/net_worth_chart.dart';
@@ -421,4 +422,104 @@ void main() {
       expect(tooltip.fitInsideVertically, isTrue);
     },
   );
+
+  group('as the Accounts hero', () {
+    ConnectionsSummary summary({bool incomplete = false}) => ConnectionsSummary(
+      currency: 'USD',
+      netWorth: -59295.06,
+      assets: 640,
+      bankAccounts: 640,
+      liabilities: 56712.06,
+      amanah: -3223,
+      incomplete: incomplete,
+      connections: const [],
+    );
+
+    Future<void> pumpHero(
+      WidgetTester tester,
+      NetWorthHistory history, {
+      ConnectionsSummary? s,
+    }) {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      return tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            netWorthHistoryProvider.overrideWith((ref, range) async => history),
+          ],
+          child: MaterialApp(
+            theme: NafiaTheme.light,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: NetWorthChartSection(summary: s ?? summary()),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('leads with the headline and how far it has moved', (tester) async {
+      await pumpHero(tester, _history(change: -5181));
+      await tester.pump();
+
+      expect(find.text('NET WORTH'), findsOneWidget);
+      expect(find.text(r'-$59,295.06'), findsOneWidget);
+      expect(find.text(r'$5,181.00 less than 3 months ago'), findsOneWidget);
+      // The range pills sit under the chart, as before.
+      expect(find.text('3M'), findsOneWidget);
+    });
+
+    testWidgets('a rise reads as more', (tester) async {
+      await pumpHero(tester, _history(change: 1200));
+      await tester.pump();
+      expect(find.text(r'$1,200.00 more than 3 months ago'), findsOneWidget);
+    });
+
+    testWidgets('a missing change shows no chip', (tester) async {
+      await pumpHero(tester, _history(change: null));
+      await tester.pump();
+      expect(find.textContaining('than 3 months ago'), findsNothing);
+    });
+
+    testWidgets('an incomplete headline is a dash, with no change claimed', (tester) async {
+      await pumpHero(
+        tester,
+        _history(change: -5181),
+        s: summary(incomplete: true),
+      );
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+      expect(find.textContaining('less than'), findsNothing);
+    });
+
+    testWidgets('the second view shows what you have and what you owe', (tester) async {
+      await pumpHero(tester, _history());
+      await tester.pump();
+
+      await tester.tap(find.text('Assets & debt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('WHAT YOU HAVE VS WHAT YOU OWE'), findsOneWidget);
+      expect(find.text('You have'), findsOneWidget);
+      expect(find.text('You owe'), findsOneWidget);
+      // have: 640; owe: 56,712.06 + the 3,223 owed through Amanah.
+      expect(find.text(r'$640.00'), findsOneWidget);
+      expect(find.text(r'$59,935.06'), findsOneWidget);
+    });
+
+    testWidgets('the (i) opens About this chart', (tester) async {
+      await pumpHero(tester, _history());
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.info_outline_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('About this chart'), findsOneWidget);
+      expect(find.text('Two views'), findsOneWidget);
+      expect(find.text('Got it'), findsOneWidget);
+    });
+  });
 }

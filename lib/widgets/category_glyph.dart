@@ -7,7 +7,7 @@ import '../services/category_icon_cache.dart';
 import 'skeleton_text.dart';
 
 /// A subcategory's own icon — the duotone art served by
-/// `GET /icons/categories/{id}` and kept by [CategoryIconCache] — drawn in
+/// the public bucket (`categories/{id}.svg`) and kept by [CategoryIconCache] — drawn in
 /// [color].
 ///
 /// This is what a transaction row shows when it has **no merchant logo**: the

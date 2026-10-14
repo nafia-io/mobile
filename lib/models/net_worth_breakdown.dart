@@ -65,6 +65,10 @@ class NetWorthBreakdown {
   final double netWorth;
   final double assets;
   final double liabilities;
+
+  /// The Amanah net (open loans given − open debts), signed — the `AMANAH` group's
+  /// subtotal and the part of [netWorth] that is neither [assets] nor [liabilities].
+  final double amanah;
   final bool incomplete;
   final List<NetWorthBreakdownGroup> groups;
 
@@ -73,6 +77,7 @@ class NetWorthBreakdown {
     required this.netWorth,
     required this.assets,
     required this.liabilities,
+    this.amanah = 0,
     required this.incomplete,
     required this.groups,
   });
@@ -83,6 +88,7 @@ class NetWorthBreakdown {
         netWorth: (json['netWorth'] as num?)?.toDouble() ?? 0.0,
         assets: (json['assets'] as num?)?.toDouble() ?? 0.0,
         liabilities: (json['liabilities'] as num?)?.toDouble() ?? 0.0,
+        amanah: (json['amanah'] as num?)?.toDouble() ?? 0.0,
         incomplete: json['incomplete'] as bool? ?? false,
         groups: (json['groups'] as List<dynamic>? ?? [])
             .map(
@@ -96,18 +102,20 @@ class NetWorthBreakdown {
     netWorth: 0,
     assets: 0,
     liabilities: 0,
+    amanah: 0,
     incomplete: false,
     groups: [],
   );
 
-  /// Splits [assets] into the two halves the Accounts hero and the
-  /// breakdown sheet both want to show side by side: "Cash" — everything
-  /// that isn't a manually-declared asset (bank/depository, investment, and
-  /// the catch-all "Other" group) — and "Assets" — just the `MANUAL_ASSET`
-  /// group (gold, property, vehicles, …). These two always sum back to
-  /// exactly [assets] since every non-liability group falls into one bucket
-  /// or the other, with no group double-counted or dropped.
-  double get cashSubtotal => groups
+  /// Splits [assets] into the two halves the breakdown sheet shows beside the
+  /// liabilities and Amanah: "Bank accounts" — everything that isn't a
+  /// manually-declared asset (bank/depository, investment, and the catch-all
+  /// "Other" group) — and "Assets" — just the `MANUAL_ASSET` group (gold,
+  /// property, vehicles, …). These two always sum back to exactly [assets]
+  /// since every non-liability group falls into one bucket or the other, with
+  /// no group double-counted or dropped; with [liabilities] and [amanah] they
+  /// add up to [netWorth].
+  double get bankSubtotal => groups
       .where(
         (g) => g.key == 'CASH' || g.key == 'INVESTMENT' || g.key == 'OTHER',
       )

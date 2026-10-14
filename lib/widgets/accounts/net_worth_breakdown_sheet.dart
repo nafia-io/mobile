@@ -111,12 +111,32 @@ class _Breakdown extends StatelessWidget {
           );
         }
         if (i == groups.length + 1) {
-          if (!breakdown.incomplete) return const SizedBox.shrink();
+          final hasAmanah = groups.any((g) => g.key == 'AMANAH');
           return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Some balances couldn\'t be converted to ${breakdown.currency} and are excluded above.',
-              style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (breakdown.incomplete)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'Some balances couldn\'t be converted to ${breakdown.currency} and are excluded above.',
+                      style: TextStyle(fontSize: 12, color: context.nc.textMuted),
+                    ),
+                  ),
+                Text(
+                  hasAmanah
+                      ? 'Amanah is managed in Deen. Balances in other currencies '
+                            'are converted at today’s rate.'
+                      : 'Balances in other currencies are converted at today’s rate.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: context.nc.textMuted,
+                  ),
+                ),
+              ],
             ),
           );
         }
@@ -148,9 +168,10 @@ class _TotalRow extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _CompositionBar(
-          cash: breakdown.cashSubtotal,
+          bank: breakdown.bankSubtotal,
           assets: breakdown.manualAssetSubtotal,
           liabilities: breakdown.liabilities,
+          amanah: breakdown.amanah.abs(),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -158,10 +179,16 @@ class _TotalRow extends StatelessWidget {
           runSpacing: 6,
           children: [
             _MiniTotal(
-              label: 'Cash',
-              value: breakdown.cashSubtotal,
+              label: 'Bank accounts',
+              value: breakdown.bankSubtotal,
               currency: breakdown.currency,
               color: context.nc.positive,
+            ),
+            _MiniTotal(
+              label: 'Liabilities',
+              value: breakdown.liabilities,
+              currency: breakdown.currency,
+              color: context.nc.negative,
             ),
             _MiniTotal(
               label: 'Assets',
@@ -170,10 +197,10 @@ class _TotalRow extends StatelessWidget {
               color: NafiaColors.gold,
             ),
             _MiniTotal(
-              label: 'Liabilities',
-              value: breakdown.liabilities,
+              label: 'Amanah',
+              value: breakdown.amanah,
               currency: breakdown.currency,
-              color: context.nc.negative,
+              color: NafiaColors.brandViolet,
             ),
           ],
         ),
@@ -182,23 +209,26 @@ class _TotalRow extends StatelessWidget {
   }
 }
 
-/// A stacked proportion bar under the headline figure — Cash, Assets and
-/// Liabilities as shares of (assets + liabilities), so the total's
-/// composition reads at a glance instead of requiring the reader to compare
-/// three separate numbers below it.
+/// A stacked proportion bar under the headline figure — Bank accounts, Assets,
+/// Liabilities and Amanah as shares of their combined size (Amanah by its
+/// magnitude, whichever way it nets), so the total's composition reads at a
+/// glance instead of requiring the reader to compare four separate numbers
+/// below it.
 class _CompositionBar extends StatelessWidget {
-  final double cash;
+  final double bank;
   final double assets;
   final double liabilities;
+  final double amanah;
   const _CompositionBar({
-    required this.cash,
+    required this.bank,
     required this.assets,
     required this.liabilities,
+    required this.amanah,
   });
 
   @override
   Widget build(BuildContext context) {
-    final total = cash + assets + liabilities;
+    final total = bank + assets + liabilities + amanah;
     if (total <= 0) return const SizedBox.shrink();
 
     Widget segment(double value, Color color) {
@@ -216,8 +246,9 @@ class _CompositionBar extends StatelessWidget {
         height: 10,
         child: Row(
           children: [
-            segment(cash, context.nc.positive),
+            segment(bank, context.nc.positive),
             segment(assets, NafiaColors.gold),
+            segment(amanah, NafiaColors.brandViolet),
             segment(liabilities, context.nc.negative),
           ],
         ),
@@ -269,9 +300,10 @@ class _MiniTotal extends StatelessWidget {
 
 /// The icon + color a group's key renders with — CASH/INVESTMENT/OTHER read
 /// as "cash-like", MANUAL_ASSET gets the same gold used for the Assets mini-
-/// stat everywhere else, and the two liability groups read as warm/red so a
-/// glance at the icon alone already hints whether a group adds or subtracts
-/// from net worth.
+/// stat everywhere else, AMANAH the violet of its own tile (it can add or
+/// subtract, so its rows carry their own sign), and the two liability groups
+/// read as warm/red so a glance at the icon alone already hints whether a
+/// group adds or subtracts from net worth.
 ({IconData icon, Color color}) _groupVisual(String key) => switch (key) {
   'CASH' => (
     icon: Icons.account_balance_rounded,
@@ -284,6 +316,10 @@ class _MiniTotal extends StatelessWidget {
   'MANUAL_ASSET' => (
     icon: Icons.workspace_premium_rounded,
     color: NafiaColors.gold,
+  ),
+  'AMANAH' => (
+    icon: Icons.handshake_rounded,
+    color: NafiaColors.brandViolet,
   ),
   'CREDIT' => (icon: Icons.credit_card_rounded, color: NafiaColors.negative),
   'LOAN' => (icon: Icons.request_quote_rounded, color: NafiaColors.warning),

@@ -2,10 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/amanah.dart';
 import '../models/goal.dart';
 import '../services/api_service.dart';
+import 'accounts_provider.dart';
 import 'amanah_summary_provider.dart';
 import 'goal_history_provider.dart';
 import 'goal_plan_provider.dart';
 import 'goals_provider.dart';
+import 'home_summary_provider.dart';
+import 'net_worth_breakdown_provider.dart';
+import 'net_worth_history_provider.dart';
 
 class AmanahState {
   final List<AmanahRecord> records;
@@ -58,6 +62,24 @@ class AmanahNotifier extends Notifier<AmanahState> {
     // old figure up meanwhile) rather than invalidate, so it never flashes a skeleton.
     if (ref.exists(amanahSummaryProvider)) {
       ref.read(amanahSummaryProvider.notifier).fetch();
+    }
+    _netWorthMayHaveMoved();
+  }
+
+  /// Open debts and loans (netted) are the Amanah part of net worth, so any change to
+  /// one moves the Accounts screen's headline and its Amanah tile, the trend chart, the
+  /// breakdown sheet and Home's hero. Same invalidate-vs-refetch rule as
+  /// `refreshAfterAssetChanged`: the chart and breakdown fetch themselves again when
+  /// next watched; the demand-driven accounts and home summaries are refetched through
+  /// their notifiers — and only if something has already loaded them.
+  void _netWorthMayHaveMoved() {
+    ref.invalidate(netWorthHistoryProvider);
+    ref.invalidate(netWorthBreakdownProvider);
+    if (ref.exists(accountsProvider)) {
+      ref.read(accountsProvider.notifier).fetch();
+    }
+    if (ref.exists(homeSummaryProvider)) {
+      ref.read(homeSummaryProvider.notifier).fetch();
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/bank_connection.dart';
 import '../providers/accounts_provider.dart';
@@ -144,6 +145,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           showTopToast(context, message: 'Asset added.');
         }
         break;
+      case AddToWalletChoice.recordAmanah:
+        // Amanah lives in Deen: debts, payments and reminders are managed there.
+        context.go('/deen');
+        break;
     }
   }
 
@@ -158,7 +163,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     });
 
     return Scaffold(
-      appBar: const NafiaAppBar(title: 'Wallet'),
+      appBar: const NafiaAppBar(title: 'Accounts'),
       floatingActionButton: FloatingAddButton(
         enabled: !_isLinking && !ref.watch(isReadOnlyProvider),
         subscriptionLocked: ref.watch(isReadOnlyProvider),
