@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/library_source.dart';
 
 /// The debt/loan "..." menu was a stack of bare `ListTile`s with default
 /// padding; it is now built from the same shared `ActionSheetMenuRow` as
@@ -9,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// A settled record can also be reopened ("Unmark as Complete") — the
 /// inverse of "Mark as Complete".
 void main() {
-  final sheet = File('lib/widgets/deen/deen_widgets.dart').readAsStringSync();
+  final sheet = readLibrarySource('lib/widgets/deen/deen_widgets.dart');
   final actionSheetMenu = File(
     'lib/widgets/action_sheet_menu.dart',
   ).readAsStringSync();

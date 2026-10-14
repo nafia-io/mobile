@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/library_source.dart';
 
 /// Money fields must be labelled with the currency the figure will actually be
 /// saved in, never a hardcoded `$`.
@@ -13,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// from the reporting currency when creating, where the user can then change it
 /// via the currency picker.
 void main() {
-  final source = File('lib/widgets/deen/deen_widgets.dart').readAsStringSync();
+  final source = readLibrarySource('lib/widgets/deen/deen_widgets.dart');
 
   test('no amount field is labelled with a hardcoded currency symbol', () {
     expect(
