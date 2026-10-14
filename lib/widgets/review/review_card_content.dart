@@ -94,7 +94,9 @@ class ReviewCardContent extends ConsumerWidget {
         : resolvedCategory != null
         ? iconForSlug(resolvedCategory.icon)
         : TransactionListItem.categoryIcon(displayCategory);
-    final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    final iconUrl = isTransfer
+        ? null
+        : merchantLogoUrl(transaction.categoryIconUrl);
     // The subcategory's own icon stands in for a missing merchant logo — but only
     // on an ordinary row; a transfer, refund, split or ignored one keeps the
     // glyph above that says what it *is*.

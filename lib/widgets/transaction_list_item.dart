@@ -79,7 +79,9 @@ class TransactionListItem extends ConsumerWidget {
         : (isIncome
               ? Icons.account_balance_outlined
               : _categoryIcon(displayCategory));
-    final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    final iconUrl = isTransfer
+        ? null
+        : merchantLogoUrl(transaction.categoryIconUrl);
     // No merchant logo: the subcategory's own icon (see CategoryGlyph), or the
     // Material glyph above when there isn't one. A transfer keeps its arrows.
     final Widget fallbackGlyph = isTransfer || transaction.subcategoryId == null

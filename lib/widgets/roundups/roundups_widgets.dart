@@ -7,6 +7,7 @@ import '../../config/theme.dart';
 import '../../models/roundups.dart';
 import '../../utils/calendar_date.dart';
 import '../../utils/currency_format.dart';
+import '../../utils/transaction_display.dart' show merchantLogoUrl;
 import '../action_sheet_menu.dart';
 import '../animated_banner.dart';
 import '../brand_hero_card.dart';

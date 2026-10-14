@@ -226,4 +226,27 @@ void main() {
       },
     );
   });
+
+  group('merchantLogoUrl', () {
+    test('keeps a real merchant logo', () {
+      expect(
+        merchantLogoUrl('https://logo.clearbit.com/starbucks.com'),
+        'https://logo.clearbit.com/starbucks.com',
+      );
+    });
+
+    test("drops Plaid's generic category disc — we ship our own icons", () {
+      expect(
+        merchantLogoUrl(
+          'https://plaid-category-icons.plaid.com/PFC_TRANSPORTATION.png',
+        ),
+        isNull,
+      );
+    });
+
+    test('treats null and blank as no logo', () {
+      expect(merchantLogoUrl(null), isNull);
+      expect(merchantLogoUrl('  '), isNull);
+    });
+  });
 }

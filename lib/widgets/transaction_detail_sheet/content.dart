@@ -65,7 +65,9 @@ class TransactionDetailContent extends ConsumerWidget {
         : resolvedCategory != null
         ? iconForSlug(resolvedCategory.icon)
         : TransactionListItem.categoryIcon(displayCategory);
-    final iconUrl = isTransfer ? null : transaction.categoryIconUrl;
+    final iconUrl = isTransfer
+        ? null
+        : merchantLogoUrl(transaction.categoryIconUrl);
     // No merchant logo: the subcategory's own icon (see CategoryGlyph). Only for
     // an ordinary row — a transfer, refund, split or ignored one is *about* that
     // fact, and its own glyph above says so better than its category could.

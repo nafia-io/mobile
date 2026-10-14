@@ -217,7 +217,7 @@ class _PurchaseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nc = context.nc;
-    final url = entry.categoryIconUrl;
+    final url = merchantLogoUrl(entry.categoryIconUrl);
     final initial = Text(
       entry.merchant.isEmpty
           ? '?'

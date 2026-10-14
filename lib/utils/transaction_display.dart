@@ -2,6 +2,23 @@ import '../models/category.dart';
 import '../models/transaction.dart';
 import 'currency_format.dart';
 
+/// The merchant's own logo from a transaction's `categoryIconUrl` field, or
+/// null when there isn't one worth drawing.
+///
+/// That field carries whatever image Plaid had for the row — the merchant's
+/// logo when it knows it, otherwise its stock category disc
+/// (`plaid-category-icons.plaid.com`): a white circle of black line art, the
+/// same for every transaction in a category. We drew our own category icons to
+/// replace that disc, so it counts as *no logo*: every surface that shows a
+/// transaction's image goes through here, and a null falls through to the
+/// subcategory's own icon (`CategoryGlyph`).
+String? merchantLogoUrl(String? url) {
+  if (url == null || url.trim().isEmpty) return null;
+  return Uri.tryParse(url)?.host == 'plaid-category-icons.plaid.com'
+      ? null
+      : url;
+}
+
 /// Whether a transaction's raw description line should render beneath its
 /// merchant name in the detail sheet — only when it adds information beyond
 /// the merchant (e.g. "SQ *STARBUCKS 4412 LONDON" under "Starbucks"), never

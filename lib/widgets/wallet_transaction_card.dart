@@ -195,15 +195,6 @@ class WalletTransactionCard extends ConsumerWidget {
     fontWeight: FontWeight.w600,
   );
 
-  /// Plaid's own stand-in for a merchant it has no logo for: a white disc with
-  /// black line art, identical for every transaction in a category (a bare "$"
-  /// for all of "Other"). Fine on a light page, but on the dark theme a column
-  /// of them is a stack of bright coins that says nothing about the row — the
-  /// user's own category icon and colour say more and follow their theme.
-  static bool _isGenericCategoryIcon(String? url) =>
-      url != null &&
-      Uri.tryParse(url)?.host == 'plaid-category-icons.plaid.com';
-
   static const double _plate = 44;
 
   @override
@@ -229,14 +220,16 @@ class WalletTransactionCard extends ConsumerWidget {
         ? Icons.swap_horiz_rounded
         : (isIncome ? Icons.credit_card_outlined : categoryIcon(category));
     // A matched card payment: no visual merchant icon makes sense for it.
-    var iconUrl = isTransfer || iconOverride != null ? null : tx.categoryIconUrl;
+    var iconUrl = isTransfer || iconOverride != null
+        ? null
+        : merchantLogoUrl(tx.categoryIconUrl);
     if (iconOverride != null) color = context.nc.brandAccent;
     // No real merchant logo (none at all, or only Plaid's generic category
-    // disc): draw the user's own category — its icon and colour, tinted — so a
-    // row with nothing better to show still reads as belonging to its category.
+    // disc, which `merchantLogoUrl` has already dropped): draw the user's own
+    // category — its icon and colour, tinted — so a row with nothing better to
+    // show still reads as belonging to its category.
     Color? plateTint;
-    if (!isTransfer && (iconUrl == null || _isGenericCategoryIcon(iconUrl))) {
-      iconUrl = null;
+    if (!isTransfer && iconUrl == null) {
       Category? own;
       for (final c in categories) {
         if (c.id == tx.categoryId) {
