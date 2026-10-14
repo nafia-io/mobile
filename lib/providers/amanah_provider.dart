@@ -1,15 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'data_changes.dart';
+import 'dart:async';
 import '../models/amanah.dart';
 import '../models/goal.dart';
 import '../services/api_service.dart';
-import 'accounts_provider.dart';
-import 'amanah_summary_provider.dart';
-import 'goal_history_provider.dart';
-import 'goal_plan_provider.dart';
-import 'goals_provider.dart';
-import 'home_summary_provider.dart';
-import 'net_worth_breakdown_provider.dart';
-import 'net_worth_history_provider.dart';
 
 class AmanahState {
   final List<AmanahRecord> records;
@@ -46,42 +40,11 @@ class AmanahState {
 }
 
 class AmanahNotifier extends Notifier<AmanahState> {
-  /// A debt ranks above goals, so recording, paying or removing one changes how much
-  /// of each month's savings reaches them — every goal's progress is stale the moment
-  /// one of those lands. Refetch only what is already loaded: a goals screen nobody
-  /// has opened yet will fetch itself when it is first watched.
-  void _goalsMayHaveMoved() {
-    if (ref.exists(goalsProvider)) {
-      ref.read(goalsProvider.notifier).fetch();
-    }
-    ref.invalidate(goalHistoryProvider);
-    // What a debt claims is part of what a month reserves.
-    ref.invalidate(setAsideProvider);
-    ref.invalidate(currentSetAsideProvider);
-    // Home's Amana tile is the net of these same records — refetch (keeping the
-    // old figure up meanwhile) rather than invalidate, so it never flashes a skeleton.
-    if (ref.exists(amanahSummaryProvider)) {
-      ref.read(amanahSummaryProvider.notifier).fetch();
-    }
-    _netWorthMayHaveMoved();
-  }
-
-  /// Open debts and loans (netted) are the Amanah part of net worth, so any change to
-  /// one moves the Accounts screen's headline and its Amanah tile, the trend chart, the
-  /// breakdown sheet and Home's hero. Same invalidate-vs-refetch rule as
-  /// `refreshAfterAssetChanged`: the chart and breakdown fetch themselves again when
-  /// next watched; the demand-driven accounts and home summaries are refetched through
-  /// their notifiers — and only if something has already loaded them.
-  void _netWorthMayHaveMoved() {
-    ref.invalidate(netWorthHistoryProvider);
-    ref.invalidate(netWorthBreakdownProvider);
-    if (ref.exists(accountsProvider)) {
-      ref.read(accountsProvider.notifier).fetch();
-    }
-    if (ref.exists(homeSummaryProvider)) {
-      ref.read(homeSummaryProvider.notifier).fetch();
-    }
-  }
+  /// A debt ranks above goals and is part of net worth, so recording, paying or removing one
+  /// moves what a month reserves, every goal's progress and the net-worth figures. See
+  /// [DataChange.debtChanged].
+  void _goalsMayHaveMoved() =>
+      unawaited(notifyDataChanged(ref, DataChange.debtChanged));
 
   @override
   AmanahState build() {

@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../providers/notifications_provider.dart';
 import '../providers/review_provider.dart';
-import '../providers/budgets_provider.dart';
 import '../providers/home_display_prefs_provider.dart';
 import '../providers/home_summary_provider.dart';
 import '../providers/roundups_provider.dart';
@@ -264,15 +263,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: QuickActions(
                     onBillsTap: () => context.push('/recurring'),
-                    onBudgetsTap: () {
-                      context.push('/budget').then((_) {
-                        if (ref
-                            .read(budgetsProvider.notifier)
-                            .consumeMutated()) {
-                          ref.invalidate(topBudgetsProvider);
-                        }
-                      });
-                    },
+                    onBudgetsTap: () => context.push('/budget'),
                     onGoalsTap: () => context.push('/goals'),
                     onReportsTap: () => context.go('/insights'),
                   ),

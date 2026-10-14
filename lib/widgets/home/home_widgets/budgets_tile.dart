@@ -11,11 +11,7 @@ class _BudgetsBentoTile extends ConsumerWidget {
     final overview = state.overview;
     final showSkeleton = state.isLoading && overview.budgets.isEmpty;
 
-    void open() => context.push('/budget').then((_) {
-      if (ref.read(budgetsProvider.notifier).consumeMutated()) {
-        ref.invalidate(topBudgetsProvider);
-      }
-    });
+    void open() => context.push('/budget');
 
     // Nothing to show is a slot to fill, not a tile of grey filler.
     if (!showSkeleton && state.error == null && overview.budgets.isEmpty) {

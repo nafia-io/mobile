@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'data_changes.dart';
 import '../models/budget.dart';
 import '../providers/monthly_summary_provider.dart';
 import '../services/api_service.dart';
@@ -42,19 +44,10 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     return BudgetsState(overview: BudgetOverview.empty(), isLoading: true);
   }
 
-  /// Set by [create]/[update]/[delete]; read-and-cleared via [consumeMutated] by
-  /// the home screen on return from the budget screen, so it only refetches the
-  /// home snapshot (`topBudgetsProvider`) when a budget actually changed — not
-  /// on every back-navigation.
-  bool _mutated = false;
-
-  /// Returns whether a budget was created/updated/deleted since the last call,
-  /// and resets the flag.
-  bool consumeMutated() {
-    final v = _mutated;
-    _mutated = false;
-    return v;
-  }
+  /// Tells the rest of the app a budget changed, so what is derived from it (Home's budget
+  /// tile) refreshes without the screen that made the change having to remember to.
+  void _budgetChanged() =>
+      unawaited(notifyDataChanged(ref, DataChange.budgetChanged));
 
   Future<void> fetch({int? year, int? month}) async {
     state = state.copyWith(isLoading: true, error: null);
@@ -74,7 +67,6 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
     String categoryName,
     double monthlyLimit,
   ) async {
-    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     final year = selected.year;
     final month = selected.month;
@@ -103,6 +95,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
           state.overview.budgets.where((b) => b.id != provisionalId).toList()
             ..add(confirmed);
       _setOverview(replaced);
+      _budgetChanged();
       if (state.overview.subcategoryBudgets.any(
         (s) => s.categoryId == categoryId && s.monthlyLimit > monthlyLimit,
       )) {
@@ -152,7 +145,6 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
       );
 
   Future<void> deleteSubcategory(String subcategoryId) async {
-    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     state = state.copyWith(
       overview: BudgetOverview.of(
@@ -168,6 +160,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
         year: selected.year,
         month: selected.month,
       );
+      _budgetChanged();
     } catch (e) {
       state = state.copyWith(
         error: e.toString().replaceFirst('Exception: ', ''),
@@ -179,10 +172,10 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   Future<void> _subcategoryWrite(
     Future<Object?> Function(int year, int month) write,
   ) async {
-    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     try {
       await write(selected.year, selected.month);
+      _budgetChanged();
     } catch (e) {
       state = state.copyWith(
         error: e.toString().replaceFirst('Exception: ', ''),
@@ -192,7 +185,6 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   }
 
   Future<void> update(String categoryId, double monthlyLimit) async {
-    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     // Optimistic: update the matching budget in-place.
     _setOverview(
@@ -222,6 +214,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
             .map((b) => b.categoryId == categoryId ? confirmed : b)
             .toList(),
       );
+      _budgetChanged();
       // Lowering a category's budget lowers the subcategory budgets above it
       // server-side; fetch them back rather than guess.
       if (state.overview.subcategoryBudgets.any(
@@ -238,7 +231,6 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
   }
 
   Future<void> delete(String categoryId) async {
-    _mutated = true;
     final selected = ref.read(selectedBudgetMonthProvider);
     _setOverview(
       state.overview.budgets.where((b) => b.categoryId != categoryId).toList(),
@@ -249,6 +241,7 @@ class BudgetsNotifier extends Notifier<BudgetsState> {
         year: selected.year,
         month: selected.month,
       );
+      _budgetChanged();
     } catch (e) {
       state = state.copyWith(
         error: e.toString().replaceFirst('Exception: ', ''),

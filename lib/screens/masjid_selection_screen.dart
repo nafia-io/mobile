@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../providers/data_refresh.dart';
+import '../providers/data_changes.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +14,6 @@ import '../models/donation_quote.dart';
 import '../providers/charity_organizations_provider.dart';
 import '../providers/donation_provider.dart';
 import '../providers/donor_profile_provider.dart';
-import '../providers/sadaqah_provider.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/amount_input.dart';
@@ -585,8 +586,9 @@ class _MasjidSelectionScreenState extends ConsumerState<MasjidSelectionScreen> {
   }
 
   void _showSuccessAndClose() {
-    // The Sadaqah tab is mounted underneath this flow; refetch it so it is current on the way back.
-    ref.invalidate(sadaqahProvider);
+    // The Sadaqah tab is mounted underneath this flow, and the monthly summaries add succeeded
+    // donations to the sadaqah figure, so Home and Insights move too.
+    ref.read(dataRefreshProvider.notifier).notify(DataChange.donated);
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 420),
