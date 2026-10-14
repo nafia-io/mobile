@@ -514,30 +514,6 @@ class _SadaqahEmptyList extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Zakat tab content (redirect)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class ZakatTabContent extends StatelessWidget {
-  final VoidCallback onNavigate;
-  const ZakatTabContent({super.key, required this.onNavigate});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: AppEmptyState(
-        icon: Icons.star_rounded,
-        accentColor: context.nc.warning,
-        title: 'Zakat',
-        message:
-            'Calculate your annual Zakat based on your nisab, give to verified causes, and track your obligations.',
-        buttonLabel: 'Open Zakat',
-        onButtonTap: onNavigate,
-      ),
-    );
-  }
-}
-
 /// "Create a pay-down goal" under the date, with the monthly amount it would mean, worked out here
 /// (the debt's own amount over the months to its date) so the figure appears as the user types. The
 /// server makes the goal and its real plan when the debt is saved.

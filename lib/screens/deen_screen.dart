@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../providers/subscription_provider.dart';
 import '../services/subscription_ended_prompt.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../config/theme.dart';
 import '../widgets/navigation/collapsing_scroll_header.dart';
 import '../widgets/navigation/page_tab_header.dart';
@@ -233,9 +232,7 @@ class _DeenScreenState extends ConsumerState<DeenScreen>
                         const AmanaSubTabBody(subTab: AmanaSubTab.debtsOwed),
                         const AmanaSubTabBody(subTab: AmanaSubTab.loansGiven),
                         const SadaqahTabContent(),
-                        ZakatTabContent(
-                          onNavigate: () => context.push('/insights/zakat'),
-                        ),
+                        const ZakatTabContent(),
                       ],
                     ),
                   ),

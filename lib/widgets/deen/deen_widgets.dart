@@ -39,7 +39,11 @@ import '../wallet_transaction_card.dart';
 
 import '../glass_card.dart';
 import '../goal_icon.dart';
+import '../info_sheet.dart';
 import '../nafia_switch.dart';
+import '../top_toast.dart';
+import '../../models/zakat_overview.dart';
+import '../../providers/zakat_provider.dart';
 
 part 'deen_widgets/amana_tab.dart';
 part 'deen_widgets/overview_card.dart';
@@ -47,6 +51,7 @@ part 'deen_widgets/progress_track.dart';
 part 'deen_widgets/record_sheet.dart';
 part 'deen_widgets/summary_sub_tab.dart';
 part 'deen_widgets/donation_detail_sheet.dart';
+part 'deen_widgets/zakat_tab.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sub-tab enum (still public for deen_screen.dart)
